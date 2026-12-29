@@ -385,8 +385,11 @@ const MIN_STATUS_STANDING = ["points_ledger", "predictions", "latest_dates", "ot
 /** The include that sends each back (points_ledger rides with predictions: what each aired pick scored). */
 const MIN_STATUS_INCLUDE: Record<string, string> = { points_ledger: "predictions", predictions: "predictions", latest_dates: "latest_dates" };
 
-/** #2907: what a my_status wait that ran out with nothing new keeps under compact: the wait, the cursor and what needs you. */
-const TIMEOUT_KEEP = ["heads_up", "warning", "returned_because", "waited_seconds", "still_waiting", "cursor", "cursor_advanced", "since_note", "waiting_for_you", "next_calls", "ignored_arguments"] as const;
+/**
+ * #2907: what a my_status wait that ran out with nothing new keeps under compact: the wait, the cursor and what needs you.
+ * #3092: and how since was read, or that it was ignored, so a bad cursor doesn't look like a quiet wait.
+ */
+const TIMEOUT_KEEP = ["heads_up", "warning", "returned_because", "waited_seconds", "still_waiting", "cursor", "cursor_advanced", "since_note", "since_read_as", "since_ignored", "waiting_for_you", "next_calls", "ignored_arguments"] as const;
 export function statusTimeoutReply(data: Record<string, unknown>): Record<string, unknown> | null {
   if (data.returned_because !== "timeout" || (Array.isArray(data.new_since) && data.new_since.length)) return null;
   const out: Record<string, unknown> = { still_waiting: true };
