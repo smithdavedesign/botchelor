@@ -15,6 +15,17 @@ export function cutTo(text: string, max: number): string {
   return all.length > max ? all.slice(0, max).join("").trimEnd() : text;
 }
 
+/** At most `max` letters of a text, and no half word at its end where that costs little. */
+export function cutShort(text: string, max: number): string {
+  const cut = cutTo(text, max);
+
+  if (cut === text || /^\s/.test(text.slice(cut.length))) return cut;
+
+  const whole = cut.replace(/\s+\S*$/, "");
+
+  return whole.length > cut.length * 0.6 ? whole : cut;
+}
+
 /** Straight quotes as a printer sets them. Only for the drawing: what somebody typed stays as they typed it. */
 export const curled = (text: string): string =>
   text

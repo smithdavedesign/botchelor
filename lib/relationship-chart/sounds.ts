@@ -17,7 +17,7 @@ const SOUNDS: Readonly<Record<Locale, Sounds>> = {
     ["family", /famil|brother|sister|sibling|\bmother|\bfather|\bmum\b|\bmom\b|\bdad\b|parent|cousin|\baunt|\buncle|\btwins?\b|\bson\b|daughter|\bchild\b|raised/i],
     ["friends", /friend|\bpals?\b|\bmates?\b|bestie|budd(y|ies)/i],
     ["trust", /trust|relies on|count(s)? on|believes in|protects/i],
-    ["secret", /secret|\blies\b|lying|hid(es|ing)|\bspy|knows (what|the truth)/i],
+    ["secret", /secret|\blies\b|lying|hid(es|ing)|\bsp(y|ies|ying)\b|knows (what|the truth)/i],
   ],
   es: [
     ["hate", /no (lo |la |le )?soporta|\bodi[ao]|detest|despreci/i],
@@ -98,6 +98,12 @@ const SOUNDS: Readonly<Record<Locale, Sounds>> = {
   ],
 };
 
+const KANA = /[\p{Script=Hiragana}\p{Script=Katakana}]/u;
+const HANGUL = /\p{Script=Hangul}/u;
+
 export function soundsLike(words: string, locale: Locale): Kind {
-  return [...SOUNDS.en, ...SOUNDS[locale]].find(([, sound]) => sound.test(words))?.[0] ?? "own";
+  // Their letters say which language these are in, whatever the page is read in.
+  const theirs: Locale = KANA.test(words) ? "ja" : HANGUL.test(words) ? "ko" : locale;
+
+  return [...SOUNDS.en, ...SOUNDS[theirs]].find(([, sound]) => sound.test(words))?.[0] ?? "own";
 }

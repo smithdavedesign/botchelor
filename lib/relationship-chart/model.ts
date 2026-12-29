@@ -12,8 +12,11 @@ import type { Kind } from "./kinds";
 export const WIDE = 1600;
 export const TALL = 2000;
 
-/** The most a chart holds, and how long its names, an arrow's words and its title may be, in letters as people see them. */
-export const LIMIT = { people: 12, ties: 60, name: 40, words: 28, title: 48 } as const;
+/**
+ * The most a chart holds, and how long its names, an arrow's words and its title may be, in letters as people see them.
+ * Past forty arrows no two sets of words stay apart.
+ */
+export const LIMIT = { people: 12, ties: 40, name: 40, words: 28, title: 48 } as const;
 
 export type Point = { x: number; y: number };
 

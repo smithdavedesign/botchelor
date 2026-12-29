@@ -1,14 +1,16 @@
 /**
  * A chart as a plain list, one feeling to a line, to read and to write: "Mira -> Rafe: has a crush on",
  * "Mira <-> Dex: rivals". A name on its own adds somebody, "# The Lantern Court" is the title, and "[love] would burn
- * the city down" names the kind outright; without that the words decide.
+ * the city down" names the kind outright; without that the words decide. The graphs assistants write are read too
+ * (./mermaid.ts).
  */
 import { clientMsg, type Sentence, type T } from "../i18n/translate";
 import type { Locale } from "../i18n/locales";
 import { HUES, KIND, KINDS, type Kind } from "./kinds";
+import { asList } from "./mermaid";
 import { LIMIT, TALL, WIDE, type Chart, type Person, type Tie } from "./model";
 import { soundsLike } from "./sounds";
-import { cutTo, letters } from "./text";
+import { cutShort, letters } from "./text";
 
 /** Whose words a list is read and written in. */
 export type Reader = { t: T; locale: Locale };
@@ -60,6 +62,9 @@ const itsKinds = (words: string, kind: Kind, both: boolean, t: T): boolean => {
 /** What a list's line says, once it's known to be one feeling. */
 type Said = { from: string; to: string; both: boolean; kind: Kind; words: string };
 
+/** More than any chart's list needs, in case somebody pastes a book. */
+const LONGEST = { text: 20_000, row: 400 };
+
 export type Listed = Pick<Chart, "title" | "people" | "ties"> & { problems: Problem[] };
 
 export function fromList(text: string, { t, locale }: Reader): Listed {
@@ -75,11 +80,11 @@ export function fromList(text: string, { t, locale }: Reader): Listed {
 
     if (!row) return;
 
-    const say = (why: Sentence) => problems.push({ line, text: letters(row).length > 44 ? `${cutTo(row, 42)}…` : row, why });
+    const say = (why: Sentence) => problems.push({ line, text: letters(row).length > 44 ? `${cutShort(row, 42)}…` : row, why });
 
     const personCalled = (typed: string): Person | null => {
       const whole = nameFrom(typed);
-      const name = cutTo(whole, LIMIT.name);
+      const name = cutShort(whole, LIMIT.name);
       const before = known(name);
 
       if (before) return before;
@@ -102,7 +107,7 @@ export function fromList(text: string, { t, locale }: Reader): Listed {
     const heading = forward ? null : row.match(/^(?:#+\s*|title\s*[:：]\s*)(\S.*)$/i);
 
     if (heading) {
-      title = cutTo(wordsFrom(heading[1]), LIMIT.title);
+      title = cutShort(wordsFrom(heading[1]), LIMIT.title);
 
       return;
     }
@@ -117,7 +122,7 @@ export function fromList(text: string, { t, locale }: Reader): Listed {
             .map((name) => name.trim())
             .filter(Boolean);
 
-      const sentence = /[:：]/.test(row) || (names.length === 1 && /\s(and|likes?|loves?|hates?|is|has|trusts?|feels?)\s/i.test(row));
+      const sentence = /[:：]|\s[-–—]\s/.test(row) || (names.length === 1 && /\s(and|likes?|loves?|hates?|is|has|trusts?|feels?)\s/i.test(row));
 
       if (sentence) say(NO_ARROW);
       else for (const name of names) if (nameFrom(name)) personCalled(name);
@@ -150,8 +155,13 @@ export function fromList(text: string, { t, locale }: Reader): Listed {
     else ties.push({ id: newId(), a: a.id, b: b.id, kind: said.kind, words: said.words, both: said.both, own: true });
   };
 
-  text
+  const rows = text
+    .slice(0, LONGEST.text)
     .replace(/\r/g, "")
+    .split("\n")
+    .map((row) => row.slice(0, LONGEST.row));
+
+  asList(rows.join("\n"))
     .split(/[\n;；]/)
     .forEach((raw, i) => readLine(raw, i + 1));
 
@@ -160,7 +170,9 @@ export function fromList(text: string, { t, locale }: Reader): Listed {
 
 /** One feeling as its line says it, or null when it can't be read (and `say` has said why). */
 function saidIn(row: string, arrow: RegExpMatchArray, { t, locale }: Reader, say: (why: Sentence) => void): Said | null {
-  const before = row.slice(0, arrow.index);
+  // "Mira -loves-> Rafe" says it on the arrow itself.
+  const onIt = row.slice(0, arrow.index).match(/^(.*\S)\s+[-=–—]+\s*(\S.*)$/);
+  const before = onIt ? onIt[1] : row.slice(0, arrow.index);
   const after = row.slice(arrow.index! + arrow[0].length);
   const colon = after.search(/[:：]/);
   const to = colon < 0 ? after : after.slice(0, colon);
@@ -179,14 +191,14 @@ function saidIn(row: string, arrow: RegExpMatchArray, { t, locale }: Reader, say
 
   const both = ARROW.test(arrow[0]) && BOTH_WAYS.test(arrow[1]);
   const backwards = !ARROW.test(arrow[0]);
-  const typed = colon < 0 ? "" : wordsFrom(after.slice(colon + 1));
+  const typed = wordsFrom(colon < 0 ? (onIt?.[2] ?? "") : after.slice(colon + 1));
   const tag = typed.match(/^\[([^\]]+)\]\s*/);
   const named = tag ? kindNamed(tag[1], t) : undefined;
 
   if (tag && !named) say({ of: clientMsg("“{name}” isn't a kind of feeling here, so the words decide."), with: { name: tag[1] } });
 
   const whole = tag ? typed.slice(tag[0].length) : typed;
-  const words = cutTo(whole, LIMIT.words);
+  const words = cutShort(whole, LIMIT.words);
 
   if (words !== whole) say({ of: clientMsg("An arrow has room for {max} letters, so it says “{words}”."), with: { max: LIMIT.words, words } });
 

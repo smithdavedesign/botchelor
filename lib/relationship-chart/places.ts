@@ -482,14 +482,18 @@ const SHRINKS = [1, 0.93, 0.87, 0.81];
 
 type Fitted = Omit<Arranged, "people"> & { cost: number; bad: number };
 
+type Fitting = { from: Ways | null; effort: number; steady?: boolean; /** Past this, in `Date.now()`, it looks less hard. */ until?: number };
+
 /** The arrows' ways, with their words a little smaller when they can't be kept apart at full size. */
-function fitted(chart: Chart, hand: Hand, from: Ways | null, effort: number, steady: boolean): Fitted {
+function* fitting(chart: Chart, hand: Hand, { from, effort, steady = false, until = Infinity }: Fitting): Generator<Breath, Fitted> {
   let best: Fitted | null = null;
   let ways = from;
 
   for (const shrink of SHRINKS) {
+    if (best) yield;
+
     const M = measured(chart, hand, shrink);
-    const next = routed(chart, M, { from: ways, effort, steady });
+    const next = routed(chart, M, { from: ways, effort: Date.now() > until ? effort / 3 : effort, steady });
     const bad = faultsIn(sceneOf(chart, M, next.ways)).hard.length;
 
     if (!best || bad < best.bad) best = { M, ways: next.ways, cost: next.cost, bad, shrink };
@@ -537,7 +541,7 @@ function* oneGo(work: Chart, hand: Hand, chance: () => number, effort: number, p
 
   for (const one of round.slice(0, pace.quick ? 1 : 2)) {
     stand(work, one.at);
-    const { cost, bad, ...laid } = fitted(work, hand, one.ways, effort, false);
+    const { cost, bad, ...laid } = yield* fitting(work, hand, { from: one.ways, effort, until: pace.until + 600 });
     const score = cost + bad * 4000 + (1 - laid.shrink) * 2400;
 
     if (!best || score < best.score) best = { ...laid, people: copyOf(work).people, score };
@@ -581,16 +585,17 @@ export function* arranging(chart: Chart, hand: Hand, { effort = 1, budget = char
   return laid;
 }
 
-/** "Tidy up" in one go, for a chart small enough or a page nobody is waiting on. */
-export function tidied(chart: Chart, hand: Hand, how?: Tidying): Arranged {
-  const steps = arranging(chart, hand, how);
-
+/** Everything a long search finds, in one go. */
+function atOnce<Found>(steps: Generator<Breath, Found>): Found {
   for (;;) {
     const step = steps.next();
 
     if (step.done) return step.value;
   }
 }
+
+/** "Tidy up" in one go, for a chart small enough or a page nobody is waiting on. */
+export const tidied = (chart: Chart, hand: Hand, how?: Tidying): Arranged => atOnce(arranging(chart, hand, how));
 
 /** A chart exactly as it was left, or null when something would lie on something else: another phone has other letters. */
 export function kept(chart: Chart, hand: Hand, ways: Ways): Arranged | null {
@@ -612,7 +617,7 @@ export function arranged(chart: Chart, hand: Hand, from: Ways | null = null, eff
 
   for (const p of work.people) Object.assign(p, heldIn(M, p.id, p.x, p.y));
 
-  const { ways, M: sizes, shrink } = fitted(work, hand, from, effort * 0.35, true);
+  const { ways, M: sizes, shrink } = atOnce(fitting(work, hand, { from, effort: effort * 0.35, steady: true }));
 
   return { people: work.people, ways, M: sizes, shrink };
 }

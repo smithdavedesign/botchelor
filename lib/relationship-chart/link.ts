@@ -12,7 +12,7 @@ import { HUES } from "./kinds";
 import { fromList, namesAlone, nameFrom, wordsFrom, type Problem, type Reader } from "./list";
 import { LIMIT, TALL, WIDE, type Chart, type Tie, type Way, type Ways } from "./model";
 import { soundsLike } from "./sounds";
-import { cutTo } from "./text";
+import { cutShort } from "./text";
 
 /** Longer than any chart's link can be. */
 const LONGEST = 20_000;
@@ -103,7 +103,7 @@ export function fromLink(hash: string, reader: Reader): Linked | null {
 
   return {
     chart: {
-      title: cutTo(wordsFrom(unescaped(parts.get("t") ?? "")), LIMIT.title),
+      title: cutShort(wordsFrom(unescaped(parts.get("t") ?? "")), LIMIT.title),
       people: people.map((p, i) => ({ ...p, hue: hues ? hues[i][0] : p.hue, x: places ? (places[i][0] / 1000) * WIDE : p.x, y: places ? (places[i][1] / 1000) * TALL : p.y })),
       ties,
       hand: places !== null,
