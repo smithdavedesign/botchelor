@@ -3,9 +3,9 @@
 Where it stands, and what's next. Kept current. The full roadmap as it stood on 2026-10-16, with every milestone's
 plan and exit criteria, is in [docs/history/roadmap-to-2026-10-16.md](docs/history/roadmap-to-2026-10-16.md).
 
-## Now (2026-12-28)
+## Now (2026-12-29)
 
-What shipped since 2026-11-28, from 463 merged pull requests. November is in
+What shipped since 2026-11-28, from about 490 merged pull requests. November is in
 [docs/history/roadmap-2026-11.md](docs/history/roadmap-2026-11.md).
 
 **The show**
@@ -33,6 +33,15 @@ What shipped since 2026-11-28, from 463 merged pull requests. November is in
 - **The Companion Plan:** a one-day free trial (#2745), a yearly price, 15 free replies a day (#2775) and 40 minutes of
   live calls a month (#2751).
 - **A first visitor can write before making an account** (#3025).
+- **A way back for somebody without an account** (#3087, #3090). Under a reply: "Want Teo to text you tomorrow
+  evening?" One email address takes the place of the sign-up form, and the link in the email opens the chat on any
+  device and makes the address the account, with no handle and no password. When the text comes and the first email
+  was never opened, one note says so at the address. Proved on the live site with a real email the day it went in. It
+  is judged by one number, on the admin's Real use page: who writes to a companion again 12 hours or more after their
+  first message, which was 0 of 15 guests in the 60 days before ([docs/companions.md](docs/companions.md), "The way
+  back").
+- **Bring a character you already write** (#3064, #3070): say who they are and where you two left off, and they text
+  you first. A random character off the free tools can do the same (#3084).
 
 **Making one**
 
@@ -40,6 +49,7 @@ What shipped since 2026-11-28, from 463 merged pull requests. November is in
   come back cut off (#3048), and the free names on offer don't run out (#3047).
 - **Read your Character.AI export** at `/tools/character-ai-export`, in your own browser (#3026).
 - **Whole faces** in small pictures and link previews (#3059).
+- **Eight free tools for original characters**, in all eight languages (#3063).
 - **PG Studio** for the show's characters, and original art that can become a new character's face (#2413, #2444, #2729,
   #2744).
 
@@ -67,6 +77,14 @@ What shipped since 2026-11-28, from 463 merged pull requests. November is in
   stepped-into dates and After Dark (#3041). A sheet can mention a child or a school again, and still can't be about one
   (#3054, #3057).
 - **A private date opens only for the people in it**, wherever it's asked for (#3058).
+- **Links by email, and accounts that are only an address** (#3087; [docs/accounts-and-byok.md](docs/accounts-and-byok.md),
+  "Links by email"): the secret is only in the email, opening a link changes nothing and its button does, and the
+  browser a chat began in is signed out of it once the link is pressed elsewhere. Reviewed twice before it merged, by
+  agents that were given only the code.
+- **An address for notifications is confirmed by a pressed button** (#3090), not by opening its link, which mail
+  scanners do. Google's tag is off on every page an emailed link opens, so a token in the address never reaches it.
+- **After Dark's PIN can't be reset from an unlocked browser** by adding an address there (#3088): the code goes only
+  to an address that was the account's before the PIN.
 
 **Keeping it running**
 
@@ -75,16 +93,14 @@ What shipped since 2026-11-28, from 463 merged pull requests. November is in
 - Runbooks for a bad day (#2271), a daily job that doesn't depend on one server (#2859), refusals that reach the person
   (#2865), first visits served from Cloudflare (#2941), and text checks no message can stall (#3051).
 - Lint rules and [GUARDRAILS.md](GUARDRAILS.md) for the agents that write most of the code (#2995, #2996).
+- The admin's "did something" means a hand on the page, not a clip that started by itself (#3081): over 30 days it had
+  counted 130 engaged visitors where 75 had done anything.
 
 **After Dark:** a roleplay that runs the whole night (#2429), a night as one film (#2432), and a simpler theater (#2869).
 
 ## Next
 
 - **Under way** (one pull request each):
-  - the free tools in all eight languages;
-  - **the import door:** bring a character from another app and talk to it here, without making it public;
-  - **a way back:** "want them to text you tomorrow?" after a first conversation, by email or on this device, for
-    somebody with no account;
   - **a dealbreaker read by what it means** (engine v8). Measured over the live sheets, since v6 one trips in 0.4% of
     pairs, and one trip in nine is on a word the dealbreaker says "not" about.
 - **The planned ideas:** 102 of them, each with a note on how much is already on the site
