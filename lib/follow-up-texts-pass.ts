@@ -44,6 +44,7 @@ import {
 import type { Model } from "./model";
 import { localDay } from "./quiet-hours";
 import { soft } from "./soft";
+import { textIsThere } from "./way-back";
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -243,6 +244,9 @@ async function textOne(db: Db, f: Due, now: Date): Promise<Outcome> {
     `update companion_loops set asked_at = $2, status = case when asked_for then 'done' else status end, closed_at = case when asked_for then $2 else closed_at end where id = any($1::text[])`,
     [plan ? [f.id, plan.id] : [f.id], now.toISOString()],
   );
+
+  // A guest who gave an address and never pressed its link hears there that the text has come, once (lib/way-back.ts).
+  if (f.asked_for) await textIsThere(db, { userId: f.user_id, threadId: f.thread_id }, process.env, now).catch(soft("follow-up texts: the note to an address", false));
 
   return "sent";
 }

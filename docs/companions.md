@@ -684,7 +684,15 @@ gave an address, pressed the email's button (`lib/companion-return.ts`; [analyti
 - **The address may be a stranger's.** The email says that somebody asked for it and never quotes the chat. It names the
   character only when that is one of the show's own: any other name, a public character's too, is whatever somebody
   typed (a web address, a bank's name), so it's "your character". It says "texts you tomorrow evening" only when a text
-  is set for tomorrow.
+  is set for tomorrow, and then its small print says one more email comes with the text.
+- **Two emails at most until a link is pressed** (2026-12-29, `textIsThere`). When the text they asked for is written
+  and the address's link was never pressed, one note goes to the address: "{name} texted you", that the text is there,
+  a new link (the first stops working), and "nothing more is sent". It never says what the text says: the address is
+  still nobody's for sure. A visitor is sent one, ever (`email_sends`, kind `way_back_text`); the address's and the
+  visitor's limits hold it like any link, and an address turned off gets none. Why: somebody who gives an address and
+  goes on talking has no reason to open the first email that evening, and without this they'd hear nothing the next
+  one, in the only place the promise could reach them. Once a link is pressed the address is an account's, and its
+  texts come by email whole, like anybody's.
 - **The page that asked learns nothing** about the address: the answer and the time it takes are the same when it's on an
   account already, and when its owner turned our email off (then no email goes).
 - **Once the link is opened somewhere else**, this browser is out of the chat, and the chat says so in place of the box
@@ -702,7 +710,8 @@ gave an address, pressed the email's button (`lib/companion-return.ts`; [analyti
   are. It isn't held up by something unread, by texts muted as a kind of notice (it comes in the chat all the same) or by
   texts they left unanswered; only by a chat that's going on (half an hour of quiet first). It comes to somebody with no
   replies left too (a plan's follow-up doesn't): it was promised and costs them no reply, and what stands under it says
-  how to answer, which for a guest is the address they haven't given or the email they haven't opened.
+  how to answer, which for a guest is the address they haven't given or the email they haven't opened. A guest who gave
+  an address and hasn't opened its link is told there that the text has come, once ("Two emails at most", above).
 - **It's the day's one text.** A plan another of their characters would ask about waits a day; a plan of the same chat
   whose day has come is asked in the same text. An evening that was missed (the job down, an evening spent talking) is
   made up the next evening, never the next morning, and after that it's dropped and the chat may ask again.

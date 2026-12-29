@@ -367,7 +367,7 @@ export async function turnOffEmail(db: Db, userId: string): Promise<void> {
  * What IMMEDIATE_PER_USER_PER_DAY doesn't count: mail the person asked for (a link, a confirmation, a changed password) and
  * the digest. Counting it, the links somebody had sent for a chat took the place of that character's own texts.
  */
-const ASKED_FOR_KINDS: readonly string[] = ["digest", "confirm", "way_back", ...ACCOUNT_EMAIL_KINDS];
+const ASKED_FOR_KINDS: readonly string[] = ["digest", "confirm", "way_back", "way_back_text", ...ACCOUNT_EMAIL_KINDS];
 
 /**
  * Called for every notification (lib/notifications.ts): emails at once only the kinds that are waiting on you. `texted`:

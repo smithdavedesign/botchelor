@@ -214,7 +214,9 @@ Two of our emails carry a link that signs in, and an account can have an address
 its one way in:
 
 - **The way back to a chat** (`way_back`; [companions.md](companions.md), "The way back"): a visitor without an account
-  gave the character they're talking with an address to text them at. Works for three days.
+  gave the character they're talking with an address to text them at. Works for three days. One more goes to the same
+  address when the text they asked for comes and the first was never pressed (`lib/way-back.ts textIsThere`): two
+  emails at most until one is.
 - **"Email me a link"** (`sign_in`) on the sign-in card (`app/account/EmailLink.tsx`, `POST /api/auth/email-link`; the
   card offers it when `GET /api/me` says `email_link_available`): for any account that has an address, Google's and a
   confirmed recovery email included. Works for an hour. "Forgot your password?" sends the same

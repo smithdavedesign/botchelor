@@ -71,7 +71,8 @@ describe("a guest's address", () => {
     expect(mail).toHaveLength(1);
     expect(mail[0]).toMatchObject({ to: ADDRESS, subject: `Your chat with ${CAST_NAME}` });
     expect(mail[0].text).toContain("It works once, for 3 days, on any device.");
-    expect(mail[0].text).toContain("If you didn't ask for this, ignore it: nothing more is sent.");
+    // A text is set for tomorrow evening, and one more email comes with it (lib/way-back.ts textIsThere): it says so.
+    expect(mail[0].text).toContain("If you didn't ask for this, ignore it: one more email comes when the text does, and then nothing.");
     expect(mail[0].html).toContain(`href="${SITE}/email/open#t=${secretIn(mail[0])}"`);
     expect(await readLink(t.db, secretIn(mail[0]))).toMatchObject({ user_id: id, email: ADDRESS, thread_id: thread, kind: "way_back", live: true });
 
@@ -180,6 +181,7 @@ describe("the email", () => {
     expect(answer.status).toBe(200);
     expect(answer.body.view?.text_me ?? null).toBeNull();
     expect(mail[1].text).toContain(`Somebody, we hope you, asked for this on Botchelor: a link back to the chat with ${CAST_NAME}.`);
+    expect(mail[1].text).toContain("If you didn't ask for this, ignore it: nothing more is sent.");
     expect((await t.db.query(`select 1 from companion_loops where thread_id = $1`, [quiet.thread])).rows).toEqual([]);
   });
 
