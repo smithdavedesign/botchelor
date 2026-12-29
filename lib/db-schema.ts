@@ -6173,4 +6173,8 @@ alter table companion_threads add column if not exists text_ask_declined_at time
 -- The language they read the site in when they said yes, or where to text them: the emails their characters' texts send
 -- are in it (lib/text-email.ts). Null: English, as before.
 alter table companion_prefs add column if not exists locale text;
+-- 2026-12-29: a message that tells of a real person hurting them, or somebody they know, and the reply to it (lib/hurt.ts):
+-- the help stands under the reply, and nothing is remembered, quoted or drawn from either. Only that it is one: never who
+-- was hurt, or how.
+alter table companion_messages add column if not exists painful boolean not null default false;
 `;

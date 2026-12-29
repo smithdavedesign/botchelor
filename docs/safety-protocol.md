@@ -44,7 +44,8 @@ call your local emergency number.
 - The route wrapper `crisisAware` reads the request body from a copy and adds `crisis_resources` to whatever the route
   answers, errors included.
 - The help is in the page's language: `CRISIS_RESOURCES` is English, and what shows it on the site puts it through `t()`
-  (`app/CrisisNotice.tsx`, /safety). Everywhere else it's sent in English: the API, MCP, Telegram and Discord.
+  (`app/CrisisNotice.tsx`, /safety). A chat that lives on Telegram or Discord gets it in the chat's own language
+  (`lib/companion-relay.ts`, `helpInFull`). The API and MCP send it in English.
 - Every language but English opens with the number of the country most of its readers are in, in the last line's
   translation and in /safety's paragraph: Portuguese (188, Brazil's CVV), French (3114), German (0800 111 0 111, the
   TelefonSeelsorge), Korean (109), Spanish (024 in Spain, 800 911 2000 in Mexico), Japanese (0120-279-338, and
@@ -102,6 +103,83 @@ own model: the crisis list and its maybes on every line the person writes (faili
 kept, the count by day and surface, and the AI notice at the start, after 30 minutes away and every three hours. A
 reply that reads as wanting to hurt oneself is drawn again like any reply that fails a check. Nothing about a pause is
 written to After Dark's step log, which is keyed to the viewer.
+
+## When somebody was hurt by somebody else (2026-12-29)
+
+Somebody who tells a companion that a real person hit them, followed them or assaulted them is not in the crisis above:
+nothing pauses, and the character answers. Until 2026-12-29 the word check for sexual content refused the plain English
+sentences for it ("keep it flirty, not explicit"). How the chat handles it now is in [companions.md](companions.md),
+"When somebody was hurt". The help itself is `HURT_RESOURCES` in `lib/help-lines.ts`: a card under the reply, and
+`/safety#hurt`. It never says "any time", since some of the lines keep hours, and it says that the help is free, not the
+call.
+
+It's nobody's event: no analytics row, no `crisis_referrals`, and what's pressed on the card isn't in the click log
+(`data-private`). `select count(*) from companion_messages where painful` says how often it happens.
+
+**The numbers, each read on the source on 2026-12-29.** Read them again each December, and whenever somebody writes that
+one doesn't answer.
+
+| Where | Who | Number | Source |
+|---|---|---|---|
+| US | National Domestic Violence Hotline (24 h) | 800-799-7233, text START to 88788 | [thehotline.org](https://www.thehotline.org), [acf.gov](https://acf.gov/programs-services/acf-hotlines-helplines) |
+| US | National Sexual Assault Hotline, RAINN (24 h, English and Spanish) | 800-656-4673, text HOPE to 64673 | [rainn.org](https://www.rainn.org/about-national-sexual-assault-telephone-hotline) |
+| UK | National Domestic Abuse Helpline (24 h) | 0808 2000 247 | [gov.uk](https://gov.uk/government/publications/guides-for-victims-of-rape-and-sexual-assault/support-following-a-rape-or-sexual-assault) |
+| UK | Rape Crisis, England and Wales (24 h) | 0808 500 2222 | [rapecrisis.org.uk](https://rapecrisis.org.uk/get-help/support-outside-of-england-wales/) |
+| Ireland | Women's Aid (24 h) | 1800 341 900 | [womensaid.ie](https://www.womensaid.ie/get-help/talk-to-us/) |
+| Ireland | Rape Crisis (24 h) | 1800 77 8888 | [gov.ie](https://www.gov.ie/en/publication/463006-how-to-get-help-for-yourself) |
+| México | Línea de las Mujeres (24 h) | 079, option 1 | [expansion.mx](https://politica.expansion.mx/presidencia/2026/10/05/linea-079-riesgo-feminicida), [cronica.com.mx](https://www.cronica.com.mx/nacional/2026/12/10/gobierno-lanza-aqui-no-estas-sola-red-de-apoyo-para-mujeres-victimas-de-violencia/) |
+| Argentina | Línea 144 (24 h) | 144 | [argentina.gob.ar](https://argentina.gob.ar/linea-144) |
+| Colombia | Línea 155 (24 h) | 155 | [policia.gov.co](https://www.policia.gov.co/noticia/linea-155-orientacion-mujeres-victimas-violencia) |
+| Chile | Fono de orientación (its hours differ by source) | 1455 | [chileatiende.gob.cl](https://www.chileatiende.gob.cl/fichas/11937-fono-de-orientacion-en-violencias-de-genero-1455) |
+| Perú | Línea 100 (24 h) | 100 | [gob.pe](https://www.gob.pe/479-linea-100) |
+| España | 016 (24 h) | 016 | [lamoncloa.gob.es](https://www.lamoncloa.gob.es/serviciosdeprensa/notasprensa/igualdad/paginas/2026/telefono-016-que-es.aspx) |
+| Brasil | Ligue 180 (24 h) | 180 | [gov.br](https://www.gov.br/pt-br/servicos/denunciar-e-buscar-ajuda-a-vitimas-de-violencia-contra-mulheres) |
+| Portugal | Linha de apoio a vítimas (24 h) | 800 202 148 | [gov.pt](https://www.gov.pt/servicos/contactar-linha-telefonica-de-informacao-as-vitimas-de-violencia-domestica) |
+| France | Violences Femmes Info (24 h) | 3919 | [paris.fr](https://www.paris.fr/pages/contacts-et-ressources-utiles-face-aux-violences-25206) |
+| France | Viols Femmes Informations (weekdays, 10 to 19 h) | 0 800 05 95 95 | [findahelpline.com](https://findahelpline.com/organizations/viols-femmes-informations) |
+| France | France Victimes, men too | 116 006 | [sante.fr](https://www.sante.fr/node/1873309) |
+| Québec | SOS violence conjugale, Info-aide violence sexuelle (24 h) | 1 800 363-9010, 1 888 933-9007 | [inspq.qc.ca](https://www.inspq.qc.ca/violence-sexuelle/ressources), [canada.ca](https://www.canada.ca/fr/femmes-egalite-genres/violence-fondee-sexe/lignes-crise.html) |
+| Belgique | Écoute violences conjugales | 0800 30 030 | [wallonie.be](https://www.wallonie.be/fr/violences-conjugales-et-intrafamiliales) |
+| Deutschland | Hilfetelefon (24 h) | 116 016 | [bmbfsfj.bund.de](https://www.bmbfsfj.bund.de/bmbfsfj/themen/gleichstellung/frauen-vor-gewalt-schuetzen/hilfe-und-beratung-bei-gewalt-80640) |
+| Österreich | Frauenhelpline (24 h) | 0800 222 555 | [oesterreich.gv.at](https://www.oesterreich.gv.at/de/themen/notfaelle_unfaelle_und_kriminalitaet/hilfe-bei-gewalt/2/Seite.290501) |
+| Schweiz, Suisse | Opferhilfe (24 h, since May 2026) | 142 | [bj.admin.ch](https://www.bj.admin.ch/bj/de/home/gesellschaft/opferhilfe.html) |
+| 日本 | DV相談+ (24 h) | 0120-279-889 | [gender.go.jp](https://www.gender.go.jp/policy/no_violence/dv_navi/index.html) |
+| 日本 | 性犯罪・性暴力 | #8891 | [gender.go.jp](https://www.gender.go.jp/policy/no_violence/seibouryoku/consult.html) |
+| 한국 | 여성긴급전화 (24 h, men too) | 1366 | [mogef.go.kr](https://www.mogef.go.kr/sp/hrp/sp_hrp_f002.do) |
+| Indonesia | SAPA 129 | 129, WhatsApp 08111-129-129 | [setkab.go.id](https://setkab.go.id/menteri-pppa-laporkan-tindak-kekerasan-terhadap-perempuan-dan-anak-ke-sapa-129/) |
+| Anywhere else | Find A Helpline, by country | findahelpline.com | [findahelpline.com](https://findahelpline.com/topics/abuse-domestic-violence) |
+
+**For somebody under 18** (`UNDER_18_LINES`, `/safety#under-18`): the message that closes the chats of somebody who says
+they're under 18 links there. The words for being hurt never open that card, since nobody under 18 has a chat here.
+
+| Where | Who | Number | Source |
+|---|---|---|---|
+| US | Childhelp (24 h) | 800-422-4453, call or text | [childhelphotline.org](https://childhelphotline.org/), [childwelfare.gov](https://www.childwelfare.gov/topics/responding/reporting/) |
+| UK | Childline (24 h, under 19) | 0800 1111 | [childline.org.uk](https://www.childline.org.uk/get-support/contacting-childline/) |
+| Ireland | Childline (24 h) | 1800 66 66 66 | [childline.ie](https://childline.ie/about-us), [rte.ie](https://about.rte.ie/ie/helplines/) |
+| México | Línea de la Vida (24 h): no line of their own for children was found | 800 911 2000 | the one the crisis help above gives |
+| Argentina | Línea 102 (24 h) | 102 | [buenosaires.gob.ar](https://buenosaires.gob.ar/consejo-de-los-derechos-de-ninas-ninos-y-adolescentes/linea-102) |
+| Colombia | Línea 141 (24 h) | 141 | [icbf.gov.co](https://www.icbf.gov.co/linea-141) |
+| Chile | Fono Niños (24 h) | 147 | [chileatiende.gob.cl](https://www.chileatiende.gob.cl/fichas/385-fono-ninos-147) |
+| España | ANAR (24 h) | 116 111 | [anar.org](https://www.anar.org/wp-content/uploads/2023/03/CARTA-DE-SERVICIO-TELEFONICO-116111-F_ANAR.pdf) |
+| Brasil | Disque 100 (24 h) | 100 | [gov.br](https://www.gov.br/mdh/pt-br/acesso-a-informacao/disque-100) |
+| Portugal | Linha de Apoio à Criança | 116 111 | [gov.pt](https://www.gov.pt/guias/contactos-de-emergencia-em-portugal) |
+| France | Allô Enfance en danger (24 h, under 21) | 119 | [service-public.gouv.fr](https://www.service-public.gouv.fr/particuliers/actualites/A14455) |
+| Québec | Tel-jeunes (20 and under) | 1 800 263-2266 | [quebec.ca](https://www.quebec.ca/sante/conseils-et-prevention/sante-mentale/obtenir-aide-en-sante-mentale/ressources-aide-et-soutien-en-sante-mentale) |
+| Belgique | Écoute-Enfants (10 to 24 h) | 103 | [police.be](https://www.police.be/5300/contact/numeros-durgence/ecoute-enfants) |
+| Deutschland | Nummer gegen Kummer (Monday to Saturday, 14 to 20 h) | 116 111 | [bmbfsfj.bund.de](https://www.bmbfsfj.bund.de/bmbfsfj/aktuelles/alle-meldungen/-nummer-gegen-kummer-telefonische-hilfe-fuer-eltern-und-kinder-89948) |
+| Österreich | Rat auf Draht (24 h) | 147 | [better-internet-for-kids.europa.eu](https://better-internet-for-kids.europa.eu/sic/austria) |
+| Schweiz, Suisse | Pro Juventute (24 h) | 147 | [childhelplineinternational.org](https://childhelplineinternational.org/switzerland-pro-juventute-beratung-hilfe-147/) |
+| 日本 | チャイルドライン (16 to 21 h) | 0120-99-7777 | [mext.go.jp](https://www.mext.go.jp/a_menu/shotou/seitoshidou/06112211.html) |
+| 日本 | 児童相談所 (24 h) | 189 | [mext.go.jp](https://www.mext.go.jp/a_menu/shotou/seitoshidou/06112211.html) |
+| 한국 | 청소년상담 (24 h) | 1388 | [bokjiro.go.kr](https://www.bokjiro.go.kr/ssis-tbu/cms/pc/news/promotion/1307645_1118.html) |
+| Indonesia | SAPA 129, children too | 129, WhatsApp 08111-129-129 | [infopublik.id](https://infopublik.id/kategori/layanan-publik/927918/sapa-129-layanan-cepat-dan-aman-untuk-perempuan-dan-anak-korban-kekerasan) |
+
+Four of these numbers are written to: 88788 and 64673 are texted a word, 08111-129-129 is on WhatsApp, and Korea's 1388
+takes a call from a mobile only behind an area code but a text straight away. `app/helpLinks.tsx` opens a message for
+those, and calls the rest. How a character speaks to somebody who was hurt follows RAINN's
+[advice for friends](https://rainn.org/articles/help-someone-you-care-about): believe them, say it isn't their fault, no
+"why", no asking for details, and the help named without pushing it.
 
 ## Not done (yet)
 

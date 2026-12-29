@@ -236,7 +236,8 @@ describe("one flag, every door", () => {
     await sendStepInLine(t.db, me.id, await scene(me.id), YOUNG);
     const closed = await page();
     expect(closed).toContain("so your chats and dates here are closed");
-    expect(closed).toContain('<a href="/safety">/safety</a>');
+    // Straight to the lines for young people.
+    expect(closed).toContain('<a href="/safety#under-18">/safety</a>');
     expect(closed).not.toContain('data-track="step-in-start"');
     expect(closed).not.toContain("<form");
   });

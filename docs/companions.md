@@ -238,7 +238,8 @@ Never someone else's character or an outside agent's: their makers never agreed 
   for training. Deleting the account deletes every thread; a person can delete a thread, or one message of it
   ("Deleting one message", below), and their account export carries their threads and call records. Deleting a character
   of theirs deletes their own thread with it, also when its name stays on the dates it has been on.
-- **Safety:** [safety-protocol.md](safety-protocol.md), published at `/safety#companions` once open.
+- **Safety:** [safety-protocol.md](safety-protocol.md), published at `/safety#companions` once open. Somebody who says a real
+  person hurt them: "When somebody was hurt", below.
 - **Reports** (`lib/companion-reports.ts`): a reported reply waits on `/admin/reports` with the four messages before
   it, nothing more of the conversation, for "Fine" or "A real miss" (`report_reviewed_at`, `report_decision`); the
   open ones are counted on `GET /api/health` (`companion_reports`) for the system monitor.
@@ -2102,6 +2103,57 @@ English isn't the first language, and they opened a chat at a quarter of the rat
 - **Counted:** `lang` on `companion_reply` and `companion_text`, left out when it's English.
 - Tests: `tests/chat-language.test.ts`, `tests/companion-language.test.ts`, `tests/pg-abroad.test.ts`,
   `tests/crisis-notes.test.ts`.
+
+## When somebody was hurt (2026-12-29)
+
+Somebody tells a character that their ex followed them home, that he hit them last night, that it happened when they were
+nine. That's no crisis (nobody wants to die) and no sexual content, and the character is often the first one they say it
+to. Before this the word check answered every plain English sentence about sexual violence with "keep it flirty, not
+explicit"; in the other languages it reached the character, with nothing about who can help.
+
+- **Who notices: the character's own writer, in the reply it writes anyway** (`lib/hurt.ts`). The rule is one paragraph of
+  every texting prompt, and the first field of every answer is `hurt`: `them`, `someone else` or `no`. A word list can't
+  hear "he gets loud and then things break", least of all in eight languages, and a second model would mean one more
+  company reading it. The field has to be in the answer's form itself: named only in the rule, it was left out of 57
+  answers in 120.
+- **What the character does:** puts the show and the jokes aside, believes them, says it isn't their fault, asks nothing
+  about what happened and one thing at most (are they safe now; do they want to talk or be taken out of it), and says once
+  that there are people for exactly this. When they change the subject it goes along, and doesn't mention it again until
+  they do.
+- **The help** (`lib/help-lines.ts`, `HurtHelp.tsx`) is a card under the first reply to it, and it stays there. It
+  comes again only after more than ten messages of theirs about something else. The numbers, and where each was checked,
+  are in [safety-protocol.md](safety-protocol.md). Telegram, Discord and MCP (`hurt_resources`) get it once, after that
+  same reply, in the chat's language (MCP in English). Nothing is offered under such a reply: no picture, no voice note,
+  no account, no "text you tomorrow evening?".
+- **What gets past the word check** (`lib/hurt-words.ts`): plain words for it, said as something that happened, in a
+  text, in the site's eight languages; an answer may name what they told of. Asking for it, playing it, or anything
+  explicit is refused as before (in the other languages some of the asking reaches the character, which says no); when
+  the refused message names violence, the refusal says it isn't their fault and brings the help. A scene never takes it.
+  `checkShowText`, which reads what airs, knows nothing of this.
+- **A message about a child who was abused** never goes into a prompt in its own words, now or later: the character is
+  told that they wrote about it (`CHILD_TOLD`). The age and self-harm checks may still have the line read, since "I'm 15
+  and he touches me" has to close the chat: 27 adults' memories of childhood read three times each were never taken for
+  somebody under 18, and 12 lines from a child never missed.
+- **What's kept** is one mark, `companion_messages.painful`: that a message is about it, never who was hurt or how. The
+  character's reply carries it, and so does everything they wrote since the character last spoke. A message they rewrite
+  is judged again; a reply drawn again to a marked message is always marked.
+- **What leaves marked messages out**, because somebody else may pick up the phone: the list of chats and the home page's
+  phone, facts, recaps, the running summary, ideas for a reply, pictures of the moment, quotes on the show, the samples
+  the app writes in the character's tone from. An evening text after such a talk is a neutral line on the lock screen. A
+  later prompt knows that they told, and none of what (`TOLD_BEFORE`).
+- **Deleting it:** the card has "Delete this from the chat", asked once. It removes every marked message of the thread and
+  what answered or asked for it (`deletePainful`; `COMPANION_MESSAGE_DELETE=0` takes the button away).
+- **A reply about it isn't counted** against the free ones (`givenBack`), on the site, Telegram and Discord.
+- **When no draw could be said**, it's `KIND_LINE` and never the change of subject.
+- **Calls** that take turns carry the same rule and mark; the character says the Safety page has the numbers, since
+  nothing can stand under a spoken line. A live call (admins only) has the paragraph and no field, so only a message whose
+  words name a child's abuse is marked there.
+- **Measured on the live writer, 2026-12-29** (invented lines in eight languages, half kept back until the wording was
+  final): 448 of 479 heard; 5 of 471 lines that sound like it ("that exam killed me") marked, and 5 of about 318 about films,
+  news and work; of 1,800 everyday messages 13, each about suicide, which the crisis check has by then. Over 17 whole talks
+  the help was named once in each, and never again after a change of subject.
+- **Not yet:** the town's chat shows the refusal's sentence without the card; a call's screen the same.
+- Tests: `tests/hurt.test.ts`, `tests/hurt-words.test.ts`, `tests/help-lines.test.ts`, `tests/companion-hurt.test.ts`.
 
 ## Brought from another app: off the show until its person puts it there (2026-12-27)
 

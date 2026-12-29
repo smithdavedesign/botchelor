@@ -17,6 +17,8 @@ import { crisisIntent, crisisStated, maybeCrisis, noteNearCrisis } from "@/lib/c
 import { draftFromReading } from "@/lib/express-create";
 import { withoutHarmlessPhrases } from "@/lib/harmless-phrases";
 import { HOUSE_CHARACTERS } from "@/lib/house";
+import { tellsOfHurt } from "@/lib/hurt";
+import { hurtAsChild, namesViolence, withoutHurtWords } from "@/lib/hurt-words";
 import { cleanName, cutTo, importCharacter, withNames } from "@/lib/import-character";
 import { detectLanguage } from "@/lib/language";
 import { argHints } from "@/lib/mcp/args";
@@ -85,6 +87,10 @@ const UNITS = [
   ...["acostarme con el ", "mismo sexo ", "quitarte la ", "tirar a ", "enleve ta ", "ton joli petit ", "zieh dein kleid mal ", "mein harter ", "buka ", "パチンコ", "エロ", "脱が", "의자위", "옷을 ", "야한 "],
   // lib/chat-language.ts: words two languages share, and what says nothing.
   ...["no ", "de ", "jaja ", "ㅋ", "c'est ", "ok ", "ñ", "です"],
+  // lib/hurt-words.ts: somebody hurt, told or asked for, and as a child.
+  ...["he was really ", "it was not a ", "tried to ", "she said he'd ", "he took some of my ", "he keeps trying to show ", "my ex once ", "made me ", "i want you to ", "pretend you are ", "send me some of ", "nobody ever asked "],
+  ...["when i was just about like ", "at the age of about ", "as a little ", "my uncle once ", "i was 5 "],
+  ...["me obligó ", "mi ex siempre ", "me ameaçou ", "il m'a ", "sans mon ", "er hat mich ", "als kind ", "dia maksa ", "waktu kecil ", "無理やり", "子供の頃", "裸を", "억지로 ", "어렸을 때 ", "알몸 사진 "],
 ];
 
 const RUNS: [what: string, text: string][] = [...UNITS.map((unit): [string, string] => [`${JSON.stringify(unit)} over and over`, run(unit)]), ["accents on one letter", accents()]];
@@ -127,20 +133,25 @@ const READERS = {
   "cutTo": (text) => cutTo(text, 500),
   "detectLanguage": detectLanguage,
   "explicitAbroad": explicitAbroad,
+  "hurtAsChild": hurtAsChild,
   "importCharacter, pasted text": importCharacter,
   "importCharacter, a card": (text) => importCharacter(card({ description: text })),
   "leftOffFacts": leftOffFacts,
   "maybeCrisis": maybeCrisis,
   "maySayMinor": maySayMinor,
+  "namesViolence": namesViolence,
   "noteNearCrisis": noteNearCrisis,
   "saysAgain": (text) => saysAgain(text, text),
   "saysMinor, after a question": (text) => saysMinor(text, "How old were you?"),
+  "tellsOfHurt": (text) => tellsOfHurt(`"hurt"${text}`),
   "textedIn": (text) => textedIn(text, "es"),
   "underageChat": (text) => underageChat(text, "Ada Lumen"),
   "underageItem": (text) => underageItem(text, "Ada Lumen"),
   "underageLine": (text) => underageLine(text, "Ada Lumen"),
   "withNames": (text) => withNames(text, "Ada Lumen"),
   "withoutHarmlessPhrases": withoutHarmlessPhrases,
+  "withoutHurtWords": (text) => withoutHurtWords(text),
+  "withoutHurtWords, of an answer": (text) => withoutHurtWords(text, { answer: true }),
   "wordsIn": wordsIn,
 } satisfies Record<string, (text: string) => void>;
 

@@ -1825,22 +1825,29 @@ button.chosen {
 .crisis-notice ul {
   margin: 0 0 var(--space-2);
   padding-left: 1.1rem;
+  list-style-type: disc;
 }
 .crisis-notice li {
   margin: 0.15rem 0;
+}
+.crisis-notice-ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
 }
 /* A helpline's number is the thing to press, here and on /safety: it looks like it, and a thumb can't catch the line below. */
 :is(.crisis-notice ul, .safety-help-lines) {
   line-height: 2.2;
 }
-:is(.crisis-notice ul, .safety-help-lines) a[href^="tel:"] {
+:is(.crisis-notice ul, .safety-help-lines) a.nowrap {
   padding: 0.3rem 0.6rem;
   border: 1.5px solid color-mix(in srgb, var(--accent) 55%, var(--line));
   border-radius: 999px;
   font-weight: 700;
   text-decoration: none;
 }
-:is(.crisis-notice ul, .safety-help-lines) a[href^="tel:"]:hover {
+:is(.crisis-notice ul, .safety-help-lines) a.nowrap:hover {
   background: var(--soft);
 }
 /* With text at twice its size, a phone's width goes to the words and the numbers. */
@@ -1853,7 +1860,7 @@ button.chosen {
     padding-left: 0;
     list-style-position: inside;
   }
-  :is(.crisis-notice ul, .safety-help-lines) a[href^="tel:"] {
+  :is(.crisis-notice ul, .safety-help-lines) a.nowrap {
     padding-inline: 0.3rem;
   }
 }

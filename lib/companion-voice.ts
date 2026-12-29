@@ -25,6 +25,7 @@ import { withoutStageDirections } from "./companion-live-shared";
 import { COMPANION_AGENT_VOICE_LIMITS } from "./companion-shared";
 import { crisisIntent } from "./crisis";
 import type { Db } from "./db";
+import { withoutHurtWords } from "./hurt-words";
 import { overLimit } from "./limits";
 import { keepBytes, objectStore, readBytes } from "./object-store";
 import { checkFamilyTalk } from "./safety";
@@ -58,8 +59,8 @@ export async function voiceNote(
 ): Promise<VoiceNote | VoiceNoteFail> {
   const now = opts.now ?? new Date();
   const m = (
-    await db.query<{ id: string; text: string; role: string; replaced_by: string | null; voice_key: string | null; character_id: string; paused_at: string | null; kept: string | null; via: string; form: string | null }>(
-      `select m.id, m.text, m.role, m.replaced_by, m.voice_key, t.character_id, t.paused_at, v.key as kept, m.via, m.form
+    await db.query<{ id: string; text: string; role: string; replaced_by: string | null; voice_key: string | null; character_id: string; paused_at: string | null; kept: string | null; via: string; form: string | null; painful: boolean }>(
+      `select m.id, m.text, m.role, m.replaced_by, m.voice_key, t.character_id, t.paused_at, v.key as kept, m.via, m.form, m.painful
          from companion_messages m join companion_threads t on t.id = m.thread_id
          left join companion_voice v on v.key = m.voice_key
         where m.id = $1 and t.id = $2 and t.user_id = $3 and ${knownThreadSql("t")}`,
@@ -78,7 +79,7 @@ export async function voiceNote(
   // stage direction either ("(slides his phone across the bar) Watch this." is said "Watch this.").
   const words = sayable(withoutStageDirections(m.form === "story" ? storySpeech(m.text).join(" ") : m.text));
   if (!words) return fail(422, "silent", "There's nothing to say out loud in that one.");
-  if (!checkFamilyTalk(words).ok || crisisIntent(words)) return fail(422, "refused", "That one can't be voiced.");
+  if (!checkFamilyTalk(m.painful ? withoutHurtWords(words, { answer: true }) : words).ok || crisisIntent(words)) return fail(422, "refused", "That one can't be voiced.");
   // The voice its owner picked (lib/voice-picks.ts), else their default stock one.
   const picked = pickedVoice(character);
   // The stock voices speak English only: a Gemini one speaks any language.

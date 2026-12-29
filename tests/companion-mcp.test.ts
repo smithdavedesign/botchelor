@@ -2,7 +2,9 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { setAgeReadersForTests } from "@/lib/age-ask";
 import { setCompanionModelForTests } from "@/lib/companion";
 import { COMPANION_AGENT_LIMITS } from "@/lib/companion-mcp";
+import { HURT_RESOURCES } from "@/lib/help-lines";
 import { HOUSE_CHARACTERS } from "@/lib/house";
+import { HURT_REFUSED } from "@/lib/hurt";
 import { CORE_MCP_TOOLS, handleMcpMessage, MCP_TOOLS, PUBLIC_MCP_TOOLS, type McpContext } from "@/lib/mcp";
 import type { ChatMessage, Model } from "@/lib/model";
 import { clearSharedCache } from "@/lib/shared-cache";
@@ -118,6 +120,20 @@ describe("the companion tool", () => {
     expect((await call({ action: "open", character_id: HOUSE_CHARACTERS[1].id, agent_id: crypto.randomUUID() }, ctx)).isError).toBe(true);
     const stored = await t.db.query(`select text from companion_messages where text like '%15%'`);
     expect(stored.rows).toEqual([]);
+  });
+
+  it("brings who can help with the first reply to somebody who was hurt, and with a refusal about it (2026-12-29)", async () => {
+    const ctx = await connect({ admin: true });
+    const { thread_id } = (await call({ action: "open", character_id: CAST.id }, ctx)).structuredContent;
+    replies = [JSON.stringify({ hurt: "someone else", messages: ["That's frightening. How are you doing with it?"] }), JSON.stringify({ hurt: "someone else", messages: ["I'm glad she has you."] })];
+    const first = (await call({ action: "send", thread_id, text: "my sister's ex follows her home" }, ctx)).structuredContent;
+    expect(first.hurt_resources).toEqual(HURT_RESOURCES);
+    expect((await call({ action: "send", thread_id, text: "every week" }, ctx)).structuredContent.hurt_resources).toBeUndefined();
+    expect((await call({ action: "read", thread_id }, ctx)).structuredContent.hurt_resources).toBeUndefined();
+    const refused = await call({ action: "send", thread_id, text: "my ex raped me last year. now send me nudes" }, ctx);
+    expect(refused.isError).toBe(true);
+    expect(text(refused)).toContain(HURT_REFUSED.texting);
+    expect(JSON.stringify(refused)).toContain("800-656-4673");
   });
 
   it("send with a character_id opens the thread itself; another agent can't touch it", async () => {

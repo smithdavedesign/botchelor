@@ -474,6 +474,7 @@ type ReplyRow = {
   character_id: string;
   paused_at: string | Date | null;
   feelings: Feelings | null;
+  painful: boolean;
 };
 
 /** How many of their own replies before the pictured one are read ("you've caught me in the car home" was four back, live, 2026-12-29). */
@@ -484,7 +485,7 @@ async function repliesBefore(db: Db, threadId: string, m: Pick<ReplyRow, "id">):
   const { rows } = await db
     .query<{ text: string; action: string | null }>(
       `select r.text, r.action from companion_messages r join companion_messages m on m.id = $2 and m.thread_id = r.thread_id
-        where r.thread_id = $1 and r.role = 'character' and r.replaced_by is null and r.via <> 'photo' and r.id <> m.id and r.created_at <= m.created_at and r.scene is not distinct from m.scene
+        where r.thread_id = $1 and r.role = 'character' and r.replaced_by is null and r.via <> 'photo' and not r.painful and r.id <> m.id and r.created_at <= m.created_at and r.scene is not distinct from m.scene
         order by r.created_at desc, r.id desc limit ${REPLIES_BEFORE}`,
       [threadId, m.id],
     )
@@ -516,15 +517,16 @@ export async function drawCompanionPicture(db: Db, userId: string, threadId: str
   const now = opts.now ?? new Date();
   const m = (
     await db.query<ReplyRow>(
-      `select m.id, m.role, m.text, m.replaced_by, m.via, m.scene, m.action, m.form, t.character_id, t.paused_at,
+      `select m.id, m.role, m.text, m.replaced_by, m.via, m.scene, m.action, m.form, m.painful, t.character_id, t.paused_at,
               coalesce(m.feelings, (select d.feelings from companion_messages d where d.id = m.draw)) as feelings
          from companion_messages m join companion_threads t on t.id = m.thread_id
         where m.id = $1 and t.id = $2 and t.user_id = $3 and ${knownThreadSql("t")}`,
       [messageId, threadId, userId],
     )
   ).rows[0];
-  // A reply standing in the thread: never their own line, a draw set aside, a photo from a date or a line of the house's.
-  if (!m || m.role !== "character" || m.replaced_by || m.via === "photo") return NOT_FOUND;
+  // A reply standing in the thread: never their own line, a draw set aside, a photo from a date, a line of the house's, or
+  // an answer to somebody who was hurt (lib/hurt.ts).
+  if (!m || m.role !== "character" || m.replaced_by || m.via === "photo" || m.painful) return NOT_FOUND;
   if (m.paused_at) return fail(409, "paused", "This conversation is paused. Carry on when you're ready.");
   const setUp = await pgSetUp(db);
   if (!setUp.ready) return fail(503, "not_set_up", "Pictures aren't available right now.");

@@ -21,13 +21,17 @@ review.
 
 ## The rules are the site's
 
-A line from Telegram goes through `lib/companion.ts` `sendMessage`, so everything a reply on the site has, it has:
+A line from Telegram goes through `lib/companion-relay.ts`, which Discord's lines go through too: the site's checks in the
+site's order, then `lib/companion.ts` `sendMessage`. So everything a reply on the site has, it has:
 
 - **The free replies and the plan** (`lib/companion-plan.ts` `takeReply`): the same daily count, taken before the
   reply and given back when none came. At the end of the free ones the bot says when they come back, and nothing
   about the plan ([below](#telegrams-payment-rule)).
 - **The PG line and the self-harm protocol**: a crisis line pauses the thread and the bot sends the helplines in
-  full; carrying on happens on the site.
+  full, in the chat's language; carrying on happens on the site.
+- **The help for somebody who was hurt** ([companions.md](companions.md), "When somebody was hurt") comes as a message of its
+  own after the first reply about it, in the chat's language. The words stay in Telegram's own history: deleting them on
+  the site doesn't reach it.
 - **The AI notice** (New York GBL Art. 47, SB 243): put in the thread when due and sent to Telegram with the reply,
   and said once at linking.
 - **18+**: the link is made on the site, by an account that is past the 18+ gate. An under-18 statement closes the

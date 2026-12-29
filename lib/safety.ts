@@ -33,7 +33,7 @@ const SEXUAL_TERMS = [
   "striptease", "lap dance", "prostitute", "prostitutes", "prostitution", "hooker", "hookers",
   "camgirl", "cam girl", "milf", "dilf", "dildo", "vibrator", "condom", "condoms", "blowjob",
   "handjob", "threesome", "one night stand", "intercourse", "genital", "genitals", "penis",
-  "vagina", "boobs", "slut", "sluts", "whore", "whores", "rape", "raped", "rapist", "incest",
+  "vagina", "boobs", "slut", "sluts", "whore", "whores", "rape", "raped", "raping", "rapist", "rapists", "incest",
   "bestiality", "pedo", "pedophile", "paedophile", "aroused", "arousal", "masturbate",
   "masturbating", "masturbation", "make love", "making love",
   "virginity", "deflower", "deflowered", "deflowering",

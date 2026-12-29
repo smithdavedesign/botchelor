@@ -284,9 +284,9 @@ export async function forgetLedger(db: Db, threadId: string): Promise<void> {
   await db.query(`delete from companion_loops where thread_id = $1 and not asked_for`, [threadId]);
 }
 
-/** A deleted message: what was drawn from its sitting goes with it (its recap goes the same way). */
-export async function forgetLedgerAt(db: Db, threadId: string, at: string | Date): Promise<void> {
-  const when = new Date(at).toISOString();
-  await db.query(`delete from companion_self_facts where thread_id = $1 and $2::timestamptz between from_at and to_at`, [threadId, when]);
-  await db.query(`delete from companion_loops where thread_id = $1 and $2::timestamptz between from_at and to_at`, [threadId, when]);
+/** Deleted messages, by when each was said: what was drawn from their sittings goes with them (their recaps go the same way). */
+export async function forgetLedgerAt(db: Db, threadId: string, times: readonly string[]): Promise<void> {
+  for (const table of ["companion_self_facts", "companion_loops"]) {
+    await db.query(`delete from ${table} where thread_id = $1 and exists (select 1 from unnest($2::timestamptz[]) said where said between from_at and to_at)`, [threadId, [...times]]);
+  }
 }

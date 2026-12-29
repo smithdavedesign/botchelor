@@ -409,6 +409,8 @@ export type CompanionMessageView = {
   roleplay: string | null;
   /** Said on a voice call (📞): the person spoke it, or the reply was spoken aloud. Absent: typed. */
   call?: boolean;
+  /** It tells of somebody being hurt, or answers that (lib/hurt.ts): the help stands under the reply. Absent: anything else. */
+  painful?: true;
   /**
    * A photo the character sent, from one of its dates (lib/date-photo.ts): where it loads from, and the date it opens
    * on a tap. The message's `text` is its alt text. Absent: an ordinary text.

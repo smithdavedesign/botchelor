@@ -24,9 +24,10 @@ The app writes in the language they read the site in when they linked (`lib/i18n
 ## The rules are the site's
 
 A line from Discord goes through `lib/companion-relay.ts`, which makes the site's checks in the site's order and then
-calls `lib/companion.ts` `sendMessage`. So it has the PG line, the self-harm protocol (the helplines come in full, and
-carrying on happens on the site), the under-18 rule, the abuse limit, bans, and the AI notice when due. The link is made
-on the site, by an account past the 18+ gate.
+calls `lib/companion.ts` `sendMessage`. So it has the PG line, the self-harm protocol (the helplines come in full, in the
+chat's language, and carrying on happens on the site), the help for somebody who was hurt (a message of its own after the
+first reply about it), the under-18 rule, the abuse limit, bans, and the AI notice when due. The link is made on the site,
+by an account past the 18+ gate.
 
 Words only: no pictures or voice either way beyond the character's face ([below](#the-face)), and no answer outside private messages. After Dark never leaves the site,
 and a text about a locked picture isn't sent to Discord. A text whose words the site keeps off its own notification (one
@@ -86,8 +87,7 @@ count better access for paying users as a paid feature. Read 2026-12-21. The way
   (`discord`), and deleting an account or unlinking deletes it.
 - `GET`/`POST /api/companion/discord`: where the link stands, `link` and `unlink`. `GET /api/companion/discord/callback`:
   back from Discord's page. It finishes only for the account that started, so a link sent to someone else ties nothing.
-- `lib/companion-relay.ts` knows nothing about Discord. `lib/telegram.ts` came first and has its own copy of those
-  checks; it can move onto this file.
+- `lib/companion-relay.ts` knows nothing about Discord: Telegram's bot uses it too, since 2026-12-29 ([telegram.md](telegram.md)).
 
 ## Setting it up (once, about fifteen minutes)
 

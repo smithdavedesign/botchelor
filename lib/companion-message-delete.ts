@@ -2,7 +2,8 @@
  * Deleting one message of a companion thread (docs/companions.md, "Deleting one message"). Until 2026-11-15 the words
  * went only with the whole conversation (lib/companion.ts deleteThread) or the account, and the privacy notice had to
  * say so. A person can now delete any message they or the character said, a call's words included, from the thread's
- * Settings (app/companion/[id]/messages): never from the chat itself, which looks as it did.
+ * Settings (app/companion/[id]/messages): never from the chat itself, which looks as it did. The one button there is in
+ * the help under a reply to somebody who was hurt (lib/hurt.ts): it deletes what the two of them said about it, at once.
  *
  * What a delete means, and why:
  *  - The row goes, with what hangs off it: its voice note's audio when no other reply says the same words
@@ -61,29 +62,43 @@ export async function deleteMessage(
   messageId: string,
   env: Record<string, string | undefined> = process.env,
 ): Promise<MessageDeleted | CompanionFail> {
+  return companionMessageDelete(env) ? remove(db, userId, threadId, [messageId]) : NOT_FOUND;
+}
+
+/** Deletes everything the two of them said about somebody being hurt (companion_messages.painful). Not-found when there's nothing. */
+export async function deletePainful(db: Db, userId: string, threadId: string, env: Record<string, string | undefined> = process.env): Promise<MessageDeleted | CompanionFail> {
   if (!companionMessageDelete(env)) return NOT_FOUND;
+  const { rows } = await db.query<{ id: string }>(`select id from companion_messages where thread_id = $1 and painful and replaced_by is null`, [threadId]);
+
+  return remove(db, userId, threadId, rows.map((m) => m.id));
+}
+
+async function remove(db: Db, userId: string, threadId: string, messageIds: readonly string[]): Promise<MessageDeleted | CompanionFail> {
   // The same ownership check the conversation's delete makes: the thread is this person's (a guest's included).
   const t = (await db.query<{ id: string; summary_upto: string | Date | null }>(`select id, summary_upto from companion_threads where id = $1 and user_id = $2`, [threadId, userId])).rows[0];
   if (!t) return NOT_FOUND;
-  // The message as the thread shows it (never an earlier draw or a marker), and every earlier draw it replaced.
+  // Each message as the thread shows it (never an earlier draw or a marker), and every earlier draw it replaced.
   const { rows: gone } = await db.query<Gone>(
     `with recursive gone as (
        select m.id, m.role, m.text, m.action, m.scene, m.created_at, m.on_call, 0 as depth
-         from companion_messages m where m.id = $2 and m.thread_id = $1 and m.replaced_by is null
+         from companion_messages m where m.id = any($2::text[]) and m.thread_id = $1 and m.replaced_by is null
        union all
        select m.id, m.role, m.text, m.action, m.scene, m.created_at, m.on_call, g.depth + 1
          from companion_messages m join gone g on m.replaced_by = g.id
         where m.thread_id = $1 and m.id <> m.replaced_by and g.depth < $3
      )
      select id, role, text, action, scene, created_at, on_call, depth from gone order by depth, created_at, id`,
-    [threadId, messageId, DRAWS_FOLLOWED],
+    [threadId, [...messageIds], DRAWS_FOLLOWED],
   );
-  const target = gone[0];
-  if (!target) return NOT_FOUND;
-  if (target.role === "system") {
+  const targets = gone.filter((m) => m.depth === 0);
+
+  if (!targets.length) return NOT_FOUND;
+
+  if (targets.some((m) => m.role === "system")) {
     return fail(409, "kept", "The AI notice and a scene's line stay with the conversation. Deleting the whole conversation removes them.");
   }
   const ids = [...new Set(gone.map((m) => m.id))];
+  const at = (m: Gone) => new Date(m.created_at).getTime();
   // A text's tag that would leave the thread with these rows: its earliest row stays, blank, as the marker.
   const tagged = gone.filter((m) => m.role === "character" && !m.scene && isTextTag(m.action));
   const tags = [...new Set(tagged.map((m) => m.action!))];
@@ -94,7 +109,6 @@ export async function deleteMessage(
       [threadId, tags, ids],
     );
     const elsewhere = new Set(rows.map((r) => r.action));
-    const at = (m: Gone) => new Date(m.created_at).getTime();
     markers = tags.filter((tag) => !elsewhere.has(tag)).map((tag) => tagged.filter((m) => m.action === tag).sort((a, b) => at(a) - at(b))[0].id);
   }
   const removed = ids.filter((id) => !markers.includes(id));
@@ -106,7 +120,7 @@ export async function deleteMessage(
        update companion_messages
           set text = '', replaced_by = id, via = 'text', media_url = null, voice_key = null, model = null, cost = null,
               reported = null, reported_at = null, report_reviewed_at = null, report_decision = null, roleplay = null, on_call = false,
-              episode_id = null, ideas = null, idea_draws = null,
+              episode_id = null, ideas = null, idea_draws = null, painful = false,
               offers = case when offers->'field' is not null and offers->'episode_id' is null then offers else null end
         where thread_id = $1 and id = any($2::text[]) returning id
      ), dropped as (
@@ -115,13 +129,15 @@ export async function deleteMessage(
      select (select count(*) from blanked)::int as blanked, (select count(*) from dropped)::int as dropped`,
     [threadId, markers, removed],
   );
-  // The summary covers everything up to summary_upto: it may hold this message, so it's written again from what's left.
-  const summaryReset = t.summary_upto !== null && new Date(target.created_at).getTime() <= new Date(t.summary_upto).getTime();
+  // The summary covers everything up to summary_upto: it may hold one of these, so it's written again from what's left.
+  const upto = t.summary_upto === null ? null : new Date(t.summary_upto).getTime();
+  const summaryReset = upto !== null && targets.some((m) => at(m) <= upto);
   if (summaryReset) await db.query(`update companion_threads set summary = null, summary_upto = null where id = $1`, [threadId]);
-  // A sitting's recap that may hold it goes too (lib/companion-recaps.ts); it isn't drawn again, the summary covers it.
-  await db.query(`delete from companion_recaps where thread_id = $1 and $2::timestamptz between started_at and ended_at`, [threadId, target.created_at]);
+  // A sitting's recap that may hold one goes too (lib/companion-recaps.ts); it isn't drawn again, the summary covers it.
+  const times = targets.map((m) => new Date(m.created_at).toISOString());
+  await db.query(`delete from companion_recaps where thread_id = $1 and exists (select 1 from unnest($2::timestamptz[]) said where said between started_at and ended_at)`, [threadId, times]);
   // And what was drawn with it: what the character said about itself then, and the follow-ups from it.
-  await (await import("./companion-ledger")).forgetLedgerAt(db, threadId, target.created_at);
+  await (await import("./companion-ledger")).forgetLedgerAt(db, threadId, times);
   // The notification that quoted a text's first line (lib/companion.ts postFromCharacter: body = the line, clipped).
   const said = [...new Set(gone.filter((m) => m.role === "character" && m.text).map((m) => clipBody(m.text)))];
   if (said.length) {
@@ -131,7 +147,7 @@ export async function deleteMessage(
   }
   // Its voice note's audio, unless another reply says the same words in the same voice.
   await forgetUnusedVoices(db);
-  track("companion_message_delete", { role: target.role, call: target.on_call || undefined, marker: markers.length > 0 || undefined, summary_reset: summaryReset || undefined });
+  track("companion_message_delete", { role: targets[0].role, call: targets.some((m) => m.on_call) || undefined, marker: markers.length > 0 || undefined, summary_reset: summaryReset || undefined });
   return { ok: true, summary_reset: summaryReset, marker: markers.length > 0 };
 }
 

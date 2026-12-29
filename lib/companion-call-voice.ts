@@ -19,6 +19,7 @@ import { auraVoiceFor, speakAura } from "./companion-live";
 import { spokenClause } from "./companion-live-shared";
 import { crisisIntent } from "./crisis";
 import type { Db } from "./db";
+import { withoutHurtWords } from "./hurt-words";
 import { overLimit } from "./limits";
 import { checkFamilyTalk } from "./safety";
 
@@ -63,8 +64,8 @@ export async function callVoice(
   if (!callVoiceOn(env)) return fail(404, "voice_off", "Their voice isn't on right now.");
   const ids = [...new Set(messageIds)];
   if (!ids.length || ids.length > CALL_VOICE_MAX_MESSAGES) return fail(400, "invalid_request", "Pick one of their replies.");
-  const { rows } = await db.query<{ id: string; text: string; role: string; on_call: boolean; replaced_by: string | null; character_id: string; paused_at: string | null; created_at: string }>(
-    `select m.id, m.text, m.role, m.on_call, m.replaced_by, t.character_id, t.paused_at, m.created_at
+  const { rows } = await db.query<{ id: string; text: string; role: string; on_call: boolean; replaced_by: string | null; character_id: string; paused_at: string | null; created_at: string; painful: boolean }>(
+    `select m.id, m.text, m.role, m.on_call, m.replaced_by, t.character_id, t.paused_at, m.created_at, m.painful
        from companion_messages m join companion_threads t on t.id = m.thread_id
       where m.id = any($1::text[]) and t.id = $2 and t.user_id = $3 and ${knownThreadSql("t")}
       order by m.created_at asc, m.id asc`,
@@ -83,7 +84,7 @@ export async function callVoice(
     .trim();
   if (!words) return fail(422, "silent", "There's nothing to say out loud in that one.");
   // Checked when it was drawn; checked again before it's voiced, as voice notes are.
-  if (!checkFamilyTalk(words).ok || crisisIntent(words)) return fail(422, "refused", "That one can't be voiced.");
+  if (!checkFamilyTalk(rows.some((m) => m.painful) ? withoutHurtWords(words, { answer: true }) : words).ok || crisisIntent(words)) return fail(422, "refused", "That one can't be voiced.");
   for (const m of rows) {
     if (await overLimit(db, "companion_call_voice_reply", m.id, CALL_VOICE_PER_REPLY, now)) return fail(429, "said", "That one's been said already.");
   }

@@ -1,17 +1,24 @@
 import type { ReactNode } from "react";
-import type { Locale } from "@/lib/i18n/locales";
 
-/** Each helpline's site, by the name every language gives it (lib/crisis.ts CRISIS_RESOURCES, lib/rules.ts CRISIS_LINKS). */
+/** Each helpline's site, by the name every language gives it (lib/crisis.ts CRISIS_RESOURCES, lib/help-lines.ts, lib/rules.ts CRISIS_LINKS). */
 const SITES = new Map([
   ["988 Suicide & Crisis Lifeline", "https://988lifeline.org"],
   ["Samaritans", "https://www.samaritans.org"],
   ["findahelpline.com", "https://findahelpline.com"],
 ]);
 
-/** Those names, and phone numbers: "988", "116 123", "0120-279-338". Fewer than three digits are an hour, or a key to press. */
-const LINKED = /(988 Suicide & Crisis Lifeline|Samaritans|findahelpline\.com|\d(?:[ -]?\d){2,})/;
+/** Those names, and phone numbers: "988", "116 123", "0120-279-338", "#8891". Fewer than three digits are an hour, or a key to press. */
+const LINKED = /(988 Suicide & Crisis Lifeline|Samaritans|findahelpline\.com|#?\d(?:[ -]?\d){2,})/;
 
-/** A sentence that says who to call, in any language: each number is a link that calls it, each name one to its site. */
+/** Numbers to write to (lib/help-lines.ts): two are texted a word, one is on WhatsApp, and Korea's takes a call from a mobile only behind an area code. */
+const WRITTEN_TO = new Map([
+  ["88788", "sms:88788?&body=START"],
+  ["64673", "sms:64673?&body=HOPE"],
+  ["08111-129-129", "https://wa.me/628111129129"],
+  ["1388", "sms:1388"],
+]);
+
+/** A sentence that says who to call, in any language: each number is a link that calls it or writes to it, each name one to its site. */
 export const helpLinks = (text: string): ReactNode[] =>
   text.split(LINKED).map((part, i) => {
     if (i % 2 === 0) return part;
@@ -23,11 +30,8 @@ export const helpLinks = (text: string): ReactNode[] =>
         {part}
       </a>
     ) : (
-      <a key={i} className="nowrap" href={`tel:${part.replace(/\D/g, "")}`}>
+      <a key={i} className="nowrap" href={WRITTEN_TO.get(part) ?? `tel:${encodeURIComponent(part.replace(/[^\d#]/g, ""))}`}>
         {part}
       </a>
     );
   });
-
-/** The helplines in the order a reader needs them: in every language but English, the last gives their own country's. */
-export const nearestFirst = <Line,>(lines: readonly Line[], locale: Locale): readonly Line[] => (locale === "en" ? lines : [...lines.slice(-1), ...lines.slice(0, -1)]);

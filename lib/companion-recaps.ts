@@ -71,7 +71,7 @@ export async function updateRecaps(db: Db, threadId: string, name: string, model
   const { rows } = await db.query<RecapMessage>(
     `select role, text, created_at, roleplay from (
        select role, text, created_at, roleplay, id from companion_messages
-        where thread_id = $1 and role <> 'system' and replaced_by is null and via <> 'photo' and ($2::timestamptz is null or created_at > $2)
+        where thread_id = $1 and role <> 'system' and replaced_by is null and via <> 'photo' and not painful and ($2::timestamptz is null or created_at > $2)
         order by created_at desc, id desc limit $3
      ) x order by created_at asc, id asc`,
     [threadId, t.recaps_upto, READ_LIMIT],

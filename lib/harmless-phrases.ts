@@ -86,6 +86,9 @@ const OTHER_WORDS = [
   "intercourse (?:pennsylvania|pa)|social intercourse",
   "orgy of (?:colou?rs?|violence|destruction|spending|shopping|food|cakes?|cheese|chocolate|sugar|flowers|wildflowers|books|reading|paperwork|wrapping paper|glitter|fireworks|noise)",
   "oilseed rape|rape seeds?",
+  // Grated, in French, and monkfish, in Spanish.
+  "rape (?:du|de la|des|les?|mes|tes)|rape a (?:fromage|muscade|legumes)|(?:fromage|gruyere|emmental|parmesan|comte|cheddar|coco|gingembre|chocolat|citron|zeste|fromage \\w+) rape",
+  "(?:el|un|comi|cene|colas? de|medallones de|lomos? de|pescado) rape|rape (?:a la (?:plancha|marinera|gallega|romana|brasa|cazuela)|al (?:horno|ajillo|vapor|pil pil))",
   // Spanish, mostly Mexico's: "¿qué pedo?" is "what's up?", and somebody "bien pedo" is drunk.
   "(?:que|un|ni|al|hay|sin|buen|mal|bien|muy|estoy|esta|estaba|estamos|ando|anda|andaba|anduve|puro|medio|tu|mi|su|el|ese|otro|tan|mas|cual|mucho|algo|ponerme|ponerse|puse|puso) pedo",
 ];

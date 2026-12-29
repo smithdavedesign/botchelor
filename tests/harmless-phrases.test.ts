@@ -80,6 +80,11 @@ const PASSES = [
   "Grew up in Intercourse, Pennsylvania, over a bakery",
   "The market was an orgy of colour.",
   "Yellow fields of oilseed rape",
+  // Grating cheese, in French, and monkfish, in Spanish.
+  "Je râpe du fromage sur tout",
+  "des pâtes avec du gruyère râpé",
+  "Anoche cené rape a la plancha",
+  "El rape al horno de mi madre",
   "¿Qué pedo, güey?",
   "Anoche estaba bien pedo jaja",
 ];
