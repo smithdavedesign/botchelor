@@ -1,52 +1,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { LOCALES } from "@/lib/i18n/locales";
 import { english } from "@/lib/i18n/translate";
-import { LOCALES, type Locale } from "@/lib/i18n/locales";
-import { tFor } from "@/lib/i18n/t-for";
 import { CASTS, castWith, freeHue, freeName, STAND_INS } from "@/lib/relationship-chart/casts";
 import { ChartDesk, type Fresh } from "@/lib/relationship-chart/desk";
 import { bothWays, joinedBy, moved, named, withKind, without, withWords } from "@/lib/relationship-chart/edits";
 import { KIND, KINDS } from "@/lib/relationship-chart/kinds";
 import { fromLink, toLink } from "@/lib/relationship-chart/link";
-import { fromList, toList, wordsOf, type Reader } from "@/lib/relationship-chart/list";
-import { dice, feelingOf, LIMIT, TALL, WIDE, type Chart, type Hand, type Person, type Tie } from "@/lib/relationship-chart/model";
+import { fromList, toList } from "@/lib/relationship-chart/list";
+import { dice, feelingOf, LIMIT, NOWHERE, TALL, WIDE, type Chart, type Person, type Tie } from "@/lib/relationship-chart/model";
 import { arranged, clearSpot, emptySpot, kept, tidied, type Arranged } from "@/lib/relationship-chart/places";
 import { faultsIn, sceneOf } from "@/lib/relationship-chart/scene";
 import { measured } from "@/lib/relationship-chart/sizes";
 import { soundsLike } from "@/lib/relationship-chart/sounds";
 import { cutShort, initialOf, letters } from "@/lib/relationship-chart/text";
-
-const IN_ENGLISH: Reader = { t: english, locale: "en" };
-
-const readerIn = (locale: Locale): Reader => ({ t: tFor(locale), locale });
-
-/** Letters about as wide as the site's own: a test has no canvas to measure with. */
-function wide(letter: string): number {
-  if (/[\u3000-\u9fff\uac00-\ud7af\uff00-\uffef]|\p{Extended_Pictographic}/u.test(letter)) return 1;
-
-  if (/[A-Z]/.test(letter)) return 0.68;
-
-  return /[ilj.,'’‘:;|! ]/.test(letter) ? 0.28 : 0.54;
-}
-
-const handIn = ({ t }: Reader): Hand => ({
-  width: (text, font) => letters(text).reduce((sum, letter) => sum + wide(letter), 0) * Number(/([\d.]+)px/.exec(font)?.[1]),
-  display: "Fraunces",
-  body: "Inter",
-  says: (tie) => wordsOf(tie, t),
-});
+import { charted, handIn, IN_ENGLISH, readerIn, told } from "./chart-hand";
 
 const hand = handIn(IN_ENGLISH);
-
-const nameIn = (chart: Pick<Chart, "people">, id: string) => chart.people.find((p) => p.id === id)?.name;
-
-/** A chart's feelings as short lines, in the order they're in. */
-const told = (chart: Pick<Chart, "people" | "ties">) => chart.ties.map((t) => `${nameIn(chart, t.a)} ${t.both ? "<->" : "->"} ${nameIn(chart, t.b)} [${t.kind}] ${t.words}`.trim());
-
-const charted = (list: string, reader = IN_ENGLISH): Chart => {
-  const { title, people, ties } = fromList(list, reader);
-
-  return { title, people, ties, hand: false };
-};
 
 const faults = (chart: Chart, laid: Arranged) => faultsIn(sceneOf({ ...chart, people: laid.people }, laid.M, laid.ways));
 
@@ -67,7 +36,7 @@ function crowd(people: number, ties: number, names = NAMES): Chart {
     out.push({ id: `t${out.length}`, a, b, kind: KINDS[pick(KINDS.length)], words: WORDS[pick(WORDS.length)], both: !feelingOf({ ties: out }, b, a) && chance() < 0.25, own: true });
   }
 
-  return { title: "The Lantern Court", people: Array.from({ length: people }, (_, i): Person => ({ id: `p${i}`, name: names[i % names.length], hue: i, own: true, x: 0, y: 0 })), ties: out, hand: false };
+  return { title: "The Lantern Court", people: Array.from({ length: people }, (_, i): Person => ({ id: `p${i}`, name: names[i % names.length], hue: i, own: true, ...NOWHERE })), ties: out, hand: false };
 }
 
 /** A cast of eight with fourteen feelings, laid out once for whichever tests need a full chart. */
@@ -144,6 +113,27 @@ describe("a chart laid out", () => {
     expect(next.people.map(({ x, y }) => [x, y])).toEqual(chart.people.map(({ x, y }) => [x, y]));
     expect(chart.ties.filter((t) => next.ways[t.id].bow === ways[t.id].bow).length).toBeGreaterThan(8);
     expect(faults(edited, next).hard).toEqual([]);
+  });
+
+  it.each(CASTS.map((cast) => [cast.id, cast] as const))("hardly moves the %s cast when somebody comes or goes", (_, cast) => {
+    const chart = charted(cast.list);
+    const { people } = tidied(chart, hand);
+    const [first, ...others] = people;
+
+    const walked = (next: Pick<Chart, "people" | "ties">) => {
+      const now = tidied({ ...chart, ...next }, hand, { quick: true, effort: 0.6, budget: 300 });
+      const steps = now.people.flatMap((p) => people.filter((q) => q.id === p.id).map((q) => Math.hypot(p.x - q.x, p.y - q.y)));
+
+      expect(faults({ ...chart, ...next }, now).hard).toEqual([]);
+
+      return steps.reduce((a, b) => a + b, 0) / steps.length;
+    };
+
+    // The picture is 1600 across. As if nobody had a place, it was 700 to 1,400 for most of these.
+    expect(walked({ people: [...people, { id: "new", name: "Wren", hue: 5, own: false, ...NOWHERE }], ties: chart.ties })).toBeLessThan(350);
+
+    // Two left of three are another picture: they may cross it.
+    expect(walked({ people: others, ties: chart.ties.filter((t) => t.a !== first.id && t.b !== first.id) })).toBeLessThan(others.length > 2 ? 350 : 800);
   });
 
   it("opens a chart as it was left while that still holds, and not once its words have grown into something", () => {

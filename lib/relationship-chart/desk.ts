@@ -50,6 +50,9 @@ const WHOLE_MS = 620;
 /** From this many people on, laying out a chart takes long enough to do it a slice at a time. */
 const BIG = 5;
 
+/** Good places for a chart somebody is waiting for: found in a tenth of a second, not the best there are. */
+const HURRIED = { quick: true, effort: 0.6, budget: 300 } as const;
+
 export class ChartDesk {
   #now: Desk;
   #past: Sheet[] = [];
@@ -65,8 +68,8 @@ export class ChartDesk {
   constructor(hand: Hand, first: Fresh | Sheet, breathe: () => Promise<void>, arriving = true) {
     this.#hand = hand;
     this.#breathe = breathe;
-    const sheet = "ways" in first ? { ...first, ...asLeft(first, hand) } : { ...first, ...laid(first, tidied(first.chart, hand)) };
-    this.#now = { ...sheet, canUndo: false, busy: false, move: { count: 0, ms: WHOLE_MS, arriving } };
+    this.#now = { ...opened(first, hand), canUndo: false, busy: false, move: { count: 0, ms: WHOLE_MS, arriving } };
+    void this.#settle(first);
   }
 
   get = (): Desk => this.#now;
@@ -117,18 +120,18 @@ export class ChartDesk {
       return;
     }
 
-    const how = tidy ? tidied(sheet.chart, this.#hand, { quick: true, effort: 0.6, budget: 300 }) : arranged(sheet.chart, this.#hand, sheet.ways);
+    const how = tidy ? tidied(sheet.chart, this.#hand, HURRIED) : arranged(sheet.chart, this.#hand, sheet.ways);
     this.#set({ ...sheet, ...laid(sheet, how), busy: false }, USUAL_MS);
   }
 
   /**
-   * A whole new chart, or this one tidied. A big one takes a second or two to find good places for, so it's worked out
-   * beside the one on the screen, a slice at a time, and only then shown. False when something else was asked for first.
+   * The best places for a whole chart. A big one's take a second or two to find, so they're worked out beside the chart on
+   * the screen, a slice at a time. Null when something else was asked for first.
    */
-  async renew(next: Fresh): Promise<boolean> {
+  async #workedOut(chart: Chart): Promise<Arranged | null> {
     const mine = this.#ask();
-    const steps = arranging(next.chart, this.#hand);
-    const big = next.chart.people.length >= BIG;
+    const steps = arranging(chart, this.#hand);
+    const big = isBig(chart);
     const slow = big ? setTimeout(() => mine === this.#asked && this.#set({ busy: true }), 120) : undefined;
     let step = steps.next();
 
@@ -138,17 +141,36 @@ export class ChartDesk {
       if (mine !== this.#asked) {
         clearTimeout(slow);
 
-        return false;
+        return null;
       }
 
       step = steps.next();
     }
 
     clearTimeout(slow);
+
+    return step.value;
+  }
+
+  /** A whole new chart, or this one tidied. False when something else was asked for first. */
+  async renew(next: Fresh): Promise<boolean> {
+    const found = await this.#workedOut(next.chart);
+
+    if (!found) return false;
+
     this.#remember();
-    this.#set({ ...next, ...laid(next, step.value), busy: false }, WHOLE_MS);
+    this.#set({ ...next, ...laid(next, found), busy: false }, WHOLE_MS);
 
     return true;
+  }
+
+  /** A chart that was opened in a hurry gets the best places while it's looked at. There's no step back to the hurried ones. */
+  async #settle(sheet: Fresh | Sheet) {
+    if ("ways" in sheet || !isBig(sheet.chart)) return;
+
+    const found = await this.#workedOut(this.#now.chart);
+
+    if (found) this.#set({ ...laid(this.#now, found), busy: false }, WHOLE_MS);
   }
 
   undo(): boolean {
@@ -167,7 +189,8 @@ export class ChartDesk {
   show(sheet: Fresh | Sheet, arriving: boolean) {
     this.#ask();
     this.#past = [];
-    this.#set({ ...sheet, ...("ways" in sheet ? asLeft(sheet, this.#hand) : laid(sheet, tidied(sheet.chart, this.#hand))), busy: false }, WHOLE_MS, arriving);
+    this.#set({ ...opened(sheet, this.#hand), busy: false }, WHOLE_MS, arriving);
+    void this.#settle(sheet);
   }
 
   /** The site's own letters have arrived, and every width measured before that was another font's. */
@@ -186,7 +209,15 @@ export const sheetOf = ({ chart, ways, shrink, cast, titled, pictures }: Sheet):
 
 const laid = ({ chart }: Pick<Sheet, "chart">, { people, ways, M, shrink }: Arranged): Pick<Desk, "chart" | "ways" | "M" | "shrink"> => ({ chart: { ...chart, people }, ways, M, shrink });
 
-/** As somebody left it, when that still holds on this screen; else its arrows are led anew. */
-function asLeft({ chart, ways }: Sheet, hand: Hand) {
-  return laid({ chart }, kept(chart, hand, ways) ?? arranged(chart, hand, ways, 3));
+const isBig = ({ people }: Pick<Chart, "people">): boolean => people.length >= BIG;
+
+/**
+ * A chart to look at right away. One that was laid out before is as somebody left it, when that still holds on this
+ * screen; else its arrows are led anew. One from a list or a link somebody wrote gets its places now, a big one in a hurry.
+ */
+function opened(sheet: Fresh | Sheet, hand: Hand): Sheet & Pick<Desk, "M"> {
+  const { chart } = sheet;
+  const how = "ways" in sheet ? (kept(chart, hand, sheet.ways) ?? arranged(chart, hand, sheet.ways, 3)) : tidied(chart, hand, isBig(chart) ? HURRIED : undefined);
+
+  return { ...sheet, ...laid(sheet, how) };
 }

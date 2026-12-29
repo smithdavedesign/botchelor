@@ -86,6 +86,9 @@ export type Env = {
 const KEEP_AFTER_MS = 250;
 const TOAST_MS = 4200;
 const TOAST_WITH_UNDO_MS = 7000;
+
+/** A face that moved less than this, in the picture's units, looks as if it stayed: ten pixels on a phone. */
+const HARDLY = 45;
 const NOTHING_SEEN: Seen = { name: false, arrow: false, face: false };
 
 export const personOf = (chart: Pick<Chart, "people">, id: string): Person | undefined => chart.people.find((p) => p.id === id);
@@ -587,14 +590,17 @@ export class Maker {
   async tidyUp() {
     this.open(null);
     const { t } = this.#env.reader;
-    const where = () => this.#chart.people.map((p) => `${Math.round(p.x)},${Math.round(p.y)}`).join(" ");
     const { chart, cast, titled, pictures } = this.desk.get();
-    const before = where();
 
-    if (!(await this.desk.renew({ chart: { ...chart, hand: false }, cast, titled, pictures })) || where() !== before) return;
+    if (!(await this.desk.renew({ chart: { ...chart, hand: false }, cast, titled, pictures }))) return;
 
-    this.desk.undo();
-    this.#tell(t("This is as tidy as it gets."));
+    const stayed = this.#chart.people.every(({ id, x, y }) => {
+      const from = personOf(chart, id);
+
+      return from && Math.hypot(x - from.x, y - from.y) < HARDLY;
+    });
+
+    if (stayed) this.#tell(t("This is as tidy as it gets."));
   }
 
   /** The chart as the list it could be drawn from again. */
