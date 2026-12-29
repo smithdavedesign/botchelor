@@ -33,7 +33,7 @@ import { portraitPathSql, withPortraits } from "@/lib/assets";
 import JsonLd from "@/app/JsonLd";
 import { breadcrumbJsonLd, characterIndexable, characterJsonLd, fitDescription, ogLocale } from "@/lib/seo";
 import { getDatingProfile } from "@/lib/dating";
-import { hasExtras, moodLabel, profileComplete, profileMissing, type CharacterExtras } from "@/lib/extras";
+import { moodLabel, profileComplete, profileMissing, type CharacterExtras } from "@/lib/extras";
 import { archetypeLabel, goalLabel } from "@/lib/kinds";
 import ProfileDetails from "./ProfileDetails";
 import StudioStrip from "@/app/StudioStrip";
@@ -1215,27 +1215,25 @@ export default async function CharacterPage({ params, searchParams }: Props) {
         )}
       </section>
 
-      {hasExtras(shownExtras) && (
-        <ProfileDetails
-          t={t}
-          extras={shownExtras}
-          owner={ratings.is_owner}
-          name={c.name}
-          pronouns={c.pronouns}
-          hello={{
-            id: c.id,
-            hue: c.hue,
-            portrait: faceSrc,
-            reply: !text ? null : text.signIn ? (
-              <Link className="button secondary small" href={text.signIn} data-track="hello-reply-signin" data-track-from="character">
-                {t("Reply")}
-              </Link>
-            ) : (
-              <TalkButton characterId={text.characterId} name={shortName(c.name)} label={t("Reply")} className="button small" track="hello-reply" />
-            ),
-          }}
-        />
-      )}
+      <ProfileDetails
+        t={t}
+        extras={shownExtras}
+        owner={ratings.is_owner}
+        name={c.name}
+        pronouns={c.pronouns}
+        hello={{
+          id: c.id,
+          hue: c.hue,
+          portrait: faceSrc,
+          reply: !text ? null : text.signIn ? (
+            <Link className="button secondary small" href={text.signIn} data-track="hello-reply-signin" data-track-from="character">
+              {t("Reply")}
+            </Link>
+          ) : (
+            <TalkButton characterId={text.characterId} name={shortName(c.name)} label={t("Reply")} className="button small" track="hello-reply" />
+          ),
+        }}
+      />
 
       {life && (life.entries.length > 0 || life.goals.length > 0 || life.days.length > 0 || (isOwner && !c.house)) && (
         <LifePanel characterId={c.id} name={shortName(c.name)} owner={isOwner} entries={life.entries} fields={life.fields} asks={life.asks} goals={life.goals} days={life.days} shifts={life.shifts} extensions={life.extensions} features={life.features} />

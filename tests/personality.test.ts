@@ -14,6 +14,7 @@ import {
   NEVER_SAY_SUGGESTIONS,
   normaliseExtras,
   TELL_SUGGESTIONS,
+  TEXT_DETAIL_KEYS,
   type CharacterExtras,
 } from "@/lib/extras";
 import { handleMcpMessage, type McpContext } from "@/lib/mcp";
@@ -172,6 +173,21 @@ describe("on the card", () => {
     expect(html).toContain("Their tells");
     // In the character's own pronouns, each tell a sentence of its own (lib/tell-lines.ts); they/them when none are given.
     expect(html).toContain("When they&#x27;re nervous");
+  });
+
+  // 670 characters had a backstory no page showed (2026-12-29), while the builder said "it all shows on their card".
+  it("shows every detail there's a box for in the builder, their past first", () => {
+    const written = Object.fromEntries(TEXT_DETAIL_KEYS.map((k) => [k, `The ${k} they wrote.`]));
+    const html = renderToStaticMarkup(createElement(ProfileDetails, { extras: { ...KIT, ...written } }));
+    // Their job and where they're from stand under their name, at the top of the page.
+    expect(TEXT_DETAIL_KEYS.filter((k) => !html.includes(`The ${k} they wrote.`))).toEqual(["occupation", "hometown"]);
+    expect(html).toMatch(/^<section class="card profile-details"><h2>The profile<\/h2><div class="profile-story"><h3>Backstory<\/h3><p>The backstory they wrote\.<\/p>/);
+  });
+
+  it("isn't an empty card when the one above it has said everything", () => {
+    const above: CharacterExtras = { occupation: "Baker", hometown: "Porto", language: "pt", star_sign: "Leo", hobbies: ["Baking"], kind: "human" };
+    expect(renderToStaticMarkup(createElement(ProfileDetails, { extras: above }))).toBe("");
+    expect(renderToStaticMarkup(createElement(ProfileDetails, { extras: { ...above, world: "A city under the sea" } }))).toContain("A city under the sea");
   });
 });
 
