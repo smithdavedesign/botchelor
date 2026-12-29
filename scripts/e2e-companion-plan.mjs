@@ -5,7 +5,9 @@
  *
  *   a signed-out visitor sees the cast, the free counts and the price, and may try it before making an account → a
  *   first visitor's tap on Text asks their age right there and opens the conversation → somebody from another app says
- *   who their character is and where the two left off, and the character texts first → a
+ *   who their character is and where the two left off, and the character texts first → a guest says yes to a text
+ *   tomorrow evening, gives an address at the wall and talks on, and the link in the email opens the chat on another
+ *   device, signed in, while the first one is told where it went and gets back in with "Email me a link" → a
  *   signed-in person opens a companion and talks; the free replies left show under the box → when they're gone the box gives way to the plan →
  *   the plan page says the price and the renewal, Subscribe waits for both boxes and goes to the Payment Link with a
  *   random checkout id → Stripe's signed webhook starts the plan: no limit, the plan page and the account page say so →
@@ -13,11 +15,13 @@
  *
  * Exits non-zero if any step fails. Set CHROMIUM_PATH; SKIP_BUILD=1 reuses the last build; SHOTS=1 writes the
  * screenshots to docs/screenshots/ (else .data/e2e-companion-plan/). Never calls Stripe: the link is caught in the browser.
+ * Never sends an email: the sender's address is answered by the same stub (scripts/e2e-provider-redirect.mjs).
  */
 import { createHmac } from "node:crypto";
 import { createServer } from "node:http";
 import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { chromium } from "playwright-core";
 import { appEnv, build, freePort, ROOT, startApp, startShowrunner, stopApp } from "./harness.mjs";
 
@@ -27,6 +31,8 @@ const LINK = "https://buy.stripe.com/e2e_companion_plan";
 const PORTAL = "https://billing.stripe.com/p/login/e2e";
 const SECRET = ["whsec", "e2eplan".repeat(5)].join("_");
 const FREE = 3;
+/** A guest's replies before the wall: two, so one browser step reaches it. */
+const GUEST_FREE = 2;
 const PASSWORD = "a-long-e2e-password-1";
 /** An ordinary phone's: known bots (a headless browser among them) skip the 18+ question on purpose (lib/bots.ts). */
 const PHONE_AGENT = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1";
@@ -64,12 +70,30 @@ function assert(cond, msg) {
   if (!cond) throw new Error(msg);
 }
 
-/** The model's stand-in: the crisis check says no, a reply is one JSON message. */
+/** The emails the app sent, as the sender's stand-in got them. */
+const emails = [];
+
+/** The newest email to an address, once it has come: it's sent after the answer that asked for it. */
+async function emailTo(address) {
+  for (let i = 0; i < 100; i++) {
+    const found = emails.findLast((m) => m.to?.[0] === address);
+    if (found) return found;
+    await new Promise((ok) => setTimeout(ok, 100));
+  }
+  throw new Error(`no email to ${address} (sent: ${JSON.stringify(emails.map((m) => [m.to, m.subject]))})`);
+}
+
+/** The model's stand-in: the crisis check says no, a reply is one JSON message. It's the email sender's stand-in too. */
 function startStub() {
   const srv = createServer((req, res) => {
     let body = "";
     req.on("data", (c) => (body += c));
     req.on("end", () => {
+      if (req.url?.startsWith("/emails")) {
+        emails.push(JSON.parse(body));
+        res.writeHead(200, { "content-type": "application/json" });
+        return res.end(JSON.stringify({ id: `e2e-email-${emails.length}` }));
+      }
       let content = "{}";
       try {
         const system = JSON.parse(body).messages[0]?.content ?? "";
@@ -107,11 +131,19 @@ async function main() {
     LLM_MODEL: "stub-companion",
     COMPANION_OPEN: "1",
     COMPANION_FREE_PER_DAY: String(FREE),
+    COMPANION_GUEST_REPLIES: String(GUEST_FREE),
     COMPANION_PLAN_LINK: LINK,
     STRIPE_PLANS_WEBHOOK_SECRET: SECRET,
     STRIPE_PORTAL_LINK: PORTAL,
+    // Email is set up, and what it sends goes to the stub (the way back's link is read from there).
+    RESEND_API_KEY: ["re", "e2e", "stub"].join("_"),
+    E2E_PROVIDER_STUB: `http://127.0.0.1:${stub.address().port}`,
+    NODE_OPTIONS: `--import ${pathToFileURL(join(ROOT, "scripts/e2e-provider-redirect.mjs")).href}`,
   });
-  const app = await startApp(await freePort(), env);
+  const port = await freePort();
+  // An email's links name the site's own address.
+  env.SITE_URL = `http://localhost:${port}`;
+  const app = await startApp(port, env);
   const base = app.base;
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
   const watched = (ctx) => {
@@ -240,6 +272,138 @@ async function main() {
         await anybody.close();
       } finally {
         await ctx.close();
+      }
+    });
+
+    // The way back (lib/text-me.ts, lib/way-back.ts; docs/companions.md): the question under a chat, the address at the
+    // guest's wall, the link in its email on another device, and what the first one is told.
+    await step("a guest says yes to a text tomorrow evening, gives an address at the wall, and the email's link opens the chat on another device", async () => {
+      const phone = watched(await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, userAgent: PHONE_AGENT }));
+      const laptop = watched(await browser.newContext({ viewport: { width: 1280, height: 900 } }));
+      const ADDRESS = "wren@example.com";
+      const MASKED = "w•••@example.com";
+      try {
+        const p = await phone.newPage();
+        await p.goto(`${base}/characters`);
+        await p.getByRole("button", { name: /^Text / }).first().click();
+        await p.getByRole("button", { name: "Yes, I'm 18 or older" }).click();
+        await p.waitForURL((u) => /^\/companion\/[^/]+$/.test(u.pathname), { timeout: 20_000 });
+        const thread = new URL(p.url()).pathname;
+        const box = p.getByRole("textbox", { name: "Your message" });
+        const said = p.locator(".companion-thread .chat-row-a .chat-bubble", { hasText: "Tell me more" });
+        const line = p.locator(".text-me");
+        // Nothing is asked before they've written.
+        await box.waitFor({ timeout: 10_000 });
+        assert((await line.count()) === 0, "the question is there before they've said anything");
+        await box.fill("It rained the whole way home");
+        await box.press("Enter");
+        await said.first().waitFor({ timeout: 20_000 });
+        await line.getByText(/^Want \S+ to text you tomorrow evening\?$/).waitFor({ timeout: 10_000 });
+        // One plain line: it leaves the box on the screen, takes no focus and pushes nothing sideways.
+        assert(await box.isVisible(), "the box is off the screen");
+        const fits = await p.evaluate(() => {
+          const b = document.querySelector(".companion-composer").getBoundingClientRect();
+          return { bottom: Math.round(b.bottom), tall: window.innerHeight, wide: document.documentElement.scrollWidth - window.innerWidth, focus: document.activeElement?.closest(".text-me") !== null };
+        });
+        assert(fits.bottom <= fits.tall + 1, `the message box ends at ${fits.bottom}px on a ${fits.tall}px screen`);
+        assert(fits.wide <= 1, `the question pushes the page sideways by ${fits.wide}px`);
+        assert(!fits.focus, "the question took the keyboard");
+        await shot(p, "way-back-ask-phone");
+        await line.getByRole("button", { name: "Yes" }).click();
+        await line.getByText(/^\S+ will text you tomorrow evening\. It comes here, in this chat\.$/).waitFor({ timeout: 10_000 });
+        await line.getByText("Where else should it reach you?").waitFor();
+        assert(await line.locator(".text-me-set").evaluate((el) => el === document.activeElement), "after a Yes the keyboard is on the sentence that says what's true");
+        await shot(p, "way-back-where-phone");
+
+        // The second reply is a guest's last here: the wall asks for the address in the line's place, never both.
+        await box.fill("And I forgot my umbrella");
+        await box.press("Enter");
+        await said.nth(1).waitFor({ timeout: 20_000 });
+        const wall = p.locator(".companion-out");
+        await wall.getByText(`That's your ${GUEST_FREE} free replies without an account.`).waitFor({ timeout: 10_000 });
+        await wall.getByText(/^That's your 2 free replies without an account\. Where should \S+ text you\? You get 5 more replies now, and the link in the email keeps this chat\.$/).waitFor();
+        assert((await line.count()) === 0, "the wall and the question are on the page at once");
+        assert((await box.count()) === 0, "the box is still there with no replies left");
+        assert((await p.locator(".companion-out button.primary").count()) === 1, "one loud button at the wall");
+        assert((await wall.getByRole("link", { name: "Make an account with a handle" }).getAttribute("href")) === `/account?next=${encodeURIComponent(thread)}`, "the old way in is still there, quietly");
+        const wide = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+        assert(wide <= 1, `the wall pushes the page sideways by ${wide}px`);
+        await shot(p, "way-back-wall-phone");
+        await wall.getByPlaceholder("Your email").fill("wren@example");
+        await wall.getByRole("button", { name: "Keep talking" }).click();
+        await wall.getByRole("alert").getByText("That doesn't look like an email address.").waitFor({ timeout: 10_000 });
+        await wall.getByPlaceholder("Your email").fill(ADDRESS);
+        await wall.getByRole("button", { name: "Keep talking" }).click();
+        // The evening isn't cut off: the box is back at once, and the line says where to look.
+        await box.waitFor({ timeout: 10_000 });
+        await line.getByText(new RegExp(`^Check ${ADDRESS.replace(".", "\\.")}: the link opens this chat on any device, and that's where \\S+ texts you\\.$`)).waitFor({ timeout: 10_000 });
+        assert((await line.getByRole("button", { name: "Send it again" }).count()) === 0, "the page that just sent it offers to send it again");
+        await shot(p, "way-back-sent-phone");
+        assert((await (await phone.request.get(`${base}/api/companion/${thread.split("/").pop()}`)).json()).allowance.left === 5, "the address brings five more replies");
+
+        // The email: what it promises, never a word of the chat, and one link.
+        const email = await emailTo(ADDRESS);
+        assert(/^Your chat with \S+$/.test(email.subject), `the email's subject: ${email.subject}`);
+        assert(/asked for this on Botchelor: \S+ texts you tomorrow evening\./.test(email.text), `the email: ${email.text}`);
+        assert(!/rained|umbrella/.test(email.text + email.html), "the email quotes the chat");
+        const link = new RegExp(`${base.replaceAll(".", "\\.")}/email/open#t=[A-Za-z0-9_-]{43}`).exec(email.text)?.[0];
+        assert(link, `no link in the email: ${email.text}`);
+
+        // Another device: the page says what the button will do, and opening it changes nothing.
+        const d = await laptop.newPage();
+        await d.goto(link);
+        await d.getByRole("heading", { level: 1, name: /^Open your chat with \S+\?$/ }).waitFor({ timeout: 15_000 });
+        assert(!d.url().includes("#"), `the secret is still in the address bar: ${d.url()}`);
+        await d.getByText(`This signs you in here with ${MASKED}.`).waitFor();
+        await d.getByText("By opening it you say you're 18 or older and agree to the terms and the privacy notice.").waitFor();
+        assert((await (await laptop.request.get(`${base}/api/me`)).json()).authenticated === false, "looking at the link signed somebody in");
+        await shot(d, "way-back-open-desktop");
+        await d.getByRole("button", { name: "Open the chat" }).click();
+        await d.waitForURL((u) => u.pathname === thread, { timeout: 20_000 });
+        await d.getByText("It rained the whole way home").waitFor({ timeout: 10_000 });
+        const me = await (await laptop.request.get(`${base}/api/me`)).json();
+        assert(me.authenticated === true && me.account?.name === MASKED && me.account.has_password === false, `the account the link made: ${JSON.stringify(me.account)}`);
+        // An account's free replies now (the two they had as a guest today are counted in its ${FREE}), and the line says
+        // the text is coming and where it reaches them.
+        await d.getByText(FREE - GUEST_FREE === 1 ? "1 free reply left today" : `${FREE - GUEST_FREE} free replies left today`).waitFor({ timeout: 10_000 });
+        await d.locator(".text-me").getByText(/^\S+ will text you tomorrow evening\. You'll get it in this chat and your email\.$/).waitFor({ timeout: 10_000 });
+        await shot(d, "way-back-chat-desktop");
+        // The link worked once.
+        const again = await laptop.newPage();
+        await again.goto(link);
+        await again.getByText("This link doesn't work any more: each one works once.").waitFor({ timeout: 15_000 });
+        await again.getByRole("link", { name: "Open your chats" }).waitFor();
+        await again.close();
+
+        // The first device: its chat says where it went, on a send and on a reload, and "Email me a link" gets it back in.
+        await box.fill("Still there?");
+        await box.press("Enter");
+        const moved = p.locator("[data-opened-elsewhere]");
+        await moved.getByText("This chat is open where you pressed the email's button. To carry on here, get a link on the account page.").waitFor({ timeout: 15_000 });
+        assert((await box.count()) === 0, "the box is still there in a chat that moved");
+        await shot(p, "way-back-moved-phone");
+        await p.reload();
+        await p.getByRole("heading", { level: 1, name: "This chat moved" }).waitFor({ timeout: 15_000 });
+        await p.getByRole("link", { name: "Get a link" }).click();
+        await p.waitForURL((u) => u.pathname === "/account", { timeout: 15_000 });
+        await p.locator("#auth-panel").getByRole("button", { name: "Email me a link" }).click();
+        await shot(p, "way-back-email-me-a-link-phone");
+        await p.locator("[data-email-link]").getByLabel("Email").fill(ADDRESS);
+        await p.locator("[data-email-link]").getByRole("button", { name: "Email me a link" }).click();
+        await p.getByText("If an account has that address, a link to sign in is on its way. It works once, for an hour.").waitFor({ timeout: 10_000 });
+        const signIn = await emailTo(ADDRESS);
+        assert(signIn.subject === "Sign in to Botchelor", `the sign-in email's subject: ${signIn.subject}`);
+        const back = new RegExp(`${base.replaceAll(".", "\\.")}/email/open#t=[A-Za-z0-9_-]{43}`).exec(signIn.text)?.[0];
+        assert(back && back !== link, "a new link to sign in");
+        await p.goto(back);
+        await p.getByRole("heading", { level: 1, name: "Sign in to Botchelor?" }).waitFor({ timeout: 15_000 });
+        await shot(p, "way-back-sign-in-link-phone");
+        await p.getByRole("button", { name: "Sign in" }).click();
+        await p.waitForURL((u) => u.pathname === thread, { timeout: 20_000 });
+        await p.getByText("It rained the whole way home").waitFor({ timeout: 10_000 });
+      } finally {
+        await phone.close();
+        await laptop.close();
       }
     });
 
