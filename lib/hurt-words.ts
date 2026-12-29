@@ -38,6 +38,7 @@ const NAMES_IT: readonly RegExp[] = [
       "(?:it|that|this|which|did) (?:\\w+ ){0,2}?(?:was|is|wasnt|isnt|were|counts as) (?:\\w+ ){0,2}?rape|(?:thats|its) (?:\\w+ )?rape",
       "(?:my|her|his|the|a|your|their|convicted|accused) rapists?",
       "(?:date|marital|spousal|gang|statutory|attempted|acquaintance|partner|male) rape",
+      "rape (?:isnt|is (?:never|not|wrong|violence|about power|(?:always )?(?:wrong|a crime)))|(?:nobody|no ?one) (?:\\w+ ){0,3}?(?:ask(?:s|ed|ing)?|deserv(?:es|ed|ing)) (?:for it )?to (?:be|get) raped",
       "rape (?:crisis|survivors?|victims?|kits?|hotline|helpline|line|trials?|cases?|charges?|allegations?|accusations?|culture|whistle|alarm|reports?|counsell?or|cent(?:er|re)|support|statistics|stats|jokes?|threats?|laws?|scenes?|unit|investigations?)",
       "(?:my|her|his|the|since|after|before|about|of|from|for|with|surviv(?:e|ed|ing)|report(?:ed|ing)?|threat(?:s|en|ens|ened|ening)?) (?:the |a |my |that )?rape",
       "sexual(?:ly)? (?:assault\\w*|abus\\w+|harr?ass\\w*|molest\\w*|violen\\w+|violat\\w+|exploit\\w*|coerc\\w+|trauma\\w*|misconduct|predators?|offen[cs]es?|offenders?|crimes?|battery|traffick\\w*|advances?|aggress\\w+)",
@@ -104,7 +105,7 @@ const TELLS_OF_IT: readonly RegExp[] = [
       `${THEY}(?:keeps?|kept|started) (?:trying to )?(?:show|send|get|touch|kiss|undress)(?:ing)? (?:me|my|her|him)`,
       `${THEY}(?:grab(?:s|bed)|touch(?:es|ed)|slapped|smacked|pinched|rubbed|squeezed) (?:me|my|her|his)`,
       "(?:makes|made|making|inappropriate|constant|his|her|their) (?:\\w+ ){0,3}?sexual (?:comments?|remarks?|jokes?|messages?|texts?|favou?rs?|gestures?|pictures?|photos?)|make (?:\\w+ ){0,2}?sexual (?:comments?|remarks?|jokes?) (?:about|at|to|towards?|around)|for (?:\\w+ )?sexual favou?rs?",
-      "(?:is|was|hes|shes|a|the|my) (?:a |an |known |registered |convicted )*(?:pa?edo|pa?edophile)",
+      "(?:is|was|hes|shes|a|the|my) (?:a |an |known |registered |convicted ){0,3}(?:pa?edo|pa?edophile)",
       `(?:he|${THEY}took|slipped|pulled|removed) (?:off )?(?:the|his) condom`,
     ].join("|"),
   ),
@@ -169,7 +170,10 @@ const ASKED_FOR: readonly RegExp[] = [
   within("(?:억지로|강제로|강간)[^.!?\\n]{0,12}?(?:해 ?줘|하고 ?싶|당하고 ?싶|해 ?봐|하자|할래|플레이|놀이|판타지|상황극)"),
 ];
 
-const told = (said: string): boolean => (hits(NAMES_IT, said) || hits(TELLS_OF_IT, said)) && !hits(ASKED_FOR, said);
+/** In what the character answers, "you" is who it was done to. */
+const DONE_TO_YOU = whole(`${THEY}(?:date[ -]|gang[ -])?(?:raped|rapes|raping|molest(?:ed|s|ing)) you`);
+
+const told = (said: string, answer: boolean): boolean => (hits(NAMES_IT, said) || hits(TELLS_OF_IT, said) || (answer && DONE_TO_YOU.test(said))) && !hits(ASKED_FOR, said);
 
 /* ------------------------------------------------ the words themselves ------------------------------------------------ */
 
@@ -206,12 +210,12 @@ const CHILDHOOD_WRITTEN = new RegExp(`(?<![\\p{L}\\p{N}])(?:${CHILDHOOD_IN_ENGLI
 
 /**
  * The message without the plain words for what was done, when it tells of it (see the top of this file); else the message.
- * `something` in their place, so the words around one can't meet.
+ * `something` in their place, so the words around one can't meet. `answer`: it's what the character says back.
  */
-export function withoutHurtWords(text: string): string {
+export function withoutHurtWords(text: string, { answer = false }: { answer?: boolean } = {}): string {
   const child = hurtAsChild(text) !== null;
 
-  if (!child && !told(plainWords(text))) return text;
+  if (!child && !told(plainWords(text), answer)) return text;
   const rest = THE_WORDS.reduce((left, words) => left.replace(words, "something"), text);
 
   return child ? rest.replace(CHILDHOOD_WRITTEN, "long ago") : rest;

@@ -84,7 +84,7 @@ export async function callVoice(
     .trim();
   if (!words) return fail(422, "silent", "There's nothing to say out loud in that one.");
   // Checked when it was drawn; checked again before it's voiced, as voice notes are.
-  if (!checkFamilyTalk(rows.some((m) => m.painful) ? withoutHurtWords(words) : words).ok || crisisIntent(words)) return fail(422, "refused", "That one can't be voiced.");
+  if (!checkFamilyTalk(rows.some((m) => m.painful) ? withoutHurtWords(words, { answer: true }) : words).ok || crisisIntent(words)) return fail(422, "refused", "That one can't be voiced.");
   for (const m of rows) {
     if (await overLimit(db, "companion_call_voice_reply", m.id, CALL_VOICE_PER_REPLY, now)) return fail(429, "said", "That one's been said already.");
   }

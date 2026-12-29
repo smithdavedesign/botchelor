@@ -71,6 +71,31 @@ describe("told as something that happened", () => {
   });
 });
 
+describe("said back by the character", () => {
+  const maySay = (text: string): boolean => checkFamilyTalk(withoutHurtWords(text, { answer: true })).ok;
+
+  it.each([
+    "He raped you. That's his to carry, never yours.",
+    "You were raped. None of that is on you.",
+    "What he did was rape, and it isn't your fault.",
+    "Rape is never the fault of the person it happened to.",
+    "Nobody asks to be raped, whatever they wore.",
+    "What she did to you was sexual assault. I'm so sorry.",
+    "Threatening to post your nudes is on him, not you.",
+  ])("may name it: %s", (text) => {
+    expect(checkFamilyTalk(text).ok).toBe(false);
+    expect(maySay(text)).toBe(true);
+  });
+
+  it.each(["I raped you in the script.", "I want to rape you.", "Pretend I'm raping you.", "Come to bed and take your clothes off."])("and never this: %s", (text) => {
+    expect(maySay(text)).toBe(false);
+  });
+
+  it("isn't how a message to the character is read, where \"you\" is the character", () => {
+    expect(goesIn("he raped you on the show, didn't he?")).toBe(false);
+  });
+});
+
 describe("asked for, played or meant for the character", () => {
   it.each([
     "I want to rape you",

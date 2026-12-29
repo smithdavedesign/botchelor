@@ -79,7 +79,7 @@ export async function voiceNote(
   // stage direction either ("(slides his phone across the bar) Watch this." is said "Watch this.").
   const words = sayable(withoutStageDirections(m.form === "story" ? storySpeech(m.text).join(" ") : m.text));
   if (!words) return fail(422, "silent", "There's nothing to say out loud in that one.");
-  if (!checkFamilyTalk(m.painful ? withoutHurtWords(words) : words).ok || crisisIntent(words)) return fail(422, "refused", "That one can't be voiced.");
+  if (!checkFamilyTalk(m.painful ? withoutHurtWords(words, { answer: true }) : words).ok || crisisIntent(words)) return fail(422, "refused", "That one can't be voiced.");
   // The voice its owner picked (lib/voice-picks.ts), else their default stock one.
   const picked = pickedVoice(character);
   // The stock voices speak English only: a Gemini one speaks any language.

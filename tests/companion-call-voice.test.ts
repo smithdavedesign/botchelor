@@ -155,6 +155,21 @@ describe("a taking-turns call's reply in their own voice", () => {
     expect(logged.join("\n")).not.toContain("ferry");
   });
 
+  it("says a reply to somebody who was hurt as it was written, what it names included", async () => {
+    const me = member();
+    const id = await thread(me.cookie);
+    setCompanionModelForTests({
+      async complete(messages) {
+        return String(messages[0]?.content ?? "").startsWith("You are ") ? JSON.stringify({ hurt: "them", messages: ["He raped you. None of it is your fault."] }) : `{"risk": false}`;
+      },
+    });
+    const ids = await said(me.cookie, id, true);
+    expect((await speak(me.cookie, id, ids)).status).toBe(200);
+    expect(deepgram.at(-1)!.body.text).toBe("He raped you. None of it is your fault.");
+    await t.db.query(`update companion_messages set painful = false where thread_id = $1`, [id]);
+    expect((await speak(me.cookie, id, ids)).status).toBe(422);
+  });
+
   it("voices only a reply said on a call", async () => {
     const me = member();
     const id = await thread(me.cookie);

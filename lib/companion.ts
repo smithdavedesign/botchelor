@@ -1514,12 +1514,12 @@ async function speak(
       }
       continue;
     }
-    hurt ||= tellsOfHurt(raw);
+    hurt ||= !scene && tellsOfHurt(raw);
     // On a call it's said in one go: whatever came back as separate messages is one spoken reply.
     let guardNote: string | null = null;
     const split = replyBubbles(raw, character.name);
     const drawn = call && split.length > 1 ? [split.join(" ")] : split;
-    const refusal = refusalOf(hurt ? drawn.map(withoutHurtWords) : drawn);
+    const refusal = refusalOf(hurt ? drawn.map((b) => withoutHurtWords(b, { answer: true })) : drawn);
     if (!refusal) {
       // Not an earlier line, and not a bubble before it in this same reply (the sim saw one paragraph sent twice).
       const fresh = drawn.filter((b, i) => !repeatsEarlier(b, [...said, ...drawn.slice(0, i)]));
@@ -1761,7 +1761,9 @@ async function takeIn(
 ): Promise<{ t: ThreadRow; character: Character; call: boolean } | CompanionFail> {
   const l = await loaded(db, userId, threadId);
   if ("status" in l) return l;
-  const { t, character } = l;
+  const { character } = l;
+  // The language they read the site in now, a refusal of this very line included.
+  const t = { ...l.t, lang: opts.lang ?? l.t.lang };
   if (t.paused_at) return fail(409, "paused", "This conversation is paused. Carry on when you're ready.");
   if (opts.noScene && t.scene) return fail(409, "scene", "Calls aren't for a scene. Go back to texting first.");
   const text = clean(input);
@@ -1773,7 +1775,7 @@ async function takeIn(
   const call = opts.call && !t.scene;
   await addMessage(db, t.id, "user", text, tick(now, 1), { scene: t.scene, roleplay: t.roleplay?.title ?? null, onCall: call, painful: !t.scene && hurtAsChild(text) !== null });
   await db.query(`update companion_threads set last_at = $2, lang = coalesce($3, lang) where id = $1`, [t.id, tick(now, 1).toISOString(), opts.lang ?? null]);
-  return { t: { ...t, lang: opts.lang ?? t.lang }, character, call };
+  return { t, character, call };
 }
 
 /* ----------------------------------------------- live calls (P6) ----------------------------------------------- */
