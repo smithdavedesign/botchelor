@@ -112,6 +112,23 @@ Dark's app, but it calls `botchelor.com/api/jobs/lobby`, which the show serves.
   webhook can't spend money, so it has no cap. Never paste one into a file, a commit or a chat.
 - Off again: delete the variable, or set it back to `CHANGE_ME`.
 
+## The invite is watched
+
+An invite can run out, and for a while nothing said so: on 2026-12-29 the site's first invite turned out to have expired
+(Discord answers "Invite is expired"), so "Discord" in the footer, on `/agents` and in `/llms.txt` led nowhere, and the
+one made to replace it had 30 days to live.
+
+- **What asks:** the hourly lobby pass (`lib/discord-invite-watch.ts`, step `discord_invite`). Discord's read of an
+  invite is public and needs no key: 200 with `expires_at` (null when it never ends), 404 once it's gone. It's asked
+  every 6 hours (`CHECK_EVERY_HOURS`), and the last answer is kept in `discord_invite_checks`, one row an invite code.
+- **What the house hears** (`REPORT_ALERT_WEBHOOK`, below): one line a day while the invite is gone or within 7 days of
+  its end (`WARN_DAYS`), with the code, the date and the cure; at once when its state changes. With no webhook set, a
+  `server_errors` row of kind `discord_invite`, which `GET /api/health` counts.
+- **What it doesn't do:** it changes nothing on the site. The cure is a new invite made in a public channel with
+  **Expire After: Never** (step 5 below), set as `DISCORD_INVITE_URL`.
+- **A busy Discord** (429, 5xx, no answer) is no reading: the last one stands, the step shows in the pass's
+  `failed_steps`, and the next pass asks again.
+
 ## The house's own channel
 
 `REPORT_ALERT_WEBHOOK` is the webhook of a **private** channel only David and the admins can read. It's separate from
@@ -137,7 +154,9 @@ for the daily job on GitHub ([hosting.md](hosting.md)). The keychain has it as `
    threads.
 4. **Webhooks**: in each posting channel, Edit Channel → Integrations → Webhooks → New Webhook, named Botchelor → Copy
    Webhook URL. Or make one in #episodes and use it for everything.
-5. **Invite**: Invite People → Edit invite link → Expire After: Never, Max Number of Uses: No limit → copy it.
+5. **Invite**: in a public channel such as #general, never the house's own: Invite People → Edit invite link →
+   Expire After: Never, Max Number of Uses: No limit → copy it. An invite says which channel it was made in to anybody
+   who looks it up.
 6. **Settings**: DigitalOcean → Apps → `botchelor-show` → Settings → App-Level Environment Variables → Edit. Add the
    webhook addresses (Encrypt) and `DISCORD_INVITE_URL`, then save; the app redeploys. Commit the invite to
    `.do/show.yaml` in place of its `CHANGE_ME` (the webhooks stay `CHANGE_ME` there).
