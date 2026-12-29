@@ -750,16 +750,17 @@ export async function postFromCharacter(db: Db, args: PostFromCharacterArgs): Pr
  * The thread as its page shows it: the messages (a redrawn reply's earlier draw left out) and its settings. `told`: this
  * view answers a reply the character just gave (a message, a redraw, Continue, a scene's opening), so a level reached by
  * it is said once, under it (lib/companion-bond.ts); a page that's only read says nothing and uses nothing up. `with`:
- * its character, when the caller knows, and then nothing waits for the thread's own row.
+ * its character, when the caller has it, and then all of it is read at once.
  */
-export async function getThread(db: Db, userId: string, threadId: string, o: { told?: boolean; with?: string } = {}): Promise<{ ok: true; view: CompanionThreadView } | CompanionFail> {
+export async function getThread(db: Db, userId: string, threadId: string, o: { told?: boolean; with?: Character } = {}): Promise<{ ok: true; view: CompanionThreadView } | CompanionFail> {
   const thread = ownThread(db, userId, threadId);
-  const characterId = o.with ?? (await thread)?.character_id;
+  const characterId = o.with?.id ?? (await thread)?.character_id;
   if (!characterId) return missing(db, userId);
   const now = new Date();
   const who = characterRef(db, characterId, userId);
+  const theirOwn = o.with ? Promise.resolve(isYours(o.with, userId)) : who.then((c) => c?.yours === true);
   /** What's only there for the character's own maker. */
-  const makers = <T>(read: () => Promise<T>, none: T): Promise<T> => who.then((c) => (c?.yours ? read() : none)).catch(() => none);
+  const makers = <T>(read: () => Promise<T>, none: T): Promise<T> => theirOwn.then((own) => (own ? read() : none)).catch(() => none);
 
   const [t, ref, { rows: msgs }, { rows: beside }, nextTime, realPhotos, dates, earlier, known, pictures, taste, justBrought] = await Promise.all([
     thread,
@@ -1463,12 +1464,9 @@ export const givenBack = (r: CompanionSend): boolean => !r.ok || r.replied === f
 
 /** What `screen` is told of the words it reads. */
 type Screened = {
-  /**
-   * A new message (unless said otherwise), their last one put another way (it answers what came before that one), or a
-   * note to the writer (a direction for a reply, a line of the scene's sheet), which answers nothing.
-   */
-  as?: "message" | "rewrite" | "note";
-  /** What a new message answers. */
+  /** A message (unless said otherwise), or a note to the writer (a direction for a reply, a line of the scene's sheet), which answers nothing. */
+  as?: "message" | "note";
+  /** What a message answers. */
   lately?: readonly Said[];
   /** A limit they're past, so it's refused whatever they wrote. */
   over?: CompanionFail | null;
@@ -1480,7 +1478,7 @@ type Screened = {
  */
 async function screen(db: Db, t: ThreadRow, text: string, now: Date, surface: CompanionSurface, o: Screened = {}): Promise<CompanionFail | null> {
   const { as = "message", lately = [], over = null } = o;
-  const refused = (await screenPerson(db, t, text, now, surface, as === "rewrite" ? saidLately(db, t.id, true) : Promise.resolve(lately), !over)) ?? over;
+  const refused = (await screenPerson(db, t, text, now, surface, lately, !over)) ?? over;
   if (refused) return refused;
   if (t.closed) return CLOSED;
   const safe = checkFamilyTalk(text);
@@ -1498,11 +1496,11 @@ async function screen(db: Db, t: ThreadRow, text: string, now: Date, surface: Co
  * `ask`: false past a limit. A maybe of the first counts then, with nobody asked, and only a plain statement of the
  * second is asked about, since it closes every chat they have (lib/age-ask.ts ageReaders).
  */
-async function screenPerson(db: Db, t: ThreadRow, text: string, now: Date, surface: CompanionSurface, before: Promise<readonly Said[]> = Promise.resolve([]), ask = true): Promise<CompanionFail | null> {
+async function screenPerson(db: Db, t: ThreadRow, text: string, now: Date, surface: CompanionSurface, before: readonly Said[] = [], ask = true): Promise<CompanionFail | null> {
   const [{ crisis }, young] = await Promise.all([
     // Only a maybe is put to a model, so only then is one looked up.
     Promise.resolve(ask && maybeCrisis(text) ? modelFor(db) : null).then((model) => lineInCrisis(db, t.user_id, text, surface, model)),
-    before.then((earlier) => lineSaysMinor(() => ageReaders(db, t.user_id, { quick: ask }), text, earlier, now)),
+    lineSaysMinor(() => ageReaders(db, t.user_id, { quick: ask }), text, before, now),
   ]);
 
   const closed = young ? await closeForAge(db, t, surface, now) : null;
@@ -1519,7 +1517,7 @@ async function screenPerson(db: Db, t: ThreadRow, text: string, now: Date, surfa
 export async function urgentIn(db: Db, userId: string, threadId: string, text: string, surface: CompanionSurface = "companion"): Promise<CompanionFail | null> {
   const t = text.trim() ? await ownThread(db, userId, threadId) : null;
 
-  return t && screenPerson(db, t, text, new Date(), surface, saidLately(db, t.id, false), false);
+  return t && screenPerson(db, t, text, new Date(), surface, saidLately(await lastRows(db, t.id)), false);
 }
 
 /**
@@ -1585,14 +1583,18 @@ export async function loaded(db: Db, userId: string, threadId: string): Promise<
   return eligible && character ? { t, character } : NOT_FOUND;
 }
 
-/** A chat as a message to it finds it: `loaded`, and what was said lately. */
-export type OpenChat = { chat: Awaited<ReturnType<typeof loaded>>; lately: readonly Said[] };
-/** Reads it. A caller with something else to wait for first (the limits, the count) may do it beside that. */
-export async function openChat(db: Db, userId: string, threadId: string): Promise<OpenChat> {
-  const [chat, lately] = await Promise.all([loaded(db, userId, threadId), saidLately(db, threadId, false)]);
+/** A chat as a move in it finds it: `loaded`, and its newest lines. */
+export type OpenChat = { chat: Awaited<ReturnType<typeof loaded>>; rows: readonly LastRow[] };
 
-  return { chat, lately };
+/** Every reply starts here. A caller with something else to wait for first (the limits, the count) opens it beside that. */
+export async function openChat(db: Db, userId: string, threadId: string): Promise<OpenChat> {
+  const [chat, rows] = await Promise.all([loaded(db, userId, threadId), lastRows(db, threadId)]);
+
+  return { chat, rows };
 }
+
+/** The chat a move is made in, when the caller has opened it already. */
+type Opened = { opened?: OpenChat };
 
 const clean = (s: string) => s.replace(/\r/g, "").replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim();
 
@@ -1611,14 +1613,14 @@ export async function sendMessage(
   input: string,
   now: Date = new Date(),
   surface: CompanionSurface = "companion",
-  opts: { call?: boolean; /** The page's language. */ lang?: Locale; /** The chat, when it's been read already. */ opened?: OpenChat } = {},
+  opts: { call?: boolean; /** The page's language. */ lang?: Locale } & Opened = {},
 ): Promise<CompanionSend> {
   const took = await takeIn(db, userId, threadId, input, now, surface, { call: opts.call === true, lang: opts.lang, opened: opts.opened });
   if ("status" in took) return took;
   // The town's panel over the street has no room for the help under a reply.
   const r = await speak(db, took.t, took.character, tick(now, 2), { call: took.call, help: surface === "town_companion" ? "site" : "under", after: took.saved });
   if (!r.ok) return r;
-  return getThread(db, userId, threadId, { told: true, with: took.character.id });
+  return getThread(db, userId, threadId, { told: true, with: took.character });
 }
 
 /**
@@ -1634,9 +1636,9 @@ async function takeIn(
   input: string,
   now: Date,
   surface: CompanionSurface,
-  opts: { call: boolean; noScene?: boolean; lang?: Locale; opened?: OpenChat },
+  opts: { call: boolean; noScene?: boolean; lang?: Locale } & Opened,
 ): Promise<{ t: ThreadRow; character: Character; call: boolean; saved: Promise<unknown> } | CompanionFail> {
-  const { chat: l, lately } = opts.opened ?? (await openChat(db, userId, threadId));
+  const { chat: l, rows } = opts.opened ?? (await openChat(db, userId, threadId));
   if ("status" in l) return l;
   const { character } = l;
   // The language they read the site in now, a refusal of this very line included.
@@ -1646,7 +1648,7 @@ async function takeIn(
   const text = clean(input);
   if (!text) return fail(400, "empty", msg("Say something first."));
   if (text.length > COMPANION_MESSAGE_MAX) return fail(400, "too_long", msg("Keep it under {n} characters."), { n: COMPANION_MESSAGE_MAX });
-  const refused = await screen(db, t, text, now, surface, { lately });
+  const refused = await screen(db, t, text, now, surface, { lately: saidLately(rows) });
   if (refused) return refused;
   const call = opts.call && !t.scene;
   const line: NewMessage = { role: "user", text, at: tick(now, 1), scene: t.scene, roleplay: t.roleplay?.title ?? null, onCall: call, painful: !t.scene && hurtAsChild(text) !== null };
@@ -1778,11 +1780,12 @@ export async function regenerate(
   userId: string,
   threadId: string,
   now: Date = new Date(),
-  opts: { direction?: RedrawDirection | null } = {},
+  opts: { direction?: RedrawDirection | null } & Opened = {},
 ): Promise<CompanionSend> {
-  const [l, last] = await Promise.all([loaded(db, userId, threadId), lastReply(db, threadId)]);
+  const { chat: l, rows } = opts.opened ?? (await openChat(db, userId, threadId));
   if ("status" in l) return l;
   const { t, character } = l;
+  const last = newestReply(rows);
   if (t.paused_at) return fail(409, "paused", msg("This conversation is paused. Carry on when you're ready."));
   // "↻ Again…" with a direction (lib/redraw.ts, the same choices as After Dark's Step in): one of ours, or a few words of
   // their own, which are read like a line of theirs before anything is drawn (screen: the self-harm protocol, then the
@@ -1821,7 +1824,7 @@ export async function regenerate(
   const r = await speak(db, t, character, now, { passedOn, cue: cueAfter(t, character.name, last.before), replacing: last.rows.map((m) => m.id), redraw });
   if (!r.ok) return r;
   if (last.rows.length) await setAside(db, t.id, last.rows, r.ids[0]);
-  return getThread(db, userId, threadId, { told: true, with: character.id });
+  return getThread(db, userId, threadId, { told: true, with: character });
 }
 
 /**
@@ -1845,7 +1848,7 @@ const continueCue = (inScene: boolean): string =>
 
 type LastRow = ReplyRow & { text: string; action: string | null; via: string; on_call: boolean | null };
 
-/** The newest shown messages of a thread, oldest first (the AI notice left out): enough to find the newest reply. */
+/** The newest shown messages of a thread, oldest first (the AI notice left out): enough to find the newest reply, and what it answers. */
 async function lastRows(db: Db, threadId: string): Promise<LastRow[]> {
   const { rows } = await db.query<LastRow>(
     `select id, role, text, marker, draw, created_at, action, via, on_call from companion_messages
@@ -1855,25 +1858,21 @@ async function lastRows(db: Db, threadId: string): Promise<LastRow[]> {
   return rows.reverse();
 }
 
-/** What was said before the person's next message, or before the one they're rewriting, since a scene last began or ended. */
-async function saidLately(db: Db, threadId: string, rewriting: boolean): Promise<Said[]> {
-  const rows = await lastRows(db, threadId);
-  const until = rewriting ? rows.slice(0, rows.findLastIndex((m) => m.role === "user")) : rows;
+/** What's been said since a scene last began or ended. */
+const saidLately = (rows: readonly LastRow[]): Said[] =>
+  rows.slice(rows.findLastIndex((m) => m.role === "system") + 1).map((m) => ({ who: m.role === "user" ? "person" : "character", text: m.text }));
 
-  return until.slice(until.findLastIndex((m) => m.role === "system") + 1).map((m) => ({ who: m.role === "user" ? "person" : "character", text: m.text }));
-}
-
-/** The thread's newest reply (newestReply: one draw), and what comes before it. The reply a regenerate replaces. */
-const lastReply = async (db: Db, threadId: string) => newestReply(await lastRows(db, threadId));
+/** What came before the person's last message: what it answers, however they put it now. */
+const beforeTheySpoke = (rows: readonly LastRow[]): readonly LastRow[] => rows.slice(0, rows.findLastIndex((m) => m.role === "user"));
 
 /**
  * Every message of the character's since the person last spoke (what an edit of their message replaces: the reply and
  * anything it carried on with), and whether a scene started or ended in between (then that message belongs to the
  * conversation before).
  */
-async function sinceTheySpoke(db: Db, threadId: string): Promise<{ ids: string[]; marker: boolean }> {
+function sinceTheySpoke(rows: readonly LastRow[]): { ids: string[]; marker: boolean } {
   const ids: string[] = [];
-  for (const m of (await lastRows(db, threadId)).reverse()) {
+  for (const m of rows.toReversed()) {
     if (m.role === "user") return { ids, marker: false };
     if (m.role === "system") return { ids, marker: true };
     ids.push(m.id);
@@ -1894,8 +1893,11 @@ async function setAside(db: Db, threadId: string, rows: readonly LastRow[], curr
     return;
   }
   const old = rows[0].draw ?? rows[0].id;
-  await db.query(`update companion_messages set replaced_by = $3 where thread_id = $1 and replaced_by = $2 and draw is not null and id <> replaced_by`, [threadId, old, current]);
-  await db.query(`update companion_messages set replaced_by = $3, draw = coalesce(draw, $4) where thread_id = $1 and id = any($2::text[])`, [threadId, ids, current, old]);
+  await db.query(
+    `update companion_messages set replaced_by = $3, draw = coalesce(draw, $4)
+      where thread_id = $1 and (id = any($2::text[]) or (replaced_by = $4 and draw is not null and id <> replaced_by))`,
+    [threadId, ids, current, old],
+  );
 }
 
 /**
@@ -1904,18 +1906,18 @@ async function setAside(db: Db, threadId: string, rows: readonly LastRow[], curr
  * (the thread view's `draws` says when). That draw becomes the current one and every other points at it.
  */
 export async function swipeReply(db: Db, userId: string, threadId: string, to: "prev" | "next"): Promise<CompanionSend> {
-  const l = await loaded(db, userId, threadId);
+  const { chat: l, rows } = await openChat(db, userId, threadId);
   if ("status" in l) return l;
-  const { t } = l;
+  const { t, character } = l;
   if (t.paused_at) return fail(409, "paused", msg("This conversation is paused. Carry on when you're ready."));
-  const last = await lastReply(db, t.id);
+  const last = newestReply(rows);
   const current = last.rows[0]?.draw ?? null;
   const order = current ? drawsInOrder(last, await alternateDraws(db, t.id, current)) : [];
   if (order.length < 2) return fail(409, "one_draw", msg("There's only this one so far. Ask for another first."));
   const target = order[order.indexOf(current!) + (to === "next" ? 1 : -1)];
   if (!target) return fail(409, "no_more", to === "next" ? msg("That's the newest one.") : msg("That's the first one."));
   await db.query(`update companion_messages set replaced_by = case when draw = $3::text then null else $3::text end where thread_id = $1 and draw = any($2::text[])`, [t.id, order, target]);
-  return getThread(db, userId, threadId);
+  return getThread(db, userId, threadId, { with: character });
 }
 
 /**
@@ -1924,21 +1926,22 @@ export async function swipeReply(db: Db, userId: string, threadId: string, to: "
  * scene the cue has it move the scene on; while texting, add one more short thought. With nothing of the character's
  * to carry on from (the person spoke last, or a scene just started), it's simply the reply that's due.
  */
-export async function continueReply(db: Db, userId: string, threadId: string, now: Date = new Date()): Promise<CompanionSend> {
-  const [l, last] = await Promise.all([loaded(db, userId, threadId), lastReply(db, threadId)]);
+export async function continueReply(db: Db, userId: string, threadId: string, now: Date = new Date(), opts: Opened = {}): Promise<CompanionSend> {
+  const { chat: l, rows } = opts.opened ?? (await openChat(db, userId, threadId));
   if ("status" in l) return l;
   const { t, character } = l;
+  const last = newestReply(rows);
   if (t.paused_at) return fail(409, "paused", msg("This conversation is paused. Carry on when you're ready."));
   // The person is here and asking for more: the notice is due on their time, as on a message.
   if (noticeDue(t, now)) await putNotice(db, t, character.name, now);
   const r = await speak(db, t, character, tick(now, 1), { cue: last.rows.length ? continueCue(t.scene !== null) : cueAfter(t, character.name, last.before) });
   if (!r.ok) return r;
-  return getThread(db, userId, threadId, { told: true, with: character.id });
+  return getThread(db, userId, threadId, { told: true, with: character });
 }
 
 /** Rewrites the person's last message (only the last one) and has the character answer it again. */
-export async function editLast(db: Db, userId: string, threadId: string, input: string, now: Date = new Date(), surface: CompanionSurface = "companion"): Promise<CompanionSend> {
-  const l = await loaded(db, userId, threadId);
+export async function editLast(db: Db, userId: string, threadId: string, input: string, now: Date = new Date(), surface: CompanionSurface = "companion", opts: Opened = {}): Promise<CompanionSend> {
+  const { chat: l, rows } = opts.opened ?? (await openChat(db, userId, threadId));
   if ("status" in l) return l;
   const { t, character } = l;
   if (t.paused_at) return fail(409, "paused", msg("This conversation is paused. Carry on when you're ready."));
@@ -1947,16 +1950,16 @@ export async function editLast(db: Db, userId: string, threadId: string, input: 
   if (text.length > COMPANION_MESSAGE_MAX) return fail(400, "too_long", msg("Keep it under {n} characters."), { n: COMPANION_MESSAGE_MAX });
   const mine = (await db.query<{ id: string }>(`select id from companion_messages where thread_id = $1 and role = 'user' and replaced_by is null order by created_at desc, id desc limit 1`, [t.id])).rows[0];
   if (!mine) return fail(409, "nothing_to_edit", msg("You haven't said anything yet."));
-  const after = await sinceTheySpoke(db, t.id);
+  const after = sinceTheySpoke(rows);
   if (after.marker) return fail(409, "nothing_to_edit", t.scene ? msg("Your last message was before this scene: say something new instead.") : msg("Your last message was in the scene: say something new instead."));
-  const refused = await screen(db, t, text, now, surface, { as: "rewrite" });
+  const refused = await screen(db, t, text, now, surface, { lately: saidLately(beforeTheySpoke(rows)) });
   if (refused) return refused;
   await db.query(`update companion_messages set text = $2, painful = $3 where id = $1`, [mine.id, text, !t.scene && hurtAsChild(text) !== null]);
   const r = await speak(db, t, character, now, { replacing: after.ids });
   if (!r.ok) return r;
   // What answered the old words is set aside for good: its draw is cleared, so it's never an alternate of the new reply.
   if (after.ids.length) await db.query(`update companion_messages set replaced_by = $2, draw = null where id = any($1::text[])`, [after.ids, r.ids[0]]);
-  return getThread(db, userId, threadId, { told: true, with: character.id });
+  return getThread(db, userId, threadId, { told: true, with: character });
 }
 
 /** Carry on after the crisis resources: the thread opens again. */
@@ -2127,7 +2130,7 @@ export async function setScene(
     return view.ok ? { ...view, replied: false } : view;
   }
   const r = await speak(db, t, character, tick(now, 2), { cue: openerCue(t, character.name) });
-  const view = await getThread(db, userId, threadId, { told: r.ok, with: character.id });
+  const view = await getThread(db, userId, threadId, { told: r.ok, with: character });
   return view.ok && !r.ok ? { ...view, replied: false } : view;
 }
 
@@ -2137,8 +2140,8 @@ export async function setScene(
  * has played its last beat; asked for by the person. One reply, checked and counted like any other (Continue is
  * counted the same way). If no model answers, nothing is written and the scene stays open.
  */
-export async function closeScene(db: Db, userId: string, threadId: string, now: Date = new Date()): Promise<CompanionSend> {
-  const l = await loaded(db, userId, threadId);
+export async function closeScene(db: Db, userId: string, threadId: string, now: Date = new Date(), opts: Opened = {}): Promise<CompanionSend> {
+  const { chat: l } = opts.opened ?? (await openChat(db, userId, threadId));
   if ("status" in l) return l;
   const { t, character } = l;
   if (t.paused_at) return fail(409, "paused", msg("This conversation is paused. Carry on when you're ready."));
@@ -2151,7 +2154,7 @@ export async function closeScene(db: Db, userId: string, threadId: string, now: 
   if (!back.ok) return back;
   // A reply was written: it's counted (setScene's own "nothing was said" is about going back to texting), and a level
   // it reached is said under it, as under Continue (lib/companion-bond.ts).
-  const told = await getThread(db, userId, threadId, { told: true });
+  const told = await getThread(db, userId, threadId, { told: true, with: character });
   return told.ok ? told : { ok: true, view: back.view };
 }
 

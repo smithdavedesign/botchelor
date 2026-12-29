@@ -8,7 +8,7 @@
  * (liveReply) read the same things here.
  */
 import { ownNightNotes } from "./adult/memory";
-import { activeNudge } from "./between-dates";
+import { activeNudges } from "./between-dates";
 import { strangersIn } from "./brought";
 import type { Character } from "./character";
 import { bibleFor, offCameraLines } from "./character-bible";
@@ -227,7 +227,7 @@ export async function replyContext(db: Db, t: ThreadRow, character: Character, n
     depth,
     dated.then((d) => withTake(db, d, yours, t.user_id)),
     // The owner's standing note for the next date with that partner (a nudge): the character may acknowledge it here.
-    dated.then((d) => (yours && d ? activeNudge(db, character.id, d.partnerId) : null)).catch(() => null),
+    yours ? Promise.all([dated, activeNudges(db, character.id)]).then(([d, notes]) => (d && notes.get(d.partnerId)) ?? null).catch(() => null) : null,
     broughtFor(db, t, dated),
     lastSaid.then((about) => factsForPrompt(db, t.id, about, now)),
     said.then((s) => recapsFor(db, t.id, s.turns, lastSaidIn(s.turns))),

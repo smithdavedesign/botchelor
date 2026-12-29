@@ -242,11 +242,12 @@ export const POST = handle(async (req: Request, ctx: Ctx) => {
   };
   // A guest (no account, ../access.ts) has a handful of replies in all.
   const guest = !sess.authenticated;
-  // Somebody is waiting for their answer: what doesn't depend on another of these is asked for beside it.
+  // Somebody is waiting for their answer: what doesn't depend on another of these is asked for beside it. A scene is
+  // begun anew, so setScene opens the chat itself.
   const [over, before, opened] = await Promise.all([
     talks ? typedTooMuch(db, req, sess) : null,
     companionAllowance(db, sess.userId, new Date(), process.env, { guest }),
-    input.action === "send" ? openChat(db, sess.userId, id) : undefined,
+    talks && input.action !== "scene" ? openChat(db, sess.userId, id) : undefined,
   ]);
 
   if (over) return turnedAway(over.status, { error: over.error, message: over.message });
@@ -262,7 +263,7 @@ export const POST = handle(async (req: Request, ctx: Ctx) => {
       if (r.ok && r.view.brought && r.view.messages.filter((m) => m.role === "user").length === 1) await schedulePortrait(db, r.view.character.id);
       break;
     case "regenerate":
-      r = await regenerate(db, sess.userId, id, new Date(), { direction: input.direction });
+      r = await regenerate(db, sess.userId, id, new Date(), { direction: input.direction, opened });
       break;
     case "hello":
       r = await sayHello(db, sess.userId, id, { today: input.today, t: await getMetaT() });
@@ -271,13 +272,13 @@ export const POST = handle(async (req: Request, ctx: Ctx) => {
       r = await swipeReply(db, sess.userId, id, input.to);
       break;
     case "continue":
-      r = await continueReply(db, sess.userId, id);
+      r = await continueReply(db, sess.userId, id, new Date(), { opened });
       break;
     case "close":
-      r = await closeScene(db, sess.userId, id);
+      r = await closeScene(db, sess.userId, id, new Date(), { opened });
       break;
     case "edit":
-      r = await editLast(db, sess.userId, id, input.text);
+      r = await editLast(db, sess.userId, id, input.text, new Date(), "companion", { opened });
       break;
     case "length":
       r = await setReplyLength(db, sess.userId, id, input.length);
