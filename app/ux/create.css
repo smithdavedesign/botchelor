@@ -23,6 +23,7 @@
    narrow left side is for a curated look's dot, so one without a dot is even. */
 .wizard .look-chip {
   border-radius: var(--radius-lg);
+  text-wrap: balance;
 }
 .wizard .look-chip:where(:not(:has(> .look-dot))) {
   padding-inline: 0.7rem;

@@ -2,7 +2,9 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ExtrasInput, extrasFields, normaliseExtras } from "@/lib/extras";
 import { ALL_HOUSE_CHARACTERS } from "@/lib/house";
 import { HOUSE_KITS } from "@/lib/house-kits";
+import { english } from "@/lib/i18n/translate";
 import { checkFields } from "@/lib/safety";
+import { samplesIn } from "@/lib/samples";
 import { startTestDb } from "./helpers";
 
 describe("the house cast's voice kits", () => {
@@ -45,9 +47,8 @@ describe("the house cast's voice kits", () => {
 });
 
 describe("the builder's sample characters", () => {
-  it("their tells carry no pronouns either", async () => {
-    const src = (await import("node:fs")).readFileSync("app/create/CreateWizard.tsx", "utf8");
-    const tells = [...src.matchAll(/tells: \{([^}]*)\}/g)].flatMap((m) => [...m[1].matchAll(/"([^"]+)"/g)].map((x) => x[1]));
+  it("their tells carry no pronouns either", () => {
+    const tells = samplesIn(english).flatMap(({ extras }) => Object.values(extras.tells ?? {}));
     expect(tells.length).toBeGreaterThanOrEqual(8);
     for (const tell of tells) expect(tell).not.toMatch(/\b(he|she|his|her|hers|him|himself|herself)\b/i);
   });

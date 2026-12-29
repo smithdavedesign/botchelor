@@ -165,7 +165,7 @@ export default async function CreatePage({ searchParams }: { searchParams: Searc
       startSay={typeof sp.say === "string" ? sp.say.trim().slice(0, EXPRESS_TEXT_MAX) || null : null}
       startSaid={sp.said === "home"}
       // Three of the house cast as the example card (lib/house-deck.ts), built here so the client never carries the cast.
-      houseDeck={houseDeckCards()}
+      houseDeck={houseDeckCards(t)}
       samples={samplesIn(t)}
     />
     </CastingProvider>

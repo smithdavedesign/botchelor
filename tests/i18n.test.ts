@@ -23,7 +23,7 @@ describe("the catalogs", () => {
   const allKeys = new Set(used.flatMap((u) => u.keys));
   // The words said with one of their three forms picked (lib/i18n/words.ts formFor) are marked in these files. One
   // that another page says too ("Jealousy" is a dealbreaker and a trope) is said there as it stands, so it has one form.
-  const PICKED = ["app/create/DeckPreview.tsx", "app/create/FactsStep.tsx", "lib/random-oc.ts", "lib/samples.ts"];
+  const PICKED = ["app/create/DeckPreview.tsx", "app/create/FactsStep.tsx", "lib/house-deck.ts", "lib/random-oc.ts", "lib/samples.ts"];
   const saidAsIs = new Set(used.filter(({ file }) => !PICKED.includes(file)).flatMap(({ keys }) => keys));
 
   it("finds the site's translated strings", () => {
