@@ -122,15 +122,15 @@ const FOLLOWED = `exists (select 1 from episodes f where f.followup_of = e.id an
 const GRID_SQL: Record<Measure, string> = {
   // Characters: made on the web, over MCP, or a house character (the seasons' generated newcomers). The code-defined
   // house cast is written when the schema is made (on production, 2026-10-13 and 14), so a house character only counts
-  // as created when the season generator drew it (season_candidates) and it wasn't rejected. One brought from another app
-  // wasn't made here: it has a count of its own.
+  // as created when the season generator drew it (season_candidates) and it wasn't rejected. One brought here to text
+  // with (lib/brought.ts) wasn't made in the builder: it has a count of its own.
   characters: `select 'characters'::text as measure, ${DAY("c.created_at")} as day,
       (not c.is_house and c.created_via = 'web') as people, (not c.is_house and c.created_via = 'mcp') as agents, c.is_house as house,
       coalesce(c.owner_id = any($3::text[]), false) as ours, ''::text as key, count(*)::int as n
     from characters c where c.created_at >= $1 and c.created_at < $2 and ${notPersonaSql("c")} and c.brought_at is null
       and (not c.is_house or exists (select 1 from season_candidates sc where sc.character_id = c.id and sc.status <> 'rejected'))
     group by 2, 3, 4, 5, 6`,
-  // Characters brought from another app. Only people bring one.
+  // Characters brought here to text with (lib/brought.ts). Only people bring one.
   brought: `select 'brought', ${DAY("c.brought_at")}, true, false, false, coalesce(c.owner_id = any($3::text[]), false), '', count(*)::int
     from characters c where c.brought_at >= $1 and c.brought_at < $2 group by 2, 6`,
   // Dates started (booked), by the ending the engine decided.
@@ -301,7 +301,7 @@ export const FUNNEL_STEPS = [
     label: "First seen",
     definition: "Their first action was in the period: a character, a date, a prediction, a rating or review, a follow, a vote, a chat, reaction or poll vote in a watch room, or an account. Visits that do nothing aren't stored, and only watching a room doesn't count.",
   },
-  { key: "made_character", label: "Made a character", definition: "Made a character of their own on the web. One they brought from another app isn't counted here." },
+  { key: "made_character", label: "Made a character", definition: "Made a character of their own on the web. One they only brought here to text with isn't counted." },
   { key: "first_date", label: "First date", definition: "Booked a date, or one of their characters went on one." },
   { key: "second_date", label: "Second date", definition: "One of their characters went on a second date (a follow-up)." },
   { key: "account", label: "Made an account", definition: "Signed up with a password or Google. Texting with their own model key needs an account, so it comes first." },
@@ -850,8 +850,8 @@ export async function loadInsights(db: Db, q: InsightsQuery, now = new Date()): 
       spark: p.current.map((d) => current.filter((n) => n.first_day === d).length),
     },
     count("accounts", "Accounts created", "New accounts, with a password or Google. Only people have them.", "people", accounts),
-    count("characters", "Characters created", "Made by people on the web, by agents over MCP, or new house characters for the seasons (House). Ones brought from another app aren't in it.", "segment", characterSeries),
-    count("brought", "Characters brought", "Characters people brought here from another app. Counted apart: none of them is in Characters created.", "people", both("brought", false)),
+    count("characters", "Characters created", "Made by people on the web, by agents over MCP, or new house characters for the seasons (House). Ones brought here to text with aren't in it.", "segment", characterSeries),
+    count("brought", "Characters brought", "Characters people brought here to text with: from another app, or a random one off the free tools' page. Counted apart: none of them is in Characters created.", "people", both("brought", false)),
     count("dates_started", "Dates started", "Dates booked. People: on the web; Agents: over MCP; House: a house character on the date.", "segment", dates),
     count("dates_aired", "Dates aired", "Dates revealed to the audience in the period.", "segment", both("aired", true)),
     rate(

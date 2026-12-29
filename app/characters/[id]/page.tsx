@@ -33,7 +33,7 @@ import { portraitPathSql, withPortraits } from "@/lib/assets";
 import JsonLd from "@/app/JsonLd";
 import { breadcrumbJsonLd, characterIndexable, characterJsonLd, fitDescription, ogLocale } from "@/lib/seo";
 import { getDatingProfile } from "@/lib/dating";
-import { hasExtras, moodLabel, profileComplete, profileMissing, type CharacterExtras } from "@/lib/extras";
+import { moodLabel, profileComplete, profileMissing, type CharacterExtras } from "@/lib/extras";
 import { archetypeLabel, goalLabel } from "@/lib/kinds";
 import ProfileDetails from "./ProfileDetails";
 import StudioStrip from "@/app/StudioStrip";
@@ -596,7 +596,7 @@ export default async function CharacterPage({ params, searchParams }: Props) {
   // paid product, so its button is the page's one filled button and stepping in becomes the outlined second.
   const textLeads = Boolean(text) && !ratings.is_owner;
   // Came from a clip (?text=1, lib/clip-text.ts): they've texted first, and the page opens on it (lib/companion-preview.ts).
-  const firstText = sp.text === "1" && text && textLeads ? await firstTextFor(db, { id: c.id, name: c.name }, companionDateOpener()).catch(soft("character page: first text", null)) : null;
+  const firstText = sp.text === "1" && text && textLeads ? await firstTextFor(db, { id: c.id, name: c.name }, companionDateOpener(), t).catch(soft("character page: first text", null)) : null;
   const stepInEntry = stepIn && (
     <section className="card stepin-entry" aria-labelledby="stepin-entry-title">
       <div>
@@ -1181,7 +1181,7 @@ export default async function CharacterPage({ params, searchParams }: Props) {
         })()}
         {week && (
           <p className="this-week">
-            🗓️ <strong>{t("This week:")}</strong> {week}
+            🗓️ <strong>{t("This week:")}</strong> {t(week)}
           </p>
         )}
         {c.appearance && (
@@ -1215,27 +1215,25 @@ export default async function CharacterPage({ params, searchParams }: Props) {
         )}
       </section>
 
-      {hasExtras(shownExtras) && (
-        <ProfileDetails
-          t={t}
-          extras={shownExtras}
-          owner={ratings.is_owner}
-          name={c.name}
-          pronouns={c.pronouns}
-          hello={{
-            id: c.id,
-            hue: c.hue,
-            portrait: faceSrc,
-            reply: !text ? null : text.signIn ? (
-              <Link className="button secondary small" href={text.signIn} data-track="hello-reply-signin" data-track-from="character">
-                {t("Reply")}
-              </Link>
-            ) : (
-              <TalkButton characterId={text.characterId} name={shortName(c.name)} label={t("Reply")} className="button small" track="hello-reply" />
-            ),
-          }}
-        />
-      )}
+      <ProfileDetails
+        t={t}
+        extras={shownExtras}
+        owner={ratings.is_owner}
+        name={c.name}
+        pronouns={c.pronouns}
+        hello={{
+          id: c.id,
+          hue: c.hue,
+          portrait: faceSrc,
+          reply: !text ? null : text.signIn ? (
+            <Link className="button secondary small" href={text.signIn} data-track="hello-reply-signin" data-track-from="character">
+              {t("Reply")}
+            </Link>
+          ) : (
+            <TalkButton characterId={text.characterId} name={shortName(c.name)} label={t("Reply")} className="button small" track="hello-reply" />
+          ),
+        }}
+      />
 
       {life && (life.entries.length > 0 || life.goals.length > 0 || life.days.length > 0 || (isOwner && !c.house)) && (
         <LifePanel characterId={c.id} name={shortName(c.name)} owner={isOwner} entries={life.entries} fields={life.fields} asks={life.asks} goals={life.goals} days={life.days} shifts={life.shifts} extensions={life.extensions} features={life.features} />

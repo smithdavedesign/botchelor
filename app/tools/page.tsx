@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { breakable } from "@/app/breakable";
 import { fillNodes } from "@/app/fillNodes";
 import JsonLd from "@/app/JsonLd";
 import ToolPreview from "./ToolPreview";
@@ -141,7 +142,7 @@ export default async function ToolsPage() {
           {/* What the tool makes, from its own output (app/tools/ToolPreview.tsx). */}
           <ToolPreview path={tool.path} words={words} />
           <h2 id={`tool-${tool.path.split("/").pop()}`}>
-            <Link href={to(tool.path)}>{t(tool.name)}</Link>
+            <Link href={to(tool.path)}>{breakable(t(tool.name))}</Link>
           </h2>
           <p>{t(tool.blurb, tool.vars)}</p>
           <Extras path={tool.path} words={words} />
@@ -165,6 +166,11 @@ export default async function ToolsPage() {
         <Link className="button" href={to("/create")}>
           {t("Make your character")}
         </Link>
+        <p className="muted small">
+          <Link href={to("/characters")} data-track="tools-text-cast">
+            {t("Or text someone from the show now →")}
+          </Link>
+        </p>
       </section>
 
       <JsonLd

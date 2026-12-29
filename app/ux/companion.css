@@ -212,6 +212,14 @@ body:has(.companion-fullscreen) .site-footer {
   font-size: var(--text-2xs);
   white-space: nowrap;
 }
+/* ← is a link and ⚙️ a summary, so the small button's size (app/globals.css button.small) isn't theirs: said here, or
+   the two stand taller than 📞 and 🎭 beside them. */
+.companion-head :is(a, summary).button-ghost {
+  --control-h: var(--control-h-sm);
+  padding-block: calc((var(--control-h) - 1.3em - 2 * var(--btn-border, 0px)) / 2);
+  font-size: var(--text-sm);
+  line-height: 1.3;
+}
 .companion-menu {
   position: relative;
 }
@@ -418,8 +426,11 @@ body:has(.companion-fullscreen) .site-footer {
   justify-content: space-between;
   gap: var(--space-3);
 }
+/* Never narrower than its word: beside a long count, 送信 broke into two lines. */
 .companion-send .button {
+  flex: none;
   min-height: 44px;
+  white-space: nowrap;
 }
 /* Past the limit the count says by how much, and Send waits (CompanionChat lineMax): nothing is cut off silently. */
 .companion-over {
@@ -716,6 +727,10 @@ body:has(.companion-fullscreen) .site-footer {
   }
   .companion-head .button-ghost {
     padding-inline: var(--space-2);
+  }
+  /* The picture's ring is drawn outside it, into the gap: without this the name touches it. */
+  .companion-head-name {
+    margin-inline-start: var(--space-1);
   }
   .companion-head > .button-ghost:first-child {
     padding-inline: var(--space-1);
@@ -1596,6 +1611,107 @@ body:has(.companion-fullscreen) .site-footer {
 }
 .follow-ups-quiet select {
   width: auto;
+}
+
+/* "Want {name} to text you tomorrow evening?" (app/companion/[id]/TextMe.tsx, lib/text-me.ts): one plain line under the
+   newest reply, in the character's column like the row above it, with two quiet buttons. No card and nothing loud.
+   Once they've said yes it says what's true, and with nowhere but this page to reach them it asks for an address:
+   one box and its button on a row, and under them the other ways as small links. */
+.text-me {
+  display: grid;
+  gap: var(--space-2);
+  max-width: 34rem;
+  margin: var(--space-2) 0 var(--space-1) calc(36px + 0.5rem);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+@media (max-width: 380px) {
+  .text-me {
+    margin-left: 0;
+  }
+}
+.text-me p {
+  margin: 0;
+}
+.text-me-ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+.text-me-buttons {
+  display: inline-flex;
+  gap: var(--space-2);
+}
+.text-me-set,
+.text-me-sent,
+.text-me-where-label {
+  color: var(--ink);
+}
+.text-me-sent,
+.text-me-where {
+  display: grid;
+  gap: var(--space-2);
+}
+.text-me-where-label {
+  font-weight: 600;
+}
+/* The sentence takes the keyboard's place after a Yes, for a screen reader to start from: it isn't something to press. */
+.text-me-set:focus {
+  outline: none;
+}
+/* The other ways under a box (Google, this device, the account with a handle), here and at the guest's wall. */
+.text-me-ways {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  font-size: var(--text-sm);
+}
+.text-me-ways a {
+  color: var(--accent-text);
+  font-weight: 600;
+}
+.text-me-ways a.muted,
+.text-me-ways button.linklike.muted {
+  color: var(--muted);
+}
+/* On a touch screen the two answers and the small ways under a box are a thumb high. */
+@media (pointer: coarse) {
+  .text-me-buttons button,
+  .text-me-ways a,
+  .text-me-ways button {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+  }
+}
+/* "Your email" and its button (TextMe.tsx WayBackBox): one row, the box taking what's left; the button drops under it
+   on a narrow phone rather than squeezing the address. */
+.way-back-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 28rem;
+  margin: 0;
+}
+form.way-back-box input {
+  flex: 1 1 9rem;
+  width: auto;
+  min-width: 0;
+  margin: 0;
+}
+form.way-back-box button {
+  flex: none;
+  margin: 0;
+}
+.way-back-box .error {
+  flex-basis: 100%;
+  margin: 0;
+}
+.companion-out .way-back-box {
+  margin-bottom: var(--space-2);
 }
 
 /* Practise a language (lib/companion-practice.ts): the two pickers in Settings. The note's own style is global. */

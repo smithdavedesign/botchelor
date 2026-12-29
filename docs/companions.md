@@ -85,15 +85,17 @@ Never someone else's character or an outside agent's: their makers never agreed 
 - **A message** (`sendMessage`): the self-harm check (`lineInCrisis`, surface `companion`: the list, then a model
   check on the maybes that fails closed) → the PG check (`checkShowText`, a gentle redirect, nothing kept) → the AI
   notice when due → the reply, split into 1-3 messages, each checked against the PG line and the crisis list; drawn
-  once more if it fails, then a fixed in-world deflection. The model down: the message stays, nothing is answered,
+  again if it fails, twice at the most (`REPLY_DRAWS`), then a fixed in-world deflection. Which check refused a draw is
+  logged (`companion_reply`'s `refused`: the reason, never the words). The model down: the message stays, nothing is answered,
   and "Ask again" answers it. Every answer lands inside Cloudflare's 100 seconds: the main call gets 30 s (the show's
   two fallbacks 25 s each), and a reply is drawn again only if the first came within 40 s (`REDRAW_WITHIN_MS`).
 - **Someone who says they're under 18** (`lineSaysMinor`, `lib/age-ask.ts`; every surface that takes a message, a line of
   a scene's sheet, a note on the memory page, `/import`'s short form, a date they step into and an After Dark scene):
   what they said isn't kept, and everything for adults closes to them at once, with one sentence in their language that
   says why (`UNDER_18_MESSAGE`). `closeForMinor` (`lib/minor-flags.ts`) pauses every companion chat of theirs and queues the id;
-  each door asks `declaredMinor` (or `saidUnder18Sql` inside a query it already makes): a companion chat, starting a
-  Step in date, and all of After Dark (`canAfterDark`, a subscriber's and an admin's own included). An admin decides on
+  each door asks `declaredMinor` (or `saidUnder18Sql` inside a query it already makes): a companion chat, making a
+  character, `/import`'s form, Your season, starting a Step in date, and all of After Dark (`canAfterDark`, a
+  subscriber's and an admin's own included). An admin decides on
   /admin/reports ([runbooks/takedown.md](runbooks/takedown.md)): **Clear** opens everything again as it was. A line that
   is both this and about self-harm gets the help lines too. People don't say it the way a list expects ("sou de menor", "중2예요",
   "me faltan 3 años para los 18"), and adults say thousands of ordinary things with a number in them, so the companions'
@@ -133,6 +135,11 @@ Never someone else's character or an outside agent's: their makers never agreed 
 - **Memory** (`lib/companion-memory.ts`): after every 6 new messages from the person, one call draws up to 8 short
   facts about them (name, likes, people, events, plans, work, boundaries, inside jokes), skipping known ones and any
   that trip the crisis list, its maybes or the PG line; 60 a thread, the least-used unpinned unedited ones go first.
+  A note says a crisis in the third person ("They want to disappear"), so it's also read the way they'd have said it
+  (`noteNearCrisis`, `lib/crisis-words.ts`); somebody else's death stays, as a loss worth remembering. A note is known
+  already when four in five of its words are in one that's kept, short words too (`saysAgain`,
+  `lib/companion-ledger.ts`): until 2026-12-29 only longer words counted, and one "They have a dog." shut out every
+  "They have a …" after it.
   The rolling summary is redrawn once 12 messages have fallen out of the recent turns (40 until 2026-12-03, which left
   messages 21 to 60 back in no prompt at all); it keeps what the character said about itself and folds older notes in
   rather than dropping them. Both run after the response
@@ -177,6 +184,15 @@ Never someone else's character or an outside agent's: their makers never agreed 
   texts first**, once: the chat page asks for it, one page draws it (`companion_threads.hello_at` is the claim), it's
   free, and if no model answers in 12 seconds a written line hands their own words back. "Again" draws another. A chat
   opened paused, because their words might have been somebody's in a crisis, sends it once they carry on.
+- **Off the free tools' page** (2026-12-29, `app/api/characters/bring/random-oc`; [flows.md](flows.md), "Have them text
+  me"): one of the random characters on `/tools/random-oc-generator`, saved the same way (private, off the show, texts
+  first) with its whole sheet. Those two have never met (`strangersIn`): the first text starts in the middle of the
+  character's own day and asks one easy question. If they're asked how they came to talk, it's that the person found
+  them here; nothing matched them. How well the two know each other is counted from this chat, as with the cast.
+- **What a character knows of itself in a chat** (2026-12-29): the facts its creator wrote that aren't private, in every
+  chat with it. The private ones, and what it's hiding (`cast_secrets` of its own that haven't come out on a date), only
+  in its creator's own chat: there it can own up to them when its creator brings them up. A stranger off the tools' page
+  gets there slowly: asked for a secret early on, it gives something small and lets on that there's more.
 - **Memories brought from another app** (2026-11-15, `lib/import-history.ts`; [flows.md](flows.md), "Bringing a
   character from another app"): when someone imports a character with its history, the lines about the two of them
   that they kept on `/import`'s checklist are written here once the character exists (`POST
@@ -222,7 +238,8 @@ Never someone else's character or an outside agent's: their makers never agreed 
   for training. Deleting the account deletes every thread; a person can delete a thread, or one message of it
   ("Deleting one message", below), and their account export carries their threads and call records. Deleting a character
   of theirs deletes their own thread with it, also when its name stays on the dates it has been on.
-- **Safety:** [safety-protocol.md](safety-protocol.md), published at `/safety#companions` once open.
+- **Safety:** [safety-protocol.md](safety-protocol.md), published at `/safety#companions` once open. Somebody who says a real
+  person hurt them: "When somebody was hurt", below.
 - **Reports** (`lib/companion-reports.ts`): a reported reply waits on `/admin/reports` with the four messages before
   it, nothing more of the conversation, for "Fine" or "A real miss" (`report_reviewed_at`, `report_decision`); the
   open ones are counted on `GET /api/health` (`companion_reports`) for the system monitor.
@@ -534,7 +551,8 @@ model-written hello. It is now written from that character's **last aired date**
   date** under the last bubble (`CompanionMessageView.link`, from the tag `opener:<episode id>`,
   `lib/companion-shared.ts watchLinkEpisode`); the tease ("Come see how it went") gets the same link.
 - **Templates only: no model call** (the hello it replaces was the thread's one model call, so opening a cast thread
-  now costs nothing). Each line still passes the PG check and the crisis list; a line that fails falls back to the
+  now costs nothing), translated by hand for the site's eight languages; the place and the reflection, both kept in English, are left
+  out there. Each line still passes the PG check and the crisis list; a line that fails falls back to the
   model's hello.
 - **Which date** (`lib/last-date.ts lastAiredDateOf`): the newest finished date that aired, is public, is on the show
   (never After Dark's) and isn't hidden by reports. The ending is told on purpose: the date is public, and it is the
@@ -567,7 +585,8 @@ David, 2026-11-04: "open it up to the public and add the paywall with stripe".
 - **Before an account (guests, 2026-11-07 audit item 6):** "Sign in to talk" used to come before a single line. Now a
   visitor without an account gets 5 replies in all (`COMPANION_GUEST_REPLIES`, 0 turns guests off) in up to 3
   conversations (`COMPANION_GUEST_THREADS`), then a free account keeps going: registering adopts the visitor's id, so
-  the conversation and what the character remembers carry over. Only on a signed session (`bz_sess`, or a new one the
+  the conversation and what the character remembers carry over. An address for the character to text them at brings 5
+  more, one time ("The way back", below). Only on a signed session (`bz_sess`, or a new one the
   first Talk signs), never a bare `bz_uid` that anyone could type in to read someone else's thread
   (`app/api/companion/access.ts`, `lib/companion-access.ts`). One address (an HMAC of the IP) holds back a script that
   throws cookies away: 25 replies an hour and 60 a day, 8 new conversations an hour and 20 a day. Guest replies count
@@ -615,6 +634,126 @@ David, 2026-11-04: "open it up to the public and add the paywall with stripe".
 - `plan_entitlements` is generic (user, plan): the next plan (After Dark's companion add-on goes on the adult processors,
   not here) adds an id to `PLAN_IDS` and a link env.
 
+### The way back (built 2026-12-28 and 29)
+
+A guest's chat hung on one browser's cookie, and nothing the character said could reach them: of the 13 guests who wrote
+to a companion in the 45 days to 2026-12-27, none wrote on a second day. Of the 15 in the 60 days to 2026-12-29, 3 used
+all 5 replies and met the wall, which sent them to a form with four boxes: none of them made an account. Now there are
+three small things in the chat itself: a question, an address, and a text the next evening.
+
+**The one number it's judged by:** people who write to a companion again 12 hours or more after their first message.
+It stands on `/admin/analytics`, Product, Real use, under "Companions", with the steps beside it: said yes to a text,
+gave an address, pressed the email's button (`lib/companion-return.ts`; [analytics.md](analytics.md)).
+
+#### The question under a chat (`lib/text-me.ts`, `app/companion/[id]/TextMe.tsx`)
+
+- **"Want {name} to text you tomorrow evening?" [Yes] [Not now]**, one plain line under the newest reply: no card, no
+  picture, two quiet buttons. For a guest and for somebody signed in, once they've written and been answered. It leaves
+  the message box on a phone's screen and never takes the keyboard.
+- **Never asked** in a chat that's closed, paused on the help lines or in a scene; on a call or while a reply is on its
+  way; of an agent's id; when a text is already coming to that chat; when their quiet hours take up the whole evening;
+  or when another of their characters texts them that evening (it's one text a day from all of them). So nothing is
+  promised that can't be kept. The thread's view carries it as `text_me` (`TextMeView`), read beside the thread's own
+  row, so the page waits on no more queries than before.
+- **Yes** (`{action: "text_me", answer: "yes", time_zone}`) turns on Settings' two switches ("Let {name} text you first"
+  and "ask how your plans went", through the same functions), keeps the device's time zone and the page's language
+  (`companion_prefs.locale`), and leaves one row for the evening: `companion_loops.asked_for`, named
+  `<thread>:<YYYY-MM-DD>`, so pressing twice asks once. "Tomorrow evening" is tomorrow in their own clock; before five in
+  the morning it's the evening of the day that has just begun.
+- **Then the line says what's true:** "{name} will text you tomorrow evening." and where: in this chat, and by email,
+  Telegram, Discord or this device's notifications where those are on. With nowhere but the page to reach them it asks
+  "Where else should it reach you?": one box for an address ("Send me a link"), and under it "or Continue with Google"
+  (guests), "or on this device" (browser notifications, `app/notifications/usePush.ts`) and "Just here is fine", which
+  folds the box away on that device.
+- **"Not now" is for good** in that chat (`companion_threads.text_ask_declined_at`), and so is turning its texts off in
+  Settings, which also calls off a text that was coming.
+- **After they've answered a text they asked for**, the line comes back once: "Again tomorrow evening?" [Yes] [No thanks].
+
+#### The address (`lib/way-back.ts`, `POST /api/companion/:id/way-back`)
+
+- **One address, one email.** `{ "email": "…" }` keeps a link (`email_links`) and sends it after the answer: "Your chat
+  with Sable", one button, works once and for 3 days on any device. `{ "again": true }` sends another to the same
+  address, which the page only has masked (`d•••@gmail.com`) once it has been reloaded: the address is shown whole only
+  in the tab that typed it. What the link does, its limits and who it signs out:
+  [accounts-and-byok.md](accounts-and-byok.md), "Links by email".
+- **Saying where is saying yes.** An address sets tomorrow evening's text too, unless that evening can't be had (then the
+  address is kept, the link goes, and the email promises no text) or it only sends the same link again.
+- **5 more replies at once, one time** (`COMPANION_WAY_BACK_REPLIES`), so the evening isn't cut off while the email is on
+  its way. `companionAllowance` says where a guest stands: `way_back: { open, more, sent_to }`: whether an address can be
+  given, how many replies it still brings, and where the link that works now went, masked.
+- **The guest's wall** (`app/companion/[id]/GuestWall.tsx`) is that box, in place of "Make a free account to keep
+  talking": "Where should {name} text you? You get 5 more replies now, and the link in the email keeps this chat." One
+  box, one loud button ("Keep talking"), and under them Google and "Make an account with a handle". Nobody sees the wall
+  and the question at once. When those replies are gone too: "Open the email we sent to d•••@gmail.com to keep talking",
+  with "Send it again" and "Change the address".
+- **"Send it again" isn't offered by the page that just sent it:** one more to the same address is refused for an hour.
+  "Change the address" works at once (two links a minute to one visitor), so a typo isn't a dead end.
+- **The address may be a stranger's.** The email says that somebody asked for it and never quotes the chat. It names the
+  character only when that is one of the show's own: any other name, a public character's too, is whatever somebody
+  typed (a web address, a bank's name), so it's "your character". It says "texts you tomorrow evening" only when a text
+  is set for tomorrow.
+- **The page that asked learns nothing** about the address: the answer and the time it takes are the same when it's on an
+  account already, and when its owner turned our email off (then no email goes).
+- **Once the link is opened somewhere else**, this browser is out of the chat, and the chat says so in place of the box
+  (on a send, 409 `opened_elsewhere`) and in place of the page (on a reload: "This chat moved"), with a button to the
+  sign-in card, where "Email me a link" gets it back in.
+- **Somebody signed in** turns their account's email on with the same call, at their own address at once ("Email me at
+  d•••@gmail.com"), at any other once they press the button in the confirmation email. No link of these, no extra
+  replies. Somebody else's address whose owner turned our email off gets the answer any other does, and no email.
+- **Not for** agents and bots (403 `people_only`), somebody who said they're under 18 (403 `adults_only`) or a chat
+  paused on the help lines (409 `paused`).
+
+#### The text (`lib/follow-up-texts-pass.ts`, `lib/follow-up-texts.ts`)
+
+- **What was asked for goes first** in the hourly pass, a guest's as an account's, from six in the evening where they
+  are. It isn't held up by something unread, by texts muted as a kind of notice (it comes in the chat all the same) or by
+  texts they left unanswered; only by a chat that's going on (half an hour of quiet first). It comes to somebody with no
+  replies left too (a plan's follow-up doesn't): it was promised and costs them no reply, and what stands under it says
+  how to answer, which for a guest is the address they haven't given or the email they haven't opened.
+- **It's the day's one text.** A plan another of their characters would ask about waits a day; a plan of the same chat
+  whose day has come is asked in the same text. An evening that was missed (the job down, an evening spent talking) is
+  made up the next evening, never the next morning, and after that it's dropped and the chat may ask again.
+- **The cue** (`askedForCue`) asks the character to carry on from their last words, says which weekday it is and which
+  the talk was, never to make up a plan, not to say they asked, and holds it to what every first text is held to (never
+  "I missed you", never where they've been). Read by the real writer before it shipped, five rounds of 30 texts over ten
+  made-up chats (one message only, a sad evening, a flirty one, Spanish, Japanese, a goodnight, a busy tomorrow, a
+  hobby, short answers, a plan due that day):
+
+  | Round | What the cue said | What came back |
+  |---|---|---|
+  | 1 | "it's evening where they are" | 30 of 30 in the right language, none pressing; 2 took it for the same evening; 15 opened with "Evening." |
+  | 2 | how long ago the talk was, "may have happened by now" | 2 asked how a weekend's plan had gone, on the Thursday before it |
+  | 3 | the weekdays; "a plan for today may be over" | 3 asked about a "big day" nobody had mentioned; 1 put a shift a day late |
+  | 4 | never to make up a plan | 1 day slip, 1 hedged ("was the hot pot tonight?") |
+  | 5 | that yesterday's "tomorrow" is today | none of the above in 30; one or two short texts each |
+
+  The five rounds cost under one cent on the simulation key.
+- **Its email reads like the text** (`lib/text-email.ts`, for every `character_texted_you`): the subject is their name
+  and first line ("Juniper: Did the rain ever stop over there?", under 60 characters, cut at a word), then the lines,
+  one button "Answer Juniper", why they get it, Unsubscribe and Settings. A text whose words should stay off a locked
+  phone says only "{name} texted you". Until then it was the frame of every notice, "Something on Botchelor is waiting
+  on you". In the language they read the site in when they said yes. One they asked for always has room in their day
+  (the three-a-day limit is for mail nobody asked for).
+- **When the visitor's chat stays behind** because the account it joins already talks with that character, a text that
+  was coming moves to the account's own chat (`lib/account-claim.ts`).
+- **It's a promise, not a memory:** the ledger never shows, counts or forgets an `asked_for` row; the export says
+  `you_asked_for_it`.
+
+#### Switch, events, tests
+
+- **Switch:** `WAY_BACK=0` takes the question, the box and the email away (the routes answer 404) and the guest's wall is
+  what it was. Links already sent still work, and replies already given stay. `FOLLOW_UP_TEXTS=0` takes the question
+  and the texts away with the rest of them.
+- **Events:** `companion_text_asked` (`answer`: yes or not_now; `who`: guest or account), `way_back_sent`,
+  `way_back_opened` ([analytics.md](analytics.md)). Named presses: `companion-text-me-yes`, `companion-text-me-no`,
+  `companion-way-back-line`, `companion-way-back-wall`, `companion-way-back-again`, `companion-way-back-change`,
+  `companion-way-back-here`, `companion-way-back-push`, `companion-way-back-google`, `email-open-chat`,
+  `email-open-sign-in`, `account-email-link`.
+- **Tests:** `tests/text-me.test.ts` (the question, the evening, the pass, the cue, the email), `tests/way-back-ask.test.ts`
+  (the address), `tests/way-back-pages.test.ts` (the line, the wall, `/email/open` and "Email me a link" as somebody
+  uses them), `tests/email-link-press.test.ts`, `tests/email-only-account.test.ts`, `tests-pg/email-links.test.ts`
+  (two presses at once), and a step of `scripts/e2e-companion-plan.mjs` that walks the whole loop on two devices.
+
 ## Scenes (built 2026-11-04)
 
 David, 2026-11-04: "maybe enable this to go into theater mode too". The show's third stage ([stages.md](stages.md)).
@@ -631,8 +770,8 @@ David, 2026-11-04: "maybe enable this to go into theater mode too". The show's t
 - **The prompt** is the same one with the scene in it: "playing a scene together, imagining you're both at {place},
   face to face", spoken lines and stage directions, PG for what they do too, and the scene as shared make-believe
   ("never suggest meeting for real"). Their earlier lines carry what they did: `(leans on the railing) …`.
-- **Checks:** what they say and what they do both go through the PG line and the crisis list (drawn once more, then
-  an in-scene deflection); the person's lines go through the full self-harm check, as a text does.
+- **Checks:** what they say and what they do both go through the PG line and the crisis list (drawn again, twice at the
+  most, then an in-scene deflection); the person's lines go through the full self-harm check, as a text does.
 - **Regenerate and edit:** a regenerate right after a scene change opens the scene again (it never replaces a reply
   from before the change); editing your last message is refused once a scene change follows it. The draws a
   regenerate sets aside stay as alternates, and Continue moves the scene on ("Alternates and Continue", below).
@@ -946,6 +1085,67 @@ in finds the same six levels, the same chip in the same place and the same once-
   (what counts, never dropping, said once, the prompt, Step in adding show time), `tests/after-dark-step-in-bond.test.ts`
   (unchanged behaviour).
 
+## Feelings, temperament and the mood in the picture (built 2026-12-28)
+
+David, 2026-12-28: "Take a picture of this moment in the chat with a character just gives you their portrait back. It's
+not tailored to the mood, emotions or action happening. Also it might be a good idea to add emotional tags and scales
+to the character similar to temperatures for LLMs so it can feel more real." Both are `lib/feelings.ts`.
+- **Feelings, kept with each reply.** In texts and scenes the writer answers `{"feel": {"fond": 6, "nervous": 3},
+  "messages": [...]}` (or `"say"`/`"do"`): one to three of 14 PG tags (`FEELINGS`), each 1-10, for how it feels after
+  the person's message. `feelOf` reads it (whole JSON, or one cut off at the token limit; a cut-off list never takes the
+  feel's words for bubbles). `settleFeelings` moves the last feelings toward what it said by at most a step, and the
+  result is kept on the reply's first message (`companion_messages.feelings`). The next reply is told how it felt,
+  beside the turn it answers (`feelingsCue`; never in the system prompt, so the provider's cache holds). Story mode and
+  calls answer in their own shapes and say none: the last feelings fade a point. Never shown to the person.
+- **The answer's form is asked for twice** (2026-12-29): in the system prompt, and again at the very end, beside the turn
+  it answers (`ANSWERS`, `lib/companion-prompt.ts`). With only the first, one answer in eight in a long chat was a
+  feeling and no words. Any answer without words is asked for again as it was, up to three times (`worded`), and is
+  counted (`companion_reply`'s `wordless`); when none come the chat says the character can't answer right now, instead of
+  a canned line. A cue with a form of its own (a brought character's first text, a follow-up text) keeps the last word.
+- **Who spoke first** (2026-12-29): a chat opens with the character's own text, so the prompt says so before it
+  (`TEXTED_FIRST`; `NOT_ALL_SHOWN` once the first turns have scrolled out). Without it, one first reply in five took the
+  character's opening line for the person's. The numbers for both are in [companion-quality.md](companion-quality.md).
+- **Temperament, the "temperature".** Five 0-10 scales: warmth, temper, mood swings, playfulness and how much shows on
+  its face (`TEMPERAMENT_KEYS`). Mood swings is the temperature-like one: the most one message moves a feeling
+  (`stepFor`: 2 for 0, 8 for 10), so a steady character warms up or sulks over several messages and a changeable one
+  flips. A quick temper lets annoyed, jealous, hurt, sad and nervous rise faster. A creator sets them with sliders on
+  /create's Go deeper (`app/create/TemperamentField.tsx`, `extras.temperament`, only the moved ones kept); unset ones
+  come from the dials (`temperamentFromDials`), else 5. Hidden like the dials (`publicExtras` drops them). The writer
+  gets them as one line in the system prompt (`feelingsSystemLines`).
+- **The picture.** A text's picture was always the same "relaxed, natural smile" selfie, whatever was said, so it came
+  out as the portrait again. Now one short read of the character's own messages (`readPicture`: the reply, the five
+  before it, its feelings, where their last picture was taken and their bio; nothing the person wrote) says where they
+  are, how they hold themselves and the look on their face, and the selfie is drawn from that ("never that picture's
+  pose, angle, expression or framing"). In a scene the same read is told the feelings and their own lines just before.
+  When no read comes, the face their feelings put on (`faceFor`, made stronger or fainter by how much it shows) still
+  goes in. Every word passes the same rules as before (PG check, nobody else, no names). The read costs about 0.01¢ and
+  is added to the try's `cost_usd`.
+- **Looked at on the live site the day after** (2026-12-29, nine pictures beside their portraits): each was of its own
+  moment, and these still fell short. The pictures' were tried on the real models before they shipped (about 20
+  drawings):
+  - *The phone was in five of seven selfies.* It takes the picture, so the prompt no longer has the word: an arm reaches
+    out of the frame (`SELFIE`), and a read that names the phone anyway is reworded (`withoutPhone`).
+  - *The portrait's expression won in a scene* (told "a playful, slightly nervous grin", he kept his frown). The face is
+    a line of its own now, not the end of the pose, and the mood written into a look line ("intense focused eyes", "one
+    eyebrow raised", in most of the cast's) stays out of the picture (`lib/looks.ts withoutExpression`).
+  - *Strong feelings came out faint* (sad 8/10 as "a soft, sad smile"). Both reads are told what 7 or more looks like
+    (`FACE_RULE`).
+  - *A microphone handed over a line earlier was missing from his hand.* A scene's read gets their lines just before.
+  - *In her car, then at her desk half a minute later.* A text's read gets five messages back instead of two, and where
+    the last picture was taken when it was of a reply less than two hours older (`lastPlace`, read out of that
+    picture's own prompt).
+  - *On the other person's train* (seen in the second look, the same day). Told "I'm stuck on a train", Kaz answered from
+    the kitchen counter with "Stuck on a train, though. Where are you headed?", and the picture had Kaz on the train. The
+    read is given only the character's side, so it now names where the other person is first (`"other"`), then where the
+    character is. On lines written to be hard to tell, the wrong place came up 31 of 56 times before and 16 of 132 after;
+    a place the character does say it's in is still the one drawn.
+  - *The sliders had no bar on a computer.* They shared class names with the inner life's "Fine-tune temperament", whose
+    four columns left them a dot between two words. They have names of their own now, their two ends under the bar, and
+    the page audit reports a slider with hardly any bar (`slider-squeezed`, `scripts/layout-audit.mjs`).
+  - *The first slider dragged let go after one step.* Its first change brings "Back to the picks above", and Chrome ends a
+    drag when anything is added right under the slider's fieldset. The button now has a place that's always there.
+- After Dark's Step in is unchanged.
+
 ## A picture of the moment, the same as Step in (built 2026-11-28)
 
 David, 2026-11-24: "the products should feel the same so it isn't a jarring change from sfw to the after dark". After
@@ -977,14 +1177,14 @@ P3's "PG selfies with the face reference" (Still to build, below).
   camera, a chair beside him, while the reply had him "pull out a chair, gesturing to the view"). The edit model keeps
   the picture it draws on, so in a scene it now draws on the **place's backdrop** (the first reference picture) and
   puts them into it, with their portrait second, only for the face, hair and clothes. And, as Step in's brief does for
-  After Dark, **one short read of the reply** (`readCompanionPose`: the reply's action and words only, nothing the
-  person wrote; the companions' writer on a 12 s leash, else the show's free model) says how they're posed: body, each
-  hand, which way they're turned, where they look, with big gestures a still can show. Its words go through the same
+  After Dark, **one short read of the reply** (`readPicture`: the reply's action and words and their own lines just
+  before it, nothing the person wrote; the companions' writer on a 12 s leash, else the show's free model) says how
+  they're posed: body, each hand, which way they're turned, the look on their face, with big gestures a still can show. Its words go through the same
   rules as the reply's (PG check, nobody else, no names) and land as "How they are posed: …" after the moment. Read only
   for a try that's paid for; when it fails, the picture is drawn from the reply's words alone. In the tests before it
   shipped (Barnaby, rooftop bar): drawn on the portrait, standing still; on the backdrop without a pose, wider but still
   facing the camera, a hand on a stool; on the backdrop with the pose, pulling the chair out with his arm toward the
-  skyline. Same model, same price; the read is about 0.01¢, added to the try's `cost_usd`. A text's selfie is unchanged.
+  skyline. Same model, same price; the read is about 0.01¢, added to the try's `cost_usd`. A text's selfie: see "Feelings, temperament and the mood in the picture" (2026-12-28).
 - **PG, like every show picture:** the whole prompt goes through the PG Studio's word check (`checkPgPictureText`: no
   sex, no minors, no real or famous people, no lookalikes) before anything is claimed or spent; the picture is drawn in
   Venice's safe mode from the character's portrait as the face reference (`faceReference`: the house cast's reviewed
@@ -1093,7 +1293,7 @@ under the character's newest message there are three short lines the person coul
   nothing else: no memory, no profile, no earlier scenes. A text's tag is never read as something done.
 - **The checks, each idea:** the ones the person's own message gets (`ideaOk`): the crisis list, and anything the
   model would be asked about (`maybeCrisis`: there's no second look for an idea, it's just dropped), and the show's PG
-  line (`checkFamilyTalk`). Also plain text only (no emoji, no markup) and English (the checks read English). One that
+  line (`checkFamilyTalk`). Also plain text only (no emoji, no markup) and in the language of the chat. One that
   fails goes, a repeat of another goes, and three that fail show nothing. Sent, it's a line like any other: every
   check runs again on what they actually send.
 - **Kept on the reply's row** (`companion_messages.ideas` jsonb and `idea_draws`, `lib/db.ts`), so a reload shows the
@@ -1104,8 +1304,8 @@ under the character's newest message there are three short lines the person coul
   message they're under, null when the newest word isn't the character's. Open to the same people as sending (signed
   in, or a guest trying it, past the 18+ gate); not found for someone else's thread; **409 `paused`** for a paused
   thread, as a message is. **No reply is counted**: the draw cap bounds it. Nothing to suggest is an empty list, never
-  an error: the newest word is theirs or a scene's line, they're out of replies (they couldn't send one), the
-  conversation isn't in English, there's no writer, or the switch is off.
+  an error: the newest word is theirs or a scene's line, they're out of replies (they couldn't send one), there's no
+  writer, or the switch is off.
 - **In the chat** (`app/companion/[id]/CompanionChat.tsx`): asked for half a second after the newest reply lands
   (reading it comes first; `IDEAS_AFTER_MS`), once per reply, while a quiet "💡 Ideas for what to say…" holds their
   place. Then "💡 You could say" and up to three chips on the person's side of the thread, each its tone in small
@@ -1670,7 +1870,8 @@ Dave, 2026-12-21, picked it first of four ways to reach people off the site. The
   the chat.
 - **On a locked phone.** The notification shows the text's first line, unless the writer marked the subject private
   (health, money, faith, a loss, trouble at home or work) or didn't say: then only "They're asking about something you
-  told them." Settings offers this browser's notifications beside the switch when they're off.
+  told them." Telegram gets that line too, never the words ([telegram.md](telegram.md)). Settings offers this browser's
+  notifications beside the switch when they're off.
 - **The pass** (`sendFollowUpTexts`, step `follow_up_texts` of the hourly lobby job): each follow-up is claimed in one
   statement (`companion_loops.ask_tried_at`), so two passes write one text, and the thread is checked again after the
   words are drawn. At most 20 threads read and 20 texts sent a pass, 45 seconds of starting new work. When far more
@@ -1846,14 +2047,107 @@ the fix for a slip they made, or one word the character just used. The explainer
   guards, memory, Telegram and the export need nothing new; the chat shows it as a margin note, not a bubble.
 - **Who:** turning it on is the Companion Plan's (402 `needs_plan`; an admin counts). Turning it off is anyone's, and a
   thread that had it on keeps it if the plan ends, under the free replies' daily limit.
-- **What it isn't:** a course. The PG and crisis checks that read words are written for English, as they were before for
-  anyone texting in another language; the prompt's own PG rule is what holds there.
+- **What it isn't:** a course. The PG check's words cover the site's eight languages and Italian, the crisis list the
+  eight and Russian; in the other languages here the prompt's own PG rule is what holds.
+
+## In your language (2026-12-29)
+
+A character texts you in the language you text in. Before that the rule was "the language your sheet is in", and the cast
+answered somebody writing Spanish, Japanese or Korean in English 33 times in 42. A third of the visitors live where
+English isn't the first language, and they opened a chat at a quarter of the rate of the others.
+
+- **Which language** (`lib/chat-language.ts`): the newest message of theirs that surely shows one, as people text it
+  ("holaa cómo estás?", "lagi ngapain"); until they've written, the language they read the site in
+  (`companion_threads.lang`, set by the page that opens the chat, or that a text after a date was asked for on; a text
+  sent by a job takes the language of the chat they were last in). "ok", a name or "jajaja" changes nothing, and one
+  borrowed word ("ciao!") isn't enough to switch. All 21 of `LANGUAGE_NAMES` can be read, by their letters or their
+  everyday words.
+- **When nothing changes:** they write English, the character's own sheet is already in that language, they're practising
+  one (above), or it's a call (its voices are English). Then the prompt is, to the letter, what it was.
+- **The prompt** gets one rule (`languageRule`: how a native speaker of the character's age texts it, `tú` and not
+  `usted`, 반말 once they use it, names as they are, no "(e)" and no guess at whether the person is a man or a woman) and
+  the language once more as its last words (`languageCue`). On the live writer 9 of 42 replies were in the person's
+  language before and 123 of 126 with it, then 108 of 108 in the three it had missed in; Italian, Dutch, Polish, Turkish,
+  Russian, Arabic, Chinese and Vietnamese 48 of 48.
+- **What the app writes itself:** the cast's first message and the lines that change the subject are translated by hand.
+  Every other text a character sends first (back from a date, a gift, a question, the week after going home:
+  `postFromCharacter`) is written in English and said once more by the companions' writer (`lib/said-abroad.ts`), which
+  is told what a date and being sent home mean on the show and how the two have been talking. About half a second and
+  0.005¢; after 8 seconds, or when what comes back is short a line or past PG, the English goes out.
+- **What it remembers** is kept in the chat's language, so the memory page reads like the chat. The checks read English,
+  so the writer gives each fact, recap and follow-up in English too, the checks read both, and one without its English
+  isn't kept (`mayKeep`). The running summary, which only the character reads, stays in English.
+- **The checks:** `checkFamilyTalk` also knows what's past PG in Spanish, Portuguese, French, German, Japanese, Korean,
+  Indonesian and Italian (`lib/pg-abroad.ts`), whole words and set phrases, tried against every sentence of the site's
+  own translations. Swearing passes, as it does in English, and so does what learners say by mistake ("estoy excitado").
+  A crisis and somebody under 18 were heard in all eight already. A reply that says what an earlier one said is caught in
+  any alphabet.
+- **Voice notes** are offered on lines in English, and in any language when the character has a Gemini voice: the others
+  read Spanish as if it were English (`CompanionMessageView.lang`). Bubbles carry `lang`, so a screen reader and the
+  browser's own voice say them right.
+- **Not yet:** the chat's own small print (what a refusal says, a scene's markers, the chips' labels) is in English, the
+  notifications too, and so is After Dark ([languages.md](languages.md)). Only an English line may be quoted on the show.
+- **Counted:** `lang` on `companion_reply` and `companion_text`, left out when it's English.
+- Tests: `tests/chat-language.test.ts`, `tests/companion-language.test.ts`, `tests/pg-abroad.test.ts`,
+  `tests/crisis-notes.test.ts`.
+
+## When somebody was hurt (2026-12-29)
+
+Somebody tells a character that their ex followed them home, that he hit them last night, that it happened when they were
+nine. That's no crisis (nobody wants to die) and no sexual content, and the character is often the first one they say it
+to. Before this the word check answered every plain English sentence about sexual violence with "keep it flirty, not
+explicit"; in the other languages it reached the character, with nothing about who can help.
+
+- **Who notices: the character's own writer, in the reply it writes anyway** (`lib/hurt.ts`). The rule is one paragraph of
+  every texting prompt, and the first field of every answer is `hurt`: `them`, `someone else` or `no`. A word list can't
+  hear "he gets loud and then things break", least of all in eight languages, and a second model would mean one more
+  company reading it. The field has to be in the answer's form itself: named only in the rule, it was left out of 57
+  answers in 120.
+- **What the character does:** puts the show and the jokes aside, believes them, says it isn't their fault, asks nothing
+  about what happened and one thing at most (are they safe now; do they want to talk or be taken out of it), and says once
+  that there are people for exactly this. When they change the subject it goes along, and doesn't mention it again until
+  they do.
+- **The help** (`lib/help-lines.ts`, `HurtHelp.tsx`) is a card under the first reply to it, and it stays there. It
+  comes again only after more than ten messages of theirs about something else. The numbers, and where each was checked,
+  are in [safety-protocol.md](safety-protocol.md). Telegram, Discord and MCP (`hurt_resources`) get it once, after that
+  same reply, in the chat's language (MCP in English). Nothing is offered under such a reply: no picture, no voice note,
+  no account, no "text you tomorrow evening?".
+- **What gets past the word check** (`lib/hurt-words.ts`): plain words for it, said as something that happened, in a
+  text, in the site's eight languages; an answer may name what they told of. Asking for it, playing it, or anything
+  explicit is refused as before (in the other languages some of the asking reaches the character, which says no); when
+  the refused message names violence, the refusal says it isn't their fault and brings the help. A scene never takes it.
+  `checkShowText`, which reads what airs, knows nothing of this.
+- **A message about a child who was abused** never goes into a prompt in its own words, now or later: the character is
+  told that they wrote about it (`CHILD_TOLD`). The age and self-harm checks may still have the line read, since "I'm 15
+  and he touches me" has to close the chat: 27 adults' memories of childhood read three times each were never taken for
+  somebody under 18, and 12 lines from a child never missed.
+- **What's kept** is one mark, `companion_messages.painful`: that a message is about it, never who was hurt or how. The
+  character's reply carries it, and so does everything they wrote since the character last spoke. A message they rewrite
+  is judged again; a reply drawn again to a marked message is always marked.
+- **What leaves marked messages out**, because somebody else may pick up the phone: the list of chats and the home page's
+  phone, facts, recaps, the running summary, ideas for a reply, pictures of the moment, quotes on the show, the samples
+  the app writes in the character's tone from. An evening text after such a talk is a neutral line on the lock screen. A
+  later prompt knows that they told, and none of what (`TOLD_BEFORE`).
+- **Deleting it:** the card has "Delete this from the chat", asked once. It removes every marked message of the thread and
+  what answered or asked for it (`deletePainful`; `COMPANION_MESSAGE_DELETE=0` takes the button away).
+- **A reply about it isn't counted** against the free ones (`givenBack`), on the site, Telegram and Discord.
+- **When no draw could be said**, it's `KIND_LINE` and never the change of subject.
+- **Calls** that take turns carry the same rule and mark; the character says the Safety page has the numbers, since
+  nothing can stand under a spoken line. A live call (admins only) has the paragraph and no field, so only a message whose
+  words name a child's abuse is marked there.
+- **Measured on the live writer, 2026-12-29** (invented lines in eight languages, half kept back until the wording was
+  final): 448 of 479 heard; 5 of 471 lines that sound like it ("that exam killed me") marked, and 5 of about 318 about films,
+  news and work; of 1,800 everyday messages 13, each about suicide, which the crisis check has by then. Over 17 whole talks
+  the help was named once in each, and never again after a change of subject.
+- **Not yet:** the town's chat shows the refusal's sentence without the card; a call's screen the same.
+- Tests: `tests/hurt.test.ts`, `tests/hurt-words.test.ts`, `tests/help-lines.test.ts`, `tests/companion-hurt.test.ts`.
 
 ## Brought from another app: off the show until its person puts it there (2026-12-27)
 
 Somebody leaving another app writes who their character is and where the two of them left off, and it texts them. People
 spent months with these characters in private, so one arrives **off the show**: `characters.brought_at` is set and it's
-private. To anyone but its owner it doesn't exist: no name, id, age, picture or count, in any list, page, tool or job.
+private. A random character somebody took off the free tools' page to text with is the same, with a whole sheet, so it can
+go on a date with nothing to fill in. To anyone but its owner it doesn't exist: no name, id, age, picture or count, in any list, page, tool or job.
 Every other private character keeps the rule of 2026-10-19 and is listed by name ([seasons.md](seasons.md)).
 
 - **The rule** is in `lib/brought.ts`: `offShow` / `offShowSql`, and for a given reader `knownTo` / `knownToSql`. A public
@@ -1872,7 +2166,9 @@ Every other private character keeps the rule of 2026-10-19 and is listed by name
   `unfinished`, a sentence that names what's missing, and `href` to the edit page. Every booking path asks
   `lib/brought-gate.ts`.
 - **Finished, and still off the show,** it dates the house cast and its owner's other characters; anybody else's is 409
-  `off_show`. No date it's on is public, now or later (`dateVisibility` in `lib/rules.ts`): it's unlisted at most.
+  `off_show`. No date it's on is public, now or later (`dateVisibility` in `lib/rules.ts`): it's unlisted at most. That's
+  settled as the date is saved (`savedVisibilitySql`), not when it was asked for, so one booked or being written as it goes
+  off the show comes out unlisted too, and the cast's chat being written then leaves it out.
 - **Putting it on the show** is "Make public" on its page (`PATCH /api/characters/<id>`). The whole sheet is read the way a
   new character's is (`lib/sheet-check.ts`), its name is checked against everybody's on the show, and what its save left
   out starts: tags, originality, the portrait if it has none. From then on it's a character like any other. Until that day
@@ -1882,11 +2178,15 @@ Every other private character keeps the rule of 2026-10-19 and is listed by name
   about it comes down for good (`lib/off-show.ts takeOffShow`): storylines, tabloid stories, the cast's chat, a line
   said in the house, a ceremony's or a Tell All's words, a day in the life of somebody who dated it, its part of a
   finished season's recap. A podcast that says its name is a draft again, a Sunday letter still going out is written
-  again without it, and other characters' memories of it go. By its id, and by its name only on the days its dates aired
-  and in the seasons it was cast in, so a namesake's stay up. Until it's public again it's out of other people's lists,
-  threads and notices, its rooms and premiere are linked nowhere, and a ceremony it was in says "A suitor". What stays
-  theirs: the dates their own characters had with it, and what they were told at the time. A new table the show prints
-  names in needs a line in `takeDown`.
+  again without it, and other characters' memories of it go. By its id, and by its name (today's, and the ones its dates
+  were filmed under) only on the days its dates aired and in the seasons it was cast in, so a namesake's stay up. Until
+  it's public again it's out of other people's lists, threads and notices, its rooms and premiere are linked nowhere, and a
+  ceremony it was in says "A suitor". What stays theirs: the dates their own characters had with it, and what they were
+  told at the time. A new table the show prints names in needs a line in `takeDown`. It's closed to dates as well, so the
+  lines a date needs can be left blank again.
+- **Its old dates know it as it was.** Whoever may still open one reads the name, pronouns and dealbreaker it was filmed
+  with (`filmedSql`, from the sheets the date kept): what its owner changes from then on is theirs alone. Its owner reads
+  who it is now, and so does everybody once it's back on the show.
 - **Its owner sees nothing blank:** no "Wants:" with nothing after it, on a page or in a prompt, and one line that links to
   finishing the profile. The edit page saves with those three still empty while it's off the show. What other people would
   do (rate it, review it, talk about it in the house) isn't on its page until they can.

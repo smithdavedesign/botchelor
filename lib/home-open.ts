@@ -16,7 +16,6 @@ import { LINK_WORDS, isLinkKind, linkBetween } from "@/lib/character-links";
 import { portraitPathSql } from "@/lib/portrait-sql";
 import { beatFor, dayOf } from "@/lib/producer";
 import { REPORT_HIDE_THRESHOLD } from "@/lib/rules";
-import { seasonArc, type SeasonFormatDef } from "@/lib/season-format";
 import { isMonthlySeason, seasonNumber } from "@/lib/season-ref";
 import { seasonIdOf } from "@/lib/season-window";
 
@@ -116,24 +115,10 @@ export async function openTonight(db: Db, now: Date = new Date(), env: Env = pro
   return { who, names: null, label: null, text: beat.tonight.replace(/^Tonight:\s*/, ""), episode };
 }
 
-const days = (n: number) => `${n} ${n === 1 ? "day" : "days"}`;
-
-export type OpenKicker = { head: string; long: string; short: string };
-
-/**
- * The eyebrow over the title: where in the season tonight is, as the season strip under the header says it
- * (app/SeasonBanner.tsx), which the first screen stands in for. `long` and `short` are its last part on a wide screen
- * and on a phone ("12 days to the finale", "12 days left"), so the line stays one line. Null outside a monthly season.
- */
-export function openKicker(now: Date, def: SeasonFormatDef | null): OpenKicker | null {
+/** Whether the bar under the header (app/SeasonBanner.tsx) would say where the season is tonight: this screen stands in for it. */
+export function seasonOn(now: Date): boolean {
   const id = seasonIdOf(now);
-  const number = seasonNumber(id);
-  if (!isMonthlySeason(id) || number === null) return null;
-  const { night, left, to } = seasonArc(now, def);
-  const head = `Season ${number} · Night ${night}`;
-  if (to === "end") return { head, long: left === 0 ? "The last night" : `${days(left)} left`, short: left === 0 ? "Last night" : `${days(left)} left` };
-  if (left === 0) return { head, long: "The finale is tonight", short: "Finale tonight" };
-  return { head, long: `${days(left)} to the finale`, short: `${days(left)} left` };
+  return isMonthlySeason(id) && seasonNumber(id) !== null;
 }
 
 /** The season stays in view: this one's cast on the stage, tonight's people in the middle at nearly twice the size. */

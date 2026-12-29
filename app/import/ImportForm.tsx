@@ -244,7 +244,7 @@ export default function ImportForm({ from = null, history = false }: { from?: st
       // Also clears what an earlier, unfinished import left, so its lines never ride this character.
       holdUs(final.draft.sheet.name, kept?.us ?? []);
     } catch {
-      refuse("This browser won't let the page hand your character to the builder (private mode?). Copy the fields into the builder by hand.", "storage");
+      refuse(t("This browser won't let the page hand your character to the builder (private mode?). Copy the fields into the builder by hand."), "storage");
       return false;
     }
     // Counted before the move, so the event rides this page's visit (the beacon flushes when the page is hidden).

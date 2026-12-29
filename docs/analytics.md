@@ -51,8 +51,8 @@ cards repeats these definitions):
 |---|---|---|
 | New people | People whose first action was in the period: a character, a date, a prediction, a rating or review, a follow, a line vote, a chat, reaction or poll vote in a watch room, an account. Only watching a room doesn't count (a heartbeat can't tell a person from a crawler running the page's scripts: on 2026-10-22, 41 of 44 watch-room identities had done nothing else). Agents never count. | every action table, all time, for the first one |
 | Accounts created | New accounts (password or Google). People only. | `accounts` |
-| Characters created | Made on the web (People), over MCP (Agents), or a season's generated house newcomer (House). One brought from another app isn't in it, here or in the funnel, Real use and the creator journey. | `characters` |
-| Characters brought | Brought here from another app by a person, counted apart. | `characters.brought_at` |
+| Characters created | Made on the web (People), over MCP (Agents), or a season's generated house newcomer (House). One somebody brought here to text with isn't in it, here or in the funnel, Real use and the creator journey. | `characters` |
+| Characters brought | Brought here by a person to text with, counted apart: from another app (`/import`), or a random one off the free tools' page. | `characters.brought_at` |
 | Dates started | Dates booked: on the web, over MCP, or with a house character on them. | `episodes.created_at` |
 | Dates aired | Dates revealed to the audience in the period. | `episodes.revealed_at` |
 | Second-date rate | First dates (not follow-ups) that aired in the period whose couple booked a second date within 7 days of airing. | `episodes.followup_of` |
@@ -122,6 +122,24 @@ longer to get as far.
     and the split out. Served by `GET /api/admin/real-metrics`, shown by `app/admin/analytics/RealUse.tsx`.
 
     ![Real use on the Product tab: the Creator journey beside People, with the Studio split under "Came back for their character" (a local run)](screenshots/admin-analytics-creator-journey-desktop.png)
+  - **Companions** (2026-12-29, `lib/companion-return.ts`; the section "Companions"): does anybody come back to one?
+    The number the way back is judged by ([companions.md](companions.md), "The way back"), with its steps beside it.
+    From tables only, over the same 7 and 30 days, our own identities and agents left out like the rest:
+
+    | Row | What counts | Read from |
+    |---|---|---|
+    | Wrote to a companion for the first time | A person's first message to any companion fell in the window | `companion_messages` (`role = 'user'`), by the thread's owner |
+    | · wrote again 12 hours on | Of those whose first message is at least 12 hours old, the ones who wrote again 12 hours or more after it: the next morning counts, the same sitting doesn't | the same |
+    | · said yes to a text tomorrow | They have a text they asked for: Yes under a chat, or an address given there | `companion_loops` (`asked_for`) |
+    | · gave an address | A guest typed an address for the character to text them at | `email_links` (`kind = 'way_back'`) |
+    | · pressed the email's button | They opened that link and pressed its button, on any device | `email_links` (`used_at`) |
+
+    The first row is a count of people; the second is a share of those who have had their 12 hours, so somebody who
+    wrote an hour ago waits and isn't counted as lost; the three steps are shares of the first row. A person is
+    counted by the chats as they stand: a guest whose chat went into an account when they pressed the button is that
+    account, first message and all, so the press never makes two people of one. Somebody signed in who asks for
+    their texts by email turns their account's email on and makes no link, so "gave an address" is the guests' row.
+    It was 0 of 15 guests in the 60 days to 2026-12-29, the day the way back went in.
 - **Languages, last 7 and 30 days** (`lib/language-seen.ts`, 2026-10-31): which language people and agents write in.
   A person's /create sheet and their hints for a character's next text, and the prose arguments of every MCP tool call
   (refused ones too), go through `lib/language.ts detectLanguage` (writing system first, then each language's everyday
@@ -185,8 +203,12 @@ Every page in the browser sends, in batches of up to 25 every few seconds and wh
 | `create_opened` | /create opens | — |
 | `import_opened` | /import opens (the Character.AI rescue door; 2026-11-14) | — |
 | `bring_sent` | The short form on /import made a character and its chat (`app/import/BringForm.tsx`; 2026-12-28) | `from` (`cai`, `file` from the export reader, `other`), `left_off`, `call_you` (whether they filled those in); never the words |
-| `bring_refused` | It didn't | `from`, `reason` (`story`, `real_person`, `pg`, `personal`, `unread`, `other`, `replies`, `characters`, `limited`, `no_cookies`, `closed`, `invalid_bring`, `network`), `field`; nothing at all is sent for somebody in a crisis or under 18 |
-| `bring_first_text` | The character's first text there (`lib/brought-hello.ts`; the server's own event) | `how` (`model`, `written`), `ms`, `cost` |
+| `bring_refused` | It didn't | `from`, `reason` (`story`, `real_person`, `pg`, `personal`, `unread`, `long`, `other`, `replies`, `characters`, `limited`, `no_cookies`, `closed`, `invalid_bring`, `network`), `field`; nothing at all is sent for somebody in a crisis or under 18 |
+| `bring_first_text` | The character's first text in a chat it was brought to (`lib/brought-hello.ts`; the server's own event) | `from` (`cai`, `file`, `other`, or `tool`: a random one off the tools' page), `how` (`model`, `written`), `ms`, `cost` |
+| `random-oc-text` | "Have them text me" pressed under a random character (`app/tools/random-oc-generator`; 2026-12-29) | `area` |
+| `companion_text_asked` | Somebody answered "Want {name} to text you tomorrow evening?" under a chat (`lib/text-me.ts`; the server's own event; 2026-12-29), counted once for each answer that changed something | `answer` (`yes`, `not_now`), `who` (`guest`, `account`); never whose, or which chat |
+| `way_back_sent` | Somebody gave their character an address to text them at (`lib/way-back.ts`; the server's own event; 2026-12-28): a guest's link went to it, or an account's email was asked for there | `who` (`guest`, `account`); never the address, the character or the chat |
+| `way_back_opened` | A link to a chat was opened from its email, and what came of it (`lib/link-sign-in.ts`; the server's own event) | `outcome` (`account_made`, `signed_in`, `joined`, `in_account`: the chat was in an account by then, so they were asked to sign in; `dead`: a chat's link that was used, old or replaced) |
 | `imported` | /import read a paste or card and handed it to the builder (`app/import/ImportForm.tsx`, `lib/import-events.ts`; 2026-11-14) | `format` (`labelled`, `chara_card_v2`, `free_text`…), `read_by` (`parser`, `model`, `fallback`), `ready` (true when the builder opened on Review), `from` (the door it was opened by: `cai`, `cai-paste`, `builder`, `casting`, `switching`; absent when none is said) |
 | `import_failed` | /import refused a paste or couldn't hand it over | `reason` (`empty`, `minor`, `real_person`, `unreadable`, `storage`), `from` |
 | `import_history_started` | /import sent a history to the reader ("Bring their history", `lib/import-history.ts`; 2026-11-15) | `pasted` (the second box had text), `card` (the card's own scenario, examples or lorebook were read), `trimmed`, `from`; never the text or its length |
@@ -228,6 +250,15 @@ Every page in the browser sends, in batches of up to 25 every few seconds and wh
   screen (Chrome prerendering it, or a script with a browser's name). They were a third of November's "visitors", all
   counted as bounces. The report leaves them out of every number and shows how many as `totals.unseen_visitors`; the
   client also waits for `prerenderingchange` before counting a prerendered page.
+- **Glances are left out, and "did something" means a hand on the page** (2026-11-28, 2026-12-29): a visitor who never
+  did anything by hand, spent under 2 seconds on their pages in all and never scrolled is a glance (a link preview's
+  fetcher, mostly): left out of every number, counted as `totals.glance_visitors`. A row counts as done by hand unless
+  the page sends it by itself (`lib/engagement.ts` `BY_HAND_SQL`): `page_view`, `page_leave`, `section_seen`,
+  `create_opened`, `import_opened`, `cold_open`, `cut_ended`, `theater_left`, `up_next_autoplay`, a `cut_play` with
+  `auto`, and a `cut_left` whose `via` isn't `tap` or `close`. Until 2026-12-29 any of those but the first three made a
+  visit "engaged": in the 30 days before, 44 of 128 such visitors had never clicked or scrolled (the home clip had
+  started by itself for a script), and "direct" showed 47 where 16 had done anything. `totals.engaged_visitors` and the
+  bounce rate are not comparable with earlier days; the sources table's "Clicked" always was by hand.
 - **Who:** `visitor` is a random id in localStorage (`bz_vid`), `session` a visit in sessionStorage (`bz_sid`), renewed
   after 30 minutes idle as GA4 counts one; `user_id` the signed cookie's id when there is one. Device from the user
   agent, country from the edge (`lib/place.ts`), host `show` or `after_dark`.
@@ -290,7 +321,7 @@ needs no event and counts nobody twice:
 with first as (
   select t.id, t.user_id, min(m.created_at) as at
     from companion_threads t join companion_messages m on m.thread_id = t.id and m.role = 'user'
-   where t.brought is not null group by t.id, t.user_id)
+   where t.brought is not null and t.brought->>'from' <> 'tool' group by t.id, t.user_id)
 select count(distinct user_id) as wrote,
        count(distinct user_id) filter (where exists (
          select 1 from companion_messages m where m.thread_id = first.id and m.role = 'user'
@@ -301,6 +332,19 @@ select count(distinct user_id) as wrote,
 On the way there: `import_opened` (from=cai and the rest) → `bring_sent` → a first message. `bring_refused` says which box
 and why, and `bring_first_text` whether the first text was the model's or the written one, and how long it took. A brought
 thread's `brought` says where they came from (`cai`, `file`, `other`) and how its first text got written (`said`).
+
+## "Have them text me" on the random characters: did it work? (2026-12-29)
+
+In the 60 days before it, 29 people opened a free tool and none opened a chat. It's worth keeping if **of the next 100
+visitors to open `/tools/random-oc-generator`, at least 10 press it and 5 write back**. Presses are `random-oc-text`;
+who wrote back needs no event:
+
+```sql
+select count(distinct t.user_id) as got_a_text,
+       count(distinct t.user_id) filter (where exists (
+         select 1 from companion_messages m where m.thread_id = t.id and m.role = 'user')) as wrote_back
+  from companion_threads t where t.brought->>'from' = 'tool';
+```
 
 ## Sections: seen → clicked (2026-12-06)
 
@@ -325,7 +369,7 @@ numbers (`lib/metrics-digest.ts`):
 - visitors, against the day before, and how many of the day's new visitors have come back on a later day so far;
 - the funnel steps that matter: made a character, started a date, watched one end, made an account, clicked Buy, and
   opened a checkout (a Stripe checkout made for a signed-in person's Subscribe, from `plan_checkouts`); then the
-  characters brought from another app, which nobody made here (`characters.brought_at`);
+  characters brought here to text with, which nobody made in the builder (`characters.brought_at`);
 - money in: paid orders by kind and new plans, from `orders` and `plan_entitlements`;
 - the top three sources and pages.
 - product health (2026-12-09, `loadHealth`): **activation** (of the last 7 days' new visitors, how many made a

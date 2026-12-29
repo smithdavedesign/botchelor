@@ -1,5 +1,5 @@
 import { stretchWhenQuiet } from "@/lib/air";
-import { knownToSql, offShow, offShowSql } from "@/lib/brought";
+import { knownToSql, offShow, offShowSql, savedVisibilitySql } from "@/lib/brought";
 import { cantDate, refuseIf, unfinished } from "@/lib/brought-gate";
 import { soft } from "@/lib/soft";
 import { pairNames, shortName } from "@/lib/names";
@@ -17,13 +17,13 @@ import { threadIdFor } from "@/lib/companion";
 import { newsletterOpen } from "@/lib/newsletter";
 import { planLink } from "@/lib/paid-plans";
 import { paymentLinkFromEnv } from "@/lib/stripe";
-import { jobUsability, keyStoppedLine } from "@/lib/connections";
+import { hasJobKey, jobUsability, keyStoppedLine } from "@/lib/connections";
 import { getDb, type Db } from "@/lib/db";
 import { decideTraced } from "@/lib/engine";
 import { getEpisodeView, listFeed, toEpisodeJson, type CharacterRef, type StoredEpisode } from "@/lib/game";
 import { handle, json, parseBody, readJson, session, userIdFromRequest, type Session } from "@/lib/http";
 import { askedT } from "@/lib/i18n/server";
-import { clientMsg, english, msg } from "@/lib/i18n/translate";
+import { clientMsg, english, inTheirs, msg } from "@/lib/i18n/translate";
 import { inStoreApp } from "@/lib/store-app";
 import { crisisAware, str } from "@/lib/crisis";
 import { frontierAuthorized } from "@/lib/model";
@@ -457,8 +457,8 @@ export const POST = crisisAware("date_note", (body) => [str(body.note), str(body
     );
   }
   if (!group) {
-    const r = await roleplayForBooking(db, sess.userId, own, partner, bookingAsk(input.roleplay, input.my_role, input.opening), t);
-    if (!r.ok) return json({ error: r.error, field: "roleplay", message: r.message }, r.status, sess);
+    const r = await roleplayForBooking(db, sess.userId, own, partner, bookingAsk(input.roleplay, input.my_role, input.opening));
+    if (!r.ok) return json({ error: r.error, field: "roleplay", message: inTheirs(r, t) }, r.status, sess);
     roleplay = r.roleplay;
   }
 
@@ -605,11 +605,14 @@ async function writeAndSave(
   if (input.place && !chosenPlace) {
     return json({ error: "place_not_allowed", field: "place", message: `That place can't host a date on the show. ${placeRefusedWhy(input.place)}` }, 422, sess);
   }
+  // Somebody's own model playing a side (lib/keys.ts buildKeyForSide) plays the date it's given: nobody crosses anybody on it.
+  const keyed = !useFrontier && (await Promise.all([own.owner_id, partner.owner_id].map((owner) => hasJobKey(db, owner, "text")))).some(Boolean);
   const built = await buildDate(db, episodeId, forDate(own), forDate(partner), dateRequest, undefined, undefined, {
     creatorId: sess.userId,
     followupOf: secondDate?.followupOf ?? null,
     ...(secondDate ? { dateNumber: secondDate.dateNumber } : {}),
     chosenPlace: group ? null : chosenPlace,
+    crossings: keyed ? null : "deal",
     // A double date (lib/group-dates.ts): both tables share the night's venue, and each knows who else is there.
     ...(group ? { venueOverride: group.venue, table: group.table } : {}),
     roleplay,
@@ -647,18 +650,18 @@ async function writeAndSave(
   // Write the episode 'generating' with the engine outcome but placeholder narration; the background job
   // fills the scenes + transcript and flips it to 'ready'. The block re-check stays here, so a blocked
   // pair never even creates a generating row.
-  const saved = await db.query<{ id: string }>(
+  const saved = await db.query<{ visibility: DateVisibility }>(
     `insert into episodes (id, creator_id, character_a, character_b, setting, goals, scenes, twist, finale, ending,
                            drama_question, drama_answer, seed, box_score, sides, best_line, confessionals, setup,
                            note, self_pick, transcript, status, visibility, followup_of, engine_trace, operator_reserved, group_id)
      select $1, $2, $3, $4, '', '[]'::jsonb, '[]'::jsonb, '', '', $5, $6, $7, $8, $9::jsonb, $10::jsonb, null,
-            '[]'::jsonb, $11::jsonb, $12, $13, '[]'::jsonb, 'generating', $14, $15, $16::jsonb, $17, $18
+            '[]'::jsonb, $11::jsonb, $12, $13, '[]'::jsonb, 'generating', ${savedVisibilitySql("$14::text", "$3", "$4")}, $15, $16::jsonb, $17, $18
       where not exists (
         select 1 from characters pc
           join blocks bl on (bl.blocker_id = $2 and bl.blocked_id = pc.owner_id)
                          or (bl.blocker_id = pc.owner_id and bl.blocked_id = $2)
          where pc.id = $4)
-     returning id`,
+     returning visibility`,
     [
       episodeId,
       sess.userId,
@@ -680,8 +683,11 @@ async function writeAndSave(
       group?.nightId ?? null,
     ],
   ).catch((err: unknown) => {
+    const none: { visibility: DateVisibility }[] = [];
+
     // Two owners booking the same second date at once: the unique followup_of lets exactly one through.
-    if (secondDate && (err as { code?: string })?.code === "23505") return { rows: [] as { id: string }[], raced: true };
+    // SAFETY: only its `code` is read, and an error without one is thrown on.
+    if (secondDate && (err as { code?: string })?.code === "23505") return { rows: none, raced: true };
     throw err;
   });
   if (secondDate && "raced" in saved) {
@@ -749,7 +755,7 @@ async function writeAndSave(
       bookedBy: sess.userId,
       booker: { id: own.id, name: own.name },
       yours: { id: partner.id, name: partner.name },
-      visibility,
+      visibility: saved.rows[0].visibility,
       performedBy: "show",
     });
   }

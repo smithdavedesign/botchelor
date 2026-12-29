@@ -17,6 +17,7 @@ import { COMPANION_FREE_PER_DAY } from "@/lib/companion-plan";
 import { companionNotice } from "@/lib/companion-shared";
 import { DISCORD_LINK_MINUTES, DISCORD_TEXT_MAX, discordAppOn, discordLinkEnd, discordLinkState, discordTextFromCharacter, finishDiscordLink, handleDiscordEvent, startDiscordApp, startDiscordLink, stopDiscordApp } from "@/lib/discord-app";
 import { setDiscordFetchForTests, type DiscordRequest, type Json } from "@/lib/discord-api";
+import { HURT_RESOURCES } from "@/lib/help-lines";
 import { HOUSE_CHARACTERS } from "@/lib/house";
 import { FACE_LINK_MS, wasHandedOut } from "@/lib/kept-files";
 import { UNDER_18_MESSAGE } from "@/lib/minor-flags";
@@ -463,8 +464,24 @@ describe("a line typed in Discord", () => {
       expect(buttonOf(said()[0]).url).toContain(`/companion/${me.threadId}`);
       calls = [];
       await hear(typed(me.discordId, "I'm 15"), now);
-      expect(said()[0].content).toBe(UNDER_18_MESSAGE);
+      expect(said()[0].content).toBe(UNDER_18_MESSAGE.replace("/safety", `${BASE_URL}/safety#under-18`));
     }
+  });
+
+  it("sends who can help after the reply to somebody who was hurt, once, and counts none of those replies", async () => {
+    const me = await linked();
+    setCompanionModelForTests({
+      async complete(messages) {
+        return String(messages[0]?.content ?? "").startsWith("You are ") ? JSON.stringify({ hurt: "them", messages: ["That isn't your fault."] }) : `{"risk": false}`;
+      },
+    });
+    await hear(typed(me.discordId, "he followed me home again"));
+    expect(said().map(wordsOf).map((words) => words.split("\n")[0])).toEqual(["That isn't your fault.", HURT_RESOURCES.message]);
+    expect(wordsOf(said()[1])).toContain("800-799-7233");
+    calls = [];
+    await hear(typed(me.discordId, "it's every week"));
+    expect(said().map(wordsOf).filter((words) => words.includes("800-799-7233"))).toEqual([]);
+    expect(await used(me.id)).toBe(0);
   });
 
   it("gives the reply back when none came", async () => {

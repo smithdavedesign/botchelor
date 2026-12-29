@@ -5,12 +5,13 @@ import { notFound } from "next/navigation";
 import { Podium } from "@/app/Badges";
 import { frameClass } from "@/lib/catalog";
 import { getDb } from "@/lib/db";
-import { getT, getMetaT } from "@/lib/i18n/server";
+import { getLocale, getT, getMetaT } from "@/lib/i18n/server";
+import { seasonWords } from "@/lib/season-clock";
 import { userIdFromCookieStore } from "@/lib/http";
 import { getLeague } from "@/lib/leagues";
 import { getProfileName } from "@/lib/people";
 import { PODIUM_SIZE, POINTS_PER_CORRECT_PICK, POINTS_PER_DEALBREAKER_PICK, POINTS_PER_DRAMA_PICK, POINTS_PER_UPSET_DRAMA_PICK } from "@/lib/rules";
-import { seasonLabel, tryCloseDueSeasons } from "@/lib/seasons";
+import { tryCloseDueSeasons } from "@/lib/seasons";
 import { InviteFriends, JoinLeague } from "./LeagueActions";
 import { fillNodes } from "@/app/fillNodes";
 
@@ -28,7 +29,7 @@ const day = (date: Date) => date.toLocaleDateString("en-US", { weekday: "short",
 export default async function LeaguePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const viewerId = userIdFromCookieStore(await cookies());
-  const [db, t] = await Promise.all([getDb(), getT()]);
+  const [db, t, locale] = await Promise.all([getDb(), getT(), getLocale()]);
   await tryCloseDueSeasons(db);
   const league = await getLeague(db, id, viewerId);
   if (!league) notFound();
@@ -49,14 +50,14 @@ export default async function LeaguePage({ params }: { params: Promise<{ id: str
         {league.is_member && <InviteFriends invitePath={league.invite_path} />}
       </div>
       <p className="season">
-        {fillNodes(t("{b}, {day} to {day2}. When it closes ({day3}, 00:00 UTC), the top {n} with points earn a badge."), { b: <strong>{fillNodes(t("This season: {seasonLabel}"), { seasonLabel: seasonLabel(league.season.id) })}</strong>, day: day(start), day2: day(lastDay), day3: day(closes), n: PODIUM_SIZE })}
+        {fillNodes(t("{b}, {day} to {day2}. When it closes ({day3}, 00:00 UTC), the top {n} with points earn a badge."), { b: <strong>{fillNodes(t("This season: {seasonLabel}"), { seasonLabel: seasonWords(league.season.id, t, locale) })}</strong>, day: day(start), day2: day(lastDay), day3: day(closes), n: PODIUM_SIZE })}
       </p>
       {!league.is_member && <JoinLeague leagueId={league.id} hasName={profileName !== null} />}
 
       {lastSeason && (
         <section className="card">
           <h2>{t("Latest podium")}</h2>
-          <p className="muted">{seasonLabel(lastSeason.id)}</p>
+          <p className="muted">{seasonWords(lastSeason.id, t, locale)}</p>
           <Podium t={t} entries={lastSeason.podium} />
         </section>
       )}
@@ -109,7 +110,7 @@ export default async function LeaguePage({ params }: { params: Promise<{ id: str
           <h2>{t("Earlier seasons")}</h2>
           {earlierSeasons.map((season) => (
             <div key={season.id} className="card">
-              <strong>{seasonLabel(season.id)}</strong>
+              <strong>{seasonWords(season.id, t, locale)}</strong>
               <Podium t={t} entries={season.podium} />
             </div>
           ))}

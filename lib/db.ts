@@ -29,6 +29,9 @@ export function isDroppedConnection(err: unknown): boolean {
   return typeof e.message === "string" && /Connection terminated|terminating connection/i.test(e.message);
 }
 
+/** Whether a statement stopped on a unique key: somebody else's row with the same value got there first. */
+export const isUniqueViolation = (err: Error): boolean => "code" in err && err.code === "23505";
+
 /**
  * The app's database on a pg Pool. Each query takes a connection of its own, timed and labelled with the route it
  * serves, so a long wait for a connection names who held them (lib/db-watch.ts, #1948).

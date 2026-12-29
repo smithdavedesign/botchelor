@@ -25,6 +25,7 @@ import { seedFrom } from "./engine";
 import { HOUSE_CHARACTERS, type HouseCharacter } from "./house";
 import { DEFAULT_LOCALE, HTML_LANG, type Locale } from "./i18n/locales";
 import { popularity } from "./reviews";
+import { seasonMonthWords } from "./season-clock";
 import { MONTHLY_FROM, previousSeasonStart, seasonIdOf, seasonWindow } from "./season-window";
 import { socialHook } from "./social/hook";
 
@@ -189,7 +190,9 @@ async function newcomers(db: Db, season: string, places: number, last: string[],
 /** Who's on another show while this season runs (lib/show-run.ts): a character is on one running show at a time. */
 async function onAnotherShow(db: Db, season: string): Promise<string[]> {
   const { castElsewhere } = await import("./show-run");
-  return castElsewhere(db, season);
+  const { heldForIsland } = await import("./bot-island");
+  const { start, end } = seasonWindow(new Date(`${season}T00:00:00Z`));
+  return [...(await castElsewhere(db, season)), ...(await heldForIsland(db, start, end))];
 }
 
 /**
@@ -527,5 +530,4 @@ export async function lastSeasonOn(db: Db, ids: readonly string[], now: Date = n
 }
 
 /** A season's month by name ("October"), from its id. A weekly season's is the month its Monday fell in. */
-export const seasonMonth = (id: string, locale: Locale = DEFAULT_LOCALE): string =>
-  new Date(`${id}T00:00:00.000Z`).toLocaleDateString(HTML_LANG[locale], { month: "long", timeZone: "UTC" });
+export const seasonMonth = (id: string, locale: Locale = DEFAULT_LOCALE): string => seasonMonthWords(id, HTML_LANG[locale]);

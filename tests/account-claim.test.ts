@@ -14,6 +14,7 @@ import { CLAIM_COOKIE, claimIdentity, claimStatements, offerForPage } from "@/li
 import { claimAdmin } from "@/lib/admins";
 import { CLAIM_TTL_SECONDS, registerAccount, signClaim, signOAuthState, signSession, verifyClaim } from "@/lib/auth";
 import { getPoints } from "@/lib/game";
+import { tFor } from "@/lib/i18n/server";
 import { consentedCharactersSql, setMlConsent } from "@/lib/ml-consent";
 import { PERSON_COLUMNS, type PersonColumn } from "@/lib/person-columns";
 import { api, BASE_URL, episodeJson, HOUSE_PARTNER_ID, scriptedModel, startTestDb, validCharacter } from "./helpers";
@@ -469,8 +470,8 @@ describe("every column does what the registry says", () => {
   let world: World;
   const NAMES = new Set(PERSON_COLUMNS.map((e) => `${e.table}.${e.column}`));
   // Left out: the rows that would (rightly) stop the claim. An admin's identity, one that has already been part of a
-  // claim, and the marks of an agent's identity (its sessions, handle, declared model and its side of a link).
-  const STOPS = new Set(["admins.user_id", "account_aliases.alias_id", "account_aliases.user_id", "mcp_sessions.agent_id", "agent_handles.agent_id", "agent_models.agent_id", "agent_links.agent_id"]);
+  // claim, and the marks of an agent's identity (its sessions, handle, declared model, webhook and its side of a link).
+  const STOPS = new Set(["admins.user_id", "account_aliases.alias_id", "account_aliases.user_id", "mcp_sessions.agent_id", "agent_handles.agent_id", "agent_models.agent_id", "agent_webhooks.agent_id", "agent_links.agent_id", "agent_link_codes.agent_id"]);
   const SEEDED = PERSON_COLUMNS.filter((e) => !STOPS.has(`${e.table}.${e.column}`));
   // A tie goes to a character or to an off-screen person, exactly one (lib/social/): someone else's character, here.
   const OVERRIDES = { social_ties: { to_id: "seed-social-tie-to" } };
@@ -505,7 +506,7 @@ describe("every column does what the registry says", () => {
     const saying = (which: string, move: PersonColumn["move"]) => SEEDED.map((e) => (`${e.table}.${e.column}` === which ? { ...e, move } : e));
     expect(mismatches(saying("predictions.user_id", { does: "reassign" }))).toEqual(["predictions.user_id (reassign): 1 left, 0 arrived"]);
     expect(mismatches(saying("characters.owner_id", { does: "skip", why: "(a wrong entry, for this test)" }))).toEqual(["characters.owner_id (skip): 0 left, 1 arrived"]);
-    // And it covered the whole show registry but the seven rows that stop a claim.
+    // And it covered the whole show registry but the nine rows that stop a claim.
     expect(SEEDED).toHaveLength(PERSON_COLUMNS.length - STOPS.size);
     expect(SEEDED.filter((e) => e.move.does === "reassign").length).toBeGreaterThan(20);
     expect(SEEDED.filter((e) => e.move.does === "merge").length).toBeGreaterThan(5);
@@ -561,7 +562,9 @@ describe("the card", () => {
   it("says how many, who, and what comes with them, and carries no id", () => {
     expect(namesLine(["Nell"])).toBe("Nell");
     expect(namesLine(["Nell", "Sable"])).toBe("Nell and Sable");
+    expect(namesLine(["Nell", "Sable", "Otto"])).toBe("Nell, Sable and Otto");
     expect(namesLine(["Nell", "Sable", "Otto", "Mira", "Juno"])).toBe("Nell, Sable and 3 more");
+    expect(namesLine(["Nell", "Inés"], { t: tFor("es"), locale: "es" })).toBe("Nell e Inés");
     expect(comesWith({ dates: 2, conversations: 1, pictures: 0 })).toBe("2 dates and 1 conversation");
     expect(comesWith({ dates: 0, conversations: 0, pictures: 0 })).toBe("");
     const html = renderToStaticMarkup(createElement(ClaimCard, { names: ["Nell", "Sable"], dates: 3, conversations: 0, pictures: 4 }));

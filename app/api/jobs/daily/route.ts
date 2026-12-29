@@ -15,6 +15,7 @@ import { lifeDays } from "@/lib/life-days";
 import { sendCharacterQuestions } from "@/lib/character-questions";
 import { sendDailyTexts } from "@/lib/between-dates";
 import { sendDigests } from "@/lib/email";
+import { pruneEmailLinks } from "@/lib/email-links";
 import { sendRenewalReminders } from "@/lib/adult/billing";
 import { prunePlanCheckouts, sendPlanReminders } from "@/lib/paid-plans";
 import { unlinkEndedPlans } from "@/lib/account";
@@ -87,6 +88,8 @@ async function upkeep({ db, step, soft, fail }: Ctx): Promise<PartResult> {
   await step("house_bot_logs", () => pruneHouseBotLogs(db).catch(soft("house_bot_logs")));
   // The address hashes kept beside the rate limits: two days, as the privacy page says (lib/retention.ts).
   await step("address_hashes", () => pruneAddressHashes(db).catch(soft("address_hashes")));
+  // Links by email and the addresses they went to: 30 days, as the privacy page says (lib/email-links.ts).
+  await step("email_links", () => pruneEmailLinks(db).catch(soft("email_links")));
   // An identity with no account, unused for 13 months, goes the way a deleted account does (lib/retention.ts), once
   // EXPIRE_INACTIVE=1; until then the count of those due is posted to the house, and nothing is deleted.
   await step("inactive_identities", () => expireInactiveIdentities(db).catch(soft("inactive_identities", 0)));

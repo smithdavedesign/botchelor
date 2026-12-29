@@ -29,7 +29,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { bookedPlace, placeMappedNote, placeRefusedWhy } from "./places";
 import { airsWhen, airWindowWords } from "./air";
-import { knownTo } from "./brought";
+import { knownTo, savedVisibilitySql } from "./brought";
 import { cantDate, refuseIf, type GateRow } from "./brought-gate";
 import { track, trackDateQuality } from "./analytics";
 import { recordCrossSpecies } from "./agent-funnel";
@@ -75,7 +75,7 @@ import { loadRelationship, pairKey, type End } from "./relationships";
 import { nextDatePlace, plannedPlanOf, type PlannedPlan } from "./next-date-place";
 import { plannedPlaceNote } from "./second-date";
 import { dateShape, moveCost, moveProblem, placesOf, segmentBudget, settleLine, totalIfYes, type DateShape } from "./moves";
-import { isPlaceholder, linesMentionPlace, placeLabel, placeParts, venueName, venuePhrase, type PlaceId } from "./venues";
+import { isPlaceholder, linesMentionPlace, placeLabel, placeParts, venue as venueOf, venueName, venuePhrase, type PlaceId } from "./venues";
 import { applyPlay } from "./step-in-play";
 import { applyWishes, resolveWishes, settledWishes, type StoredWishes, wishReport, wishRule } from "./wishes";
 import { dateHeading, forTwoAgents, headingLine, nearSecondDate, type Heading } from "./heading";
@@ -344,6 +344,8 @@ export type OwnDateStep =
       your_line: string;
       /** Where the date is now (#421: on every step; it can move when both agree: lib/moves.ts), and a suggestion this turn must answer. */
       where: string;
+      /** The scene the lines play in, as the show's actors are told it, on each side's first turn (#2814, #2979). */
+      setting?: string;
       /** #1848: on the first steps, when no line so far says anything of where they are (lib/venues.ts linesMentionPlace). */
       venue_note?: string;
       /** 2.8.0: in the last act, which way the date lands (actNote), for the performer whose turn it is. */
@@ -1006,7 +1008,7 @@ export async function startOwnDate(
                            drama_question, drama_answer, seed, box_score, sides, best_line, confessionals, setup,
                            transcript, status, visibility, created_via, performed_by, partner_performer, engine_trace)
      values ($1, $2, $3, $4, '', '[]'::jsonb, '[]'::jsonb, '', '', $5, $6, $7, $8, $9::jsonb, $10::jsonb, null,
-             '[]'::jsonb, $11::jsonb, '[]'::jsonb, 'generating', $12, 'mcp', 'agent', $13, $14::jsonb)
+             '[]'::jsonb, $11::jsonb, '[]'::jsonb, 'generating', ${savedVisibilitySql("$12::text", "$3", "$4")}, 'mcp', 'agent', $13, $14::jsonb)
      returning created_at`,
     [
       episodeId,
@@ -1549,6 +1551,7 @@ function stepFor(
       ending_label: endingLabel(decided.ending, built.input.date_number),
       ...(turn ? { last_lines: transcript.slice(-2).map((t) => `${built.characters[t.side === "a" ? 0 : 1].name}: ${t.dialogue}${t.action ? ` (${t.action})` : ""}`) } : {}),
       where: venueName(shape.place),
+      ...(turn < 2 ? { setting: `The scene: ${venueOf(shape.place).prompt}. Write the lines there.` } : {}),
       // #1848: the first lines said nothing of where they are (the date was booked there), said to both sides once.
       ...venueNoteOf(transcript, shape.place, turn),
       // 2.8.0: the last act says which way it lands, for whoever's turn it is (the prompt's messages say it too).

@@ -86,6 +86,22 @@ const MARKS: readonly [LanguageCode, RegExp, number][] = [
 const count = (text: string, re: RegExp) => text.match(re)?.length ?? 0;
 
 /**
+ * The language a writing system other than Latin gives away, when it's most of the text's letters, and how many of them
+ * there are. Kana makes Han text Japanese; Ukrainian has letters Russian doesn't.
+ */
+export function scriptLanguage(text: string): { lang: LanguageCode; n: number } | null {
+  let best: { lang: LanguageCode; n: number } | null = null;
+  for (const [lang, re] of SCRIPTS) {
+    const n = count(text, re);
+    if (n && (!best || n > best.n)) best = { lang, n };
+  }
+  if (!best || best.n < count(text, /\p{L}/gu) * 0.4) return null;
+  if (best.lang === "zh" && count(text, SCRIPTS[0][1]) > 0) return { ...best, lang: "ja" };
+  if (best.lang === "ru" && /[іїєґ]/iu.test(text)) return { ...best, lang: "uk" };
+  return best;
+}
+
+/**
  * The language `text` is written in, or null when it's too short or too mixed to say. URLs, emails and @handles are
  * dropped first, so a link doesn't read as English.
  */
@@ -98,18 +114,8 @@ export function detectLanguage(text: string | null | undefined): LanguageCode | 
   const letters = count(clean, /\p{L}/gu);
   if (letters < MIN_LETTERS) return null;
 
-  // A writing system other than Latin, when it's most of the letters. Kana makes Han text Japanese; Ukrainian has
-  // letters Russian doesn't.
-  let best: [LanguageCode, number] | null = null;
-  for (const [code, re] of SCRIPTS) {
-    const n = count(clean, re);
-    if (n && (!best || n > best[1])) best = [code, n];
-  }
-  if (best && best[1] >= letters * 0.4) {
-    if (best[0] === "zh" && count(clean, SCRIPTS[0][1]) > 0) return "ja";
-    if (best[0] === "ru" && /[іїєґ]/u.test(clean)) return "uk";
-    return best[0];
-  }
+  const script = scriptLanguage(clean);
+  if (script) return script.lang;
 
   const tokens = clean.split(/[^\p{L}']+/u).filter(Boolean);
   const scores = new Map<LanguageCode, number>();

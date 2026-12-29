@@ -71,14 +71,14 @@ export const hourOf = (raw: unknown, fallback: number): number => {
 };
 
 /**
- * Whether a moment is inside someone's quiet hours, by the whole hour in their own zone. From 22 to 8 is 22:00 up to
- * 07:59 (it wraps midnight); from 13 to 15 is 13:00 up to 14:59; the same hour twice is no quiet hours at all.
+ * Whether a whole hour of their day (0 to 23) is inside someone's quiet hours. From 22 to 8 is 22:00 up to 07:59 (it
+ * wraps midnight); from 13 to 15 is 13:00 up to 14:59; the same hour twice is no quiet hours at all.
  */
-export function inQuietHours(now: Date, quiet: QuietHours): boolean {
-  const { quiet_from: from, quiet_to: to } = quiet;
-
+export function quietAt(hour: number, { quiet_from: from, quiet_to: to }: Pick<QuietHours, "quiet_from" | "quiet_to">): boolean {
   if (from === to) return false;
-  const h = localHour(now, quiet.time_zone);
 
-  return from < to ? h >= from && h < to : h >= from || h < to;
+  return from < to ? hour >= from && hour < to : hour >= from || hour < to;
 }
+
+/** Whether a moment is inside someone's quiet hours, by the whole hour in their own zone. */
+export const inQuietHours = (now: Date, quiet: QuietHours): boolean => quietAt(localHour(now, quiet.time_zone), quiet);

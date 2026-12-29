@@ -23,7 +23,7 @@ import { AfterglowError, simulateAfterglow, type AfterglowLine } from "./aftergl
 import { planDate, rulesPlan, type DatePlan } from "./beats";
 import { dateErrandsOn, withErrands } from "./date-errand";
 import { dateInterruptionsOn, withInterruption } from "./date-interruption";
-import { earnedEndingsOn, withTurn } from "./date-turn";
+import { crossedSide, earnedPlan } from "./date-turn";
 import type { Character } from "./character";
 import { bestLine, ConversationError, simulateConversation, type Turn } from "./conversation";
 import type { Outcome } from "./engine";
@@ -51,7 +51,7 @@ import type { SecretSlip } from "./cast-secrets";
  * is handed). Recorded on every generated date with the models that wrote it, so a change in quality can be traced
  * to a prompt or a model. Bump it whenever a prompt or its data changes.
  */
-export const PROMPT_VERSION = "2026-11-16.earned-endings";
+export const PROMPT_VERSION = "2026-12-28.crossings";
 
 /** Which models wrote a date, by role (whichever actually answered, fallbacks included), and with which prompts. */
 export type GeneratedWith = { actor: string[]; director: string[]; byok: string[]; prompts: string };
@@ -239,9 +239,7 @@ export async function generateDate(
         : opts.fast || opts.plan === "rules"
           ? rulesPlan(built.input, decided, characters, producer, venueId)
           : await planDate(director.model, built.input, decided, characters, producer, venueId, opts.formatId, opts.formatCtx);
-    // Earned endings (lib/date-turn.ts, EARNED_ENDINGS): a plan the rules wrote also carries the moment the decided
-    // ending comes from. It reads `decided` and never writes it; a director's or the producer's plan is left as written.
-    if (plan.source === "rules" && earnedEndingsOn()) plan = withTurn(plan, built.input, decided, characters);
+    plan = earnedPlan(plan, built.input, decided, characters);
     // The interruption (lib/date-interruption.ts, DATE_INTERRUPTIONS): one thing the place does late in a classic date,
     // dealt from the date's seed. It reads nothing of the outcome and writes nothing to it.
     if (dateInterruptionsOn()) plan = withInterruption(plan, decided.seed, venueId, opts.formatId);
@@ -366,7 +364,7 @@ export async function generateDate(
   // A scheduling line is never the date's best line (it became what they remembered, and booked, every time).
   if (draft.best_line && isLogistics(draft.best_line)) draft = { ...draft, best_line: bestLine(transcript) ?? draft.best_line };
 
-  const quality = transcript.length ? transcriptQuality(transcript, characters, qualityContext(built, draft.setting)) : null;
+  const quality = transcript.length ? transcriptQuality(transcript, characters, qualityContext(built, draft.setting, decided)) : null;
 
   const modelCalls = actor.calls() + (director === actor ? 0 : director.calls());
   const usage = summarizeUsage([...actor.usage(), ...(director === actor ? [] : director.usage())], modelCalls);
@@ -384,10 +382,11 @@ export async function generateDate(
 }
 
 /** What the quality checks treat as shared (the venue, the recap's setting) and as each side's private notes. */
-export function qualityContext(built: BuiltDate, setting: string): QualityContext {
+export function qualityContext(built: BuiltDate, setting: string, outcome?: Pick<Outcome, "sides">): QualityContext {
   const [a, b] = built.characters;
   return {
     pronouns: [a.pronouns, b.pronouns],
+    crossed: outcome ? crossedSide(outcome) : null,
     shared: `${venue(built.setup.venue).prompt} ${setting} ${sharedHistory(a.memory, b.id)} ${sharedHistory(b.memory, a.id)}`,
     secrets: [
       [agenda(built.input.a.agendaId).label, built.input.a.note ?? ""].filter(Boolean),

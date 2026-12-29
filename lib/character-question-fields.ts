@@ -11,6 +11,7 @@
  */
 import { MAX_HOBBIES, MAX_PROMPTS, SAMPLE_LINE_MAX, TEXT_DETAILS, type CharacterExtras } from "./extras";
 import { HOBBY_MAX, PROMPT_ANSWER_MAX } from "./field-limits";
+import { clientMsg } from "./i18n/translate";
 import { IN_ENGLISH, type Words } from "./i18n/words";
 import { fillProfile, promptsFromSheet } from "./profile-fill";
 
@@ -69,57 +70,57 @@ const PLAIN_ACK = ["Got it. That does sound like me.", "I'll take it with me on 
 
 export const QUESTIONS: Record<QuestionField, Spec> = {
   occupation: {
-    label: "Their job",
-    placeholder: "Lighthouse keeper",
+    label: clientMsg("Their job"),
+    placeholder: clientMsg("Lighthouse keeper"),
     max: TEXT_DETAILS.occupation.max,
     ask: "Random question. What do I do for work? I feel like I should know.",
     ack: (a) => (a ? [`${a}. Of course. That explains a lot about me.`] : PLAIN_ACK),
   },
   hobbies: {
-    label: "What they do for fun (two or three things)",
-    placeholder: "Night swims, bad karaoke",
+    label: clientMsg("What they do for fun (two or three things)"),
+    placeholder: clientMsg("Night swims, bad karaoke"),
     max: MAX_HOBBIES * HOBBY_MAX + (MAX_HOBBIES - 1) * 2,
     ask: "Be honest with me. What do I actually do for fun? Two or three things.",
     ack: (a) => (a ? [`${a}. Good. Now I've got something to talk about.`] : PLAIN_ACK),
   },
   ideal_first_date: {
-    label: "Their ideal first date",
-    placeholder: "A long walk that ends somewhere odd",
+    label: clientMsg("Their ideal first date"),
+    placeholder: clientMsg("A long walk that ends somewhere odd"),
     max: TEXT_DETAILS.ideal_first_date.max,
     ask: "Help me out. If it were up to me, what would my ideal first date be?",
     ack: (a) => (a ? [`${a}. Yes. I'd say yes to that.`] : PLAIN_ACK),
   },
   hometown: {
-    label: "Where they're from",
-    placeholder: "Lisbon",
+    label: clientMsg("Where they're from"),
+    placeholder: clientMsg("Lisbon"),
     max: TEXT_DETAILS.hometown.max,
     ask: "Odd thing to ask, I know. Where am I from?",
     ack: (a) => (a ? [`${a}. I knew that. Mostly.`] : PLAIN_ACK),
   },
   dating_me_is_like: {
-    label: "Dating them is like…",
-    placeholder: "A long walk that turns into a whole day",
+    label: clientMsg("Dating them is like…"),
+    placeholder: clientMsg("A long walk that turns into a whole day"),
     max: PROMPT_ANSWER_MAX,
     ask: "Finish this one for me. Dating me is like… what?",
     ack: (a) => (a ? [`${a}. That's going on my profile, word for word.`] : PLAIN_ACK),
   },
   go_to_order: {
-    label: "What they always order",
-    placeholder: "Black coffee and whatever's left in the pastry case",
+    label: clientMsg("What they always order"),
+    placeholder: clientMsg("Black coffee and whatever's left in the pastry case"),
     max: TEXT_DETAILS.go_to_order.max,
     ask: "Quick one. What do I always order? I keep staring at menus.",
     ack: (a) => (a ? [`${a}. Every time, apparently. Noted.`] : PLAIN_ACK),
   },
   pet_peeve: {
-    label: "Their pet peeve",
-    placeholder: "People who whistle indoors",
+    label: clientMsg("Their pet peeve"),
+    placeholder: clientMsg("People who whistle indoors"),
     max: TEXT_DETAILS.pet_peeve.max,
     ask: "What's my pet peeve? I'd like to know before somebody does it.",
     ack: (a) => (a ? [`${a}. Ugh, yes. I'll watch for it.`] : PLAIN_ACK),
   },
   hello: {
-    label: "How they say hello",
-    placeholder: "You're on time. I like that.",
+    label: clientMsg("How they say hello"),
+    placeholder: clientMsg("You're on time. I like that."),
     max: SAMPLE_LINE_MAX,
     ask: "How do I say hello? Give me the line and I'll use it.",
     ack: () => ["Got it. That's how I'll open from now on.", "Thanks for the line."],

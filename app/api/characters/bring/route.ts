@@ -1,12 +1,11 @@
 import { z } from "zod";
 import { adultCookie, hasAdultCookie } from "@/lib/age";
 import { ageReaders, calledMinor, lineSaysMinor, maySayMinor, noAgeReaders, whoseAge, type Whose } from "@/lib/age-ask";
-import { BRING_ALL_LIMITS, BRING_LIMITS, BRING_TRY_LIMITS, bringOn, broughtBefore, saveBrought, type Brought } from "@/lib/bring";
+import { BRING_TRY_LIMITS, bringOn, broughtBefore, type Brought } from "@/lib/bring";
 import { bringProblem, type AskWhose, type BringProblem, type BringWords } from "@/lib/bring-check";
 import { problemWords, stopWords, type BringStop } from "@/lib/bring-words";
 import { leftOffFacts, LEFT_OFF_MAX, sentences } from "@/lib/brought";
-import { companionAllowed, followUpWriter, guestOpening } from "@/lib/companion";
-import { companionAllowance } from "@/lib/companion-plan";
+import { companionAllowed, followUpWriter } from "@/lib/companion";
 import { companionThreadHref } from "@/lib/companion-shared";
 import { CRISIS_RESOURCES, crisisField, str, type CrisisResources } from "@/lib/crisis";
 import { crisisStated, maybeCrisis } from "@/lib/crisis-words";
@@ -18,11 +17,11 @@ import { cleanName, cutTo, withNames } from "@/lib/import-character";
 import { CALL_YOU_MAX, WHO_MAX, WHO_MIN } from "@/lib/import-paths";
 import { detectLanguage } from "@/lib/language";
 import { recordLanguage } from "@/lib/language-seen";
-import { atLimit, countHit, overPersonLimit, visitorKey } from "@/lib/limits";
+import { overPersonLimit, visitorKey } from "@/lib/limits";
 import { closeForMinor, declaredMinor } from "@/lib/minor-flags";
-import { inFlight } from "@/lib/shared-cache";
 import { countCrisis, lineInCrisis } from "@/lib/step-in";
 import { companionGuest } from "../../companion/access";
+import { keepBrought, ranOut } from "./keep";
 
 /** As typed, on one line. A NUL or half an emoji, which no database takes, is left out. */
 const line = (max: number) =>
@@ -55,14 +54,22 @@ const CRISIS_MS = 8_000;
 const hears = (text: string): boolean => crisisStated(text) || maybeCrisis(text);
 
 /**
- * What's kept of a box by somebody in a crisis: all but the sentences that say so, since it's in every message's prompt.
- * What only its English (`meant`) says can't be found in it, so none of that box is.
+ * What's kept of a box by somebody in a crisis: what comes before the first sentence that says so. What comes after may be
+ * more of it, in words no list knows ("The rope is in the garage"), and the character would say it back to them. What only
+ * its English (`meant`) says can't be found in it, so none of that box is.
  */
-function withoutCrisis(text: string, meant: string): string {
+function beforeCrisis(text: string, meant: string): string {
   if (!hears(text)) return hears(meant) ? "" : text;
-  const rest = sentences(text).filter((s) => !hears(s)).join(" ");
+  let before = "";
 
-  return hears(rest) ? "" : rest;
+  for (const sentence of sentences(text)) {
+    const more = `${before} ${sentence}`.trim();
+
+    if (hears(sentence) || hears(more)) return before;
+    before = more;
+  }
+
+  return "";
 }
 
 /**
@@ -86,14 +93,6 @@ function guessedPronouns(who: string, leftOff: string, locale: string): "she/her
 /** Whether this person may have a chat here at all: someone with an account, or anybody the server can sign a session for. */
 async function mayChat(db: Db, req: Request, sess: Session): Promise<boolean> {
   return sess.authenticated ? companionAllowed(db, sess) : companionGuest(req, sess);
-}
-
-/** What somebody without an account has run out of, so that they'd need one to bring anybody else. */
-async function ranOut(db: Db, sess: Session): Promise<"replies" | "characters" | null> {
-  if (sess.authenticated) return null;
-  const { left } = await companionAllowance(db, sess.userId, new Date(), process.env, { guest: true });
-
-  return (await guestOpening(db, sess.userId, "", left ?? 0)).out;
 }
 
 /**
@@ -120,8 +119,9 @@ export const GET = handle(async (req: Request) => {
  * was, and `message` says it to them in their language: `refused` is about their words (`field`, `reason`:
  * lib/bring-check.ts), and the rest are lib/bring-words.ts BringStop.
  *
- * Words that may be somebody's in a crisis are never kept. The character is, and its chat opens paused, on the help
- * (app/companion/[id]/page.tsx); every refusal carries it as `crisis_resources`.
+ * Words that may be somebody's in a crisis are never kept, nor anything of where the two left off beside them. The
+ * character is, and its chat opens paused, on the help (app/companion/[id]/page.tsx); every refusal carries it as
+ * `crisis_resources`.
  */
 export const POST = handle(async (req: Request) => {
   const sess = session(req);
@@ -237,7 +237,7 @@ export const POST = handle(async (req: Request) => {
 
   if (problem) return refused(problem);
 
-  const kept = (box: "who" | "call_you" | "left_off") => (help ? withoutCrisis(input[box], meant[box]) : input[box]);
+  const kept = (box: "who" | "call_you") => (help ? beforeCrisis(input[box], meant[box]) : input[box]);
   // A dark word in who they are, beside what somebody says of themselves in another box, is asked about by itself.
   const theirsAlone = help && hears(meant.who) && [input.name, meant.call_you, meant.left_off].some(hears) && !(await inCrisis(meant.who, true));
   const bio = theirsAlone ? who : kept("who");
@@ -246,40 +246,25 @@ export const POST = handle(async (req: Request) => {
 
   const calls = kept("call_you");
 
-  const keep = async (): Promise<Brought | BringStop> => {
-    // Another press of this form may have saved it by now, and used up what was left.
-    const already = await broughtBefore(db, sess.userId, input.key);
-
-    if (already) return already;
-    const out = await ranOut(db, sess);
-
-    if (out) return out;
-
-    if ((await overPersonLimit(db, "bring", sess.userId, req.headers, BRING_LIMITS)) ?? (await atLimit(db, "bring_all", "all", BRING_ALL_LIMITS))) return "limited";
-
-    const b = await saveBrought(db, {
-      userId: sess.userId,
+  const done = await keepBrought(
+    db,
+    req,
+    sess,
+    {
       key: input.key,
       name,
       age: input.age,
       who: bio,
       pronouns: input.pronouns ?? guessedPronouns(who, left_off, locale),
       from: input.from,
-      left: leftOffFacts(kept("left_off")),
+      // The reader's yes may be about any line of it, and the character's first text is drawn from the whole.
+      left: help ? [] : leftOffFacts(left_off),
       about: calls ? [{ kind: "name", text: t("They go by {name}.", { name: calls }) }] : [],
       paused: help !== null,
-    });
-
-    if (b.fresh) {
-      await countHit(db, "bring_all", "all");
-      await recordLanguage(db, sess.userId, "web_create", [who, left_off]);
-    }
-
-    return b;
-  };
-
-  // Two presses at the same moment are one: the second gets what the first got.
-  const done = await inFlight(db, `bring:${sess.userId}:${input.key}`, keep);
+      lang: locale,
+    },
+    () => recordLanguage(db, sess.userId, "web_create", [who, left_off]),
+  );
 
   if (typeof done === "string") return stopped(done === "limited" ? 429 : 401, done);
 

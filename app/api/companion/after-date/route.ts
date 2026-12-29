@@ -5,7 +5,8 @@ import { overLimit, visitorKey } from "@/lib/limits";
 import { COMPANION_GUEST_OPEN_IP_LIMITS, COMPANION_OPEN_LIMITS, guestOpening } from "@/lib/companion";
 import { companionAllowance } from "@/lib/companion-plan";
 import { afterDateCharacter, sendAfterDateText } from "@/lib/after-date-text";
-import { getMetaT } from "@/lib/i18n/server";
+import { getMetaLocale, getMetaT } from "@/lib/i18n/server";
+import { turnAway } from "../../refusal";
 import { companionRefusal } from "../access";
 
 const Body = z.object({ episode_id: z.string().min(1).max(64) });
@@ -30,10 +31,7 @@ export const POST = handle(async (req: Request) => {
     return json({ error: "rate_limited", message: t("That's a lot of new conversations for now. Come back in a bit.") }, 429, sess);
   }
   const who = await afterDateCharacter(db, { userId: sess.userId, episodeId: input.episode_id });
-  if (!who.ok) {
-    const { ok: _ok, status, ...body } = who;
-    return json(body, status, sess);
-  }
+  if (!who.ok) return turnAway(sess, who);
   // A guest (no account, ../access.ts): a few conversations at most, never once their free replies are gone, and not
   // many new ones from one address. Going back to a thread they have is always fine.
   if (!sess.authenticated) {
@@ -45,11 +43,8 @@ export const POST = handle(async (req: Request) => {
       return json({ error: "rate_limited", message: t("That's a lot of new conversations from here. A free account lifts the limit.") }, 429, sess);
     }
   }
-  const r = await sendAfterDateText(db, { userId: sess.userId, episodeId: input.episode_id, now: new Date() });
-  if (!r.ok) {
-    const { ok: _ok, status, ...body } = r;
-    return json(body, status, sess);
-  }
+  const r = await sendAfterDateText(db, { userId: sess.userId, episodeId: input.episode_id, now: new Date(), lang: await getMetaLocale() });
+  if (!r.ok) return turnAway(sess, r);
   await db.query(`update companion_threads set muted_proactive = false where id = $1 and user_id = $2`, [r.thread_id, sess.userId]);
   return json({ thread_id: r.thread_id, href: `/companion/${r.thread_id}`, sent: r.sent }, r.sent ? 201 : 200, sess);
 });

@@ -20,7 +20,7 @@ import { ConversationError, isConversationEnabled, simulateConversation, type Tu
 import { outerLine } from "./inner-life";
 import type { Db } from "./db";
 import type { CharacterSheet, Outcome, SideOutcome, VariableArc } from "./engine";
-import { DEFAULT_FORMAT, formatContextOf } from "./formats";
+import { DEFAULT_FORMAT, format as showFormat, formatContextOf } from "./formats";
 import type { DateSetup } from "./game";
 import { failureReason } from "./jobs";
 import { claimPaidDate } from "./limits";
@@ -28,6 +28,7 @@ import { getDirectorModel, getModel, paidDefaultOn, type Model } from "./model";
 import { PROMPT_VERSION, countingModel } from "./pipeline";
 import { summarizeUsage } from "./pricing";
 import { planDate, rulesPlan } from "./beats";
+import { earnedPlan, turnStart } from "./date-turn";
 import { datePlanAtNightOn } from "./night-plans";
 import {
   DATE_VARIABLES,
@@ -41,6 +42,7 @@ import {
   type Ending,
 } from "./rules";
 import { buildDate, type CharacterForDate, type DateRequest } from "./simulation";
+import { talkFor, type TalkLevel } from "./talk";
 
 export const BACKFILL_MAX_ATTEMPTS = 3;
 
@@ -61,8 +63,8 @@ type Row = {
   turn_meta: { at: string; by: string; model?: string | null }[] | null;
   /** Lines were kept from a conversation that failed partway (J1): the backfill picks up after them. */
   partial: boolean;
-  a_id: string; a_name: string; a_age: number; a_bio: string; a_traits: string[]; a_want: string; a_dealbreaker: string; a_house: boolean; a_appearance: string | null; a_pronouns: string | null; a_voice: string | null;
-  b_id: string; b_name: string; b_age: number; b_bio: string; b_traits: string[]; b_want: string; b_dealbreaker: string; b_house: boolean; b_appearance: string | null; b_pronouns: string | null; b_voice: string | null;
+  a_id: string; a_name: string; a_age: number; a_bio: string; a_traits: string[]; a_want: string; a_dealbreaker: string; a_house: boolean; a_appearance: string | null; a_pronouns: string | null; a_voice: string | null; a_talk: TalkLevel | null;
+  b_id: string; b_name: string; b_age: number; b_bio: string; b_traits: string[]; b_want: string; b_dealbreaker: string; b_house: boolean; b_appearance: string | null; b_pronouns: string | null; b_voice: string | null; b_talk: TalkLevel | null;
 };
 
 const sheet = (r: Row, p: "a" | "b"): CharacterSheet => ({
@@ -112,10 +114,10 @@ async function conversationFor(db: Db, r: Row, actor: Model, director: Model): P
     note: r.note,
     format,
   };
-  const forDate = (p: "a" | "b"): CharacterForDate => ({ id: r[`${p}_id`], sheet: sheet(r, p) });
+  const forDate = (p: "a" | "b"): CharacterForDate => ({ id: r[`${p}_id`], sheet: r.setup?.[`sheet_${p}`] ?? sheet(r, p) });
   const snapshot = r.setup?.signals_a && r.setup?.signals_b ? { a: r.setup.signals_a, b: r.setup.signals_b } : undefined;
   // An old date re-decides on the history it ran on: its snapshot, or (before snapshots) dates and last ending only.
-  const built = await buildDate(db, r.id, forDate("a"), forDate("b"), req, seed, snapshot, { historyOverride: r.setup?.history, legacyHistory: true, dateNumber: dateNumberOf(r.setup), nudges: { a: r.setup?.nudge_a ?? null, b: r.setup?.nudge_b ?? null }, avoidVenues: r.setup?.avoid_venues ?? [], venueOverride: r.setup?.venue, agreedPlan: r.setup?.agreed_plan ?? null, table: r.setup?.table ?? null, roleplay: r.setup?.roleplay ?? null });
+  const built = await buildDate(db, r.id, forDate("a"), forDate("b"), req, seed, snapshot, { historyOverride: r.setup?.history, legacyHistory: true, dateNumber: dateNumberOf(r.setup), nudges: { a: r.setup?.nudge_a ?? null, b: r.setup?.nudge_b ?? null }, avoidVenues: r.setup?.avoid_venues ?? [], venueOverride: r.setup?.venue, crossings: r.setup?.crossings ?? null, agreedPlan: r.setup?.agreed_plan ?? null, table: r.setup?.table ?? null, roleplay: r.setup?.roleplay ?? null });
   // An old date's characters speak as they were then: no memory of dates that came after it.
   const characters = built.characters.map((c) => ({ ...c, memory: null })) as [Character, Character];
   const outcome = storedOutcome(r, built.seed);
@@ -126,12 +128,20 @@ async function conversationFor(db: Db, r: Row, actor: Model, director: Model): P
   // Played from a beat sheet of the STORED outcome, like a fresh date (lib/beats.ts).
   // With the plan at night (lib/night-plans.ts) the director isn't asked here either: its call was cut off on nearly
   // every date, and each backfill then waited 50 s of the daily job for the rules plan it plays from anyway.
-  const plan = datePlanAtNightOn()
+  const planned = datePlanAtNightOn()
     ? rulesPlan(built.input, outcome, characters, producer, venueId)
     : await planDate(director, built.input, outcome, characters, producer, venueId, format, formatCtx);
+  const kept = r.partial ? r.transcript : [];
+  // As long as it was going to be (lib/talk.ts), so the lines already said are where they were planned.
+  const length = talkFor([r.a_talk, r.b_talk], false, showFormat(format).turns).date;
+  // With the moment its ending comes from, as when it's played in one go: the why and their texts already speak of it. Not
+  // when it belongs among the lines already said and isn't there: the rest would answer something nobody did.
+  const whole = earnedPlan(planned, built.input, outcome, characters);
+  const starts = whole.turn ? turnStart(whole.turn, length) : null;
+  const plan = starts !== null && starts < kept.length && !kept.some((line) => line.crossed) ? planned : whole;
   // A line's inner life (living dates) is never stored on it; a backfilled date keeps none (lib/inner-life.ts).
-  const lines = await simulateConversation(actor, built.input, outcome, characters, producer, venueId, format, undefined, formatCtx, plan, undefined, undefined, {
-    from: r.partial ? r.transcript : undefined,
+  const lines = await simulateConversation(actor, built.input, outcome, characters, producer, venueId, format, length, formatCtx, plan, undefined, undefined, {
+    from: kept,
   });
   return lines.map(outerLine);
 }
@@ -158,9 +168,9 @@ export async function backfillTranscripts(db: Db, limit = 2): Promise<BackfillRe
     `select e.id, e.seed::text as seed, e.setup, e.note, e.ending, e.drama_question, e.drama_answer, e.box_score, e.sides,
             e.transcript, e.turn_meta, ${partialSql("e.")} as partial,
             a.id a_id, a.name a_name, a.age a_age, a.bio a_bio, a.traits a_traits, a.want a_want,
-            a.dealbreaker a_dealbreaker, a.is_house a_house, a.appearance a_appearance, a.pronouns a_pronouns, a.voice a_voice,
+            a.dealbreaker a_dealbreaker, a.is_house a_house, a.appearance a_appearance, a.pronouns a_pronouns, a.voice a_voice, a.talk a_talk,
             b.id b_id, b.name b_name, b.age b_age, b.bio b_bio, b.traits b_traits, b.want b_want,
-            b.dealbreaker b_dealbreaker, b.is_house b_house, b.appearance b_appearance, b.pronouns b_pronouns, b.voice b_voice
+            b.dealbreaker b_dealbreaker, b.is_house b_house, b.appearance b_appearance, b.pronouns b_pronouns, b.voice b_voice, b.talk b_talk
        from episodes e
        join characters a on a.id = e.character_a
        join characters b on b.id = e.character_b

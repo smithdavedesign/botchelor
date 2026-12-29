@@ -596,6 +596,25 @@ h2 {
   letter-spacing: -0.01em;
 }
 
+/* Japanese has no spaces, so a heading or a button broke wherever its line was full, inside a word ("オリキャラ向 / け"):
+   break it between phrases. Korean has them, but a browser breaks between any two syllables: keep its words whole. In
+   both, a phrase or a word wider than its line still breaks, and in Japanese ("anywhere") a long phrase can't push its
+   grid column wider either. Japanese letters fill their whole box, so on a phone narrower than 400px a page's title is
+   a little smaller: eleven of them fit on a line at 320px. */
+:where(html:lang(ja) :is(h1, h2, h3, h4, button, .button, summary, label, legend)) {
+  word-break: auto-phrase;
+  line-break: strict;
+  overflow-wrap: anywhere;
+}
+/* Its weight is a plain h1's: a class that sets its own size still wins. */
+:where(html:lang(ja)) h1 {
+  font-size: min(var(--text-display), 8vw);
+}
+html:lang(ko) {
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+
 /* ---------------- header / footer ---------------- */
 
 .site-header {
@@ -1806,22 +1825,29 @@ button.chosen {
 .crisis-notice ul {
   margin: 0 0 var(--space-2);
   padding-left: 1.1rem;
+  list-style-type: disc;
 }
 .crisis-notice li {
   margin: 0.15rem 0;
+}
+.crisis-notice-ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
 }
 /* A helpline's number is the thing to press, here and on /safety: it looks like it, and a thumb can't catch the line below. */
 :is(.crisis-notice ul, .safety-help-lines) {
   line-height: 2.2;
 }
-:is(.crisis-notice ul, .safety-help-lines) a[href^="tel:"] {
+:is(.crisis-notice ul, .safety-help-lines) a.nowrap {
   padding: 0.3rem 0.6rem;
   border: 1.5px solid color-mix(in srgb, var(--accent) 55%, var(--line));
   border-radius: 999px;
   font-weight: 700;
   text-decoration: none;
 }
-:is(.crisis-notice ul, .safety-help-lines) a[href^="tel:"]:hover {
+:is(.crisis-notice ul, .safety-help-lines) a.nowrap:hover {
   background: var(--soft);
 }
 /* With text at twice its size, a phone's width goes to the words and the numbers. */
@@ -1834,7 +1860,7 @@ button.chosen {
     padding-left: 0;
     list-style-position: inside;
   }
-  :is(.crisis-notice ul, .safety-help-lines) a[href^="tel:"] {
+  :is(.crisis-notice ul, .safety-help-lines) a.nowrap {
     padding-inline: 0.3rem;
   }
 }
@@ -5625,6 +5651,16 @@ details.recap-toggle[open] > summary {
 .button-google:hover {
   background: var(--soft);
 }
+/* The page an email's link opens (app/email/open): its heading takes the keyboard once the link is read, so a screen
+   reader starts there. It isn't something to press, so it draws no ring. */
+.email-open h1:focus {
+  outline: none;
+}
+/* "Email me a link" beside it on the sign-in card (app/account/AccountPanel.tsx): the same quiet row, as a button. */
+button.auth-by-email {
+  margin-top: var(--space-2);
+  box-shadow: none;
+}
 .or-divider {
   text-align: center;
   margin: 0.75rem 0;
@@ -6380,7 +6416,16 @@ button.dice:hover:not(:disabled) {
   background: var(--paper-2);
   border: 1px solid var(--line);
 }
+/* Their past, above the prompts: the prompts' label over plain text, as it runs to a few sentences. */
+.profile-story p {
+  margin: 0.3rem 0 0;
+}
+.profile-story h3 {
+  margin: 0;
+}
+.profile-story h3,
 .profile-prompt figcaption {
+  font-family: var(--font-body), sans-serif;
   font-size: var(--text-xs);
   font-weight: 700;
   text-transform: uppercase;
@@ -13057,6 +13102,11 @@ main:has(> .episode-page) {
     display: inline;
   }
 }
+/* The line somebody can't stand (engine v8) can be something done, not said: then the caption is where it happens. */
+.episode-read .chat-crossed .chat-meta {
+  display: inline;
+  order: 0;
+}
 .episode-read.has-more:has(> .episode-read-more:not([open])) .chat-thread > .chat-item:nth-child(n + 5),
 .episode-read.has-more:has(> .episode-read-more:not([open])) .chat-walkout {
   display: none;
@@ -16336,7 +16386,8 @@ button.thread-menu-item:hover:not(:disabled) {
 }
 /* The diary cam on the confessional set, the camera rolling: a REC light in the corner (its words hidden from screen
    readers: it's set dressing). */
-.diary-cam-set {
+/* Both classes, because .on-set comes later and pads all four sides: without the room, the light sat on the first face. */
+.diary-cam-set.on-set {
   position: relative;
   padding-top: calc(var(--space-4) + 1.1rem);
 }
@@ -17650,6 +17701,11 @@ a.badge-flair {
 .dials .dials-row { margin: 0.5rem 0; }
 .dials .dials-row > p { margin: 0 0 0.25rem; }
 .dials .dials-text { display: grid; gap: 0.25rem; margin-top: 0.5rem; }
+/* Go deeper's temperament (app/create/TemperamentField.tsx): a label and value over each slider, its two ends under it,
+   so the bar keeps its whole width in every language. Names of its own: .temperament-row is the inner life's (above). */
+.feeling-scales .feeling-scale { display: grid; margin: var(--space-3) 0; }
+.feeling-scales .feeling-ends { display: flex; justify-content: space-between; gap: var(--space-3); }
+.feeling-scales .feeling-ends > :last-child { text-align: end; }
 /* Heartsease-on-Sea (docs/PRDs/heartsease-world.md): the tabloid, Swoon and the one "Heartsease today" row. */
 .tabloid-stories, .swoon-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--space-4); }
 .tabloid-story, .swoon-post { margin: 0; }

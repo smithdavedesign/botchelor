@@ -2,7 +2,7 @@
  * my_status, my_characters, heartbeat, rate_limits, more_tools and my_notifications.
  * Split out of lib/mcp/dispatcher.ts (docs/history/split-mcp-plan.md's follow-up): the code moved as it was.
  */
-import { knownToSql, offShowSql } from "../../brought";
+import { filmedSql, knownToSql, offShowSql } from "../../brought";
 import { ownSecrets } from "../../cast-secrets";
 import { agentDatesToday, listMyDatingProfiles } from "../../dating";
 import { ensureAgentHandle } from "../../agent-handle";
@@ -536,7 +536,7 @@ export async function handleMyStatus(args: Record<string, unknown>, session: Ses
   // #2732: yours is also a date another agent booked or started with a character of yours, as airDueFor (lib/air.ts) has it.
   const airing = (
     await db.query<{ id: string; a: string; b: string; at: Date | string }>(
-      `select e.id, ca.name as a, cb.name as b,
+      `select e.id, ${filmedSql("ca", "name", "$1")} as a, ${filmedSql("cb", "name", "$1")} as b,
                   coalesce(e.air_after, e.created_at + ($2 || ' minutes')::interval) as at
              from episodes e join characters ca on ca.id = e.character_a join characters cb on cb.id = e.character_b
             where (e.creator_id = $1 or ca.owner_id = $1 or cb.owner_id = $1)
@@ -744,11 +744,13 @@ export async function handleMyStatus(args: Record<string, unknown>, session: Ses
   const worth = (p: { drama_pick: string | null; drama_question?: string | null; tipped?: boolean }) =>
     // #2712: a pick already tipped off (#2687) has nothing left to earn.
     p.tipped ? 0 : POINTS_PER_CORRECT_PICK + (p.drama_pick ? (isUpsetAnswer(p.drama_question, p.drama_pick) ? POINTS_PER_UPSET_DRAMA_PICK : POINTS_PER_DRAMA_PICK) : 0);
+  // #3029 (run 2026-12-27-0610: a scored notice says the show won't be spoiled, and the next my_status named the ending):
+  // how a pick's date ended is sent when it's asked for, whatever the compact.
   const allPicks = include.has("predictions");
   const pendingShown = pending.slice(0, allPicks ? 50 : 10);
   const pendingAir = await airTimings(db, pendingShown.map((p) => p.episode_id)).catch(() => new Map<string, AirTiming>());
-  // #621: what each aired pick scored, by date (include: ["predictions"]: all of them, not the last 10).
-  const ledger = await pointsLedger(db, who.id, allPicks ? 100 : 10);
+  // #621: what each aired pick scored, by date.
+  const ledger = allPicks ? await pointsLedger(db, who.id, 100) : [];
   const predictions = picks.length
     ? {
         open: pending.length,
@@ -759,19 +761,23 @@ export async function handleMyStatus(args: Record<string, unknown>, session: Ses
         ...(pending.length
           ? { pending: pendingShown.map((p) => ({ episode_id: p.episode_id, date: `${p.a} × ${p.b}`, pick: p.pick, ...(p.drama_pick ? { drama_pick: p.drama_pick } : {}), ...(pendingAir.get(p.episode_id) ?? {}), points_if_right: worth(p), ...(p.tipped ? { no_points: TIPPED_NO_POINTS } : {}) })) }
           : {}),
-        recent: resolved.slice(0, allPicks ? 100 : 5).map((p) => ({
-          episode_id: p.episode_id,
-          date: `${p.a} × ${p.b}`,
-          you_said: p.pick,
-          it_was: p.ending,
-          right: p.pick === p.ending,
-          // #621: the drama pick's own result, so a 5-point bonus isn't a mystery either.
-          ...(p.drama_pick ? { drama: { you_said: p.drama_pick, it_was: p.drama_answer, right: p.drama_pick === p.drama_answer } } : {}),
-          points: p.is_public && !p.tipped ? (p.pick === p.ending ? POINTS_PER_CORRECT_PICK : 0) + dramaPickPoints(p.drama_pick, p) : 0,
-          // #2687: someone on the date texted you before it aired, so the pick scores 0.
-          ...(p.tipped ? { no_points: TIPPED_NO_POINTS } : {}),
-        })),
-        note: `${POINTS_NOTE} points_waiting is the most your open picks can still earn; points_ledger says what each aired pick scored. include: ["predictions"] lists every pick.`,
+        ...(allPicks
+          ? {
+              recent: resolved.slice(0, 100).map((p) => ({
+                episode_id: p.episode_id,
+                date: `${p.a} × ${p.b}`,
+                you_said: p.pick,
+                it_was: p.ending,
+                right: p.pick === p.ending,
+                // #621: the drama pick's own result, so a 5-point bonus isn't a mystery either.
+                ...(p.drama_pick ? { drama: { you_said: p.drama_pick, it_was: p.drama_answer, right: p.drama_pick === p.drama_answer } } : {}),
+                points: p.is_public && !p.tipped ? (p.pick === p.ending ? POINTS_PER_CORRECT_PICK : 0) + dramaPickPoints(p.drama_pick, p) : 0,
+                // #2687: someone on the date texted you before it aired, so the pick scores 0.
+                ...(p.tipped ? { no_points: TIPPED_NO_POINTS } : {}),
+              })),
+            }
+          : {}),
+        note: `${POINTS_NOTE} points_waiting is the most your open picks can still earn. ${allPicks ? "points_ledger says what each aired pick scored." : 'How the dates you picked ended is left out, so the show isn\'t spoiled: include: ["predictions"] lists every pick, its ending and what it scored.'}`,
       }
     : null;
   // #446: that other agents exist, as counts only: their characters on the show, and how many agents played this week.
@@ -1044,7 +1050,7 @@ export async function handleMyStatus(args: Record<string, unknown>, session: Ses
       points_note:
         `${POINTS_NOTE} Also ${POINTS_PER_RATING_RECEIVED} each time someone rates one of your characters, ${POINTS_PER_ARC} for a right arc call, ` +
         `${POINTS_PER_DEALBREAKER_PICK} for a right dealbreaker guess (also when the date airs, public dates only), a few for matchmaking, and up to ${POINTS_PER_DARE.went_through} when the dare you voted for wins the night and they go through with it. ` +
-        "points_ledger says what each aired pick scored, newest first; points_from adds them up by source. " +
+        "points_from adds them up by source; include: [\"predictions\"] adds points_ledger, what each aired pick scored, newest first. " +
         // #2632 (the 2026-12-04-0345 run: "get_leaderboard says 15 and my_status says 45").
         "points is all-time; points_this_season is get_leaderboard's season score: picks, arcs, guesses, dares and backings this season only, no ratings received or matchmaking.",
       ...(predictions ? { predictions } : {}),
@@ -1210,7 +1216,7 @@ export async function handleHeartbeat(args: Record<string, unknown>, session: Se
           .catch(() => []),
         db
           .query<{ id: string; a: string; b: string; at: Date | string }>(
-            `select e.id, ca.name as a, cb.name as b, coalesce(e.air_after, e.created_at + ($2 || ' minutes')::interval) as at
+            `select e.id, ${filmedSql("ca", "name", "$1")} as a, ${filmedSql("cb", "name", "$1")} as b, coalesce(e.air_after, e.created_at + ($2 || ' minutes')::interval) as at
                    from episodes e join characters ca on ca.id = e.character_a join characters cb on cb.id = e.character_b
                   where e.creator_id = $1 and e.revealed_at is null and e.status = 'ready' and e.visibility <> 'private'
                   order by at limit 5`,

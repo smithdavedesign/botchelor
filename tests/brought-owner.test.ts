@@ -29,13 +29,14 @@ import CreatePage from "@/app/create/page";
 import I18nProvider from "@/app/I18nProvider";
 import { whoLines } from "@/lib/adult/voice";
 import { saveBrought } from "@/lib/bring";
+import { unfinished } from "@/lib/brought-gate";
 import { characterPublicView, characterSelfView, loadCharacter } from "@/lib/character";
 import { sendCharacterWeeks, weekOf } from "@/lib/character-life";
 import { characterPhone } from "@/lib/character-phone";
 import { listMyCharacters } from "@/lib/game";
 import { HOUSE_CHARACTERS } from "@/lib/house";
-import es from "@/lib/i18n/messages/es";
-import type { Messages } from "@/lib/i18n/translate";
+import type { Locale } from "@/lib/i18n/locales";
+import { wordsFile } from "@/lib/i18n/words-file";
 import { portraitPrompt } from "@/lib/image";
 import { dealtEvent } from "@/lib/life";
 import { handleMcpMessage } from "@/lib/mcp";
@@ -205,8 +206,8 @@ describe("the owner's controls", () => {
   });
 
   describe("in use", () => {
-    /** The controls in English, or in Spanish when its words are given, once this is pressed. */
-    const pressed = (label: string, answer: Response, messages?: Messages) => {
+    /** The controls, in English unless another language is named, once this is pressed. */
+    const pressed = (label: string, answer: Response, locale: Locale = "en") => {
       const asked: string[] = [];
 
       vi.stubGlobal("fetch", async (url: string, { method }: RequestInit) => {
@@ -215,7 +216,7 @@ describe("the owner's controls", () => {
         return answer;
       });
 
-      const owner = inUse(createElement(I18nProvider, { locale: messages ? "es" : "en", messages: messages ?? {}, children: createElement(OwnerControls, { id: "c1", name: "Quillon Thistlewood", openToDates: false }) }));
+      const owner = inUse(createElement(I18nProvider, { locale, words: wordsFile(locale)?.path ?? null, children: createElement(OwnerControls, { id: "c1", name: "Quillon Thistlewood", openToDates: false }) }));
       owner.fire(owner.find((el) => el.tag === "button" && el.text === label)!, "onClick");
 
       return { owner, asked };
@@ -242,7 +243,7 @@ describe("the owner's controls", () => {
       expect(said).toEqual(["Delete Quillon Thistlewood? Any conversation you've had with them goes too, and this can't be undone. If they've been on a date, that episode stays, but it's no longer yours."]);
 
       yes = true;
-      expect(pressed("Borrar a Quillon", Response.json({ deleted: true }), es.client).asked).toEqual(["DELETE /api/characters/c1"]);
+      expect(pressed("Borrar a Quillon", Response.json({ deleted: true }), "es").asked).toEqual(["DELETE /api/characters/c1"]);
       expect(said[1]).toMatch(/^¿Borrar a Quillon Thistlewood\?.*conversación/);
     });
   });
@@ -282,6 +283,45 @@ it("the page that sends them on a date is the one that finishes them, until ther
   await expect(send()).rejects.toMatchObject(finishing);
   await edit(id, { bio: "He mends clocks." }, me);
   expect(await send()).toContain("Quillon Thistlewood");
+});
+
+describe("making another, for somebody who has only brought one", () => {
+  const steps = (html: string) => [...html.matchAll(/aria-label="Step \d+: ([^"(]+)/g)].map((m) => m[1].trim());
+
+  it("is their first here until the one they brought has all of its sheet: one sentence, and nothing between a paste and its first date", async () => {
+    const me = someone();
+    const id = await brought(me);
+    const create = (query: Record<string, string>) => page(() => CreatePage({ searchParams: Promise.resolve(query) }), id, me);
+
+    expect(await create({})).toContain("Describe them in a sentence or two");
+    expect(steps(await create({ imported: "1" }))).toEqual(["Identity", "Look", "Review"]);
+
+    await edit(id, SHEET, me);
+    expect(await create({})).not.toContain("Describe them in a sentence or two");
+    expect(steps(await create({ imported: "1" }))).toEqual(["Identity", "Look", "Dating profile", "Review"]);
+  });
+
+  it("the browser hears that it's unfinished, and nothing on its sheet", async () => {
+    const me = someone();
+    const id = await brought(me);
+    let given: unknown;
+
+    await page(async () => {
+      const made = await CreatePage({ searchParams: Promise.resolve({}) });
+      given = made.props.children.props.myCharacters;
+
+      return made;
+    }, id, me);
+    expect(given).toEqual([{ id, name: "Quillon Thistlewood", hue: null, portrait: null, private: true, unfinished: true, taken: null }]);
+  });
+});
+
+it("a refusal names everything that's missing, and joins it as its reader's language does", async () => {
+  const nothing = { id: "c1", name: "Quillon Thistlewood", bio: "", traits: [], want: null, dealbreaker: null };
+
+  expect((await unfinished(nothing))?.message).toBe("Give Quillon a bio, three traits, something to want and a dealbreaker first.");
+  jar.cookies.set("bz_lang", "ko");
+  expect((await unfinished({ ...nothing, bio: "He mends clocks.", traits: SHEET.traits }))?.message).toBe("먼저 Quillon에게 원하는 것 및 절대 안 되는 것을 정해 주세요.");
 });
 
 describe("wherever its sheet is read", () => {

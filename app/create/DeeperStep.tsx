@@ -20,6 +20,7 @@ import type { SetExtras } from "./DetailsStep";
 import { FieldIssue, invalidProps, useIssues } from "./FieldIssue";
 import DepthMeter from "./DepthMeter";
 import DialsField from "./DialsField";
+import TemperamentField from "./TemperamentField";
 
 /** What the step says about them: with their name in it, and for a character who has none yet. */
 const SAYS = {
@@ -187,6 +188,8 @@ export default function DeeperStep({
       />
 
       <DialsField extras={extras} setExtras={setExtras} who={who} />
+
+      <TemperamentField extras={extras} setExtras={setExtras} who={who} />
 
       <fieldset className="deeper-group drawn-to">
         <legend>🎲 {t("Here for fun, or taking it seriously?")}</legend>

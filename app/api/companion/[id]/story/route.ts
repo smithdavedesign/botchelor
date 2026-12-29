@@ -1,6 +1,7 @@
 import { readCompanionStory } from "@/lib/companion-scene-reads";
 import { getDb } from "@/lib/db";
 import { handle, json, session } from "@/lib/http";
+import { turnAway } from "../../../refusal";
 import { companionRefusal } from "../../access";
 
 // One small call on the show's cheap path, per request, never cached.
@@ -20,12 +21,10 @@ export const POST = handle(async (req: Request, ctx: Ctx) => {
   const { id } = await ctx.params;
   const sess = session(req);
   const db = await getDb();
-  const refused = await companionRefusal(db, req, sess);
+  const refused = await companionRefusal(db, req, sess, id);
+
   if (refused) return refused;
   const r = await readCompanionStory(db, sess.userId, id);
-  if (!r.ok) {
-    const { ok: _ok, status, ...body } = r;
-    return json(body, status, sess);
-  }
+  if (!r.ok) return turnAway(sess, r);
   return json({ story: r.story }, 200, sess);
 });

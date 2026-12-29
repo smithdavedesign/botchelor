@@ -1,5 +1,5 @@
-import { after } from "next/server";
 import { z } from "zod";
+import { afterAnswer } from "@/lib/after-answer";
 import { detectBot } from "@/lib/bots";
 import { getDb } from "@/lib/db";
 import { handle, isMcpCall, json, parseBody, readJson } from "@/lib/http";
@@ -38,14 +38,9 @@ export const POST = handle(async (req: Request) => {
   }
   const now = new Date();
   await addSignUp(db, input.email, now);
-  const confirm = () => sendConfirmation(db, input.email, now).then(
-    () => undefined,
-    () => undefined,
-  );
-  try {
-    after(confirm);
-  } catch {
-    await confirm(); // no request scope (a test calling the route directly): send it now
-  }
+  await afterAnswer("newsletter: confirmation", async () => {
+    await sendConfirmation(db, input.email, now);
+  });
+
   return json({ ok: true }, 201);
 });

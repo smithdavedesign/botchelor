@@ -67,10 +67,11 @@ describe('#1255: compact: "min" keeps a turn reply small', () => {
   const line = { dialogue: "So what's the strangest map you've ever drawn, honestly?", action: "", emotion: "curious", interest_signal: 0.6 };
   const size = (x: unknown) => JSON.stringify(x).length;
 
-  it("submit, get and wait each stay under 1.5 KB, with their line, whose move and the next call", async () => {
+  it("submit, get and wait each stay small, with their line, whose move and the next call", async () => {
     const A = await agent("Ada Lumen", { open_to_dates: true });
     const B = await agent("Bo Quill", { open_to_dates: true });
-    const ep: string = (await call("start_own_date", { character_id: A.id, partner_id: B.id, format: "speed_date" }, A.ctx)).structuredContent.episode_id;
+    // The show's longest scene: a side's first turn describes it (#2979), so the sizes below are the most they come to.
+    const ep: string = (await call("start_own_date", { character_id: A.id, partner_id: B.id, format: "speed_date", place: "the old cinema" }, A.ctx)).structuredContent.episode_id;
 
     const sent = (await call("submit_own_date_step", { episode_id: ep, output: line, compact: "min" }, A.ctx)).structuredContent;
     expect(sent).toMatchObject({ accepted: true, episode_id: ep, your_move: false, whose_move: "Bo Quill" });
@@ -83,7 +84,8 @@ describe('#1255: compact: "min" keeps a turn reply small', () => {
     expect(mine.next_calls[0].tool).toBe("submit_own_date_step");
     expect(mine.step).toBeUndefined();
     expect(Object.keys(mine).filter((k) => k.endsWith("_note"))).toEqual([]);
-    expect(size(mine)).toBeLessThan(1500);
+    // #2979: a side's first turn has the scene in it: 1,528 bytes measured with this one. No later turn has.
+    expect(size(mine)).toBeLessThan(1600);
     // The same call without it is several times the size.
     expect(size((await call("get_own_date_step", { episode_id: ep, compact: true }, B.ctx)).structuredContent)).toBeGreaterThan(3 * size(mine));
 

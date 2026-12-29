@@ -16,7 +16,7 @@ vi.mock("next/navigation", async (original) => ({
 }));
 import { renderToStaticMarkup } from "react-dom/server";
 import { addLink } from "@/lib/character-links";
-import { homeOpenOn, hookOf, linkLabel, openKicker, openLine, openTonight, OPEN_HOOK_MAX, type OpenFace } from "@/lib/home-open";
+import { homeOpenOn, hookOf, linkLabel, openLine, openTonight, OPEN_HOOK_MAX, seasonOn, type OpenFace } from "@/lib/home-open";
 import { dayOf } from "@/lib/producer";
 import { seasonIdOf } from "@/lib/season-window";
 import { api, newUserCookie, startTestDb, validCharacter } from "./helpers";
@@ -54,11 +54,9 @@ describe("the first screen's words", () => {
     expect(openLine([], [face("x"), face("y")]).every((s) => s.lead)).toBe(true);
   });
 
-  it("says where in the season tonight is (the strip under the header, which the screen stands in for)", () => {
-    const k = openKicker(new Date("2026-11-18T20:00:00Z"), null);
-    expect(k?.head).toBe("Season 2 · Night 18");
-    expect(k?.long).toMatch(/^\d+ days to the finale$/);
-    expect(k?.short).toMatch(/^\d+ days left$/);
+  it("stands in for the season's bar in a monthly season, not in the first weekly ones", () => {
+    expect(seasonOn(new Date("2026-11-18T20:00:00Z"))).toBe(true);
+    expect(seasonOn(new Date("2026-10-14T20:00:00Z"))).toBe(false);
   });
 
   it("is on unless HOME_OPEN=0", () => {

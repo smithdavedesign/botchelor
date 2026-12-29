@@ -2,6 +2,8 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import CompanionChat from "@/app/companion/[id]/CompanionChat";
+import I18nProvider from "@/app/I18nProvider";
+import { wordsFile } from "@/lib/i18n/words-file";
 
 // A client component outside the app router: the router it asks for (to leave after a delete) is a stub here.
 vi.mock("next/navigation", async (original) => ({ ...((await original()) as object), useRouter: () => ({ push: () => {}, refresh: () => {} }), usePathname: () => "/companion/t1" }));
@@ -31,8 +33,9 @@ const view: CompanionThreadView = {
 const allowance = { unlimited: false, left: 12, per_day: 30, resets_at: "2026-11-14T00:00:00Z", guest: false, plan: "none", on_sale: true, price: "$9 a month" } as unknown as CompanionAllowance;
 const extras = { voice: { free: false, included_left: null, credits: 0, tokens: 1, bundle: 5 }, minute: null } as unknown as NonNullable<Parameters<typeof CompanionChat>[0]["initialExtras"]>;
 
-const render = (about: Parameters<typeof CompanionChat>[0]["about"]) =>
-  renderToStaticMarkup(createElement(CompanionChat, { initial: view, initialCrisis: null, initialAllowance: allowance, initialExtras: extras, signedIn: true, about }));
+const chat = (about: Parameters<typeof CompanionChat>[0]["about"]) => createElement(CompanionChat, { initial: view, initialCrisis: null, initialAllowance: allowance, initialExtras: extras, signedIn: true, about });
+
+const render = (about: Parameters<typeof CompanionChat>[0]["about"]) => renderToStaticMarkup(chat(about));
 
 describe("the companion chat as an app screen", () => {
   const html = render({ job: "Night librarian", hook: "Runs a 24-hour library for insomniac poets.", week: "Lost a bet to Nell and has to read poetry aloud on Friday." });
@@ -64,6 +67,13 @@ describe("the companion chat as an app screen", () => {
     expect(html).toContain("Report");
     expect(html).toContain('id="companion-line"');
     expect(html).toContain("12 free replies left today");
+  });
+
+  it("says they're an AI character in the reader's language, though the thread keeps it in English", () => {
+    expect(html).toMatch(/<p class="chat-note" role="note">[^<]*Ambrose is an AI character, not a real person\.<\/p>/);
+    const ja = renderToStaticMarkup(createElement(I18nProvider, { locale: "ja", words: wordsFile("ja")?.path ?? null, children: chat(null) }));
+    expect(ja).toMatch(/<p class="chat-note" role="note">[^<]*AmbroseはAIキャラクターで、実在の人物ではありません。<\/p>/);
+    expect(ja).not.toContain("is an AI character");
   });
 
   it("renders the thread alone when nobody says who they are (older callers)", () => {

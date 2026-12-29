@@ -143,7 +143,7 @@ export default async function CreatePage({ searchParams }: { searchParams: Searc
       swipeGate={swipeGate}
       tokens={dates}
       offer={offer}
-      myCharacters={myCharacters.map((c) => ({ id: c.id, name: c.name, hue: c.hue, portrait: c.portrait, private: c.private, taken: taken.get(c.id)?.[0] ?? null }))}
+      myCharacters={myCharacters.map((c) => ({ id: c.id, name: c.name, hue: c.hue, portrait: c.portrait, private: c.private, unfinished: c.unfinished, taken: taken.get(c.id)?.[0] ?? null }))}
       startSample={sp.sample === "1"}
       startCharacterId={typeof sp.character === "string" ? sp.character : null}
       startName={typeof sp.name === "string" ? sp.name.trim().slice(0, 40) || null : null}

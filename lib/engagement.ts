@@ -353,9 +353,12 @@ export const ENGAGEMENT_FUNNEL = [
   { key: "purchase", label: "Bought", events: ["purchase"] },
 ] as const satisfies readonly FunnelStep[];
 
+/** Event names as a quoted SQL list. They are this file's own constants, never anything sent in. */
+const quoted = (events: readonly string[]) => events.map((e) => `'${e}'`).join(", ");
+
 /** The SQL filter for one step's visitors: its events, minus its excluded page when it has one. */
 export function funnelStepFilter(s: FunnelStep): string {
-  const events = s.events.map((e) => `'${e}'`).join(", ");
+  const events = quoted(s.events);
   return s.not_path ? `event in (${events}) and path <> '${s.not_path}'` : `event in (${events})`;
 }
 
@@ -429,7 +432,25 @@ export const OURS_FILTER = `not (coalesce(user_id, '') = any($3::text[]) or visi
  * end a bounce or break a glance. `section_seen` joined them 2026-12-06 (app/engagement.ts, sections seen).
  */
 export const PASSIVE_EVENTS = ["page_view", "page_leave", "section_seen"] as const;
-const PASSIVE_SQL = `(${PASSIVE_EVENTS.map((e) => `'${e}'`).join(", ")})`;
+const PASSIVE_SQL = `(${quoted(PASSIVE_EVENTS)})`;
+
+/**
+ * Rows a page sends by itself, with no hand on it (2026-12-29): a page that opened (`create_opened`, `import_opened`,
+ * the theater's `cold_open` card), a clip that came round or was left behind (`cut_ended`, `theater_left`), the next
+ * date starting by itself. In the 30 days to 12-29, 44 of the 128 visitors counted as having done something had never
+ * clicked or scrolled: the home clip had started by itself (`cut_play` with `auto`) for a script that ran the page.
+ * They stay in the events table, where their counts are read; they are not somebody doing something.
+ */
+const SELF_SENT_EVENTS = ["create_opened", "import_opened", "cold_open", "cut_ended", "theater_left", "up_next_autoplay"] as const;
+
+/**
+ * A row somebody's hand sent: not passive, not self-sent, not a clip that started by itself (app/HomeClip.tsx sends
+ * `auto`; the short version's player opens from a tap and sends none), and not a clip left by the tab going away
+ * (`via` is `tap` or `close` when a hand did it). What makes a visit engaged, ends a bounce and breaks a glance.
+ */
+const BY_HAND_SQL = `(event not in (${quoted([...PASSIVE_EVENTS, ...SELF_SENT_EVENTS])})
+  and not (event = 'cut_play' and coalesce(props->>'auto', '') = 'true')
+  and not (event = 'cut_left' and coalesce(props->>'via', '') not in ('tap', 'close')))`;
 
 const UNSEEN_SQL = `select visitor from web_events group by visitor having bool_and(event = 'page_view')`;
 /**
@@ -439,7 +460,7 @@ const UNSEEN_SQL = `select visitor from web_events group by visitor having bool_
  * channel choices were being made on them. Never-shown loads are glances too; `glance_visitors` counts the rest.
  */
 const GLANCE_SQL = `select visitor from web_events group by visitor
-  having bool_and(event in ${PASSIVE_SQL})
+  having not bool_or(${BY_HAND_SQL})
      and coalesce(sum((props->>'seconds')::float) filter (where event = 'page_leave'), 0) < 2
      and coalesce(max((props->>'scroll')::float) filter (where event = 'page_leave'), 0) = 0`;
 export const SEEN_FILTER = `visitor not in (${GLANCE_SQL})`;
@@ -468,7 +489,7 @@ export async function loadEngagement(db: Db, q: EngagementQuery, now = new Date(
      from web_events where at >= $1 and at < $2 and ${OURS_FILTER}${hostFilter} and not (${SEEN_FILTER})`,
   );
   const [engagedRow] = await rows<{ n: number }>(
-    `select count(distinct visitor)::int as n from web_events where ${scope} and event not in ${PASSIVE_SQL}`,
+    `select count(distinct visitor)::int as n from web_events where ${scope} and ${BY_HAND_SQL}`,
   );
   const [prev] = (
     await db.query<{ visitors: number; sessions: number; page_views: number }>(
@@ -496,7 +517,7 @@ export async function loadEngagement(db: Db, q: EngagementQuery, now = new Date(
        select session,
               count(*) filter (where event = 'page_view') as pages,
               coalesce(sum((props->>'seconds')::float) filter (where event = 'page_leave'), 0) as seconds,
-              count(*) filter (where event not in ${PASSIVE_SQL}) as clicks
+              count(*) filter (where ${BY_HAND_SQL}) as clicks
        from web_events where ${scope} group by session
      ) s where pages > 0`,
   );

@@ -107,7 +107,7 @@ describe("a call's prompt", () => {
     expect(call).toContain("How you talk: out loud, on a call.");
     expect(call).toContain("one to three sentences, then let them talk");
     expect(call).toContain("no emoji");
-    expect(call).toContain('{"messages":["what you say"]}, one string');
+    expect(call).toContain('{"hurt":"<them, someone else or no>","messages":["what you say"]}, one string');
     expect(call).toContain("your voice is generated: you're still an AI character on it");
     expect(call).toContain("to be able to meet or do things in the real world");
     expect(call).not.toContain("like texting");

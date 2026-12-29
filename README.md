@@ -57,8 +57,13 @@ Every pull request behind these is in [ROADMAP.md](ROADMAP.md) "Now". November i
   [The Botchelor](https://botchelor.com/shows/botchelor/december-2026), with a ceremony every Sunday, the lead meeting
   each suitor's family and a Suitors Tell All ([docs/seasons.md](docs/seasons.md)).
 - **Describe someone in a sentence, and they appear:** a face and a whole person to say yes to.
+- **Bring a character you already write:** say where you two left off, and [they text you first](https://botchelor.com/import).
 - **Companions** answer in about a second, remember across nights, ask how your plans went, and write to you on Telegram
-  and Discord too ([docs/companions.md](docs/companions.md)).
+  and Discord too. They answer in the language you write in, have feelings of their own, and send a picture of the moment
+  you're in ([docs/companions.md](docs/companions.md)).
+- **A companion can text you tomorrow evening:** say yes under a chat and give one email address. The email's button
+  opens the chat on any device and makes the address your account, with no handle and no password
+  ([docs/companions.md](docs/companions.md#the-way-back-built-2026-12-28-and-29)).
 - **The whole site in eight languages**, each with addresses of its own ([docs/i18n.md](docs/i18n.md)).
 - **A town to walk around:** [Heartsease-on-Sea](https://botchelor.com/town), in pixel art drawn by code
   ([docs/town-art.md](docs/town-art.md)).
@@ -69,6 +74,48 @@ Every pull request behind these is in [ROADMAP.md](ROADMAP.md) "Now". November i
   and a private date opens only for the people in it.
 
 ## Screenshots
+
+### They text you tomorrow evening, and one address keeps the chat (2026-12-29)
+
+- **One line under a reply:** "Want Boaz to text you tomorrow evening?" Yes, or Not now, which is for good in that
+  chat. After a yes the line says where the text will reach them, and with nowhere but the page it asks for one address.
+- **A guest who has used the free replies** is asked for the same one address in place of a sign-up form, and gets 5
+  more replies at once.
+- **The email has one button.** The page it opens says what the button will do before anything happens: it opens the
+  chat on any device and makes the address the account, with no handle and no password. The browser the chat began in
+  is told where it went. "Email me a link" on the sign-in card signs in any account that has an address.
+- **The next evening the character texts them**, carrying on from the last thing the two said, and its email reads like
+  the text ([docs/companions.md](docs/companions.md#the-way-back-built-2026-12-28-and-29),
+  [docs/accounts-and-byok.md](docs/accounts-and-byok.md#links-by-email-libemail-linksts-liblink-sign-ints-2026-12-28)).
+- From CI's browser suite on the build at 1280 and 390 wide on 2026-12-29, with a stand-in for the email provider: a
+  guest says yes, gives an address, opens the email's link on a laptop, and the phone is told.
+
+<img src="docs/screenshots/way-back-ask-phone.png" width="180" alt="A chat with Boaz Mehra on a phone: under his newest reply, one plain line, Want Boaz to text you tomorrow evening?, with Yes and Not now"> <img src="docs/screenshots/way-back-where-phone.png" width="180" alt="After a yes: Boaz will text you tomorrow evening. It comes here, in this chat. Where else should it reach you? with one box for an email, Send me a link, and Just here is fine"> <img src="docs/screenshots/way-back-wall-phone.png" width="180" alt="A guest out of free replies: Where should Boaz text you? You get 5 more replies now, and the link in the email keeps this chat, with one box for an email, Keep talking, and Make an account with a handle under it"> <img src="docs/screenshots/way-back-sent-phone.png" width="180" alt="The line once an address was given: Boaz will text you tomorrow evening. Check wren@example.com: the link opens this chat on any device, and that's where Boaz texts you, with Change the address">
+
+<img src="docs/screenshots/way-back-open-desktop.png" width="420" alt="The page the email's button opens, on a laptop at 1280 wide: Open your chat with Boaz? This signs you in here with the address, masked, and by opening it you say you're 18 or older, with one button, Open the chat"> <img src="docs/screenshots/way-back-chat-desktop.png" width="420" alt="The same chat on the laptop, signed in with only the address: the whole conversation, and Boaz will text you tomorrow evening. You'll get it in this chat and your email">
+
+<img src="docs/screenshots/way-back-moved-phone.png" width="180" alt="The phone the chat began on, afterwards: This chat is open where you pressed the email's button. To carry on here, get a link on the account page, with Get a link"> <img src="docs/screenshots/way-back-email-me-a-link-phone.png" width="180" alt="The sign-in card on a phone: Email me a link. Type the address on your account, and we'll email a link that signs you in. No password needed"> <img src="docs/screenshots/way-back-sign-in-link-phone.png" width="180" alt="The page a sign-in link opens: Sign in to Botchelor? This signs you in here with the address, masked, and one button, Sign in"> <img src="docs/screenshots/way-back-open-german-phone.png" width="180" alt="The link's page in German with no link in the address: Öffne das aus unserer E-Mail, and Anmelden">
+
+### Pictures of the moment, feelings with a temperature, and a random character that texts you (2026-12-29)
+
+- **📷 Picture of this moment** ([#3077](https://github.com/smithdavedesign/botchelor/pull/3077), [#3079](https://github.com/smithdavedesign/botchelor/pull/3079), [#3082](https://github.com/smithdavedesign/botchelor/pull/3082)). In a chat it used to give the portrait back. Now it's drawn from what the character just said: where they are, what they're doing and how they feel.
+- **Feelings have a temperature.** Five sliders on Create's "Go deeper" say how warm a character runs, how fast it flares up and how far one message can swing its mood. It shows in their texts and pictures, and they never say it.
+- **Have them text me** ([#3084](https://github.com/smithdavedesign/botchelor/pull/3084)). Under every character on the [random OC generator](https://botchelor.com/tools/random-oc-generator): one press, and that character texts first (3 seconds on the live site), in the page's language.
+- Live at 1280 and 390 wide on 2026-12-29.
+
+<img src="docs/screenshots/moment-picture-live.jpg" width="620" alt="Two portraits, each beside its picture of a moment in a chat. Kaz, who had just said she was on the kitchen floor scraping the trim of a wall painted the wrong green: she sits on the floor with a brush by a half painted green wall and an open tin, frowning. Juniper, viewing a flat with a window that opens onto a brick wall: she points at the bricks and makes a face"> <img src="docs/screenshots/temperament-sliders-desktop.png" width="260" alt="The Temperament sliders on Create: Warmth 8 from Reserved to Openly warm, Temper 2 from Hard to rile to Flares up fast, Mood swings 6 from Steady to Changeable, Playfulness 9 from Earnest to Teasing, Shows it 4 from Poker face to Wears it openly">
+
+<img src="docs/screenshots/random-oc-text-me-phone.png" width="180" alt="The generator on a phone: Galmir Briarward, 36, a hedge witch who laughs before the punchline, with what he wants, what he can't stand, a secret, and the button Have them text me over Make this character"> <img src="docs/screenshots/random-oc-text-me-chat-phone.png" width="180" alt="Three seconds after the button: Galmir's first texts, the dreamwort seedling still looks like it's given up on me, and What's the weather doing where you are? Mine's all frost and no mercy, with three answers you could give">
+
+### Bring a character you already write, and they text you first (2026-12-28)
+
+- **Bring your character** ([#3064](https://github.com/smithdavedesign/botchelor/pull/3064), [#3070](https://github.com/smithdavedesign/botchelor/pull/3070)). On [the import page](https://botchelor.com/import): a name, an age, who they are and where you two left off. They text you first, a few seconds after the button (4.6 on the live site), about the thing you wrote. What you write is all they know, nobody else sees them, and the first replies need no account.
+- **Eight free tools for original characters, in the site's eight languages** ([#3063](https://github.com/smithdavedesign/botchelor/pull/3063)): random characters, names, ship names, tropes, questions and a compatibility test that reads what people type in their own language. They start at [botchelor.com/tools](https://botchelor.com/tools).
+- Live at 1280 and 390 wide on 2026-12-28.
+
+<img src="docs/screenshots/import-page-desktop.png" width="420" alt="The import page at 1280 wide: Bring your character, Pick up where you two left off, with boxes for their name, age and pronouns, who they are, where you two left off (One thing that happened is plenty. What you write here is all they'll know.) and what they call you, over a Have them text me button"> <img src="docs/screenshots/tools-spanish-phone.png" width="180" alt="The free tools in Spanish on a phone: Herramientas gratis para personajes originales, gratis, sin registro, eight tools for people who make characters, none of which uses AI">
+
+<img src="docs/screenshots/import-page-filled-phone.png" width="180" alt="The form filled in on a phone: Kai Moreau, 31, runs a night bakery and pretends not to like anybody; he burned the last tray and blamed the oven, I said he owed me a croissant; he calls me Wren"> <img src="docs/screenshots/import-page-first-text-phone.png" width="180" alt="Seconds later the chat opens with Kai's first texts: Oven's been spoken to. It's on its best behaviour now. So, croissant, or something I actually have to work for? Under them two answers you could give"> <img src="docs/screenshots/import-page-answered-phone.png" width="180" alt="After asking for an almond one, Kai answers: Almond. Noted. The oven's off the hook, I'll take the hit myself this time. Give me a bit, the good ones need laminating and I'm not rushing it just because you've got a tab running"> <img src="docs/screenshots/import-page-german-phone.png" width="180" alt="The same page in German on a phone: Bring deine Figur mit, Macht da weiter, wo ihr zwei aufgehört habt">
 
 ### Describe someone in a sentence, and they appear (2026-12-28)
 

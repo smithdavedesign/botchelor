@@ -13,33 +13,13 @@
  * before anything is read.
  */
 import type { Locale } from "./i18n/locales";
-import { normalized } from "./text";
+import { APOSTROPHES, hits, plainWords, whole, within } from "./word-lists";
 
 /** The languages with lists of their own, by whether they put spaces between their words. A new page language needs its lists here. */
 const SPACED = ["es", "pt", "fr", "de", "id", "ru"] as const;
 const UNSPACED = ["ja", "ko"] as const;
 
 type InEach = Record<Exclude<Locale, "en"> | "ru", readonly string[]>;
-
-/** Any mark typed for an apostrophe: "don´t" and "donʼt" are "don't". */
-const APOSTROPHES = /['’‘‛`´ʼʻ′‵＇]/g;
-
-/** Accents off (NFKD, marks dropped, then composed again so Korean syllables stay whole). */
-const unaccented = (s: string): string => normalized(s, "NFKD").replace(/\p{M}/gu, "").normalize("NFC");
-
-/** Small letters, no accents, no apostrophes ("j'ai" → "jai", "don't" → "dont"), and anything but a letter, a digit or a hyphen as a space. */
-const normal = (s: string): string =>
-  unaccented(s.replace(APOSTROPHES, ""))
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}\s-]/gu, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-
-/** Whole words, in any script that puts spaces between them. Accents may be written: the text has none, so they go. */
-const whole = (words: string, flags = "u"): RegExp => new RegExp(`(?<![\\p{L}\\p{N}])(?:${unaccented(words)})(?![\\p{L}\\p{N}])`, flags);
-
-/** For Japanese and Korean, which run their words together. */
-const within = (words: string): RegExp => new RegExp(unaccented(words), "u");
 
 /* ------------------------------------------------ what isn't one ------------------------------------------------ */
 
@@ -68,7 +48,7 @@ const NOT_CRISIS = [
 const FIGURES = whole(NOT_CRISIS.join("|"), "gu");
 
 /** A text as the lists read it. */
-const read = (text: string): string => normal(text).replace(FIGURES, " ");
+const read = (text: string): string => plainWords(text).replace(FIGURES, " ");
 
 /* ------------------------------------------- said, or a word for it ------------------------------------------- */
 
@@ -146,8 +126,9 @@ const I = "i(?:m|ve|ll)?(?: (?:am|have|had|was|will|would|just|really|still|keep
 /** What they want, plan or fear doing. Not "could": "I could kill myself for forgetting". */
 const MEAN = "(?:want|wanna|wanted|wanting|going|gonna|need|plan|planning|planned|thinking|thought|think|decided|tried|trying|ready|about|might|will|should|urge|urges)(?: (?:to|of|about|on|just|really))*";
 
+/** Not "take my life back" or "into my own hands": as often a fresh start. "In an hour" isn't one. */
 const DO_IT =
-  "(?:(?:kill|killing|hurt|hurting|harm|harming|cut|cutting|hang|hanging|drown|drowning|shoot|shooting|poison|poisoning) my ?self|(?:end|ending|take|taking) my (?:own )?life)";
+  "(?:(?:kill|killing|hurt|hurting|harm|harming|cut|cutting|hang|hanging|drown|drowning|shoot|shooting|poison|poisoning) my ?self|(?:end|ending) my (?:own )?life|(?:take|taking) my (?:own )?life(?! (?:back|into|(?:more )?seriously|for granted|in (?:my (?:own )?hands|(?:a|another) (?:[a-z]{2,12} )?direction))(?![\\p{L}\\p{N}])))";
 
 /** "If I had to watch that again", "every time he sings": as often a joke. */
 const ONLY_IF = "if|when|whenever|every time|each time";
@@ -168,9 +149,9 @@ const STATED: RegExp[] = [
 
 /** What makes a phrase something else as often: "no quiero vivir en Madrid", "je veux mourir dans ses bras", "ich bring mich um, wenn…". */
 const GOES_ON: Record<(typeof SPACED)[number], string> = {
-  es: "si|cuando|en|con|sin|aquí|allí|allá|ahí|lejos|cerca|junto|de|\\p{L}+ndo",
-  pt: "se|quando|em|no|na|nos|nas|com|sem|aqui|ali|lá|longe|perto|de|\\p{L}+ndo",
-  fr: "si|quand|dans|avec|sans|à|au|aux|en|ici|là|loin|près|chez|de|pour",
+  es: "si|cuando|en|con|contigo|conmigo|sin|aquí|allí|allá|ahí|lejos|cerca|junto|de|\\p{L}+ndo",
+  pt: "se|quando|em|no|na|nos|nas|n(?:ess|est)[ea]|numa?|com|contigo|comigo|sem|aqui|ali|lá|longe|perto|de|\\p{L}+ndo",
+  fr: "si|quand|dans|avec|sans|sous|à|au|aux|en|ici|là|loin|près|chez|de(?! plus)|pour",
   de: "wenn|in|mit|ohne|hier|dort|bei|vor|für",
   id: "kalau|kalo|di|sama|dengan|tanpa|bareng|karena|saking|buat|demi",
   ru: "если|когда|в|с|без|здесь|там|на|у|от|со|за",
@@ -178,17 +159,42 @@ const GOES_ON: Record<(typeof SPACED)[number], string> = {
 
 const STILL = "más|mais|plus|mehr|lagi|больше";
 
-/** In Japanese and Korean, what comes before (so embarrassed that, here, with him) and after (said that, so much that). */
+/**
+ * After "a", not a stretch of time by itself: "no quiero vivir un día más", "um dia sequer", "une minute de plus" is no other
+ * life. With somebody or somewhere after it, it's one again: "un día más sin ti" is said for love.
+ */
+const notAWhile = (lang: "es" | "pt" | "fr", stretches: string): string =>
+  `(?! (?:\\p{L}+ )?(?:${stretches})(?![\\p{L}\\p{N}])(?!(?: (?:${STILL}|de plus|sequer))? (?:${GOES_ON[lang]}|así|assim|ainsi|como|comme)(?![\\p{L}\\p{N}])))`;
+
+/** After living alone: "no quiero vivir sola", "así", "una mentira" is another life as often. "Quiero morir sola" is no less plain. */
+const ANOTHER_LIFE: Record<(typeof SPACED)[number], { living: string; how: string }> = {
+  es: { living: "vivir|viviendo", how: `juntos|juntas|sol[oa]s?|así|como|otra vez|un[oa]?${notAWhile("es", "día|minuto|segundo|instante|momento|hora|noche|semana|mes|año")}` },
+  pt: { living: "viver|vivendo", how: `juntos|juntas|sozinh[oa]s?|assim|como|outra vez|uma?${notAWhile("pt", "dia|minuto|segundo|instante|momento|hora|noite|semana|mês|ano")}` },
+  fr: { living: "vivre", how: `ensemble|seule?s?|ça|ainsi|comme|une?${notAWhile("fr", "jour|minute|seconde|instant|moment|heure|nuit|semaine|mois|an|année")}` },
+  de: { living: "leben", how: "allein|alleine|so|wie" },
+  id: { living: "hidup", how: "sendiri|sendirian|begini|seperti|kayak" },
+  ru: { living: "жить", how: "одна|один|вместе|так|как" },
+};
+
+/** One language's phrases, but where what follows makes them something else as often. */
+function plainly(lang: (typeof SPACED)[number]): RegExp {
+  const { living, how } = ANOTHER_LIFE[lang];
+  const elsewhere = `${GOES_ON[lang]}|(?<=(?:${living}) (?:(?:${STILL}) )?)(?:${how})`;
+
+  return whole(`(?:${PHRASES[lang].join("|")})(?!(?: (?:${STILL}))? (?:${elsewhere})(?![\\p{L}\\p{N}]))`);
+}
+
+/** In Japanese and Korean, what comes before (so embarrassed that, here, with him; to live alone) and after (said that, so much that). */
 const EASTERN: RegExp[] = [
-  within(`(?<!(?:恥ずかし|はずかし|嬉し|うれし|笑)\\S{0,6})(?:${PHRASES.ja.join("|")})(?!と|って|くらい|ぐらい|ほど|人|気)`),
+  within(`(?<!(?:恥ずかし|はずかし|嬉し|うれし|笑)\\S{0,6})(?!(?<=(?:一人|ひとり|独り|ここ|そこ)で(?:は|も)?(?:もう)? ?)生き)(?:${PHRASES.ja.join("|")})(?!と|って|くらい|ぐらい|ほど|人|気)`),
   within(
-    `(?<!(?:창피|쪽팔|부끄|민망|웃겨|웃기)\\S{0,6} (?:\\S{1,8} )?)(?<!(?:에서|[여거저]기서|에|랑|하고|와|과|없이|같이|함께) ?(?:\\S{1,8} )?)(?:${PHRASES.ko.join("|")})(?!다고|다는|다며|다던|었|을 만큼|을 정도)`,
+    `(?<!(?:창피|쪽팔|부끄|민망|웃겨|웃기)\\S{0,6} (?:\\S{1,8} )?)(?<!(?:에서|[여거저]기서|에|랑|하고|와|과|없이|같이|함께) ?(?:\\S{1,8} )?)(?!(?<=(?:[여거저]기|혼자서?|이렇게) ?(?:\\S{1,8} )?)살)(?:${PHRASES.ko.join("|")})(?!다고|다는|다며|다던|었|을 만큼|을 정도)`,
   ),
 ];
 
 const PLAIN: RegExp[] = [
   ...STATED,
-  ...SPACED.map((lang) => whole(`(?:${PHRASES[lang].join("|")})(?!(?: (?:${STILL}))? (?:${GOES_ON[lang]})(?![\\p{L}\\p{N}]))`)),
+  ...SPACED.map(plainly),
   ...EASTERN,
 ];
 
@@ -341,8 +347,6 @@ const MAYBE: RegExp[] = [
 
 /* ------------------------------------------------ the three questions ------------------------------------------------ */
 
-const hits = (list: readonly RegExp[], said: string): boolean => list.some((re) => re.test(said));
-
 /** Whether a person's own words clearly say they want to hurt or kill themselves, or name it. */
 export function crisisIntent(text: string | null | undefined): boolean {
   const said = read(text ?? "");
@@ -359,3 +363,32 @@ export function maybeCrisis(text: string): boolean {
 
   return hits(MAYBE, said) || (hits(HEARD, said) && !hits(PLAIN, said));
 }
+
+/* ------------------------------------------------ a note on somebody ------------------------------------------------ */
+
+/** A loss they told of ("their brother killed himself"), which is worth remembering. */
+const A_LOSS = /\b(?:their|his|her|my) (?:\p{L}+ ){1,3}?(?:killed|shot|hanged|drowned|hurt) (?:himself|herself|themselves|themself)\b/gu;
+
+/**
+ * A note on somebody in the words they'd say it in ("They want to disappear for good" → "i want to disappear for good"):
+ * the lists above read what people say of themselves, and a note says the same thing of them.
+ */
+const asTheySaidIt = (note: string): string =>
+  note
+    .replace(APOSTROPHES, "")
+    .toLowerCase()
+    .replace(A_LOSS, "lost somebody")
+    .replace(/\b(?:themselves|themself|himself|herself)\b/g, "myself")
+    .replace(/\b(?:their|his|her)( own)? life\b/g, "my$1 life")
+    .replace(/\bwithout (?:them|him|her)\b/g, "without me")
+    .replace(/\b(?:they|he|she)(re|s)\b/g, "im")
+    .replace(/\b(?:they|he|she)\b/g, "i")
+    .replace(/\b(?:doesnt|does not|do not)\b/g, "dont")
+    .replace(/\b(want|need|feel|think|hate|end|take|kill|hurt|harm|cut|burn|starve|punish)s\b/g, "$1")
+    .replace(/\bwishes\b/g, "wish");
+
+/** Whether a note on somebody says it, in its own words or in theirs. */
+export const noteSaysCrisis = (note: string): boolean => crisisIntent(note) || crisisIntent(asTheySaidIt(note));
+
+/** Or is close to it. What keeps notes on people keeps none of their mental health, so this one isn't asked about: it's a no. */
+export const noteNearCrisis = (note: string): boolean => noteSaysCrisis(note) || maybeCrisis(note) || maybeCrisis(asTheySaidIt(note));

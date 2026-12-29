@@ -1614,6 +1614,8 @@ create table if not exists plan_events (
 );
 -- Hot takes the show derived once for a character with none of its own (lib/hot-takes.ts ensureHotTakes): {takes, source, at}.
 alter table characters add column if not exists hot_takes jsonb;
+-- Whether its dealbreaker may be acted out on a date, as the show's model read it (lib/dealbreaker-read.ts): {text, ok, at}.
+alter table characters add column if not exists dealbreaker_read jsonb;
 -- More endings (lib/ending-detail.ts): which kind of its ending a date had (one_sided, slow_burn, walked_out, ghosted,
 -- rivals), beside episodes.ending, which stays the family everything keys on. No check constraint: an unknown value
 -- reads as none (lib/rules.ts endingDetailOf), so a kind added later needs no migration.
@@ -5238,6 +5240,9 @@ alter table companion_messages add column if not exists form text check (form is
 alter table companion_messages add column if not exists draw text;
 -- A model-written reply's numbers (lib/companion.ts replyMeta): tokens, layer sizes, guards that fired. Never words.
 alter table companion_messages add column if not exists prompt_meta jsonb;
+-- How the character felt with a reply (lib/feelings.ts): up to three feelings, each 1-10, on the reply's first message.
+-- The next reply is written knowing them, and a picture of that moment draws the face that goes with them.
+alter table companion_messages add column if not exists feelings jsonb;
 -- Ideas for what to say (lib/companion-ideas.ts): up to three lines the person could send next, kept on the character's
 -- newest reply they answer (so a reload shows the same ones), and how many times they've been drawn for it (three at
 -- most). A delete that leaves a text's blank marker clears them with its words.
@@ -5917,6 +5922,9 @@ alter table companion_threads add column if not exists tracker jsonb;
 -- Practising a language in a thread (lib/companion-practice.ts): { lang, level, from }, or null. The character texts in
 -- lang at that level and ends each reply with a note in from. It goes with the thread.
 alter table companion_threads add column if not exists practice jsonb;
+-- The language they read the site in ('es'), as of when they opened the chat or last wrote in it there; null for a chat no
+-- page has been open on. The character texts in it until their messages show another (lib/chat-language.ts).
+alter table companion_threads add column if not exists lang text;
 -- Disputes (chargebacks) Stripe opened on the show's payments (lib/payment-disputes.ts, the main Stripe webhook): one row
 -- each, matched to its order by the PaymentIntent (null when none matches: a plan's or the pass's charge). status is
 -- ours (open, won, lost, closed); stripe_status Stripe's last word. While one is open, the order's buyer can't start
@@ -6128,4 +6136,42 @@ create table if not exists discord_links (
   linked_at timestamptz,
   created_at timestamptz not null default now()
 );
+-- 2026-12-28: a link sent to an address somebody typed (lib/email-links.ts). way_back: a visitor's own companion chat, opened
+-- on any device by whoever reads that address, which becomes their account. sign_in: an account's way in without its
+-- password. The secret is only ever in the email; this keeps its SHA-256. A link works once (used_at), until expires_at,
+-- and only the newest does (replaced_at: a newer one took its place; the index holds it to one a person and kind). Used
+-- and replaced rows stay for the limits (sent false: the email never went, so it counts toward none) and go 30 days after
+-- they were used, or made, with the daily job.
+create table if not exists email_links (
+  id text primary key,
+  user_id text not null,
+  kind text not null check (kind in ('way_back', 'sign_in')),
+  email text not null,
+  token_hash text not null unique,
+  thread_id text,
+  sent boolean not null default true,
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null,
+  replaced_at timestamptz,
+  used_at timestamptz
+);
+create unique index if not exists email_links_live on email_links (user_id, kind) where used_at is null and replaced_at is null;
+create index if not exists email_links_user on email_links (user_id, kind, created_at);
+create index if not exists email_links_email on email_links (email, created_at);
+-- 2026-12-28: a text somebody asked for (lib/text-me.ts): they said yes to "Want {name} to text you tomorrow evening?". A row
+-- of companion_loops named after the thread and the day (<thread>:<YYYY-MM-DD>), so pressing twice asks once; it's a promise, not
+-- something the character remembers, so the ledger leaves it alone (lib/companion-ledger.ts).
+alter table companion_loops add column if not exists asked_for boolean not null default false;
+-- They said "Not now" to it in this chat, or turned its texts off in Settings: it isn't asked there again.
+alter table companion_threads add column if not exists text_ask_declined_at timestamptz;
+-- The language they read the site in when they said yes, or where to text them: the emails their characters' texts send
+-- are in it (lib/text-email.ts). Null: English, as before.
+alter table companion_prefs add column if not exists locale text;
+-- 2026-12-29: a message that tells of a real person hurting them, or somebody they know, and the reply to it (lib/hurt.ts):
+-- the help stands under the reply, and nothing is remembered, quoted or drawn from either. Only that it is one: never who
+-- was hurt, or how.
+alter table companion_messages add column if not exists painful boolean not null default false;
+-- 2026-12-29: the language somebody read the site in when they linked Telegram, for the bot's own notices, as discord_links
+-- has it. Null: English.
+alter table telegram_links add column if not exists locale text;
 `;

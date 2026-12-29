@@ -13,6 +13,7 @@ import { notificationTypeOf, withoutRawIds } from "./notification-types";
 import { pushToUser } from "./push";
 import { DELETED_OWNER } from "./rules";
 import { siteUrl } from "./site";
+import type { EmailedText } from "./text-email";
 import { webhookForNotice } from "./webhooks";
 
 export type NotificationKind =
@@ -378,7 +379,7 @@ export function clipBody(body: string, max = NOTIFICATION_BODY_MAX): string {
 export async function notify(
   db: Db,
   userId: string | null | undefined,
-  n: { kind: NotificationKind; title: string; body?: string | null; link?: string | null },
+  { texted, ...n }: { kind: NotificationKind; title: string; body?: string | null; link?: string | null; texted?: EmailedText },
 ): Promise<void> {
   if (!userId || userId === "deleted") return;
   try {
@@ -399,7 +400,7 @@ export async function notify(
     if (muted) return;
     await pushToUser(db, userId, { title: n.title, body: withoutRawIds(n.body ?? ""), url: n.link ?? "/notifications" });
     // Email only for what's waiting on them, if they turned it on (lib/email.ts); the rest is in the daily digest.
-    await emailNow(db, userId, { ...n, id }).catch(() => false);
+    await emailNow(db, userId, { ...n, id, texted }).catch(() => false);
   } catch (err) {
     console.error("[notify] could not notify:", err instanceof Error ? err.message : "unknown");
   }

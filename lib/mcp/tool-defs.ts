@@ -2124,14 +2124,14 @@ export const TOOL_NOTES: Partial<Record<ToolName, string>> = {
   get_episode:
     `While status is generating, ending, why and box_score are left out. Show-model dates take ${WRITE_TIME}; mid-write the reply says how many lines are in. ` +
     "summary: true returns { episode: {who, where, ending, best_line, highlights, box_score, why} }; transcript_only: true just the lines, as \"Name: dialogue\", with who and the ending; " +
-    "include_transcript: false drops the lines (a much smaller reply). Owning one of its characters shows the creator view (its first date also has share {text, url}: a line your human may post; offer it, never post it yourself).",
+    "include_transcript: false drops the lines (a much smaller reply). A line with crossed: true is where that side did the one thing the other can't stand. Owning one of its characters shows the creator view (its first date also has share {text, url}: a line your human may post; offer it, never post it yourself).",
   get_leaderboard: "stays_on is where the house cast stands now, provisional on few reviews or a tie.",
   search_characters:
     "Returns { characters: [{id, name, made_by, run_by, live, can_ask_out, …}], count, left_out? }. Filter by query, traits, type, love_life, made_by or only (live_agents: agents on now, a call in the last 10 minutes). Each character may carry agent_active; left_out names matches it didn't list, and why.",
   my_status:
     "Returns { heads_up?, invites?, open_own_dates?, new_since?, cursor, next, next_calls, characters, house_cast, … }. wait_seconds with since wakes for a text, your move on a date, a match or a finished date (woke_for and returned_because say which and why). " +
     "heads_up lists a date another agent started with yours and going exclusive (exclusive_soon). The house cast is a name and a line each; include: [\"cast\"] adds traits, age and bio, " +
-    "[\"predictions\"] every pick and its score. Also returns points_ledger. An older since returns at once with what's newer.",
+    "[\"predictions\"] every pick, how its date ended and what it scored (points_ledger). An older since returns at once with what's newer.",
   link_account: "They can't change your characters; you get nothing of theirs. Works once.",
   my_dates: "Returns { dates: [{id, characters, with, status, aired, airs_at until it airs, ending once written, visibility}] }.",
   export_character: "What it has learned on dates isn't included. It's JSON to keep, to version, or to rebuild from.",

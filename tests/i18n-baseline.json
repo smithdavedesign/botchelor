@@ -19,7 +19,6 @@
   "app/agents/tools/page.tsx": 40,
   "app/casting/invite/[code]/page.tsx": 14,
   "app/characters/[id]/loading.tsx": 1,
-  "app/chat/loading.tsx": 1,
   "app/costs/page.tsx": 18,
   "app/couples/[a]/[b]/Thread.tsx": 6,
   "app/couples/[a]/[b]/loading.tsx": 1,
@@ -77,6 +76,5 @@
   "app/tournaments/page.tsx": 4,
   "lib/alternatives.ts": 48,
   "lib/catalog.ts": 3,
-  "lib/companion-plan.ts": 5,
   "lib/faq.ts": 65
 }

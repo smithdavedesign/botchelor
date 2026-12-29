@@ -227,8 +227,10 @@ export function wordReader(lang: TypedLanguage, { words, little, theirs }: WordL
   const listed = new Set(Object.keys(words));
   const [silent, foreign] = [wordSet(`${little} ${grammar?.hollow ?? ""}`), wordSet(theirs)];
 
+  const longest = Math.max(0, ...Array.from(starts.keys(), (beginning) => beginning.length));
+
   const startOf: StartOf = (word, past) => {
-    for (let end = word.length; end > past; end--) {
+    for (let end = Math.min(word.length, longest); end > past; end--) {
       const found = starts.get(word.slice(0, end));
 
       if (found !== undefined) return found;
@@ -265,13 +267,19 @@ export function wordReader(lang: TypedLanguage, { words, little, theirs }: WordL
 
 type Cut = (typed: string) => ReadWord[];
 
+/**
+ * No word anybody types is longer, German's included, so one that is keeps its ending. Off "ssss…" French takes a letter at a
+ * time, and looks the rest up again after each: 180 "ß" held the server's one thread for a quarter of a second.
+ */
+const LONGEST_WORD = 60;
+
 /** Word by word, where words have spaces between them. */
 function spaced(small: (text: string) => string, grammar: Grammar, known: Known, startOf: StartOf): Cut {
   const { ending, joint, glue, without, notBefore, between, withNot, particle, whole } = grammar;
   const [nots, agains, openers] = [grammar.not, grammar.again ?? "", grammar.opens ?? ""].map((words) => new Set(split(words)));
 
   const read = (word: string): string => {
-    const shorter = word.replace(ending, "");
+    const shorter = word.length > LONGEST_WORD ? word : word.replace(ending, "");
 
     return known(word) ?? (shorter === word ? standIn(word) : read(shorter));
   };

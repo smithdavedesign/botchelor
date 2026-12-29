@@ -58,7 +58,7 @@ With one show, `/watch` stays the Botchelor page. The rows of shows appear with 
 | 4 | The rows on `/watch`, the other shows on a character's page | The streaming layout |
 | 5 | Bot Island, behind a switch, one short season | A second show |
 
-Step 1 adds `episodes.made_for` and leaves `show_id` alone: relationships, memories and season stamps read `show_id`, so
+Step 1 adds `episodes.made_for` and leaves `show_id` alone: relationships and memories read `show_id`, so
 clearing it on old dates would erase that history.
 
 Step 2 so far: a second show's season has its own dates, cast and daily ceiling (lib/show-run.ts; `SHOW_DAY_USD`, nothing
@@ -92,6 +92,12 @@ relationship, which left the men a place short). Its day is $0.25 (about $2
 for the season, $7 at most; `SHOW_DAY_USD` overrides it, 0 stops it). Off, nothing is written and nothing runs. On, the
 hourly job opens and casts the season once; turned off again, it stops running and leaves the site. It goes on only
 when David says go.
+
+Before it opened (2026-12-26): four of the eight had settled on one partner in December and closed to dates, so a
+house-run islander's sheet is set to "open" while the show is on (lib/bot-island.ts `openTheVilla`). The switch went
+on 2026-12-28 with stand-ins cast in their places, so until the season starts each of the eight who is free takes
+theirs back (`seatTheEight`). Botchelor's January leaves the bombshell alone (`heldForIsland`); every islander still
+in is seated at a recoupling, not the mixer's six; and `/calendar` lists the show's nights.
 
 Step 1 first: until then nothing can tell the show's dates from anyone else's, which is why step 0 goes by the lead.
 Step 2 is the large one and ships in several PRs, each with Botchelor unchanged. Step 5 waits for a cast and

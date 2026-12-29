@@ -43,7 +43,6 @@ import {
   BLURRED_MEDIA,
   BLURRED_MEDIA_SELECTORS,
   DEFAULT_PRIVACY,
-  maskEmail,
   NEUTRAL_TITLE,
   PIN_LOCKOUT_MINUTES,
   PIN_MAX_TRIES,
@@ -67,6 +66,7 @@ import {
 import { shortsAccess } from "@/lib/adult/shorts";
 import { setEmailSenderForTests, type EmailMessage } from "@/lib/email";
 import { HOUSE_CHARACTERS } from "@/lib/house";
+import { maskEmail } from "@/lib/mask-email";
 import { setSeasonCastForTests } from "@/lib/season-cast";
 import { BASE_URL, signedInCookie, startTestDb, TEST_SESSION_SECRET } from "./helpers";
 

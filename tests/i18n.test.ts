@@ -31,6 +31,18 @@ describe("the catalogs", () => {
     expect(clientKeys.has("Make your character")).toBe(true);
   });
 
+  it("counts what a client component shows from another file as the browser's", () => {
+    // app/episodes/[id]/EpisodeShare.tsx has no "use client" of its own, and lib/companion-shared.ts is a library.
+    for (const text of ["Share this date", "{name} is an AI character, not a real person.", "Matches & dates"]) expect(clientKeys.has(text), text).toBe(true);
+  });
+
+  it("knows who says each list a library marks with msg() while the browser runs it: a page or a route, never a component", () => {
+    // A component that shows one needs clientMsg("…"), or it says it in English. Add a file here only when none does.
+    const saidByThePage = ["lib/life.ts", "lib/origin.ts", "lib/redraw.ts", "lib/roleplay-check.ts", "lib/safety-reasons.ts"];
+
+    expect(used.filter((u) => u.browser && !u.client && u.keys.some((key) => !clientKeys.has(key))).map((u) => u.file).sort()).toEqual(saidByThePage);
+  });
+
   for (const [lang, catalog] of Object.entries(CATALOGS)) {
     describe(lang, () => {
       it("has every string the browser shows in its client half", () => {
@@ -63,6 +75,59 @@ describe("the catalogs", () => {
       });
     });
   }
+});
+
+describe("a sentence about a character by name", () => {
+  const about = (lang: "es" | "pt" | "fr" | "id", key: string): string => {
+    const { client, server } = CATALOGS[lang];
+
+    return client[key] ?? server[key];
+  };
+
+  const PARTNER = "{name} is with someone and only wants one partner. To open them to dates, change “{setting}” in Settings first.";
+
+  // "Si haces privado a Luna", "Luna, tiré de votre export": right for a man and wrong for every woman.
+  it.each([
+    ["es", /(?<!en )privado|[aei]rlo\b/],
+    ["pt", /(?<!modo )privado|dele\b|-lo\b/],
+    ["fr", /(?<!en )privé|tiré/],
+  ] as const)("needs no gender in %s: nobody's is known", (lang, his) => {
+    for (const key of [
+      "If you make {name} private, their dates come off the show too, and don't come back by themselves.",
+      "{name}, from your export, reads as somebody under 18. Every character here is an adult, so we can't bring them in.",
+      PARTNER,
+    ])
+      expect(about(lang, key)).not.toMatch(his);
+  });
+
+  it("calls the switch it's about by its name", () => {
+    expect(about("id", PARTNER).toLowerCase()).toContain(about("id", "Open to dates").toLowerCase());
+  });
+});
+
+it("has one word for a character card in Portuguese, where a cartão alone is a bank's", () => {
+  const { client, server } = CATALOGS.pt;
+  const cards = Object.entries({ ...client, ...server }).filter(([key]) => /character card|card's (?:JSON|own)|[Pp]aste a card|card file/.test(key));
+
+  expect(cards.length).toBeGreaterThan(8);
+  expect(cards.filter(([, words]) => /cartão/.test(words))).toEqual([]);
+});
+
+describe("one word for each thing (docs/i18n.md)", () => {
+  it.each([
+    // Most who read the site in Spanish are in Latin America: ustedes, and the words both sides of the ocean share.
+    ["es", /(?<!\p{L})(vosotr[oa]s|vuestr[oa]s?|os|sois|\p{L}+[áé]is|\p{L}+steis|en directo|vídeos?|móvil|reparto|acompañantes?(?! para la boda))(?!\p{L})/iu],
+    // In Brazil an "acompanhante" is an escort.
+    ["pt", /acompanhante|notas? de voz/i],
+    ["fr", /notes? vocales?/i],
+    ["ja", /ボイスメモ/],
+    ["ko", /음성 메모/],
+    ["id", /voice notes?/i],
+  ] as const)("%s keeps to the words it chose", (lang, givenUp) => {
+    const { client, server } = CATALOGS[lang];
+
+    expect(Object.values({ ...client, ...server }).filter((words) => givenUp.test(words))).toEqual([]);
+  });
 });
 
 describe("picking the language", () => {

@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CRISIS_RESOURCES } from "@/lib/crisis";
+import { CRISIS_RESOURCES, type CrisisLine } from "@/lib/crisis";
 import { pageMetadata } from "@/lib/seo";
 import { stepInOpen } from "@/lib/step-in";
 import { bringOn } from "@/lib/bring";
 import { companionOpen } from "@/lib/companion-shared";
 import { getLocale, getT, getMetaT } from "@/lib/i18n/server";
-import { helpLinks, nearestFirst } from "@/app/helpLinks";
+import { helpLinks } from "@/app/helpLinks";
+import { HURT_RESOURCES, nearestFirst, UNDER_18_LINES } from "@/lib/help-lines";
 
 // The live-date and companion paragraphs follow their switches (STEP_IN_OPEN, COMPANION_OPEN), read when the page is served.
 export const dynamic = "force-dynamic";
@@ -31,6 +32,17 @@ export default async function SafetyPage() {
   const liveDates = stepInOpen();
   const companions = companionOpen();
 
+  const lines = (help: readonly Pick<CrisisLine, "region" | "how">[]) => (
+    <ul className="safety-help-lines">
+      {nearestFirst(help, locale).map((l) => (
+        <li key={l.region}>
+          <strong>{t(l.region)}</strong>
+          <span>{helpLinks(t(l.how))}</span>
+        </li>
+      ))}
+    </ul>
+  );
+
   // It says nothing about them is recorded, so nothing pressed on it is logged (app/engagement.ts, data-private).
   return (
     <article className="legal-page" data-private>
@@ -41,14 +53,28 @@ export default async function SafetyPage() {
       <section className="card safety-help" id="help" aria-labelledby="help-title">
         <h2 id="help-title">{t("Where to get help")}</h2>
         <p className="muted small">{t("Free, any hour. If you're in danger right now, call your local emergency number.")}</p>
-        <ul className="safety-help-lines">
-          {nearestFirst(CRISIS_RESOURCES.lines, locale).map((l) => (
-            <li key={l.region}>
-              <strong>{t(l.region)}</strong>
-              <span>{helpLinks(t(l.how))}</span>
-            </li>
-          ))}
-        </ul>
+        {lines(CRISIS_RESOURCES.lines)}
+      </section>
+
+      {/* Whoever said they're under 18 is sent here (app/safetyLink.tsx). */}
+      <section className="card safety-help" id="under-18" aria-labelledby="under-18-title">
+        <h2 id="under-18-title">{t("If you're under 18")}</h2>
+        <p className="muted small">{t("These lines are for children and teenagers, and their help is free.")}</p>
+        {lines(UNDER_18_LINES)}
+      </section>
+
+      {/* The card under a companion's reply to somebody who was hurt links here (lib/help-lines.ts). */}
+      <section className="card safety-help" id="hurt" aria-labelledby="hurt-title">
+        <h2 id="hurt-title">{t("If somebody hurt you")}</h2>
+        <p className="muted small">
+          {t("It isn't your fault, whoever did it and however long ago it was. These people know about exactly this, and their help is free. If you're in danger right now, call your local emergency number.")}
+        </p>
+        {lines(HURT_RESOURCES.lines)}
+        {companions && (
+          <p className="muted small">
+            {t("When you tell a companion about it, they put everything else aside, and these lines stand under their reply. What the two of you say about it is left out of what the character remembers about you, out of its pictures and suggestions, and out of your list of chats, since somebody else may see your phone. Later the character knows only that you told them. A button under the reply deletes all of it, and replies about it aren't counted.")}
+          </p>
+        )}
       </section>
 
       <h2 id="ai">{t("You're talking with AI")}</h2>
@@ -77,7 +103,7 @@ export default async function SafetyPage() {
 
       {bringOn() && (
         <p id="bringing">
-          {t("When you bring a character here from another app, what you write about them and the two of you is checked the same way. If a check matches, the character is kept but those words aren't, and your conversation with them opens paused, with the crisis resources.")}
+          {t("When you bring a character here from another app, what you write about them and the two of you is checked the same way. If a check matches, the crisis resources appear and those words aren't kept. If what's left is enough to make the character, they're kept, and your conversation with them opens paused.")}
         </p>
       )}
 

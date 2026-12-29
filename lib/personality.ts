@@ -10,7 +10,7 @@
  * decided date, never change it. Pure and deterministic; prompts only, never the engine.
  */
 import type { Character } from "./character";
-import type { Outcome } from "./engine";
+import { tripped, type Outcome } from "./engine";
 import { tellLabel, type TellId } from "./extras";
 
 /** The tell that fits this side in this act of the decided date. */
@@ -18,7 +18,7 @@ export function tellMoment(outcome: Outcome, side: 0 | 1, act: number): TellId {
   if (act === 0) return "nervous"; // first meeting: everyone's a little nervous
   const mine = outcome.sides[side];
   if (mine.wants_another) return outcome.ending === "disaster" && act === 2 ? "nervous" : "smitten";
-  if (mine.dealbreaker_hit || outcome.ending === "disaster") return "annoyed";
+  if (tripped(mine) || outcome.ending === "disaster") return "annoyed";
   return "bored";
 }
 

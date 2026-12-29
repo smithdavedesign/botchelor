@@ -37,6 +37,16 @@ describe("the creator's quick track", () => {
     expect(html).not.toContain("Next: Voice");
   });
 
+  it("one brought from another app with half a sheet leaves the first still to make", async () => {
+    const { default: CreateWizard } = await import("@/app/create/CreateWizard");
+    const [kai, mira] = [{ id: "c-1", name: "Kai", private: true, unfinished: true }, { id: "c-2", name: "Mira Quell", private: true }];
+    const page = (props: Parameters<typeof CreateWizard>[0]) => renderToStaticMarkup(createElement(CreateWizard, { express: true, ...props }));
+
+    expect(page({ myCharacters: [kai] })).toBe(page({}));
+    expect(labelsOf(page({ myCharacters: [kai], startImported: true }))).toEqual(["1 Identity", "2 Look", "3 Review"]);
+    expect(labelsOf(page({ myCharacters: [kai, mira] }))).toHaveLength(4);
+  });
+
   it("the review offers depth once, and depth or an edit opens every step", () => {
     const src = readFileSync("app/create/CreateWizard.tsx", "utf8");
     expect(src).toContain("firstCharacter ? FIRST_DATE_STEPS.map((name) => S[name]) : [S.identity, S.look, S.details, S.review]");

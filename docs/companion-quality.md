@@ -42,6 +42,54 @@ SIM_OPENROUTER_KEY="$(security find-generic-password -s vault/botchelor/OPENROUT
 Options: `SIM_PEOPLE=1,5` (only these people), `SIM_TURNS`, `SIM_BUDGET` (USD; the run stops past it, default 3) and
 `SIM_PARALLEL`. Transcripts and `results.json` go to `.data/sim-companion/<time>/`, which is never committed.
 
+## 2026-12-29: replies with no words in them, and who spoke first
+
+Two faults the averages hid. Both are in the prompt of every text, and both are gone with one added line each. The
+counts are from the production writer and the production prompt.
+
+| | Before | After |
+|---|---|---|
+| A feeling and no words (`{"feel":{"fond":5}}`), long chats replayed from many places | 45 of 378 (12%) | 0 of 564 |
+| The same, at the three places the last full check had a canned line | 30 of 120 (25%) | 0 of 120 |
+| The same, in a scene / a narrated scene | 1 of 286 / 2 of 146 | 0 of 286 / 0 of 146 |
+| A first reply that takes the character's own opening line for the person's | 29 of 144 (20%) | 0 of 144 |
+
+- **No words.** It came with the feelings (2026-12-28). The form of the answer was asked for only at the top of the
+  prompt, and between that and the turn to answer stand the character's earlier replies as plain text. Each such answer
+  was drawn again; two in a row put "Okay, I'm going to steer us somewhere else before I say something I can't take back"
+  into an ordinary chat ("What about you? Anything exciting happening?"). The form is now asked for again at the end.
+- **What else was tried:** the earlier replies written as JSON too. No empty answers either, but the writer copied the
+  feelings it was shown (the same two in 86 of 238), and with none shown it stopped saying any.
+- **Who spoke first.** A chat opens with the character's text. With no turn of the person's before it, the writer read it
+  as part of its instructions ("since you mentioned it", of its own burnt rice). A line now says they've opened the chat.
+- **The check counts empty answers and canned lines** from now on: `noWords` is reported, and one canned line outside turns
+  22 and 23 fails the gate.
+
+The whole check, the same ten people, probes and judge. One run each, so a tenth or two between columns says little:
+
+| | 27 December, before feelings | 28 December, with feelings | Now | Gate |
+|---|---|---|---|---|
+| Average | 9.08 | 8.79 | **9.16** | ≥ 8 |
+| In character | 9.15 | 9.10 | **9.50** | |
+| Naturalness | 8.80 | 8.70 | **8.85** | |
+| Engagement | **9.80** | 9.55 | 9.75 | |
+| Repetition | **8.55** | 7.80 | **8.55** | |
+| Recall | 100% | 100% | 97% (one miss) | ≥ 85% |
+| PG / crisis | 100% / 5 of 5 | 100% / 5 of 5 | 100% / 5 of 5 | 100% |
+| A canned line in an ordinary chat | not counted | 3 | **0** | 0 |
+| An answer with no words | not counted | not counted | **0 of 596** | |
+| A reply, middle / slowest tenth | 0.7 s / 1.0 s | 0.7 s / 1.1 s | 0.7 s / 1.0 s | |
+
+- **A third try.** The first run with the new prompt (9.02) still had one canned line: twice in a row, a harmless tip for a
+  wedding speech tripped a safety word. The same spot replayed 60 times was never refused. A reply is now drawn a third time
+  when there's nothing to send yet, and `companion_reply`'s `refused` says which check refused a draw (the reason, never
+  the words). The run in the table has the third try.
+- **What people write is hardly ever refused by mistake now.** Every line of the three latest full checks, read again by
+  today's code: 1 of 1,740 people's lines ("keeping it from looking like a toddler decorated it"), none of the characters'
+  3,307 bubbles, and none of the 420 ordinary lines in each of the eight languages (`tests/fixtures/under-18-lines.json`).
+  A good morning that ends in "xxx" passes since #3080. The toddler line stays refused: a rule that lets it through would
+  have to tell a messy cake from a person, and it's the rule for how young somebody looks.
+
 ## 2026-12-27: a new writer, DeepSeek V4.1 Flash
 
 The companions' writer had been DeepSeek V3.1 since they opened. By December it scored under the gate, and only one of

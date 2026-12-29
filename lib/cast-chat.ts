@@ -24,6 +24,7 @@
  *    own recoupling night, on the same writer and the same checks, held against the show's own day (SHOW_CHAT_USD;
  *    past it, the $0 template). Stored in show_chats and shown on the show's page. SHOW_CHATS=0 turns it off.
  */
+import { offShowSql } from "./brought";
 import { dateNumberSql } from "./date-number";
 import type { Db } from "./db";
 import { seedFrom } from "./engine";
@@ -339,6 +340,23 @@ async function chatFrom(db: Db, facts: ChatFacts, now: Date, model: Model | null
 }
 
 /**
+ * Saves a chat without whoever went off the show while it was being written (lib/brought.ts): no line of theirs, and none
+ * that names them. They're looked for once it's in, so one that goes off later finds it there to take down
+ * (lib/off-show.ts). Returns how many lines it has.
+ */
+async function keepChat(db: Db, facts: ChatFacts, lines: ChatLine[], save: (lines: ChatLine[]) => Promise<void>): Promise<number> {
+  await save(lines);
+  const people = [...facts.cast, ...facts.dates.flatMap((d) => [{ id: d.a, name: d.a_name }, { id: d.b, name: d.b_name }])];
+  const { rows: off } = await db.query<{ id: string }>(`select c.id from characters c where c.id = any($1) and ${offShowSql("c")}`, [people.map((p) => p.id)]);
+  const gone = people.filter((p) => off.some((c) => c.id === p.id));
+  const left = lines.filter((l) => !gone.some((p) => p.id === l.character_id || mentions(l.text, shortName(p.name))));
+
+  if (left.length < lines.length) await save(left);
+
+  return left.length;
+}
+
+/**
  * The hourly lobby job's part: writes yesterday's chat once. Claims the day's row first (two passes can't both call the
  * model), then fills it; a quiet day keeps an empty row so the job doesn't ask again.
  */
@@ -356,8 +374,12 @@ export async function ensureCastChat(db: Db, now: Date = new Date(), opts: { mod
     return { day, skipped: "quiet" };
   }
   const { lines, source } = await chatFrom(db, facts, now, opts.model ?? (voiceEnabled ? getModel(undefined, false) : null));
-  await db.query(`update cast_chats set lines = $2::jsonb, source = $3, written_at = now() where day = $1`, [day, JSON.stringify(lines), source]);
-  return { day, source, lines: lines.length };
+
+  const kept = await keepChat(db, facts, lines, async (said) => {
+    await db.query(`update cast_chats set lines = $2::jsonb, source = $3, written_at = now() where day = $1`, [day, JSON.stringify(said), source]);
+  });
+
+  return { day, source, lines: kept };
 }
 
 type Env = Record<string, string | undefined>;
@@ -407,8 +429,12 @@ export async function ensureShowChats(db: Db, now: Date = new Date(), opts: { mo
     const writer = opts.model ?? (voiceEnabled ? getModel(undefined, false) : null);
     const paidFor = writer ? await holdShowBudget(db, show, SHOW_CHAT_USD, now, env) : false;
     const { lines, source } = await chatFrom(db, facts, now, paidFor ? writer : null);
-    await db.query(`update show_chats set lines = $3::jsonb, source = $4, written_at = now() where show_id = $1 and day = $2`, [show, day, JSON.stringify(lines), source]);
-    out.push({ show, day, source, lines: lines.length });
+
+    const kept = await keepChat(db, facts, lines, async (said) => {
+      await db.query(`update show_chats set lines = $3::jsonb, source = $4, written_at = now() where show_id = $1 and day = $2`, [show, day, JSON.stringify(said), source]);
+    });
+
+    out.push({ show, day, source, lines: kept });
   }
 
   return out;

@@ -28,7 +28,6 @@ import When from "@/app/When";
 import { skyCounts } from "@/lib/graph";
 import { PREMIUM_HOUSE_CHARACTERS } from "@/lib/house";
 import { seasonCastCards } from "@/lib/season-cast";
-import { seasonFormatNow } from "@/lib/season-format-store";
 import { ceremonyBoard } from "@/lib/ceremony";
 import { castingFirstDateLine, castingHeroLine, castingLead } from "@/lib/casting";
 import { GENERATE_FROM_DAY } from "@/lib/season-gen";
@@ -61,7 +60,7 @@ import { dareBoard } from "@/lib/dares";
 import { situationBoard } from "@/lib/situations";
 import { revealBoard } from "@/lib/weekly-reveal";
 import { getProfileName } from "@/lib/people";
-import { forViewer, shared, sharedStale } from "@/lib/shared-cache";
+import { forViewer, shared } from "@/lib/shared-cache";
 import { clipCaption, homeExpressBoxOn, homeHeroClipOn, latestHomeClip } from "@/lib/home-clip";
 import HomeClip from "./HomeClip";
 import { PROMO } from "@/lib/promo-videos";
@@ -82,7 +81,7 @@ import { getLocale, getT, urlMetaT } from "@/lib/i18n/server";
 import { NotInStoreApp } from "@/app/StoreApp";
 import { msg } from "@/lib/i18n/translate";
 import { fillNodes } from "@/app/fillNodes";
-import { homeOpenOn, homePhoneClipOn, openKicker, openLine, openTonight, type OpenTonight } from "@/lib/home-open";
+import { homeOpenOn, homePhoneClipOn, openLine, openTonight, seasonOn, type OpenTonight } from "@/lib/home-open";
 import { soft } from "@/lib/soft";
 import HeartseaseToday from "@/app/HeartseaseToday";
 import TownDoor from "@/app/TownDoor";
@@ -171,7 +170,7 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
   // lines /companion's phone types (the same cached copy), while anyone may try a few replies without an account.
   // The best Studio pictures (lib/studio-strip.ts) for a stranger's three ways in and the strip under them.
   const picturesP = myCharactersP.then((mine) => (mine.length ? [] : shared("home:studio", () => studioStrip(conn, { limit: 10 })).catch(() => [])));
-  const textP = myCharactersP.then((mine) => (mine.length || !companionGuestsOpen() ? null : sharedStale("companion:phone", () => companionPreview(conn), 10 * 60_000).catch(() => null)));
+  const textP = myCharactersP.then((mine) => (mine.length || !companionGuestsOpen() ? null : companionPreview(conn, t).catch(() => null)));
   const profileNameP = db && viewerId ? getProfileName(db, viewerId).catch(() => null) : Promise.resolve(null);
   // A returning visitor sees what happened first (J4); a first visit is unchanged.
   const sinceP: Promise<[Awaited<ReturnType<typeof sinceYouWereHere>>, number]> = myCharactersP.then((mine) =>
@@ -189,7 +188,7 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
   const openP: Promise<{ story: OpenTonight | null } | null> = myCharactersP.then((mine) =>
     mine.length || !homeOpenOn() ? null : shared("home:open-tonight", () => openTonight(conn)).then((story) => ({ story })).catch(() => ({ story: null })),
   );
-  const [owned, tokens, myCharacters, [since, unread], phone, profileName, sharer, showNews, [aired, standout, sky, situation, dares, record, airing, rooms, onSeason, reveal, seasonDef, ceremony, house, story, clipRow, premiere], openRead] = await Promise.all([
+  const [owned, tokens, myCharacters, [since, unread], phone, profileName, sharer, showNews, [aired, standout, sky, situation, dares, record, airing, rooms, onSeason, reveal, ceremony, house, story, clipRow, premiere], openRead] = await Promise.all([
     db && viewerId ? ownedSkus(db, viewerId) : Promise.resolve<string[]>([]),
     db && viewerId ? episodeAllowance(db, viewerId) : freshAllowance(),
     myCharactersP,
@@ -225,8 +224,6 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
       shared("season-cast", () => seasonCastCards(conn)),
       // Sunday's reveal (lib/weekly-reveal.ts): the tonight band points at it while its vote is open, for everyone.
       forViewer(viewerId, "home:reveal", () => revealBoard(conn, viewerId)).catch(() => null),
-      // This season's format, for the arc under the header (the same cached read /watch makes).
-      shared("watch:season-format", () => seasonFormatNow(conn)).catch(() => null),
       // The rose ceremony (lib/ceremony.ts): the tonight band points at its vote on a Botchelor season; null otherwise.
       forViewer(viewerId, "watch:ceremony", () => ceremonyBoard(conn, viewerId)).catch(() => null),
       // The newest scene in the show's house (lib/house-scenes.ts): the tonight band's house line, the same for everyone.
@@ -279,7 +276,7 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
     const leads = openStory?.who ?? (featured ? [...featured.characters] : []);
     return {
       // The season strip under the header steps aside on this screen whenever it would say the season's arc.
-      arc: openKicker(new Date(), seasonDef) !== null,
+      arc: seasonOn(new Date()),
       line: openLine(onSeason, leads),
       // Japanese runs its sentences together; every other language here puts a space between them.
       lede: [expressBox ? t("Describe a character in a sentence.") : t("Make a character in a minute."), casting ? castingFirstDateLine(casting, t) : t("They go on a blind date an AI writes."), t("You watch it air. Free, no sign-up.")].join(locale === "ja" ? "" : " "),

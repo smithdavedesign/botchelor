@@ -125,7 +125,7 @@ const phoneRows = (db: Db, userId: string, ids: readonly string[], now: Date) =>
             exists (select 1 from notifications n where n.user_id = t.user_id and n.read_at is null and n.kind = 'character_texted_you' and n.link = '/companion/' || t.id) as unread,
             (select jsonb_agg(to_jsonb(x) order by x.created_at, x.id)
                from (select m.id, m.text, m.via, m.offers, m.created_at from companion_messages m
-                      where m.thread_id = t.id and m.role = 'character' and m.replaced_by is null
+                      where m.thread_id = t.id and m.role = 'character' and m.replaced_by is null and not m.painful
                       order by m.created_at desc, m.id desc limit 8) x) as texts
        from characters c
        left join companion_threads t on t.character_id = c.id and t.user_id = $2

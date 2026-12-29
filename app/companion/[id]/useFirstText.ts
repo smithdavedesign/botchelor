@@ -14,7 +14,7 @@ const REFUSED = new Set([401, 403, 404]);
 const today = () => new Date().toLocaleDateString("en-CA");
 
 /**
- * Asks for the first text of a character they brought from another app (lib/brought-hello.ts), for as long as the
+ * Asks for the first text of a character they brought here to text with (lib/brought-hello.ts), for as long as the
  * thread owes one, and says whether it's on its way (the typing dots). Its own request, so the box stays free: when
  * they write before it comes, theirs is answered instead and this one is dropped. `take` gets the thread with it in.
  */

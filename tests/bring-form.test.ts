@@ -10,6 +10,7 @@ import { LEFT_OFF_MAX } from "@/lib/brought";
 import { characterText, type ExportCharacter } from "@/lib/cai-export";
 import { CRISIS_RESOURCES } from "@/lib/crisis";
 import { CATALOGS } from "@/lib/i18n/catalogs";
+import { wordsFile } from "@/lib/i18n/words-file";
 import type { Locale } from "@/lib/i18n/locales";
 import { english } from "@/lib/i18n/translate";
 import { IMPORT_HANDOFF_KEY, WHO_MAX } from "@/lib/import-paths";
@@ -53,8 +54,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 /** The page as it opens in this tab: a second time is a reload. */
 function open({ from = null, locale = "en" }: { from?: string | null; locale?: Locale } = {}) {
-  const messages = locale === "en" ? {} : CATALOGS[locale].client;
-  const page = inUse(createElement(I18nProvider, { locale, messages, children: createElement(HandedOver, { children: createElement(BringForm, { from }) }) }));
+  const page = inUse(createElement(I18nProvider, { locale, words: wordsFile(locale)?.path ?? null, children: createElement(HandedOver, { children: createElement(BringForm, { from }) }) }));
 
   return {
     ...page,
@@ -74,8 +74,8 @@ function open({ from = null, locale = "en" }: { from?: string | null; locale?: L
 }
 
 /** What the export reader leaves in the tab for this page. */
-const fromExport = (character: Partial<ExportCharacter> = {}) =>
-  browser.tab.set(IMPORT_HANDOFF_KEY, JSON.stringify({ text: characterText({ ...ORIEL, ...character }), history: "", leftOff: "You said the storm was over." }));
+const fromExport = (character: Partial<ExportCharacter> = {}, leftOff = "You said the storm was over.") =>
+  browser.tab.set(IMPORT_HANDOFF_KEY, JSON.stringify({ text: characterText({ ...ORIEL, ...character }), history: "", leftOff }));
 
 describe("what it keeps in the tab", () => {
   it("keeps an export's words as soon as they're in the boxes, for a reload or a trip to make an account", async () => {
@@ -115,6 +115,40 @@ describe("what it keeps in the tab", () => {
     const both = open();
     await both.until(() => expect(both.text()).toMatch(/^Captain Oriel, from your export, reads as somebody under 18\./));
     expect(both.words()).toEqual(WORDS);
+  });
+
+  it.each(["Kai (cold CEO) 🖤", "Kai Nakamura", "Kai | cold CEO"])("keeps what they typed when they bring the same character, %s, out of an export, which fills the boxes left blank", async (name) => {
+    const page = open();
+    page.type({ ...WORDS, age: "", left_off: "" });
+    page.pick("they/them");
+    fromExport({ name, definition: "Age: 34\nGender: male" });
+    const filled = open();
+    const both = { ...WORDS, age: "34", left_off: "You said the storm was over." };
+    await filled.until(() => expect(filled.words()).toEqual(both));
+    expect(filled.picked()).toBe("they/them");
+    expect(open().words()).toEqual(both);
+
+    // Another chat with him: the export's own box is the new one's, and one they've written over since is still theirs.
+    filled.type({ age: "35" });
+    fromExport({ name: "Kai" }, "He asked if I'd stay.");
+    const next = open();
+    await next.until(() => expect(next.words()).toEqual({ ...both, age: "35", left_off: "He asked if I'd stay." }));
+
+    // A name that only begins like his is somebody else's.
+    fromExport({ name: "Kaito", title: "Sells umbrellas.", description: "" });
+    const other = open();
+    await other.until(() => expect(other.words()).toMatchObject({ name: "Kaito", who: "Sells umbrellas." }));
+  });
+
+  it("keeps what they typed before they had written a name, and of somebody else only what they're called", async () => {
+    open().type({ who: WORDS.who, call_you: WORDS.call_you });
+    fromExport();
+    const page = open();
+    await page.until(() => expect(page.words()).toEqual({ name: "Captain Oriel", age: "34", who: WORDS.who, left_off: "You said the storm was over.", call_you: "Sam" }));
+
+    fromExport({ name: "Marisol", title: "Paints boats.", description: "" });
+    const other = open();
+    await other.until(() => expect(other.words()).toEqual({ name: "Marisol", age: "34", who: "Paints boats.", left_off: "You said the storm was over.", call_you: "Sam" }));
   });
 
   it("sends the same words with the same id: after a lost answer, a reload and another tick, they're one character", async () => {
@@ -170,6 +204,14 @@ it("says nothing of an export has been sent for as long as that's so", async () 
   const next = open();
   await next.until(() => expect(next.named("name").value).toBe("Marisol"));
   expect(next.text()).toContain(unsent);
+
+  // The same one again, whose words went once.
+  next.press();
+  await next.until(() => expect(next.text()).toContain("Keep it PG."));
+  fromExport({ name: "Marisol" }, "She asked for the key.");
+  const same = open();
+  await same.until(() => expect(same.named("left_off").value).toBe("She asked for the key."));
+  expect(same.text()).not.toContain(unsent);
 });
 
 it("sends their pronouns once they're picked, or as an export's card gives them, and nothing about them otherwise", async () => {
@@ -244,6 +286,7 @@ it("says how much is in a long box near its end, and for an export's words at on
   page.type({ who: "a".repeat(WHO_MAX - 60) });
   expect(page.text()).toContain(`${WHO_MAX - 60}/${WHO_MAX}`);
 
+  browser.tab.clear();
   fromExport({ description: "He keeps a lamp lit for whoever is late" + ", and one for whoever is later".repeat(12) });
   const full = open();
   await full.until(() => expect(full.named("name").value).toBe("Captain Oriel"));

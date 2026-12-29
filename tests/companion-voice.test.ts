@@ -202,6 +202,25 @@ describe("voice notes", () => {
     expect(await spent(me.id)).toBe(1);
   });
 
+  it("says a reply to somebody who was hurt as it was written, what it names included, and no other reply that names it", async () => {
+    const me = await person();
+    await tokens(me.id, 1);
+    const { id } = await thread(me.cookie);
+    replies = ["He raped you. None of it is your fault."];
+    setCompanionModelForTests({
+      async complete(messages) {
+        return String(messages[0]?.content ?? "").startsWith("You are ") ? JSON.stringify({ hurt: "them", messages: [replies[0]] }) : `{"risk": false}`;
+      },
+    });
+    const res = await actRoute(req(`/api/companion/${id}`, { action: "send", text: "my ex raped me last year" }, me.cookie), ctx(id));
+    const reply = ((await res.json()) as Any).view.messages.at(-1);
+    expect(reply.text).toBe(replies[0]);
+    expect((await voice(me.cookie, id, reply.id, true)).status).toBe(200);
+    expect(asked[0].input).toBe(replies[0]);
+    await t.db.query(`update companion_messages set painful = false, voice_key = null where id = $1`, [reply.id]);
+    expect((await voice(me.cookie, id, reply.id, true)).body.error).toBe("refused");
+  });
+
   it("guests get none (sign in first); a paused thread and the person's own lines are refused", async () => {
     const me = await person();
     const { id, reply } = await thread(me.cookie);

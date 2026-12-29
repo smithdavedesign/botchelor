@@ -29,7 +29,7 @@ import { hasTellAll } from "@/lib/tell-all";
 import { characterCredits, characterCreditsOn } from "@/lib/profile/credits";
 import { flairById, type Flair } from "@/lib/show-flair";
 import { soft } from "@/lib/soft";
-import { getT, getMetaT } from "@/lib/i18n/server";
+import { getLocale, getT, getMetaT } from "@/lib/i18n/server";
 import { fillNodes } from "@/app/fillNodes";
 
 export const dynamic = "force-dynamic";
@@ -97,7 +97,7 @@ export default async function SeasonPage({ params, searchParams }: Props) {
       // Who's back from an earlier season, and what they won there (lib/show-flair.ts): closed seasons only, never this one.
       const ids = [data.lead?.id, ...(data.suitors ?? []).map((s) => s.id), ...(data.casting?.cast ?? []).map((s) => s.id)].filter((x): x is string => !!x);
       const flair = ids.length && characterCreditsOn() ? flairById(await characterCredits(db, ids).catch(soft("season-page:flair", new Map()))) : new Map<string, Flair[]>();
-      return <SeasonLive t={t} data={data} flair={flair} episodes={episodes} />;
+      return <SeasonLive t={t} locale={await getLocale()} data={data} flair={flair} episodes={episodes} />;
     }
     if (live.phase === "preseason") redirect(`/casting${await queryOf(searchParams)}`);
   }
@@ -150,7 +150,7 @@ export default async function SeasonPage({ params, searchParams }: Props) {
           <div className="season-hero-inner">
             <p className="season-hero-kicker">
               <span>{fillNodes(t("Season {number} · the finale"), { number: d.season.number })}</span>
-              {venueId && <span>{venueName(venueId)}</span>}
+              {venueId && <span>{t(venueName(venueId))}</span>}
             </p>
             <h1>{d.season.label}</h1>
             {golden ? (

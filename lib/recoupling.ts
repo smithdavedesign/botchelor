@@ -34,7 +34,7 @@ import { seasonCastIds } from "./season-cast";
 import { castElsewhere, holdShowBudget, secondShows, type ShowRun } from "./show-run";
 import { listCandidates, reviewCandidate } from "./season-gen";
 import { nextSeasonStart, seasonIdOf, seasonWindow } from "./season-window";
-import { SHOW_ID } from "./show-id";
+import { notAnotherShowsSql, SHOW_ID } from "./show-id";
 import { winnerOf } from "./situations";
 import type { PlaceId } from "./venues";
 
@@ -84,6 +84,7 @@ export async function recouplingBallot(db: Db, question: RecouplingQuestion, now
                from episodes e
               where e.status = 'ready' and e.visibility = 'public' and e.revealed_at >= $1 and e.revealed_at < $2
                 and ($3::text[] is null or (e.character_a = any($3::text[]) and e.character_b = any($3::text[])))
+                ${on.run ? "" : `and ${notAnotherShowsSql("e")}`}
               group by 1, 2) p
        join characters ca on ca.id = p.lo join characters cb on cb.id = p.hi
       where ca.visibility = 'public' and cb.visibility = 'public'
@@ -217,7 +218,8 @@ async function attendees(db: Db, now: Date, on: NightSeason): Promise<{ id: stri
     const { rows } = await db.query<{ id: string; booker: string }>(
       `select c.id, case when c.is_house then $2 else c.owner_id end as booker from characters c
         where c.id = any($1::text[]) and (c.is_house or ${isHouseBotSql("c.owner_id")}) order by array_position($1::text[], c.id) limit $3`,
-      [ids, HOUSE_BOOKER, MIXER_MAX],
+      // Everyone still in chooses, not the mixer's first MIXER_MAX: a date each, about a cent, inside SHOW_NIGHT_USD.
+      [ids, HOUSE_BOOKER, ids.length],
     );
     return rows;
   }

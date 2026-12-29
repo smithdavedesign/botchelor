@@ -8,11 +8,11 @@ import { cookies, headers } from "next/headers";
 import { unstable_rethrow } from "next/navigation";
 import { cache } from "react";
 import { afterDarkOnly } from "@/lib/after-dark-host";
-import { catalogFor } from "./catalogs";
-import { DEFAULT_LOCALE, isLocale, LOCALE_COOKIE, LOCALES, pickLocale, type Locale } from "./locales";
+import { DEFAULT_LOCALE, isLocale, LOCALE_COOKIE, pickLocale, type Locale } from "./locales";
 import { addressIn, LOCALE_HEADER } from "./paths";
-import { english, translator, type Messages, type T } from "./translate";
-import type { PageWords, Words } from "./words";
+import { everyLanguage, tFor } from "./t-for";
+import { english, type T } from "./translate";
+import type { PageWords } from "./words";
 
 /**
  * After Dark stays in English (docs/languages.md: its checks read English until they're proven in other languages), so
@@ -71,27 +71,8 @@ export function askedT(req: Request): T {
   return isLocale(asked) ? tFor(asked) : english;
 }
 
-/** Each language's translator, made once: its catalog's two halves are some seven thousand sentences to put together. */
-const TRANSLATORS = new Map<Locale, T>();
-
-export function tFor(locale: Locale): T {
-  const made = TRANSLATORS.get(locale);
-
-  if (made) return made;
-  const c = catalogFor(locale);
-  const t = c ? translator({ ...c.server, ...c.client }, locale) : english;
-  TRANSLATORS.set(locale, t);
-
-  return t;
-}
-
-/** All of the site's languages, for finding a sentence of ours that was saved in the one its reader had. */
-export const everyLanguage = (): Words[] => LOCALES.map((locale) => ({ t: tFor(locale), locale }));
-
-/** The browser's half, for app/I18nProvider.tsx. */
-export function clientMessages(locale: Locale): Messages {
-  return catalogFor(locale)?.client ?? {};
-}
+// A language's translator, for a page that knows which it wants. Library code takes it from ./t-for itself.
+export { everyLanguage, tFor };
 
 /** What `read` finds in the request, or `fallback` where there is none. Next's own signals still pass through. */
 async function orOutside<V>(read: () => Promise<V>, fallback: V): Promise<V> {

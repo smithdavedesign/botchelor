@@ -201,7 +201,7 @@ describe("the first text", () => {
     // Kept in pieces, and read as what they wrote.
     const b = bringing({ left: WORDS.split(/(?<=\.) /) });
     const { threadId } = await saveBrought(t.db, b);
-    expect(await view(b.userId, threadId)).toMatchObject({ hello: "due", brought: true });
+    expect(await view(b.userId, threadId)).toMatchObject({ hello: "due", brought: "back" });
 
     const v = await hello(b.userId, threadId);
     expect(said(v)).toEqual([
@@ -215,7 +215,7 @@ describe("the first text", () => {
     const system = asked[0]![0]!.content;
     const cue = asked[0]!.at(-1)!.content;
     expect(system).toContain(`\n${WORDS}\n`);
-    expect(cue).toBe(broughtCue(leftOffFacts(WORDS)));
+    expect(cue).toBe(broughtCue({ left: leftOffFacts(WORDS), strangers: false }));
     expect(system).toContain("They go by Sam.");
     // Nothing about the show it hasn't been on, nothing it was never told, and nobody it's meeting for the first time.
     for (const never of ["they send you on your dates", "wrote your sheet", "strangers", '"want"', '"dealbreaker"', '"traits"', "whats_new_this_week"]) expect(system).not.toContain(never);
@@ -257,12 +257,18 @@ describe("the first text", () => {
     expect(writtenHello(["He burned the last tray."], english)).toEqual(["So this is where we were: “He burned the last tray.”", "What happened next?"]);
   });
 
+  it("takes up what they wrote and claims to remember none of it, in every language", () => {
+    const RECALLS = /たしか|よね|覚えて|기억|recuerd|lembr|souv(?:iens|enir)|erinner|\bingat|remember/i;
+
+    for (const locale of LOCALES) expect(writtenHello(["He burned the last tray."], tFor(locale)).join(" "), locale).not.toMatch(RECALLS);
+  });
+
   it("asks where they were when they wrote nothing down", async () => {
     const b = bringing({ left: [] });
     const { threadId } = await saveBrought(t.db, b);
     first = [() => says("Take your clothes off and get in my bed.")];
     expect(said(await hello(b.userId, threadId)).slice(1)).toEqual([["character", "So. Where were we?"]]);
-    expect(asked[0]!.at(-1)!.content).toBe(broughtCue([]));
+    expect(asked[0]!.at(-1)!.content).toBe(broughtCue({ left: [], strangers: false }));
     expect(asked[0]![0]!.content).toContain("They didn't write down where the two of you left off");
   });
 

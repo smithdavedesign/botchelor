@@ -10,6 +10,7 @@ import {
   deterministicEngine,
   deterministicTraced,
   fixedEngine,
+  marks,
   NEUTRAL_SIGNALS,
   setEngineForTests,
   V4_FRIENDS_REL,
@@ -34,9 +35,9 @@ const SAMPLE = sampleDates(6000);
 const mix = (version: 1 | 2 | 3 | 4, sample = SAMPLE) => mixOf(sample, (input, seed) => deterministicEngine.decide(input, seed, version).ending);
 
 describe("engine v4: the mix", () => {
-  it("new dates are decided with v4", () => {
-    expect(CURRENT_ENGINE_VERSION).toBe(7); // v5 (living dates), v6 (#2605, dealbreakers) and v7 (#2906, wants) decide with these same marks
+  it("new dates are decided with v4's marks", () => {
     expect([V4_FRIENDS_REL, V4_SECOND_DATE_REL]).toEqual([11, 16]);
+    expect(marks(CURRENT_ENGINE_VERSION)).toEqual({ friendsAt: V4_FRIENDS_REL, secondDateAt: V4_SECOND_DATE_REL });
   });
 
   it("over the seeded, production-shaped spread, v4 ends 40–50% second date, 25–35% friends, 20–30% disaster (v3 didn't)", () => {

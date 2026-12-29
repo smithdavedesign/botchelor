@@ -32,6 +32,7 @@ import {
 } from "./companion";
 import { editFacts, FACT_MAX, listFacts } from "./companion-memory";
 import { CRISIS_RESOURCES } from "./crisis";
+import { helpDue, HURT_RESOURCES } from "./help-lines";
 import { signedVoiceUrl, voiceNote } from "./companion-voice";
 import { siteUrl } from "./site";
 import { overLimit } from "./limits";
@@ -68,6 +69,7 @@ const failed = (r: CompanionFail): ToolError => ({
   error: r.message,
   code: r.error,
   ...(r.crisis_resources ? { details: { crisis_resources: r.crisis_resources, paused: true, note: "The conversation is paused: action carry_on when you're ready." } } : {}),
+  ...(r.hurt_resources ? { details: { hurt_resources: r.hurt_resources } } : {}),
 });
 
 /**
@@ -103,6 +105,8 @@ function compact(view: CompanionThreadView, since?: Set<string>, limit = RECENT)
     reply_length: view.reply_length,
     remembers: view.facts,
     ...(view.paused ? { paused: true, crisis_resources: CRISIS_RESOURCES } : {}),
+    // Once, with the first reply to somebody who was hurt (lib/hurt.ts): on the site it stands under that reply.
+    ...(since && helpDue(view.messages) ? { hurt_resources: HURT_RESOURCES } : {}),
   };
 }
 
@@ -291,7 +295,7 @@ export async function runCompanionTool(db: Db, agentId: string, args: Record<str
             ? { op: "delete" as const, id: str(args.fact_id) ?? "" }
             : { op: "forget_all" as const };
       const problem = await editFacts(db, thread.id, edit);
-      if (problem) return { error: problem, code: "invalid_request" };
+      if (problem) return { error: problem.message, code: "invalid_request" };
       return { data: { thread_id: thread.id, facts: await listFacts(db, thread.id) } };
     }
     case "delete": {

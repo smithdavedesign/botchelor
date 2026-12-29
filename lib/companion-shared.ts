@@ -7,9 +7,10 @@ import type { Practice } from "./companion-practice";
 import type { FollowUpsView } from "./follow-up-texts";
 import type { SceneStory } from "./scene-story";
 import { clientMsg, english, type T } from "./i18n/translate";
+import type { LanguageCode } from "./language";
 import type { MomentPictures } from "./moment-picture";
 import { shortName } from "./names";
-import { VENUE_IDS, type VenueId } from "./venues";
+import { VENUE_IDS, venueName, type VenueId } from "./venues";
 
 /** COMPANION_OPEN=1 opens companions to every signed-in adult; unset (the default) keeps them to admins. */
 export function companionOpen(env: Record<string, string | undefined> = process.env): boolean {
@@ -35,9 +36,40 @@ export function companionThreadHref(threadId: string): string {
   return `/companion/${threadId}`;
 }
 
+/** The thread a path of ours opens (companionThreadHref), or null: its page, whatever comes after the id. */
+export const companionThreadIn = (path: string | null | undefined): string | null => /^\/companion\/([0-9a-f-]{36})(?:[/?#]|$)/.exec(path ?? "")?.[1] ?? null;
+
 export const COMPANION_GUEST_REPLIES = 5;
 /** The conversations a guest may open (each starts with a free opener from the character). */
 export const COMPANION_GUEST_THREADS = 3;
+
+/**
+ * What a guest gets on top, once, for an address their character can text them at (lib/way-back.ts): at once, so nobody
+ * has to leave the chat for their inbox to carry on.
+ */
+export const COMPANION_WAY_BACK_REPLIES = 5;
+
+/**
+ * How long after an address was typed in a tab that tab offers "Send it again": one more link to the same address is
+ * refused for an hour (lib/email-links.ts PER_ADDRESS), so until then the button could only answer "that's enough emails".
+ */
+export const WAY_BACK_AGAIN_AFTER_MS = 60 * 60_000;
+
+/** The address somebody typed for their character's texts, whole, and when: kept by the tab that typed it, nowhere else. */
+export type TypedAddress = { email: string; at: number };
+
+/** Whether a tab may offer to send its link again: it didn't send it itself, or did an hour ago. */
+export const mayResend = (typed: TypedAddress | null, now: number = Date.now()): boolean => typed === null || now - typed.at >= WAY_BACK_AGAIN_AFTER_MS;
+
+/**
+ * WAY_BACK, on unless "0" (docs/companions.md, "The way back"): the question whether the character should text tomorrow
+ * evening, the box for an address and the email to a guest's. Off, all of that goes and the end of a guest's replies is
+ * what it was; links already sent still work, and so does "Email me a link" on the sign-in card.
+ */
+export const wayBackOn = (env: Record<string, string | undefined> = process.env): boolean => env.WAY_BACK?.trim() !== "0";
+
+/** What the chat says in the browser it began in, once its email's button was pressed in another (lib/way-back.ts openedElsewhere). */
+export const OPENED_ELSEWHERE_MESSAGE = clientMsg("This chat is open where you pressed the email's button. To carry on here, get a link on the account page.");
 
 export function companionGuestReplies(env: Record<string, string | undefined> = process.env): number {
   const n = Number.parseInt((env.COMPANION_GUEST_REPLIES ?? "").trim(), 10);
@@ -83,8 +115,10 @@ export function chatDateLinks(env: Record<string, string | undefined> = process.
   return env.CHAT_DATE_LINKS?.trim() !== "0";
 }
 /** The link's words: the person's own character's date is "your date"; a cast member's is that character's own. */
-export function aboutDateLabel(o: { yours: boolean; character: string; partner: string }): string {
-  return o.yours ? `About your date with ${shortName(o.partner)}` : `About ${shortName(o.character)}'s date with ${shortName(o.partner)}`;
+export function aboutDateLabel(o: { yours: boolean; character: string; partner: string }, t: T = english): string {
+  const partner = shortName(o.partner);
+
+  return o.yours ? t("About your date with {partner}", { partner }) : t("About {name}'s date with {partner}", { name: shortName(o.character), partner });
 }
 
 /**
@@ -116,14 +150,29 @@ export const watchLinkEpisode = (tag: string | null | undefined): string | null 
 const HOUSE_SCENE_TAG = /^house_scene:([A-Za-z0-9_.-]{1,64})$/;
 /** A text about the producer's line for a day (lib/house-texts.ts, tagged `house_tonight:<day>`): the link goes to the show, where the line is. */
 const HOUSE_TONIGHT_TAG = /^house_tonight:\d{4}-\d{2}-\d{2}$/;
-/** The link a text's tag puts under its last bubble: the date to watch, the house scene to read, or tonight's show. Null: none. */
+/** The link a text's tag puts under its last bubble: the date to watch, the house scene to read, or tonight's show. Null: none. The label is shown through `t`. */
 export function textLink(tag: string | null | undefined): { href: string; label: string } | null {
   const episode = watchLinkEpisode(tag);
-  if (episode) return { href: `/episodes/${episode}`, label: "Watch the date" };
-  if (tag && HOUSE_TONIGHT_TAG.test(tag)) return { href: "/watch", label: "See tonight's show" };
+  if (episode) return { href: `/episodes/${episode}`, label: clientMsg("Watch the date") };
+  if (tag && HOUSE_TONIGHT_TAG.test(tag)) return { href: "/watch", label: clientMsg("See tonight's show") };
   const scene = tag ? HOUSE_SCENE_TAG.exec(tag)?.[1] : null;
-  return scene ? { href: `/house?scene=${encodeURIComponent(scene)}#scene-${scene}`, label: "Hear what they said" } : null;
+  return scene ? { href: `/house?scene=${encodeURIComponent(scene)}#scene-${scene}`, label: clientMsg("Hear what they said") } : null;
 }
+const TEXTING_AGAIN = clientMsg("Back to texting.");
+const IMAGINED = clientMsg("{place}: a scene you're both imagining.");
+
+/** What the thread says where a scene starts, or (no place) where it goes back to texting: kept in English. */
+export const sceneLine = (place: VenueId | null): string => (place ? english(IMAGINED, { place: venueName(place) }) : TEXTING_AGAIN);
+
+/** That line in the reader's language. A roleplay's own words after it stay as they were written. */
+export function sceneLineIn(m: { text: string; scene: VenueId | null }, t: T): string {
+  const kept = sceneLine(m.scene);
+
+  if (!m.text.startsWith(kept)) return m.text;
+
+  return `${m.scene ? t(IMAGINED, { place: t(venueName(m.scene)) }) : t(TEXTING_AGAIN)}${m.text.slice(kept.length)}`;
+}
+
 /** COMPANION_DATE_OPENER=0: the cast opens the way it did (a model-written hello), and its prompt has no last-date block. */
 export function companionDateOpener(env: Record<string, string | undefined> = process.env): boolean {
   return env.COMPANION_DATE_OPENER?.trim() !== "0";
@@ -220,14 +269,23 @@ export type CompanionExtraState = {
   tokens_left: number;
 };
 
+/**
+ * What a bundle of each costs, in words. One unit everywhere, a bought date: "1 token" was never explained (2026-11-28
+ * simulation). The bundle comes first, named: "Voice note · 1 bought date for 100" read as a price of 100 (its fourth run).
+ */
+const EXTRA_PRICES: Record<CompanionExtraKind, { one: string; more: string }> = {
+  voice: { one: clientMsg("{bundle} voice notes for 1 bought date"), more: clientMsg("{bundle} voice notes for {n} bought dates") },
+  picture: { one: clientMsg("{bundle} pictures for 1 bought date"), more: clientMsg("{bundle} pictures for {n} bought dates") },
+  minute: { one: clientMsg("{bundle} call minutes for 1 bought date"), more: clientMsg("{bundle} call minutes for {n} bought dates") },
+};
+
 /** The price a button shows before anything is made: "" when the next one is already paid for. */
-export function extraPrice(kind: CompanionExtraKind, s: CompanionExtraState | null | undefined): string {
+export function extraPrice(kind: CompanionExtraKind, s: CompanionExtraState | null | undefined, t: T = english): string {
   if (!s || s.free || (s.included_left ?? 0) > 0 || s.credits > 0) return "";
   const x = COMPANION_EXTRAS[kind];
   const tokens = s.tokens || x.tokens;
-  // The 2026-11-28 simulation: "1 token" was never explained (the shop sells dates). One unit everywhere: a bought date.
-  // The 2026-11-28 fourth run: "Voice note · 1 bought date for 100" read as a price of 100. The bundle comes first, named.
-  return `${s.bundle || x.bundle} ${x.many} for ${tokens} bought date${tokens === 1 ? "" : "s"}`;
+
+  return t(tokens === 1 ? EXTRA_PRICES[kind].one : EXTRA_PRICES[kind].more, { bundle: s.bundle || x.bundle, n: tokens });
 }
 
 /**
@@ -261,7 +319,7 @@ export const COMPANION_REPORT_LABELS: Record<CompanionReportReason, string> = {
  * The AI notice (California SB 243, New York GBL Art. 47): put in the thread when a conversation starts or picks up
  * again, and every three hours of talking. A line in the thread, not a pop-up.
  */
-export const companionNotice = (name: string): string => `${shortName(name)} is an AI character, not a real person.`;
+export const companionNotice = (name: string, t: T = english): string => t("{name} is an AI character, not a real person.", { name: shortName(name) });
 
 /**
  * Scenes: instead of texting, the two play a scene at one of the show's places, face to face (lib/companion.ts setScene).
@@ -369,26 +427,31 @@ export type CompanionMessageView = {
   form?: "story";
   /** Its voice note, once one's been made (lib/companion-voice.ts): where it plays from. */
   voice?: string | null;
+  /** The language it's in, when that isn't English (lib/chat-language.ts): read aloud in it, and no voice note is offered. */
+  lang?: LanguageCode;
   /** A system line that starts a scene or goes back to texting (null: the AI notice). */
   marker: "scene" | "texting" | null;
   /** The roleplay's title when it was said in one (make-believe, never a fact about the person). */
   roleplay: string | null;
   /** Said on a voice call (📞): the person spoke it, or the reply was spoken aloud. Absent: typed. */
   call?: boolean;
+  /** It tells of somebody being hurt, or answers that (lib/hurt.ts): the help stands under the reply. Absent: anything else. */
+  painful?: true;
   /**
    * A photo the character sent, from one of its dates (lib/date-photo.ts): where it loads from, and the date it opens
-   * on a tap. The message's `text` is its alt text. Absent: an ordinary text.
+   * on a tap. The message's `text` is its alt text, in English; `partner` is who else is in it, for the page to say it in
+   * its own language. Absent: an ordinary text.
    */
-  photo?: { src: string; href: string } | null;
+  photo?: { src: string; href: string; partner?: string } | null;
   /** A link under the bubble: the date this text is about, to watch, or the house scene it is about (textLink). Absent: none. */
   link?: { href: string; label: string } | null;
   /**
    * The last bubble of a text about a date this viewer may open (companion_messages.episode_id; lib/chat-date-links.ts):
    * one small link to it, "About your date with Nell". Absent: any other text, a date they may not open, a text that
-   * already carries `link` to the same date, and with CHAT_DATE_LINKS=0. `episode`: the date's id, for the click's
-   * own record (data-track-episode).
+   * already carries `link` to the same date, and with CHAT_DATE_LINKS=0. `partner`: who it was with, for the link's
+   * words (aboutDateLabel). `episode`: the date's id, for the click's own record (data-track-episode).
    */
-  about?: { href: string; label: string; episode: string } | null;
+  about?: { href: string; partner: string; episode: string } | null;
   /**
    * The last bubble of a locked-picture text (lib/locked-picture.ts): the date it is about. The page draws the locked
    * tile under it when this viewer may see one (lib/adult/locked-picture.ts lockedDoors), else it stays a plain text.
@@ -421,6 +484,42 @@ export type CompanionCharacterRef = {
   sounds?: "she" | "he";
 };
 
+/**
+ * The one line under a chat's newest reply about a text tomorrow (lib/text-me.ts), and where that text would reach them.
+ * The page leaves it out while a reply is on its way, on a call, and wherever textMeShown says so.
+ */
+export type TextMeView = {
+  /**
+   * `ask`: "Want {name} to text you tomorrow evening?". `again`: the same once they've answered one they asked for ("Again
+   * tomorrow evening?"). `set`: a text is coming, and the line says so. A Yes is {action: "text_me", answer: "yes"}.
+   */
+  state: "ask" | "again" | "set";
+  /** With `set`, when: later on the day it is for them, or the evening after. "tomorrow" otherwise. */
+  evening: "this" | "tomorrow";
+  /** Where a text reaches them besides this page, in the order to say it. */
+  reaches: TextMeWay[];
+  /** An address can be given here (POST …/way-back): this server sends email, and none of theirs gets the texts yet. */
+  can_email: boolean;
+  /** The address on their account, masked, while texts don't go there: one press turns it on (POST …/way-back, {}). */
+  own_email: string | null;
+  /** Where a guest's link, or an account's confirmation, went that nobody has opened yet, masked. */
+  sent_to: string | null;
+  /** They've had the extra replies an address brings a guest (COMPANION_WAY_BACK_REPLIES). */
+  extra_given: boolean;
+};
+
+export type TextMeWay = "email" | "telegram" | "discord" | "push";
+
+/**
+ * What the page shows of it, given where they stand (lib/companion-plan.ts CompanionAllowance). Out of replies, nobody is
+ * asked anything beside the wall; a guest's wall also says where the text goes, so it stands in for the line.
+ */
+export function textMeShown(line: TextMeView | null | undefined, allowance: { left: number | null; guest?: boolean }): TextMeView | null {
+  if (!line || (allowance.left === 0 && (allowance.guest || line.state !== "set"))) return null;
+
+  return line;
+}
+
 export type CompanionThreadView = {
   id: string;
   character: CompanionCharacterRef;
@@ -432,6 +531,8 @@ export type CompanionThreadView = {
   texts: boolean;
   /** Under `texts`: whether it may ask how a plan they mentioned went, and the hours it keeps out of (lib/follow-up-texts.ts). */
   follow_ups?: FollowUpsView;
+  /** "Want {name} to text you tomorrow evening?" and what came of it; null or absent when there's nothing to say about one. */
+  text_me?: TextMeView | null;
   /** Whether they let this character quote their texts on the show, unsigned (lib/viewer-quotes.ts). */
   quote_ok?: boolean;
   /** The scene they're playing now (null: texting). */
@@ -466,12 +567,15 @@ export type CompanionThreadView = {
   /** Your own character with a finished date behind it: who the next-time note is for (absent otherwise). */
   next_time?: CompanionNextTime | null;
   /**
-   * You brought them here from another app (lib/brought.ts) and they text first: "due" when it's this page's to ask for
+   * You brought them here to text with (lib/brought.ts) and they text first: "due" when it's this page's to ask for
    * ({action: "hello"}), "drawing" while another page of yours is. Absent once anything has been said.
    */
   hello?: "due" | "drawing";
-  /** You brought them here from another app and they haven't been on a date yet: no level between you two, no week on the show. */
-  brought?: true;
+  /**
+   * You brought them here to text with and they haven't been on a date yet: no week on the show. `back`: from another app,
+   * where you two go back, so no level counts it. `new`: off the free tools' page, and you've only just met.
+   */
+  brought?: "back" | "new";
   /**
    * In a scene, for someone without the Narrated style: today's taste of it (lib/narrated-taste.ts), the told replies
    * left and how many a day. Absent when they have the style, outside a scene, or with no taste.

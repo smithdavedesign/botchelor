@@ -14,7 +14,7 @@
  */
 import { deleteAdultProfile } from "./adult/profile-data";
 import { AI_TEXT_MARK } from "./ai-mark";
-import type { ThreadBrought } from "./brought";
+import { knownToSql, type ThreadBrought } from "./brought";
 import { deleteThread } from "./companion";
 import { isTextTag } from "./companion-shared";
 import { exportCompanionBonds } from "./companion-bond";
@@ -122,6 +122,8 @@ export type AccountExport = {
   discord: Record<string, unknown>[];
   /** Email notifications: the address, whether it's on, and how many emails were sent (lib/email.ts). */
   email: Record<string, unknown>[];
+  /** Links sent to an address they typed (lib/email-links.ts): where, for which chat, and whether it was opened; never the secret. */
+  email_links: Record<string, unknown>[];
   /** Feedback they sent from the site (lib/user-feedback.ts): what they wrote and what was captured with it. */
   feedback: Record<string, unknown>[];
   /** Complaints and takedown requests they sent from /report (lib/content-reports.ts), and what became of them. */
@@ -301,14 +303,19 @@ export type AccountExport = {
 export type CompanionConversationExport = {
   thread_id: string;
   character_id: string;
-  character: string;
+  /** Null when somebody else's has gone off the show since (lib/brought.ts): what it's called now is its owner's alone. */
+  character: string | null;
   started_at: string;
   last_at: string;
+  /** The language they read the site in when they last opened it, which the character texts in until they've written; null when no page has said. */
+  language: string | null;
   /** The thread's settings: how much the character says, whether it may text first, and whether the crisis pause is up. */
   reply_length: string;
   texts_on: boolean;
   /** Whether it may ask how a plan they mentioned went (lib/follow-up-texts.ts). */
   asks_about_plans: boolean;
+  /** When they said "Not now" to a text from it the next evening (lib/text-me.ts), or turned its texts off. */
+  turned_a_text_down_at: string | null;
   paused: boolean;
   /** The scene being played now and its roleplay (the person's own words when they wrote one), or null while texting. */
   scene: string | null;
@@ -377,7 +384,8 @@ export async function exportAccount(db: Db, userId: string, o: { nested?: boolea
     ? {
         handle: accountRow.handle,
         email: accountRow.email,
-        signs_in_with: [...(accountRow.password ? ["password"] : []), ...(accountRow.google ? ["google"] : [])],
+        // "Email me a link" works for any address on an account (lib/link-sign-in.ts), and is some accounts' only way in.
+        signs_in_with: [...(accountRow.password ? ["password"] : []), ...(accountRow.google ? ["google"] : []), ...(accountRow.email ? ["email_link"] : [])],
         created_at: new Date(accountRow.created_at).toISOString(),
       }
     : null;
@@ -548,7 +556,7 @@ export async function exportAccount(db: Db, userId: string, o: { nested?: boolea
     show_idea_votes: await q("select idea_id, watch, enter_character, produce, created_at, updated_at from show_idea_votes where user_id = $1 order by created_at", [userId]),
     // Writing styles (lib/writing-style.ts): the style they picked for each side, and the stories of their After Dark chapters.
     writing_styles: await q("select show_style, adult_style, updated_at from writing_prefs where user_id = $1", [userId]),
-    companion_settings: await q("select picture_newest, quiet_from, quiet_to, time_zone, updated_at from companion_prefs where user_id = $1", [userId]),
+    companion_settings: await q("select picture_newest, quiet_from, quiet_to, time_zone, locale, updated_at from companion_prefs where user_id = $1", [userId]),
     stories: await q("select kind, ref_id, title, paragraphs, created_at from stories where owner_id = $1 order by created_at", [userId]),
     // Who they are in scenes (lib/persona.ts).
     persona: await q("select name, look, about, updated_at from personas where user_id = $1", [userId]),
@@ -570,6 +578,7 @@ export async function exportAccount(db: Db, userId: string, o: { nested?: boolea
          from email_prefs p where p.user_id = $1`,
       [userId],
     ),
+    email_links: await q("select kind, email, thread_id, created_at, expires_at, replaced_at, used_at from email_links where user_id = $1 order by created_at", [userId]),
     feedback: await q(
       "select created_at, category, rating, message, email, page, viewport, version, user_agent from user_feedback where user_id = $1 order by created_at",
       [userId],
@@ -841,22 +850,22 @@ async function exportSocial(db: Db, userId: string): Promise<AccountExport["soci
  * The person's companion threads for the export, three reads whatever the number of threads. A message says who said it
  * (`you`, `character`, or `notice` for the AI notice and a scene's line), when, whether it was said on a call, and the
  * date it is about when the character texted about one (`episode_id`); a voice note is a flag (the audio is made from
- * the words and isn't the person's), a photo its address. A reply drawn
+ * the words and isn't the person's), a photo its address. One about somebody being hurt says so. A reply drawn
  * again is here too, marked `redrawn`: it is kept, hidden, until its reply or the conversation is deleted. Only the
- * person's own threads: the character is named, and nothing of any other person's is read.
+ * person's own threads: the character is named while they may know it's there, and nothing of any other person's is read.
  */
 async function companionConversations(db: Db, userId: string): Promise<CompanionConversationExport[]> {
   const iso = (v: Date | string) => new Date(v).toISOString();
   const [threads, messages, facts, recaps, selfSaid, loops] = await Promise.all([
-    db.query<{ id: string; character_id: string; character: string; created_at: Date | string; last_at: Date | string; reply_length: string; muted_proactive: boolean; follow_up_texts: boolean; paused_at: Date | string | null; scene: string | null; roleplay: unknown; summary: string | null; brought: ThreadBrought | null }>(
-      `select t.id, t.character_id, c.name as character, t.created_at, t.last_at, t.reply_length, t.muted_proactive, t.follow_up_texts, t.paused_at, t.scene, t.roleplay, t.summary, t.brought
+    db.query<{ id: string; character_id: string; character: string | null; created_at: Date | string; last_at: Date | string; lang: string | null; reply_length: string; muted_proactive: boolean; follow_up_texts: boolean; text_ask_declined_at: Date | string | null; paused_at: Date | string | null; scene: string | null; roleplay: unknown; summary: string | null; brought: ThreadBrought | null }>(
+      `select t.id, t.character_id, case when ${knownToSql("c", "$1")} then c.name end as character, t.created_at, t.last_at, t.lang, t.reply_length, t.muted_proactive, t.follow_up_texts, t.text_ask_declined_at, t.paused_at, t.scene, t.roleplay, t.summary, t.brought
          from companion_threads t join characters c on c.id = t.character_id
         where t.user_id = $1 order by t.created_at, t.id`,
       [userId],
     ),
-    db.query<{ thread_id: string; id: string; role: string; text: string; created_at: Date | string; on_call: boolean; via: string; media_url: string | null; scene: string | null; action: string | null; roleplay: string | null; reported: string | null; reported_at: Date | string | null; voice_note: boolean; replaced_by: string | null; episode_id: string | null }>(
+    db.query<{ thread_id: string; id: string; role: string; text: string; created_at: Date | string; on_call: boolean; via: string; media_url: string | null; scene: string | null; action: string | null; roleplay: string | null; reported: string | null; reported_at: Date | string | null; voice_note: boolean; replaced_by: string | null; episode_id: string | null; painful: boolean }>(
       `select m.thread_id, m.id, m.role, m.text, m.created_at, m.on_call, m.via, m.media_url, m.scene, m.action, m.roleplay, m.reported, m.reported_at,
-              m.voice_key is not null as voice_note, m.replaced_by, m.episode_id
+              m.voice_key is not null as voice_note, m.replaced_by, m.episode_id, m.painful
          from companion_messages m join companion_threads t on t.id = m.thread_id
         where t.user_id = $1 order by m.created_at, m.id`,
       [userId],
@@ -877,8 +886,8 @@ async function companionConversations(db: Db, userId: string): Promise<Companion
       `select s.thread_id, s.text, s.created_at from companion_self_facts s join companion_threads t on t.id = s.thread_id where t.user_id = $1 order by s.created_at, s.id`,
       [userId],
     ),
-    db.query<{ thread_id: string; text: string; due_on: Date | string | null; status: string; created_at: Date | string; asked_at: Date | string | null }>(
-      `select l.thread_id, l.text, l.due_on, l.status, l.created_at, l.asked_at from companion_loops l join companion_threads t on t.id = l.thread_id where t.user_id = $1 order by l.created_at, l.id`,
+    db.query<{ thread_id: string; text: string; due_on: Date | string | null; status: string; created_at: Date | string; asked_at: Date | string | null; asked_for: boolean }>(
+      `select l.thread_id, l.text, l.due_on, l.status, l.created_at, l.asked_at, l.asked_for from companion_loops l join companion_threads t on t.id = l.thread_id where t.user_id = $1 order by l.created_at, l.id`,
       [userId],
     ),
   ]);
@@ -892,9 +901,11 @@ async function companionConversations(db: Db, userId: string): Promise<Companion
       character: t.character,
       started_at: iso(t.created_at),
       last_at: iso(t.last_at),
+      language: t.lang,
       reply_length: t.reply_length,
       texts_on: !t.muted_proactive,
       asks_about_plans: t.follow_up_texts,
+      turned_a_text_down_at: t.text_ask_declined_at ? iso(t.text_ask_declined_at) : null,
       paused: t.paused_at !== null,
       scene: t.scene,
       roleplay: t.roleplay ?? null,
@@ -905,7 +916,7 @@ async function companionConversations(db: Db, userId: string): Promise<Companion
       told_you_about_itself: selfSaid.rows.filter((r) => r.thread_id === t.id).map((r) => ({ text: r.text, at: iso(r.created_at) })),
       follow_ups: loops.rows
         .filter((r) => r.thread_id === t.id)
-        .map((r) => ({ text: r.text, due: r.due_on ? iso(r.due_on).slice(0, 10) : null, status: r.status, at: iso(r.created_at), texted_about_at: r.asked_at ? iso(r.asked_at) : null })),
+        .map((r) => ({ text: r.text, due: r.due_on ? iso(r.due_on).slice(0, 10) : null, status: r.status, at: iso(r.created_at), texted_about_at: r.asked_at ? iso(r.asked_at) : null, you_asked_for_it: r.asked_for || undefined })),
       sittings: recaps.rows.filter((r) => r.thread_id === t.id).map((r) => ({ from: iso(r.started_at), to: iso(r.ended_at), notes: r.text })),
       messages: mine
         .filter((m) => !marker(m))
@@ -924,6 +935,8 @@ async function companionConversations(db: Db, userId: string): Promise<Companion
           ...(m.episode_id ? { episode_id: m.episode_id } : {}),
           ...(m.reported ? { reported: m.reported, reported_at: m.reported_at ? iso(m.reported_at) : null } : {}),
           ...(m.replaced_by ? { redrawn: true } : {}),
+          // Marked as being about somebody who was hurt (lib/hurt.ts), so what the character remembers leaves it out.
+          ...(m.painful ? { about_being_hurt: true } : {}),
         })),
       memory: facts.rows.filter((f) => f.thread_id === t.id).map((f) => ({ kind: f.kind, text: f.text, pinned: f.pinned, edited_by_you: f.edited_by_user, at: iso(f.created_at) })),
       deleted_text_markers: mine.filter(marker).map((m) => ({ about: m.action ?? "", at: iso(m.created_at) })),
@@ -1216,6 +1229,7 @@ async function deleteIdentity(db: Db, userId: string): Promise<AccountDeletion> 
   await run("delete from your_seasons where user_id = $1", [userId]);
   await run("delete from email_prefs where user_id = $1", [userId]);
   await run("delete from email_sends where user_id = $1", [userId]);
+  await run("delete from email_links where user_id = $1", [userId]);
   await run("delete from couple_follows where user_id = $1", [userId]);
   await run("delete from character_follows where user_id = $1", [userId]);
   await run("delete from arc_predictions where user_id = $1", [userId]);

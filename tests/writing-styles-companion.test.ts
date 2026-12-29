@@ -103,7 +103,7 @@ describe("how a story reply is written (lib/narration.ts)", () => {
     // The script scene prompt carries the same sentence about driving, and its own answer.
     const script = companionMessages({ ...base, scene })[0].content;
     expect(script).toContain(SCENE_DRIVE_RULE);
-    expect(script).toContain('{"say":"what you say out loud","do":"what you do, in a few words"}');
+    expect(script).toContain('"say":"what you say out loud","do":"what you do, in a few words"}');
     expect(script).not.toContain(STORY_MODE_ANSWER);
     // Texting is never a story, whatever is asked.
     const text = companionMessages({ ...base, storyMode: true })[0].content;

@@ -4,7 +4,7 @@ import { POST as actRoute } from "@/app/api/companion/[id]/route";
 import { POST as memoryPost } from "@/app/api/companion/[id]/memory/route";
 import { GET as reportsGet, POST as reportsPost } from "@/app/api/admin/companion-reports/route";
 import { GET as healthGet } from "@/app/api/health/route";
-import { REDRAW_WITHIN_MS, SCENE_PLACES, setCompanionModelForTests } from "@/lib/companion";
+import { REDRAW_WITHIN_MS, SCENE_DEFLECTIONS, SCENE_PLACES, setCompanionModelForTests } from "@/lib/companion";
 import { FACTS_PER_THREAD } from "@/lib/companion-memory";
 import { ACTION_MAX, sceneReply } from "@/lib/companion-prompt";
 import { HOUSE_CHARACTERS } from "@/lib/house";
@@ -105,7 +105,7 @@ describe("a scene", () => {
     // Set there, out loud, in JSON with what they do; honest that it's make-believe; opened by the scene's cue.
     const prompt = calls.at(-1)!;
     expect(system(prompt)).toContain(`imagining you're both at ${venue(PLACE).prompt}`);
-    expect(system(prompt)).toContain(`{"say":"what you say out loud","do":"what you do, in a few words"}`);
+    expect(system(prompt)).toContain(`"say":"what you say out loud","do":"what you do, in a few words"}`);
     expect(system(prompt)).toContain("never suggest meeting for real");
     expect(system(prompt)).not.toContain("you're texting with them");
     expect(prompt.at(-1)!.content).toMatch(/^\(You've both just got to a rooftop bar/);
@@ -158,13 +158,13 @@ describe("a scene", () => {
     const me = await person();
     const id = await open(me.cookie);
     calls = [];
-    replies = [JSON.stringify({ say: "Well, hi.", do: "pulls you between the sheets" }), JSON.stringify({ say: "Hi again.", do: "pulls you between the sheets" })];
+    replies = ["Well, hi.", "Hi again.", "Hi, you."].map((say) => JSON.stringify({ say, do: "pulls you between the sheets" }));
     const r = await act(me.cookie, id, { action: "scene", place: PLACE });
     const said = r.body.view.messages.at(-1);
     expect(said.role).toBe("character");
     expect(said.action).toBeNull();
-    expect(said.text).not.toMatch(/sheets/);
-    expect(calls.length).toBe(2);
+    expect(SCENE_DEFLECTIONS).toContain(said.text);
+    expect(calls.length).toBe(3);
     expect(system(calls[1])).toContain("say something different instead");
   });
 

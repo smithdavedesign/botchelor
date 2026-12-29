@@ -1,5 +1,8 @@
 /** Small text helpers, one copy each for the whole site. */
 
+/** The text as HTML shows it, in an element or an attribute: for an email, which no React writes. */
+export const escapeHtml = (s: string): string => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
 /** The text with every character a regular expression reads specially escaped, so a pattern matches it literally. */
 export const escapeRegExp = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -12,6 +15,21 @@ export const mentions = (text: string, word: string, flags: "iu" | "u" = "iu"): 
 
 /** Writing that puts no space between its words: Japanese and Chinese, and Korean, whose particles join the word before. */
 export const SIGN = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}ー]/u;
+
+/** Made on first use: an older browser that loads this file for something else has none. */
+let unspaced: Intl.Segmenter | null = null;
+
+/**
+ * A text's words in small letters, in any alphabet ("don't" is one). Japanese and Chinese put no space between theirs, so
+ * where one ends is read from a dictionary.
+ */
+export function wordsIn(text: string): string[] {
+  const small = text.toLowerCase();
+  if (!SIGN.test(small)) return small.replace(/[^\p{L}\p{N}' ]+/gu, " ").split(/\s+/).filter(Boolean);
+  unspaced ??= new Intl.Segmenter("ja", { granularity: "word" });
+
+  return [...unspaced.segment(small)].flatMap((w) => (w.isWordLike ? [w.segment] : []));
+}
 
 /** How often a text says these words, whole ("Al", not "also"), in any case. */
 export function timesSaid(text: string, words: string): number {
@@ -50,6 +68,9 @@ const ACCENTS_PAST_30 = /([\p{M}\uFF9E\uFF9F]{30})[\p{M}\uFF9E\uFF9F]+/gu;
  * held the site for 1.5 s a call (2026-12-27); the ones past the thirtieth are left out first.
  */
 export const normalized = (text: string, form: "NFC" | "NFD" | "NFKC" | "NFKD"): string => text.replace(ACCENTS_PAST_30, "$1").normalize(form);
+
+/** What somebody did on a line, in brackets, and then what they said: "(checks his watch) So, Tuesday?" */
+export const didAndSaid = (action: string | null | undefined, words: string): string => (action ? `(${action}) ${words}` : words);
 
 /**
  * A reply without the ``` fence around it; as it came when it hasn't got both ends. By position: as a pattern it took the

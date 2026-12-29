@@ -1,8 +1,10 @@
 import { randomUUID } from "node:crypto";
 import type { Db } from "./db";
-import { crisisIntent } from "./crisis";
+import type { LanguageCode } from "./language";
+import { noteNearCrisis } from "./crisis-words";
+import { msg, told, type Told } from "./i18n/translate";
 import { checkFamilyTalk } from "./safety";
-import { maybeCrisis } from "./step-in";
+import { SIGN, wordsIn } from "./text";
 
 /**
  * Two things a companion keeps from each sitting besides its recap (docs/companions.md, "Memory across nights";
@@ -10,6 +12,9 @@ import { maybeCrisis } from "./step-in";
  * ages out, and what it's following up on (their interview on Friday, the story it promised to finish), so it asks at
  * the right time and lets it go once it's answered. Both are drawn in the recap's own call (lib/companion-recaps.ts),
  * belong to this thread only, and are shown on the memory page, where the person can forget either.
+ *
+ * A text the person asked for (lib/text-me.ts) is a row of the same table and no memory: nothing here reads, counts or
+ * forgets it.
  */
 
 /** What a thread keeps of what the character said about itself; the oldest go. */
@@ -28,7 +33,8 @@ const LOOP_MAX_AHEAD_DAYS = 180;
 export const LEDGER_TEXT_MAX = 200;
 const DAY = 86_400_000;
 
-export const words = (s: string): Set<string> => new Set(s.toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter((w) => w.length > 3));
+/** A note's words that say something: four letters or more, or two signs. */
+export const words = (s: string): Set<string> => new Set(wordsIn(s.replace(/['’]/g, " ")).filter((w) => w.length > (SIGN.test(w) ? 1 : 3)));
 export function overlap(a: Set<string>, b: Set<string>): number {
   if (!a.size || !b.size) return 0;
   let n = 0;
@@ -36,12 +42,39 @@ export function overlap(a: Set<string>, b: Set<string>): number {
   return n / Math.min(a.size, b.size);
 }
 
-/** A line fit to keep: trimmed, not too short, PG, and never the words of a crisis. Else null. */
-export function keepable(raw: unknown): string | null {
+/**
+ * Whether a note says nothing that one already kept doesn't: nearly all its words are in that one. The short ones count
+ * here, as they're often what it's about: "They have a son" isn't said by "They have a dog", nor "Se llama Ana" by
+ * "Su gata se llama Luna".
+ */
+export function saysAgain(note: string, kept: string): boolean {
+  const had = new Set(wordsIn(kept));
+  const said = [...new Set(wordsIn(note))];
+
+  return said.length > 0 && said.filter((w) => had.has(w)).length / said.length >= 0.8;
+}
+
+/** The same of a follow-up, more easily: nobody wants to be asked about one interview twice. */
+function asksAgain(note: string, open: string): boolean {
+  const [a, b] = [words(note), words(open)];
+
+  return saysAgain(note, open) || (Math.min(a.size, b.size) >= 3 && overlap(a, b) >= 0.7);
+}
+
+/** Whether a note may be kept: PG, and never the words of a crisis. */
+const passes = (text: string): boolean => !noteNearCrisis(text) && checkFamilyTalk(text).ok;
+
+/**
+ * Whether a note drawn from a chat may be kept. Those checks read English, so one written in another language comes with
+ * the same thing in English (`english`) and isn't kept without it.
+ */
+export const mayKeep = (text: string, lang: LanguageCode, english: unknown): boolean =>
+  passes(text) && (lang === "en" || (typeof english === "string" && english.trim().length > 0 && passes(english)));
+
+/** A line fit to keep: trimmed, not too short, and one that may be kept. Else null. */
+export function keepable(raw: unknown, lang: LanguageCode = "en", english: unknown = null): string | null {
   const text = typeof raw === "string" ? raw.replace(/\s+/g, " ").trim().slice(0, LEDGER_TEXT_MAX) : "";
-  if (text.length < 6) return null;
-  if (crisisIntent(text) || maybeCrisis(text) || !checkFamilyTalk(text).ok) return null;
-  return text;
+  return text.length >= (SIGN.test(text) ? 3 : 6) && mayKeep(text, lang, english) ? text : null;
 }
 
 /** A follow-up's date: a YYYY-MM-DD from the day before the sitting to LOOP_MAX_AHEAD_DAYS after it, else null. Pure. */
@@ -58,7 +91,7 @@ export type OpenLoop = { id: string; text: string; due_on: string | null };
 /** The thread's open follow-ups (for the recap draw to close and not repeat), oldest first. */
 export async function openLoops(db: Db, threadId: string): Promise<OpenLoop[]> {
   const { rows } = await db.query<{ id: string; text: string; due_on: string | Date | null }>(
-    `select id, text, due_on from companion_loops where thread_id = $1 and status = 'open' order by created_at asc, id asc`,
+    `select id, text, due_on from companion_loops where thread_id = $1 and status = 'open' and not asked_for order by created_at asc, id asc`,
     [threadId],
   );
   return rows.map((r) => ({ id: r.id, text: r.text, due_on: dayOf(r.due_on) }));
@@ -72,12 +105,17 @@ export async function knownSelf(db: Db, threadId: string, limit = 25): Promise<s
 
 const dayOf = (v: string | Date | null): string | null => (v === null ? null : typeof v === "string" ? v.slice(0, 10) : v.toISOString().slice(0, 10));
 
+/** What a sitting's draw gave; for a chat in another language, `english` has the lines and the follow-ups again, in order. */
+export type SittingDrawn = { self?: unknown; loops?: unknown; done?: unknown; lang?: LanguageCode; english?: { self?: unknown; loops?: unknown } };
+
+const nth = (list: unknown, i: number): unknown => (Array.isArray(list) ? list[i] : null);
+
 /** What one sitting's draw adds (lib/companion-recaps.ts): new lines about itself, new follow-ups, and ones it closes. */
 export async function keepFromSitting(
   db: Db,
   threadId: string,
   sitting: { from: string; to: string },
-  drawn: { self?: unknown; loops?: unknown; done?: unknown },
+  drawn: SittingDrawn,
   open: readonly OpenLoop[],
   now: Date = new Date(),
 ): Promise<{ self: number; loops: number; closed: number }> {
@@ -93,12 +131,11 @@ export async function keepFromSitting(
     ]);
     out.closed = r.rows.length;
   }
-  const known = (await knownSelf(db, threadId, SELF_PER_THREAD)).map(words);
-  for (const raw of (Array.isArray(drawn.self) ? drawn.self : []).slice(0, 5)) {
-    const text = keepable(raw);
+  const known = await knownSelf(db, threadId, SELF_PER_THREAD);
+  for (const [i, raw] of (Array.isArray(drawn.self) ? drawn.self : []).slice(0, 5).entries()) {
+    const text = keepable(raw, drawn.lang, nth(drawn.english?.self, i));
     if (!text) continue;
-    const w = words(text);
-    if (known.some((k) => overlap(k, w) >= 0.8)) continue;
+    if (known.some((k) => saysAgain(text, k))) continue;
     await db.query(`insert into companion_self_facts (id, thread_id, text, from_at, to_at, created_at) values ($1, $2, $3, $4, $5, $6)`, [
       randomUUID(),
       threadId,
@@ -107,16 +144,15 @@ export async function keepFromSitting(
       sitting.to,
       now.toISOString(),
     ]);
-    known.push(w);
+    known.push(text);
     out.self++;
   }
-  const still = open.filter((l) => !closing.includes(l.id)).map((l) => words(l.text));
-  for (const raw of (Array.isArray(drawn.loops) ? drawn.loops : []).slice(0, 3)) {
+  const still = open.flatMap((l) => (closing.includes(l.id) ? [] : [l.text]));
+  for (const [i, raw] of (Array.isArray(drawn.loops) ? drawn.loops : []).slice(0, 3).entries()) {
     const item = raw as { text?: unknown; due?: unknown } | null;
-    const text = keepable(item?.text);
+    const text = keepable(item?.text, drawn.lang, nth(drawn.english?.loops, i));
     if (!text) continue;
-    const w = words(text);
-    if (still.some((k) => overlap(k, w) >= 0.7)) continue;
+    if (still.some((k) => asksAgain(text, k))) continue;
     await db.query(`insert into companion_loops (id, thread_id, text, due_on, from_at, to_at, created_at) values ($1, $2, $3, $4, $5, $6, $7)`, [
       randomUUID(),
       threadId,
@@ -126,7 +162,7 @@ export async function keepFromSitting(
       sitting.to,
       now.toISOString(),
     ]);
-    still.push(w);
+    still.push(text);
     out.loops++;
   }
   if (out.self) {
@@ -137,8 +173,8 @@ export async function keepFromSitting(
   }
   if (out.loops) {
     await db.query(
-      `update companion_loops set status = 'dropped', closed_at = $3 where thread_id = $1 and status = 'open' and id not in (
-         select id from companion_loops where thread_id = $1 and status = 'open' order by created_at desc limit $2)`,
+      `update companion_loops set status = 'dropped', closed_at = $3 where thread_id = $1 and status = 'open' and not asked_for and id not in (
+         select id from companion_loops where thread_id = $1 and status = 'open' and not asked_for order by created_at desc limit $2)`,
       [threadId, OPEN_LOOPS, now.toISOString()],
     );
   }
@@ -173,7 +209,7 @@ export async function ledgerForPrompt(db: Db, threadId: string, about: string, n
     ]),
     db.query<{ id: string; text: string; due_on: string | Date | null; created_at: string | Date }>(
       // One it has already texted about (lib/follow-up-texts.ts) is in the thread itself: asking again would nag.
-      `select id, text, due_on, created_at from companion_loops where thread_id = $1 and status = 'open' and asked_at is null`,
+      `select id, text, due_on, created_at from companion_loops where thread_id = $1 and status = 'open' and asked_at is null and not asked_for`,
       [threadId],
     ),
   ]);
@@ -215,7 +251,7 @@ export async function listLedger(db: Db, threadId: string): Promise<LedgerView> 
     ),
     db.query<{ id: string; text: string; created_at: string | Date }>(`select id, text, created_at from companion_self_facts where thread_id = $1 order by created_at desc`, [threadId]),
     db.query<{ id: string; text: string; due_on: string | Date | null; created_at: string | Date }>(
-      `select id, text, due_on, created_at from companion_loops where thread_id = $1 and status = 'open' order by coalesce(due_on, created_at::date), created_at`,
+      `select id, text, due_on, created_at from companion_loops where thread_id = $1 and status = 'open' and not asked_for order by coalesce(due_on, created_at::date), created_at`,
       [threadId],
     ),
   ]);
@@ -229,7 +265,7 @@ export async function listLedger(db: Db, threadId: string): Promise<LedgerView> 
 export type LedgerEdit = { op: "forget_sitting" | "forget_self" | "close_loop"; id: string };
 
 /** One edit from the memory page's other half. Null when it went in; else what was wrong with it. */
-export async function editLedger(db: Db, threadId: string, e: LedgerEdit, now: Date = new Date()): Promise<string | null> {
+export async function editLedger(db: Db, threadId: string, e: LedgerEdit, now: Date = new Date()): Promise<Told | null> {
   const r =
     e.op === "forget_sitting"
       ? await db.query(`delete from companion_recaps where id = $2 and thread_id = $1 returning id`, [threadId, e.id])
@@ -240,18 +276,18 @@ export async function editLedger(db: Db, threadId: string, e: LedgerEdit, now: D
             e.id,
             now.toISOString(),
           ]);
-  return r.rows.length ? null : "That's not one of theirs.";
+  return r.rows.length ? null : told({ of: msg("That's not one of theirs.") });
 }
 
 /** Forget everything: the ledger goes with the facts and the recaps. */
 export async function forgetLedger(db: Db, threadId: string): Promise<void> {
   await db.query(`delete from companion_self_facts where thread_id = $1`, [threadId]);
-  await db.query(`delete from companion_loops where thread_id = $1`, [threadId]);
+  await db.query(`delete from companion_loops where thread_id = $1 and not asked_for`, [threadId]);
 }
 
-/** A deleted message: what was drawn from its sitting goes with it (its recap goes the same way). */
-export async function forgetLedgerAt(db: Db, threadId: string, at: string | Date): Promise<void> {
-  const when = new Date(at).toISOString();
-  await db.query(`delete from companion_self_facts where thread_id = $1 and $2::timestamptz between from_at and to_at`, [threadId, when]);
-  await db.query(`delete from companion_loops where thread_id = $1 and $2::timestamptz between from_at and to_at`, [threadId, when]);
+/** Deleted messages, by when each was said: what was drawn from their sittings goes with them (their recaps go the same way). */
+export async function forgetLedgerAt(db: Db, threadId: string, times: readonly string[]): Promise<void> {
+  for (const table of ["companion_self_facts", "companion_loops"]) {
+    await db.query(`delete from ${table} where thread_id = $1 and exists (select 1 from unnest($2::timestamptz[]) said where said between from_at and to_at)`, [threadId, [...times]]);
+  }
 }

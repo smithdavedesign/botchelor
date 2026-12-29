@@ -17,14 +17,13 @@ import { postFromCharacter } from "./companion";
 import { companionAllowance } from "./companion-plan";
 import type { Db } from "./db";
 import { HOUSE_CHARACTERS, type HouseCharacter } from "./house";
-import { english, type T } from "./i18n/translate";
+import { english, msg, type T, told, type Told, type Vars } from "./i18n/translate";
 import { characterPortrait } from "./portraits";
 import { type Ending } from "./rules";
 import { firstNameOf } from "./social/person-names";
 import { soft } from "./soft";
 import type { CrisisResources } from "./crisis";
 import { saysMinor } from "./age-said";
-import { declaredMinor, UNDER_18_MESSAGE } from "./minor-flags";
 import { yourSeasonOpen } from "./your-season-switch";
 import { aboutThemselves, personaProblem, startStepIn, type Persona, type StepInNext, type StepInWho } from "./step-in";
 
@@ -256,10 +255,10 @@ export async function yourSeason(db: Db, userId: string, t: T = english): Promis
 
 /* -------------------------------------------------- playing it -------------------------------------------------- */
 
-export type YourSeasonFail = { ok: false; status: number; error: string; message: string; next?: StepInNext[]; crisis_resources?: CrisisResources; episode_id?: string };
+export type YourSeasonFail = Told & { ok: false; status: number; error: string; next?: StepInNext[]; crisis_resources?: CrisisResources; episode_id?: string };
 export type YourSeasonResult = { ok: true; view: YourSeasonView } | YourSeasonFail;
-const fail = (status: number, error: string, message: string, extra: Partial<YourSeasonFail> = {}): YourSeasonFail => ({ ok: false, status, error, message, ...extra });
-const CLOSED = fail(404, "not_found", "Not found.");
+const fail = (status: number, error: string, of: string, extra: Partial<YourSeasonFail> = {}, slots?: Vars): YourSeasonFail => ({ ok: false, status, error, ...told({ of, with: slots }), ...extra });
+const CLOSED = fail(404, "not_found", msg("Not found."));
 
 /** Whether they may start one: a first season is free, another is the Companion Plan's (or an admin's). `played`: seasons that count. */
 export async function seasonAllowance(db: Db, userId: string, now: Date = new Date()): Promise<{ played: number; may_start: boolean; plan: boolean }> {
@@ -277,21 +276,20 @@ export async function startYourSeason(db: Db, userId: string, input: { into: Sea
   if (!yourSeasonOpen()) return CLOSED;
   const open = await loadOpen(db, userId);
   if (open) return { ok: true, view: viewOf(open, await datesOf(db, open), t) };
-  if (await declaredMinor(db, userId)) return fail(403, "adults_only", UNDER_18_MESSAGE);
-  if (!(SEASON_INTO as readonly string[]).includes(input.into)) return fail(422, "invalid_request", "Pick who you're into: women, men or everyone.");
+  if (!(SEASON_INTO as readonly string[]).includes(input.into)) return fail(422, "invalid_request", msg("Pick who you're into: women, men or everyone."));
   const problem = personaProblem(input.persona);
-  if (problem && !saysMinor(input.persona.about)) return fail(422, "persona_invalid", problem);
+  if (problem && !saysMinor(input.persona.about)) return { ok: false, status: 422, error: "persona_invalid", ...problem };
   const allowance = await seasonAllowance(db, userId, now);
   if (!allowance.may_start) {
     track("your_season_refused", { why: "plan" });
-    return fail(402, "needs_plan", "Your first season was free. A new one whenever you like is part of the Companion Plan.", {
-      next: [{ href: "/pricing", label: "See the Companion Plan", track: "your-season-plan" }],
+    return fail(402, "needs_plan", msg("Your first season was free. A new one whenever you like is part of the Companion Plan."), {
+      next: [{ href: "/pricing", label: msg("See the Companion Plan"), track: "your-season-plan" }],
     });
   }
   // Null for the address: only an account starts a season.
-  const stopped = await aboutThemselves(db, userId, input.persona.about, { paused: "Before any season: are you okay?", now });
+  const stopped = await aboutThemselves(db, userId, input.persona.about, { paused: msg("Before any season: are you okay?"), now });
   if (stopped) return stopped;
-  if (problem) return fail(422, "persona_invalid", problem);
+  if (problem) return { ok: false, status: 422, error: "persona_invalid", ...problem };
   const id = crypto.randomUUID();
   // Every season deals again, one left early included: the count of all of theirs is the seed.
   const dealt = (await db.query<{ n: number }>(`select count(*)::int as n from your_seasons where user_id = $1`, [userId])).rows[0]?.n ?? 0;
@@ -304,7 +302,7 @@ export async function startYourSeason(db: Db, userId: string, input: { into: Sea
     [id, userId, input.into, JSON.stringify(persona), JSON.stringify(suitors), now.toISOString()],
   );
   const season = made.rows[0] ?? (await loadOpen(db, userId));
-  if (!season) return fail(409, "try_again", "That didn't start. Try again.");
+  if (!season) return fail(409, "try_again", msg("That didn't start. Try again."));
   if (made.rows.length) {
     track("your_season_started", { into: input.into, again: allowance.played > 0 });
     for (const s of suitors.slice(0, 2)) await textFrom(db, season, s.id, "hello", 0, now);
@@ -325,12 +323,12 @@ export async function startSeasonDate(
 ): Promise<{ ok: true; episode_id: string } | YourSeasonFail> {
   if (!yourSeasonOpen()) return CLOSED;
   const season = await loadOpen(db, userId);
-  if (!season) return fail(404, "no_season", "Start your season first.");
+  if (!season) return fail(404, "no_season", msg("Start your season first."));
   const next = seasonNext(season, await datesOf(db, season));
   if (next.kind === "resume") return { ok: true, episode_id: next.episode_id };
-  if (next.kind === "ceremony") return fail(409, "ceremony_first", "This round's dates are done. Hand out the roses first.");
-  if (next.kind !== "date") return fail(409, "season_over", "This season is over.");
-  if (!next.choices.includes(suitorId)) return fail(404, "not_in_season", "Pick one of the suitors still in your season.");
+  if (next.kind === "ceremony") return fail(409, "ceremony_first", msg("This round's dates are done. Hand out the roses first."));
+  if (next.kind !== "date") return fail(409, "season_over", msg("This season is over."));
+  if (!next.choices.includes(suitorId)) return fail(404, "not_in_season", msg("Pick one of the suitors still in your season."));
   const started = await startStepIn(db, userId, { with: suitorId, persona: season.persona, format: "speed_date" }, now, { ...who, guest: false, cast: inIt(season) });
   if (!started.ok) return started;
   if (!season.dates.some((d) => d.episode_id === started.episode_id)) {
@@ -349,12 +347,14 @@ export async function startSeasonDate(
 export async function holdSeasonCeremony(db: Db, userId: string, roses: readonly string[], now: Date = new Date(), t: T = english): Promise<YourSeasonResult> {
   if (!yourSeasonOpen()) return CLOSED;
   const season = await loadOpen(db, userId);
-  if (!season) return fail(404, "no_season", "Start your season first.");
+  if (!season) return fail(404, "no_season", msg("Start your season first."));
   const next = seasonNext(season, await datesOf(db, season));
-  if (next.kind !== "ceremony") return fail(409, "not_yet", next.kind === "over" ? "This season is over." : "The roses come after this round's dates.");
+  if (next.kind !== "ceremony") return fail(409, "not_yet", next.kind === "over" ? msg("This season is over.") : msg("The roses come after this round's dates."));
   const picked = [...new Set(roses)];
   if (picked.length !== next.roses || picked.some((id) => !next.among.includes(id))) {
-    return fail(422, "wrong_roses", next.roses === 1 ? "Give the last rose to one of your two finalists." : `Give exactly ${next.roses} roses, to suitors still in your season.`);
+    return next.roses === 1
+      ? fail(422, "wrong_roses", msg("Give the last rose to one of your two finalists."))
+      : fail(422, "wrong_roses", msg("Give exactly {n} roses, to suitors still in your season."), {}, { n: next.roses });
   }
   const round = season.round;
   const suitors = season.suitors.map((s) => (s.out === null && !picked.includes(s.id) ? { ...s, out: round } : s));
@@ -366,7 +366,7 @@ export async function holdSeasonCeremony(db: Db, userId: string, roses: readonly
     [season.id, JSON.stringify(suitors), winner, winner ? "done" : "open", winner ? now.toISOString() : null, now.toISOString(), round],
   );
   const after = held.rows[0];
-  if (!after) return fail(409, "try_again", "That ceremony was already held.");
+  if (!after) return fail(409, "try_again", msg("That ceremony was already held."));
   track(winner ? "your_season_done" : "your_season_ceremony", { round });
   for (const s of season.suitors) if (s.out === null && !picked.includes(s.id)) await textFrom(db, after, s.id, "home", round, now);
   await textFrom(db, after, picked[0], winner ? "won" : "kept", round, now);
@@ -376,7 +376,7 @@ export async function holdSeasonCeremony(db: Db, userId: string, roses: readonly
 /** Ends a season early. Its dates stay the person's; the suitors' threads stay too. */
 export async function leaveYourSeason(db: Db, userId: string, now: Date = new Date()): Promise<{ ok: true } | YourSeasonFail> {
   const left = await db.query(`update your_seasons set status = 'left', ended_at = $2, updated_at = $2 where user_id = $1 and status = 'open' returning id`, [userId, now.toISOString()]);
-  if (!left.rows.length) return fail(404, "no_season", "No season of yours is under way.");
+  if (!left.rows.length) return fail(404, "no_season", msg("No season of yours is under way."));
   track("your_season_left");
   return { ok: true };
 }

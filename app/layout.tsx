@@ -62,7 +62,8 @@ import { THEME_COOKIE, themeAttribute, themeFromCookie } from "@/lib/theme";
 import I18nProvider from "./I18nProvider";
 import StoreAppProvider from "./StoreApp";
 import { STORE_APP_HEADER, STORE_APP_VALUE, storeAppScript } from "@/lib/store-app";
-import { clientMessages, getLocale, tFor } from "@/lib/i18n/server";
+import { getLocale, tFor } from "@/lib/i18n/server";
+import { wordsFile } from "@/lib/i18n/words-file";
 import { HTML_LANG } from "@/lib/i18n/locales";
 import "./globals.css";
 // The UX audit's per-area styles (2026-10-23), after the globals so they win ties. A sheet only one area of the site
@@ -232,12 +233,15 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   // The page's language (docs/i18n.md): the nav's pick, else the browser's, else English; always English on After Dark's host.
   const locale = await getLocale();
   const t = tFor(locale);
+  const words = wordsFile(locale)?.path ?? null;
   // The Google Play app (lib/store-app.ts): the same site with nothing on sale and no After Dark.
   const storeApp = requestHeaders.get(STORE_APP_HEADER) === STORE_APP_VALUE;
 
   return (
     <html lang={HTML_LANG[locale]} data-theme={themeAttribute(theme)} data-store-app={storeApp || undefined} className={fontVariables}>
       <head>
+        {/* Asked for beside the code that needs them (app/I18nProvider.tsx), so that finds them here or on their way. */}
+        {words && <link rel="preload" href={words} as="fetch" crossOrigin="anonymous" />}
         {storeApp && <script nonce={nonce} dangerouslySetInnerHTML={{ __html: storeAppScript }} />}
         {google && (
           <>
@@ -254,7 +258,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       {google && !tagsNow && <GoogleTagsOnConsent gaId={TRACKING.gaId} gtmId={TRACKING.gtmId} nonce={nonce} />}
       {/* After Dark's own host is night from edge to edge (the design kit's After Dark frame): app/ux/after-dark.css body.ad-host. */}
       <body className={adHost ? "ad-host" : undefined}>
-        <I18nProvider locale={locale} messages={clientMessages(locale)}>
+        <I18nProvider locale={locale} words={words}>
         <StoreAppProvider on={storeApp}>
         {/* Search params need a Suspense boundary, or a static page would render on the client only. */}
         <Suspense fallback={null}>
@@ -294,7 +298,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
             A lead season's (The Botchelor) counts to the final rose and opens its own page (docs/season-page.md). */}
         {!adHost && (
           <SeasonStrip tabs={showTabsNow().map((tab) => ({ href: tab.href, label: t(tab.label) }))}>
-            <SeasonBanner t={t} format={seasonDef?.title ?? null} def={seasonDef} next={nextDef?.lead && nextDef.slug !== seasonDef?.slug ? nextDef.title : null} href={seasonDef?.lead && seasonPageLiveOn() ? seasonPath(seasonIdOf(new Date())) : undefined} />
+            <SeasonBanner t={t} locale={locale} format={seasonDef?.title ?? null} def={seasonDef} next={nextDef?.lead && nextDef.slug !== seasonDef?.slug ? nextDef.title : null} href={seasonDef?.lead && seasonPageLiveOn() ? seasonPath(seasonIdOf(new Date())) : undefined} />
           </SeasonStrip>
         )}
         <main id="main">{children}</main>

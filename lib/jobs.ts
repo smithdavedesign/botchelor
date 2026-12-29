@@ -249,6 +249,7 @@ export async function runGenerationJob(db: Db, episodeId: string, now: Date = ne
         nudges: { a: row!.setup?.nudge_a ?? null, b: row!.setup?.nudge_b ?? null },
         avoidVenues: row!.setup?.avoid_venues ?? [],
         venueOverride: row!.setup?.venue,
+        crossings: row!.setup?.crossings ?? null,
         agreedPlan: row!.setup?.agreed_plan ?? null,
         table: row!.setup?.table ?? null,
         roleplay: row!.setup?.roleplay ?? null,

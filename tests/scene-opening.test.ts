@@ -11,7 +11,7 @@ import type { ChatMessage } from "@/lib/model";
 import { dateRoleplayById } from "@/lib/roleplays";
 import { CARD_OPENING_MAX, GENERIC_OPENINGS } from "@/lib/scene-cards";
 import { openingField, resolveOpening } from "@/lib/scene-opening";
-import { api, BASE_URL, episodeJson, HOUSE_PARTNER_ID, newUserCookie, scriptedModel, scriptOutcome, signedInCookie, startTestDb, TEST_SESSION_SECRET, validCharacter } from "./helpers";
+import { api, BASE_URL, episodeJson, HOUSE_PARTNER_ID, newUserCookie, scriptedModel, scriptOutcome, signedInCookie, startTestDb, TEST_SESSION_SECRET, validCharacter, unasked } from "./helpers";
 
 // An opening you choose (the roleplay audit, 2026-11-17, item 2; lib/scene-opening.ts): after the place and the
 // roleplay, one of its three openings, any of them, or a sentence of your own. Untouched, the scene opens as before.
@@ -201,7 +201,7 @@ async function act(cookie: string, id: string, body: Record<string, unknown>) {
   return { status: res.status, body: (await res.json()) as Any };
 }
 const thread = async (id: string) => (await t.db.query<Any>(`select scene, roleplay, opening, paused_at from companion_threads where id = $1`, [id])).rows[0];
-const cue = () => calls.at(-1)!.at(-1)!.content;
+const cue = () => unasked(calls.at(-1)!.at(-1)!.content);
 /** A card's or a generic opening as the character reads it: its own name, the person as "your scene partner". */
 const theirSide = (text: string, person: "{a}" | "{b}") => {
   const own = person === "{a}" ? "{b}" : "{a}";

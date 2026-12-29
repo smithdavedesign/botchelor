@@ -23,7 +23,8 @@ describe("the safety page", () => {
     expect(help).toBeGreaterThan(-1);
     expect(help).toBeLessThan(ai);
     expect(ai).toBeLessThan(protocol);
-    const card = html.slice(help, ai);
+    // The next card is somebody else's (tests/help-lines.test.ts).
+    const card = html.slice(help, html.indexOf('id="under-18"'));
 
     for (const line of CRISIS_RESOURCES.lines) {
       expect(card).toContain(`href="${line.href}"`);
@@ -53,7 +54,7 @@ describe("the safety page", () => {
       expect(german).not.toContain(`<strong>${region.replace("&", "&amp;")}</strong>`);
     }
 
-    const card = page.slice(page.indexOf('id="help"'), page.indexOf('id="ai"'));
+    const card = page.slice(page.indexOf('id="help"'), page.indexOf('id="under-18"'));
     expect([...card.matchAll(/<strong>([^<]+)<\/strong>/g)].map((m) => m[1])).toEqual(["Deutschland und andere Länder", "USA", "Vereinigtes Königreich und Irland"]);
     // A number in groups is one link, and stays on one line: "0800 111 0 111", in the card and in the protocol.
     expect(page.match(/<a class="nowrap" href="tel:08001110111">0800 111 0 111<\/a>/g)).toHaveLength(2);

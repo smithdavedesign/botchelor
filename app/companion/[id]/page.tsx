@@ -3,12 +3,12 @@ import { cookies, headers } from "next/headers";
 import { lockedDoors } from "@/lib/adult/locked-picture";
 import { ADULT_COOKIE } from "@/lib/age";
 import { getDb } from "@/lib/db";
-import { authFromCookieStore } from "@/lib/http";
+import { authFromCookieStore, endedVisitorFromCookieStore } from "@/lib/http";
 import { getThread } from "@/lib/companion";
 import { companionAccessFromCookies } from "@/lib/companion-access";
 import { companionAllowance } from "@/lib/companion-plan";
 import { companionIdeasOn } from "@/lib/companion-ideas";
-import { companionMessageDelete, companionThreadHref } from "@/lib/companion-shared";
+import { companionMessageDelete, companionThreadHref, OPENED_ELSEWHERE_MESSAGE } from "@/lib/companion-shared";
 import { markCharacterTextsRead } from "@/lib/notifications";
 import { extrasState } from "@/lib/companion-extras";
 import { followUpTextsOn } from "@/lib/follow-up-texts";
@@ -22,7 +22,11 @@ import { isAdmin } from "@/lib/admins";
 import { CRISIS_RESOURCES } from "@/lib/crisis";
 import { discordAppOn, discordLinkEnd } from "@/lib/discord-app";
 import { telegramOn } from "@/lib/telegram";
-import { getLocale } from "@/lib/i18n/server";
+import { getLocale, getT } from "@/lib/i18n/server";
+import type { T } from "@/lib/i18n/translate";
+import { googleConfigured } from "@/lib/auth";
+import { signInHref } from "@/lib/sign-in-href";
+import { openedElsewhere } from "@/lib/way-back";
 import type { CharacterExtras } from "@/lib/extras";
 import { thisWeek, type StoredThisWeek } from "@/lib/life";
 import CompanionChat, { type CompanionAbout } from "./CompanionChat";
@@ -35,7 +39,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /** Who they are, beside the thread (2026-11-13 design lift): their job, the first line of their bio, and their week on the show. */
-async function aboutCharacter(db: Awaited<ReturnType<typeof getDb>>, characterId: string): Promise<CompanionAbout> {
+async function aboutCharacter(db: Awaited<ReturnType<typeof getDb>>, characterId: string, t: T): Promise<CompanionAbout> {
   const { rows } = await db.query<{ bio: string | null; extras: CharacterExtras | null; this_week: StoredThisWeek | null; brought_at: string | null }>(
     "select bio, extras, this_week, brought_at from characters where id = $1",
     [characterId],
@@ -43,10 +47,12 @@ async function aboutCharacter(db: Awaited<ReturnType<typeof getDb>>, characterId
   const r = rows[0];
   const bio = (r?.bio ?? "").trim();
   const first = bio.split(/(?<=[.!?])\s+/)[0] ?? "";
+  const week = r ? thisWeek(characterId, r.this_week, new Date(), r.brought_at) : null;
+
   return {
     job: r?.extras?.occupation?.trim() || null,
     hook: first ? (first.length > 160 ? `${first.slice(0, 157).trimEnd()}…` : first) : null,
-    week: r ? thisWeek(characterId, r.this_week, new Date(), r.brought_at) : null,
+    week: week && t(week),
   };
 }
 
@@ -60,7 +66,34 @@ export default async function CompanionThreadPage({ params, searchParams }: { pa
   const access = await companionAccessFromCookies(db, signedIn, store);
   const r = access && (await getThread(db, access.userId, id));
 
-  if (!access || !r?.ok) return noThread(db, signedIn, store, companionThreadHref(id), await searchParams);
+  if (!access || !r?.ok) {
+    // The browser this chat began in, once its email's button was pressed in another (lib/way-back.ts): it's told where
+    // the chat went and how to carry on here, in place of the sign-in page or "not found". No notification toggle on this
+    // page: asking for one would give the browser a new identity, and the ended one is what says the chat was theirs.
+    // The session that ended, or one this app hasn't heard has ended (its id has an account now: lib/companion-access.ts).
+    const visitor = endedVisitorFromCookieStore(store) ?? (signedIn && !signedIn.authenticated ? signedIn.userId : null);
+
+    if (await openedElsewhere(db, visitor, id)) {
+      const t = await getT();
+
+      return (
+        <article className="legal-page" data-opened-elsewhere>
+          <h1>{t("This chat moved")}</h1>
+          <p className="notice" role="status">
+            {t(OPENED_ELSEWHERE_MESSAGE)}
+          </p>
+          <p className="cta-row">
+            {/* A full load, so the nav is drawn for whoever signs in. */}
+            <a className="button" href={signInHref(companionThreadHref(id))}>
+              {t("Get a link")}
+            </a>
+          </p>
+        </article>
+      );
+    }
+
+    return noThread(db, signedIn, store, companionThreadHref(id), await searchParams);
+  }
   // The locked pictures in this thread (lib/locked-picture.ts), by the date each is about.
   const lockedDates = r.view.messages.flatMap((m) => (m.locked ? [{ episodeId: m.locked.episode }] : []));
   const [allowance, extras, admin, faceKit, doors] = await Promise.all([
@@ -92,7 +125,7 @@ export default async function CompanionThreadPage({ params, searchParams }: { pa
   return (
     <CompanionChat
       initial={r.view}
-      about={await aboutCharacter(db, r.view.character.id)}
+      about={await aboutCharacter(db, r.view.character.id, await getT())}
       initialCrisis={r.view.paused && !r.view.adults_only ? CRISIS_RESOURCES : null}
       initialAllowance={allowance}
       initialExtras={extras}
@@ -108,7 +141,9 @@ export default async function CompanionThreadPage({ params, searchParams }: { pa
       quoteOffer={!access.guest && allowance.unlimited && leadAndSuitors()?.lead === r.view.character.id}
       telegram={!access.guest && telegramOn()}
       followUps={!access.guest && followUpTextsOn()}
-      pushKey={access.guest ? null : (pushKeys()?.publicKey ?? null)}
+      // A guest's too: the line under a chat offers this device's notifications as a place for the text they asked for.
+      pushKey={pushKeys()?.publicKey ?? null}
+      google={access.guest && googleConfigured() ? `/api/auth/google/start?next=${encodeURIComponent(companionThreadHref(id))}` : null}
       discord={!access.guest && discordAppOn() ? { back: discordLinkEnd((await searchParams).discord) } : null}
       locale={await getLocale()}
     />

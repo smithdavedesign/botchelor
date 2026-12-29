@@ -206,6 +206,12 @@ services:
       # - key: COMPANION_STORY_MODE
       #   value: "0"
       #   scope: RUN_AND_BUILD_TIME
+      # The way back (lib/way-back.ts; docs/companions.md "The way back"): whether a character should text somebody
+      # tomorrow, and a guest's address for it, with one email that opens the chat anywhere. On by default. "0" takes the
+      # question, the box and the email away; links already sent still work.
+      # - key: WAY_BACK
+      #   value: "0"
+      #   scope: RUN_AND_BUILD_TIME
       # Marquee dates (docs/writing-styles.md "Marquee dates"): the Sunday premiere's dates are narrated for everyone,
       # with their story, from 2026-12-06. On by default; "0" builds them as script lines again, without a deploy.
       # - key: MARQUEE_NARRATION
@@ -306,7 +312,8 @@ services:
       #   value: "0"
       #   scope: RUN_AND_BUILD_TIME
       # The short form /import opens on, "Pick up where you two left off" (lib/bring.ts; docs/flows.md): on by default.
-      # Uncomment with "0" to make the page the paste box it was without a deploy of code.
+      # Uncomment with "0" to make the page the paste box it was without a deploy of code. It takes "Have them text me" off
+      # the random OC generator too.
       # - key: IMPORT_DOOR
       #   value: "0"
       #   scope: RUN_AND_BUILD_TIME

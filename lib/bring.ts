@@ -1,16 +1,19 @@
 /**
- * Saves a character its person brings here from another app (/import, "Pick up where you two left off"), with the thread
- * it will text them in and where the two left off: one statement, so it's all there or none of it is. The first text
- * comes after, when the chat page asks (lib/brought-hello.ts), so nobody waits on a model to have their words kept.
+ * Saves a character its person brings here to text with (lib/brought.ts), with the thread it will text them in and where
+ * the two left off: one statement, so it's all there or none of it is. The first text comes after, when the chat page
+ * asks (lib/brought-hello.ts), so nobody waits on a model to have their words kept.
  *
  * Private from the first moment, and nothing about it is made up: what they weren't asked for stays empty (unsaidOf).
  * The jobs a character made in the builder starts (tags, a portrait, its hometown, the welcome) wait until it's one for
- * other people to see. The words were checked before they got here (app/api/characters/bring/route.ts).
+ * other people to see. The words were checked before they got here (app/api/characters/bring).
  */
 import { createHash, randomUUID } from "node:crypto";
 import { LEFT_OFF_KIND, type ThreadBrought } from "./brought";
+import { OWN_SEASON } from "./cast-secrets";
 import { companionGuestsOpen, companionNotice } from "./companion-shared";
 import type { Db } from "./db";
+import type { CharacterExtras } from "./extras";
+import type { Locale } from "./i18n/locales";
 
 /**
  * The short form on /import. IMPORT_DOOR=0 takes it away and /import is the paste box it was. It ends in a chat, so it's
@@ -36,10 +39,14 @@ export type Bringing = {
   who: string;
   pronouns: string | null;
   from: ThreadBrought["from"];
+  /** The rest of its sheet, when it comes with one (a random character has it all). */
+  sheet?: { traits: readonly string[]; want: string; dealbreaker: string; extras: CharacterExtras; secret: string };
   /** Where the two left off, in pieces a fact can hold (lib/brought.ts leftOffFacts). Only this thread ever reads them. */
   left: readonly string[];
   /** What the character should know about them, already screened: what it calls them, the lines they kept from a chat. */
   about: readonly { kind: "name" | "other"; text: string }[];
+  /** The language of the page it was brought on. */
+  lang?: Locale;
   /** The chat opens paused, on the help for somebody in a crisis: it goes on when they say so. */
   paused?: boolean;
 };
@@ -86,13 +93,13 @@ export async function saveBrought(db: Db, b: Bringing, now: Date = new Date()): 
   for (const characterId of idsFor(b.key)) {
     const { rows } = await db.query<{ id: string }>(
       `with them as (
-         insert into characters (id, owner_id, is_house, name, age, bio, traits, want, dealbreaker, pronouns, visibility, partner_style, created_at, brought_at)
-         values ($1, $2, false, $3, $4, $5, '[]'::jsonb, '', '', $6, 'private', 'open', $7, $7)
+         insert into characters (id, owner_id, is_house, name, age, bio, traits, want, dealbreaker, extras, pronouns, visibility, partner_style, created_at, brought_at)
+         values ($1, $2, false, $3, $4, $5, $14::jsonb, $15, $16, $17::jsonb, $6, 'private', 'open', $7, $7)
          on conflict (id) do update set id = excluded.id where characters.owner_id = excluded.owner_id
          returning id
        ), chat as (
-         insert into companion_threads (id, user_id, character_id, created_at, last_at, notice_at, brought, paused_at)
-         select $8, $2, them.id, $7, $7, $7, $9::jsonb, $13 from them
+         insert into companion_threads (id, user_id, character_id, created_at, last_at, notice_at, brought, paused_at, lang)
+         select $8, $2, them.id, $7, $7, $7, $9::jsonb, $13, $19 from them
          on conflict (user_id, character_id) do nothing
          returning id
        ), notice as (
@@ -102,11 +109,16 @@ export async function saveBrought(db: Db, b: Bringing, now: Date = new Date()): 
          insert into companion_facts (id, thread_id, kind, text, pinned, edited_by_user, created_at)
          select x.id, chat.id, x.kind, x.text, true, true, x.at
            from chat, jsonb_to_recordset($12::jsonb) as x (id text, kind text, text text, at timestamptz)
+       ), secret as (
+         insert into cast_secrets (character_id, season_id, idx, secret, source)
+         select them.id, '${OWN_SEASON}', 0, $18, 'owner' from them where $18::text is not null
+         on conflict do nothing
        )
        select id from chat`,
       [
         characterId, b.userId, b.name, b.age, b.who, b.pronouns, now.toISOString(),
         threadId, JSON.stringify(brought), randomUUID(), companionNotice(b.name), JSON.stringify(facts), b.paused ? now.toISOString() : null,
+        JSON.stringify(b.sheet?.traits ?? []), b.sheet?.want ?? "", b.sheet?.dealbreaker ?? "", JSON.stringify(b.sheet?.extras ?? {}), b.sheet?.secret ?? null, b.lang ?? null,
       ],
     );
 

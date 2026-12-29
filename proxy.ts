@@ -302,7 +302,7 @@ export const APP_SECTIONS: ReadonlySet<string> = new Set([
   "calendar", "calendar.ics", "calls", "cancel", "cast", "casting", "character.schema.json", "characters", "chat",
   "clubs", "companion", "confessionals", "contact", "content-policy", "costs", "couples", "create", "creators",
   "date", "dates", "delete-account", "double", "doubles", "earnings", "email", "episodes", "everything", "faq", "feed", "feed.xml", "gate",
-  "graph", "guest", "guides", "hall-of-fame", "heartbeat.md", "house", "import", "indexnow-key.txt", "invites", "leagues",
+  "graph", "guest", "guides", "hall-of-fame", "heartbeat.md", "house", "i18n", "import", "indexnow-key.txt", "invites", "leagues",
   "legal", "letters", "link", "llm.txt", "llms-full.txt", "llms.txt", "making-of", "market", "marketing", "matches",
   "messages", "mixers", "motion", "newsletter", "not-in-app", "notifications", "press", "pricing", "privacy", "prompts", "report",
   "reunion", "reviews", "safety", "seasons", "security", "share-card.png", "ship", "shop", "showcase", "shows",

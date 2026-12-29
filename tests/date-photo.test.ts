@@ -258,7 +258,7 @@ describe("the photo message in the after-date text", () => {
     for (const w of endingWords("disaster")) expect(all[2].text.toLowerCase()).not.toContain(w);
     const view = await getThread(t.db, me, thread);
     if (!view.ok) throw new Error("no thread");
-    expect(view.view.messages.filter((m) => m.photo).map((m) => m.photo)).toEqual([{ src: `/api/og/date-photo/${episode.id}`, href: `/episodes/${episode.id}` }]);
+    expect(view.view.messages.filter((m) => m.photo).map((m) => m.photo)).toEqual([{ src: `/api/og/date-photo/${episode.id}`, href: `/episodes/${episode.id}`, partner: "Rafe Calloway" }]);
     // "Watch the date" still sits under its last bubble.
     expect(view.view.messages.at(-1)).toMatchObject({ text: "Come see how it went.", link: { href: `/episodes/${episode.id}`, label: "Watch the date" } });
 
@@ -292,7 +292,7 @@ describe("the photo message in the after-date text", () => {
     expect(before.ok && before.view.messages.find((m) => m.photo)?.photo?.src).toBe(`/api/og/date-photo/${episode.id}`);
     await reviewAsset(t.db, asset, "approved", "test");
     const after = await getThread(t.db, me, r.thread_id);
-    expect(after.ok && after.view.messages.find((m) => m.photo)?.photo).toEqual({ src: `/api/assets/${asset}`, href: `/episodes/${episode.id}` });
+    expect(after.ok && after.view.messages.find((m) => m.photo)?.photo).toEqual({ src: `/api/assets/${asset}`, href: `/episodes/${episode.id}`, partner: "Rafe Calloway" });
     // Whatever else is stored as a photo's address is not rendered as one.
     const [row] = await photoRows(r.thread_id);
     await t.db.query(`update companion_messages set media_url = 'https://evil.example/x.png' where id = $1`, [row.id]);

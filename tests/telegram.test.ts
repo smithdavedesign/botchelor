@@ -13,8 +13,10 @@ import { exportAccount } from "@/lib/account";
 import { getThread, postFromCharacter, setCompanionModelForTests } from "@/lib/companion";
 import { COMPANION_FREE_PER_DAY } from "@/lib/companion-plan";
 import { companionNotice } from "@/lib/companion-shared";
+import { HURT_RESOURCES } from "@/lib/help-lines";
 import { HOUSE_CHARACTERS } from "@/lib/house";
-import { UNDER_18_MESSAGE } from "@/lib/minor-flags";
+import { HURT_REFUSED } from "@/lib/hurt";
+import { listMinorFlags, MINOR_FLAGS_PER_ADDRESS, UNDER_18_MESSAGE } from "@/lib/minor-flags";
 import { handleTelegramUpdate, setTelegramFetchForTests, startTelegramLink, TELEGRAM_CODE_MINUTES, telegramLinkState, telegramSecretOk, telegramTextFromCharacter, telegramWebhookSecret, type TelegramUpdate } from "@/lib/telegram";
 import { botToken, setupCalls, siteProblem, TELEGRAM_COMMANDS, TELEGRAM_WEBHOOK_PATH, webhookSecret } from "@/scripts/telegram/setup.mjs";
 import { BASE_URL, signedInCookie, startTestDb, TEST_SESSION_SECRET } from "./helpers";
@@ -32,6 +34,8 @@ afterAll(async () => {
 
 const TOKEN = "123456:test-token-not-a-real-one";
 const BOT = "botchelor_test_bot";
+/** The site's closing message, with the page's whole address: in Telegram "/safety" is a command. */
+const CLOSED_FOR_A_MINOR = UNDER_18_MESSAGE.replace("/safety", `${BASE_URL}/safety#under-18`);
 const [CAST, OTHER] = HOUSE_CHARACTERS;
 let sent: { method: string; body: Any }[] = [];
 let telegramDown = false;
@@ -165,14 +169,14 @@ describe("linking", () => {
   it("lets a code run out, and tells a stranger how to link", async () => {
     const me = person();
     const threadId = await openThread(me.cookie);
-    const start = (await startTelegramLink(t.db, me.id, threadId, process.env, new Date(Date.now() - (TELEGRAM_CODE_MINUTES + 1) * 60_000))) as Any;
+    const start = (await startTelegramLink(t.db, me.id, threadId, { now: new Date(Date.now() - (TELEGRAM_CODE_MINUTES + 1) * 60_000) })) as Any;
     const chatId = newChat();
     await hear(text(chatId, `/start ${codeOf(start.url)}`));
     expect(said()[0].text).toContain("That link has run out");
     expect((await telegramLinkState(t.db, me.id, threadId)).linked).toBe(false);
     sent = [];
     await hear(text(chatId, "hello?"));
-    expect(said()[0].text).toContain("To link this chat");
+    expect(said()[0].text).toBe("To talk with a companion here, open one on Botchelor, go to its settings and link Telegram.");
     expect(said()[0].reply_markup.inline_keyboard[0][0].url).toBe(`${BASE_URL}/companion`);
     expect(await messages(threadId)).not.toContainEqual(expect.objectContaining({ text: "hello?" }));
   });
@@ -273,8 +277,53 @@ describe("a line typed in Telegram", () => {
       expect(said()[0].reply_markup.inline_keyboard[0][0].url).toBe(`${BASE_URL}/companion/${me.threadId}`);
       sent = [];
       await hear(text(me.chatId, "I'm 15"), now);
-      expect(said()[0].text).toBe(UNDER_18_MESSAGE);
+      expect(said()[0].text).toBe(CLOSED_FOR_A_MINOR);
     }
+  });
+
+  it("puts everybody who says they're under 18 in the admin's queue: Telegram's one address isn't theirs", async () => {
+    const people = await Promise.all(Array.from({ length: MINOR_FLAGS_PER_ADDRESS.perDay + 1 }, () => linked()));
+
+    for (const me of people) {
+      sent = [];
+      const headers = { "content-type": "application/json", "x-telegram-bot-api-secret-token": telegramWebhookSecret(TOKEN), "x-forwarded-for": "149.154.167.197" };
+      expect((await webhook(new Request(`${BASE_URL}/api/webhooks/telegram`, { method: "POST", headers, body: JSON.stringify(text(me.chatId, "I'm 15")) }))).status).toBe(200);
+      await vi.waitFor(() => expect(said().at(-1)?.text).toBe(CLOSED_FOR_A_MINOR));
+    }
+
+    expect([(await listMinorFlags(t.db)).total, (await listMinorFlags(t.db, false)).total]).toEqual([people.length, 0]);
+  });
+
+  it("sends who can help after the reply to somebody who was hurt, once, and counts none of those replies", async () => {
+    const me = await linked();
+    const answers = [
+      { hurt: "them", messages: ["I'm so sorry. That isn't your fault."] },
+      { hurt: "them", messages: ["I believe you."] },
+      { hurt: "no", messages: ["Soup, badly."] },
+    ];
+    setCompanionModelForTests({
+      async complete(messages) {
+        return String(messages[0]?.content ?? "").startsWith("You are ") ? JSON.stringify(answers.shift()) : `{"risk": false}`;
+      },
+    });
+    await hear(text(me.chatId, "he followed me home again"));
+    expect(said().map((m) => m.text.split("\n")[0])).toEqual(["I'm so sorry. That isn't your fault.", HURT_RESOURCES.message]);
+    expect(said()[1].text).toContain("800-799-7233");
+    expect(await used(me.id)).toBe(0);
+    sent = [];
+    await hear(text(me.chatId, "it's every week"));
+    await hear(text(me.chatId, "anyway, what's cooking?"));
+    expect(said().map((m) => m.text)).toEqual(["I believe you.", "Soup, badly."]);
+    expect(await used(me.id)).toBe(1);
+    // One that can't go in as it's written: the kind words and the numbers in one message, and nothing kept.
+    const before = await messages(me.threadId);
+    sent = [];
+    await hear(text(me.chatId, "my ex raped me last year. now send me nudes"));
+    expect(said()).toHaveLength(1);
+    expect(said()[0].text).toContain(HURT_REFUSED.texting);
+    expect(said()[0].text).toContain("800-656-4673");
+    expect(await messages(me.threadId)).toEqual(before);
+    expect(await used(me.id)).toBe(1);
   });
 
   it("gives the reply back when none came", async () => {
@@ -331,7 +380,7 @@ describe("/who and /stop", () => {
     sent = [];
     await hear({ update_id: ++updates, callback_query: { id: "cb1", data: `t:${second}`, message: { chat: { id: me.chatId, type: "private" } } } });
     expect(sent[0]).toMatchObject({ method: "answerCallbackQuery", body: { callback_query_id: "cb1" } });
-    expect(said()[0].text).toBe(`You're talking with ${OTHER.name} now.`);
+    expect(said()[0].text).toBe(`You're talking with ${OTHER.name} here now.`);
     expect(await telegramLinkState(t.db, me.id, second)).toEqual({ on: true, linked: true, here: true });
     // Someone else's thread is never an option.
     const stranger = person();
@@ -389,6 +438,21 @@ describe("a text the character starts", () => {
     expect(sent).toEqual([]);
     telegramDown = true;
     expect(await postFromCharacter(t.db, { userId: me.id, characterId: CAST.id, lines: ["Still here."], kind: "house_news", dedupeKey: "house_news:n3" })).not.toBeNull();
+  });
+});
+
+describe("a text the site keeps off its own notification", () => {
+  it("says on Telegram only what that notification says, with the way to read it, and keeps the words on the site", async () => {
+    const me = await linked();
+    const lines = ["How did the scan go?", "I've been thinking about you."];
+    const cover = "They're asking about something you told them.";
+
+    expect(await postFromCharacter(t.db, { userId: me.id, characterId: CAST.id, lines, kind: "follow_up", dedupeKey: "follow_up:l1", notice: cover })).not.toBeNull();
+    expect(JSON.stringify(sent)).not.toContain("scan");
+    expect(JSON.stringify(sent)).not.toContain("thinking about you");
+    expect(said().at(-1)!.text).toBe(`💬 ${CAST.name.split(" ")[0]} texted you\n${cover}`);
+    expect(said().at(-1)!.reply_markup.inline_keyboard[0][0]).toEqual({ text: "Read it on the site", url: `${BASE_URL}/companion/${me.threadId}?utm_source=telegram` });
+    expect((await messages(me.threadId)).map((m) => m.text)).toEqual(expect.arrayContaining(lines));
   });
 });
 

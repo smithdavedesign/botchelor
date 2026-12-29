@@ -65,6 +65,7 @@ import { setCompactDefaultForTests } from "@/lib/mcp/compact-default";
 import { setQuietWindowForTests } from "@/lib/air";
 import { setReflectionEnabledForTests } from "@/lib/reflection";
 import { setChoicesAskedForTests } from "@/lib/choices";
+import { setDealbreakerReadingForTests } from "@/lib/dealbreaker-read";
 import { setHotTakesDerivingForTests } from "@/lib/hot-takes";
 import { setInlineGenerationForTests } from "@/lib/jobs";
 import { setPublicLaunchDayForTests } from "@/lib/our-traffic";
@@ -186,6 +187,8 @@ export async function startTestDb() {
   // derived, so suites that script a date's model calls in order keep their order. Their own tests turn them on.
   setChoicesAskedForTests(false);
   setHotTakesDerivingForTests(false);
+  // And nobody's dealbreaker is read after a save (lib/dealbreaker-read.ts). tests/dealbreaker-read.test.ts turns it on.
+  setDealbreakerReadingForTests(false);
   // M10 part 2: run generation inline (no Next after() lifecycle in unit tests), so an episode is ready
   // by the time POST returns — the same observable behaviour the suite was written against.
   setInlineGenerationForTests(true);
@@ -427,6 +430,7 @@ export async function startTestDb() {
         "account_aliases",
         // Sessions an account ended (lib/session-versions.ts); this process's copy is forgotten below.
         "session_versions",
+        "email_links",
         "agent_status_cursors",
         "thread_reads",
         // While they're away (lib/activity.ts): when owners were last here, and what their agents were told.
@@ -986,3 +990,6 @@ export async function switchInPassed(db: Db, ownerId: string, characterId: strin
 export const calledTool = (c: any): string => (c?.tool === "more_tools" && typeof c.args?.name === "string" ? c.args.name : c?.tool);
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const unwrapCall = (c: any): any => (c?.tool === "more_tools" && typeof c.args?.name === "string" ? { ...c, tool: c.args.name, args: c.args.arguments ?? {} } : c);
+
+/** The last turn of a companion's prompt without the form asked for again at its end (lib/companion-prompt.ts ANSWERS). */
+export const unasked = (content: string): string => content.replace(/\n\n\(Answer only JSON: .+\)$/, "");

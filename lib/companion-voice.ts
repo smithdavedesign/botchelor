@@ -19,16 +19,19 @@ import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { track } from "./analytics";
 import { knownThreadSql } from "./brought";
 import { loadCharacter } from "./character";
+import { languagesIn } from "./chat-language";
 import { giveBackExtra, takeExtra, type ExtraRefusal, type ExtraTicket } from "./companion-extras";
 import { withoutStageDirections } from "./companion-live-shared";
 import { COMPANION_AGENT_VOICE_LIMITS } from "./companion-shared";
 import { crisisIntent } from "./crisis";
 import type { Db } from "./db";
+import { withoutHurtWords } from "./hurt-words";
 import { overLimit } from "./limits";
 import { keepBytes, objectStore, readBytes } from "./object-store";
 import { checkFamilyTalk } from "./safety";
 import { storySpeech } from "./story-reply";
 import { hasJobKey } from "./connections";
+import { msg, type Told } from "./i18n/translate";
 import { pickedEngine, pickedVoice, sayable, sayLine, sayPicked, voiceFor, voiceKey, voiceReady } from "./voice";
 
 /** One person's voice notes made an hour and a day (abuse only: each is paid for). */
@@ -36,7 +39,7 @@ export const COMPANION_VOICE_LIMITS = { perHour: 60, perDay: 300 };
 /** Every voice note made a day across everyone: about $6 of Kokoro at the most. */
 export const COMPANION_VOICE_ALL = { perHour: 1000, perDay: 3000 };
 
-export type VoiceNoteFail = { ok: false; status: number; error: string; message: string; price?: ExtraRefusal["price"] };
+export type VoiceNoteFail = Told & { ok: false; status: number; error: string; price?: ExtraRefusal["price"] };
 export type VoiceNote = { ok: true; message_id: string; url: string; cached: boolean; paid_with: "admin" | "included" | "credit" | "kept" | "own_key" };
 
 const fail = (status: number, error: string, message: string): VoiceNoteFail => ({ ok: false, status, error, message });
@@ -57,29 +60,31 @@ export async function voiceNote(
 ): Promise<VoiceNote | VoiceNoteFail> {
   const now = opts.now ?? new Date();
   const m = (
-    await db.query<{ id: string; text: string; role: string; replaced_by: string | null; voice_key: string | null; character_id: string; paused_at: string | null; kept: string | null; via: string; form: string | null }>(
-      `select m.id, m.text, m.role, m.replaced_by, m.voice_key, t.character_id, t.paused_at, v.key as kept, m.via, m.form
+    await db.query<{ id: string; text: string; role: string; replaced_by: string | null; voice_key: string | null; character_id: string; paused_at: string | null; kept: string | null; via: string; form: string | null; painful: boolean }>(
+      `select m.id, m.text, m.role, m.replaced_by, m.voice_key, t.character_id, t.paused_at, v.key as kept, m.via, m.form, m.painful
          from companion_messages m join companion_threads t on t.id = m.thread_id
          left join companion_voice v on v.key = m.voice_key
         where m.id = $1 and t.id = $2 and t.user_id = $3 and ${knownThreadSql("t")}`,
       [messageId, threadId, userId],
     )
   ).rows[0];
-  if (!m || m.role !== "character" || m.replaced_by) return fail(404, "not_found", "Pick one of their replies.");
+  if (!m || m.role !== "character" || m.replaced_by) return fail(404, "not_found", msg("Pick one of their replies."));
   // A photo (lib/date-photo.ts) has an alt text, not words they said.
-  if (m.via === "photo") return fail(422, "silent", "There's nothing to say out loud in that one.");
+  if (m.via === "photo") return fail(422, "silent", msg("There's nothing to say out loud in that one."));
   const url = voiceUrl(threadId, messageId);
   if (m.kept) return { ok: true, message_id: m.id, url, cached: true, paid_with: "kept" };
-  if (m.paused_at) return fail(409, "paused", "This conversation is paused. Carry on when you're ready.");
+  if (m.paused_at) return fail(409, "paused", msg("This conversation is paused. Carry on when you're ready."));
   const character = await loadCharacter(db, m.character_id);
-  if (!character) return fail(404, "not_found", "Pick one of their replies.");
+  if (!character) return fail(404, "not_found", msg("Pick one of their replies."));
   // A story reply (lib/narration.ts story mode) is prose around what's said: only the quoted speech is voiced. Never a
   // stage direction either ("(slides his phone across the bar) Watch this." is said "Watch this.").
   const words = sayable(withoutStageDirections(m.form === "story" ? storySpeech(m.text).join(" ") : m.text));
-  if (!words) return fail(422, "silent", "There's nothing to say out loud in that one.");
-  if (!checkFamilyTalk(words).ok || crisisIntent(words)) return fail(422, "refused", "That one can't be voiced.");
+  if (!words) return fail(422, "silent", msg("There's nothing to say out loud in that one."));
+  if (!checkFamilyTalk(m.painful ? withoutHurtWords(words, { answer: true }) : words).ok || crisisIntent(words)) return fail(422, "refused", msg("That one can't be voiced."));
   // The voice its owner picked (lib/voice-picks.ts), else their default stock one.
   const picked = pickedVoice(character);
+  // The stock voices speak English only: a Gemini one speaks any language.
+  if (pickedEngine(picked) !== "gemini" && languagesIn([words], null)[0] !== "en") return fail(422, "silent", msg("Their voice only speaks English for now."));
   const voice = picked ?? voiceFor(character);
   let key = voiceKey("companion", voice, words);
   // The same words in this voice were said before: this reply points at them, free.
@@ -87,12 +92,12 @@ export async function voiceNote(
     await db.query(`update companion_messages set voice_key = $2 where id = $1`, [m.id, key]);
     return { ok: true, message_id: m.id, url, cached: true, paid_with: "kept" };
   }
-  if (!(await voiceReady(db))) return fail(503, "not_set_up", "Voice notes aren't available right now.");
+  if (!(await voiceReady(db))) return fail(503, "not_set_up", msg("Voice notes aren't available right now."));
   if (await overLimit(db, opts.agent ? "companion_voice_agent" : "companion_voice", userId, opts.agent ? COMPANION_AGENT_VOICE_LIMITS : COMPANION_VOICE_LIMITS, now)) {
-    return fail(429, "rate_limited", "That's a lot of voice notes for now. Come back in a bit.");
+    return fail(429, "rate_limited", msg("That's a lot of voice notes for now. Come back in a bit."));
   }
   if (await overLimit(db, "companion_voice_all", "all", COMPANION_VOICE_ALL, now)) {
-    return fail(503, "busy", "Voice notes are busy right now. Try again later: nothing was taken.");
+    return fail(503, "busy", msg("Voice notes are busy right now. Try again later: nothing was taken."));
   }
   // A Gemini voice on the owner's own Google key (Connections' Voices job) is on their bill: it takes nothing of theirs here.
   const engine = pickedEngine(picked);
@@ -128,7 +133,7 @@ export async function voiceNote(
   } catch (err) {
     await giveBackExtra(db, userId, ticket);
     console.error(`[companion] voice note failed: ${err instanceof Error ? err.message.slice(0, 200) : "error"}`);
-    return fail(502, "failed", "Couldn't record that one. Nothing was taken: try again in a moment.");
+    return fail(502, "failed", msg("Couldn't record that one. Nothing was taken: try again in a moment."));
   }
 }
 

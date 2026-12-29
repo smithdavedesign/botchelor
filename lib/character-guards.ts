@@ -16,6 +16,7 @@ import { bibleFor } from "./character-bible";
 import type { Character } from "./character";
 import type { PromptBrought, PromptLastDate } from "./companion-prompt";
 import { ALL_HOUSE_CHARACTERS } from "./house";
+import { english, type T } from "./i18n/translate";
 import { firstNameOf } from "./social/person-names";
 import { escapeRegExp } from "./text";
 
@@ -169,12 +170,12 @@ export function spoils(reply: string, ctx: Pick<GuardContext, "guarded" | "sentH
  * The plain line sent when a redraw still fails a check that must not fail open: a date it never had, or a show date's
  * ending in a stranger's thread. Null for a canon slip, which keeps the redraw (fails open).
  */
-export function guardFallback(g: { hit: GuardHit; note: string }): string | null {
+export function guardFallback(g: { hit: GuardHit; note: string }, t: T = english): string | null {
   if (g.hit === "invented_date") {
-    const who = /date with (\S+)/.exec(g.note)?.[1]?.replace(/[:,]$/, "") ?? "them";
-    return `I've never been on a date with ${who}. You might be thinking of someone else.`;
+    const who = /date with (\S+)/.exec(g.note)?.[1]?.replace(/[:,]$/, "");
+    return who ? t("I've never been on a date with {who}. You might be thinking of someone else.", { who }) : t("You might be thinking of someone else.");
   }
-  if (g.hit === "spoiler") return "Not telling. You'll have to watch it.";
+  if (g.hit === "spoiler") return t("Not telling. You'll have to watch it.");
   return null;
 }
 
@@ -194,14 +195,14 @@ export function replyGuard(reply: string, ctx: GuardContext): { hit: GuardHit; n
  * invent a date with, and whose endings this thread must keep (a stranger's thread: every date of a house character, and
  * a person's character's dates with one; nothing in its maker's thread). A character brought here from another app
  * (`brought`) has a past the show wasn't in, so "our night on the roof with the captain" is theirs: no name is the
- * cast's before its first date here, and after it none that their own words use.
+ * cast's before its first date here, and after it none that their own words use. Between strangers there's no such past.
  */
 export function guardContextFor(c: Character, yours: boolean, lastDate: PromptLastDate | null, asked: string, sentHomeBy: string | null = null, brought: PromptBrought | null = null): GuardContext {
   const people = c.memory?.people ?? [];
   const dated = [...people.map((p) => p.name), ...(lastDate ? [lastDate.partner] : [])];
   const self = first(c.name).toLowerCase();
   const past = brought?.left.join(" ") ?? "";
-  const cast = brought && !brought.settled ? [] : ALL_HOUSE_CHARACTERS.map((h) => h.name).filter((n) => first(n).toLowerCase() !== self && !named(past, first(n)));
+  const cast = brought && !brought.strangers && !brought.settled ? [] : ALL_HOUSE_CHARACTERS.map((h) => h.name).filter((n) => first(n).toLowerCase() !== self && !named(past, first(n)));
   const guarded = yours
     ? []
     : [

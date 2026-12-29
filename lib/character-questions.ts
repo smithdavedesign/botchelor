@@ -25,7 +25,7 @@ import { knownToSql } from "./brought";
 import { postFromCharacter } from "./companion";
 import type { Db } from "./db";
 import type { CharacterExtras } from "./extras";
-import { everyLanguage } from "./i18n/server";
+import { everyLanguage } from "./i18n/t-for";
 import { loadOurIds } from "./our-traffic";
 import {
   ackLines,
@@ -43,6 +43,7 @@ import {
   type QuestionSheet,
   type StoredQuestion,
 } from "./character-question-fields";
+import { msg, told, type Told, type Vars } from "./i18n/translate";
 
 /** The shape of a text's tag in SQL (lib/companion-shared.ts TEXT_TAG): any text the character sent first. */
 const TEXT_TAG_SQL = "^[a-z][a-z0-9_]*:[A-Za-z0-9_.:-]+$";
@@ -125,10 +126,10 @@ export async function sendCharacterQuestions(db: Db, now = new Date(), limit = 2
 
 /* ------------------------------------------------- the answer ------------------------------------------------- */
 
-export type QuestionFail = { ok: false; status: number; error: string; message: string };
+export type QuestionFail = Told & { ok: false; status: number; error: string };
 export type LoadedQuestion = { ok: true; threadId: string; characterId: string; characterName: string; messageId: string; field: QuestionField; sheet: QuestionSheet };
 
-const no = (status: number, error: string, message: string): QuestionFail => ({ ok: false, status, error, message });
+const no = (status: number, error: string, of: string, slots?: Vars): QuestionFail => ({ ok: false, status, error, ...told({ of, with: slots }) });
 const firstNameOf = (name: string) => name.trim().split(/\s+/)[0] || name;
 
 /**
@@ -145,10 +146,10 @@ export async function loadQuestion(db: Db, args: { userId: string; threadId: str
     [args.threadId, args.userId, args.messageId],
   );
   const r = rows[0];
-  if (!r) return no(404, "not_found", "Not found.");
-  if (r.owner_id !== args.userId) return no(403, "not_your_character", `Only ${firstNameOf(r.name)}'s creator can answer that.`);
-  if (r.role !== "character" || !isStoredQuestion(r.offers)) return no(404, "no_question", "That text has nothing to answer.");
-  if (r.offers.taken) return no(409, "answered", "You already answered that one.");
+  if (!r) return no(404, "not_found", msg("Not found."));
+  if (r.owner_id !== args.userId) return no(403, "not_your_character", msg("Only {name}'s creator can answer that."), { name: firstNameOf(r.name) });
+  if (r.role !== "character" || !isStoredQuestion(r.offers)) return no(404, "no_question", msg("That text has nothing to answer."));
+  if (r.offers.taken) return no(409, "answered", msg("You already answered that one."));
   return {
     ok: true,
     threadId: r.thread_id,

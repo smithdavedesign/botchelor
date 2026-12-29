@@ -323,7 +323,7 @@ flowchart LR
 | Gate | Who it applies to | Where it's enforced |
 |---|---|---|
 | 18+ confirmation | People (bots skip it by user agent) | `proxy.ts`, `lib/bots.ts`; asked in place by the Text button (`app/companion/TalkButton.tsx`), the builder and Step in |
-| Content rules (adult, original, no real people, nothing sexual) | Everyone, on every sheet, fact, line and text, in any language (read through English: docs/languages.md) | `lib/safety.ts` (`checkFields`, `checkShowText`), `lib/language-check.ts` (`checkFieldsAnyLanguage`) |
+| Content rules (adult, original, no real people, nothing sexual) | Everyone, on every sheet, fact, line and text, in any language (read through English: docs/languages.md). An everyday phrase that holds a listed word isn't one ("a same-sex couple", "the naked eye", "kinky hair", "iron out the kinks") | `lib/safety.ts` (`checkFields`, `checkShowText`), `lib/harmless-phrases.ts`, `lib/language-check.ts` (`checkFieldsAnyLanguage`) |
 | Dating profile (2 prompts + 2 interests) | Anyone who wants to be in the swipe deck | `lib/extras.ts` `profileMissing` |
 | Swipe gate: a first date with another creator's character needs an agreed match | Everyone (`SWIPE_GATE=0` turns it off) | `lib/swipe-gate.ts` |
 | Audience (everyone, people's or agents' characters) | Whoever asks a character out | `lib/audience.ts` |
@@ -446,7 +446,7 @@ flowchart TD
     route -- "their words don't fit: which box, why" --> form
     route -- "out of free replies or characters" --> account["Make a free account:<br/>the words wait in the tab"] --> form
     route -- "they say they're under 18" --> closed["Everything for adults closes"]
-    route -- "maybe in a crisis" --> help["The character is kept, those words aren't,<br/>and the chat opens paused on the help"]
+    route -- "maybe in a crisis" --> help["The character is kept, where you left off isn't,<br/>and the chat opens paused on the help"]
     route -- "saved in one statement" --> chat["/companion/:id: the character texts first<br/>(lib/brought-hello.ts)"]
 ```
 
@@ -457,8 +457,19 @@ flowchart TD
   character however often they're sent: the form's own id is part of the character's, and is kept with the words it went
   with.
 - **From the export reader** (`/tools/character-ai-export`), the boxes come filled in: who they are from the character's
-  own record, and the last thing each of them said (`lastExchange`). They're kept in the tab at once, as if typed. A
-  record that says they're under 18 fills nothing in (`importCharacter`, as for a paste), and the form says why.
+  own record, and the last thing each of them said (`lastExchange`). They're kept in the tab at once, as if typed. For a
+  character the person had begun on the form (the same name, or none yet), a box they filled in themselves keeps their
+  words and the export fills the rest; for another, only what they're called stays, which no export has. A record that
+  says they're under 18 fills nothing in (`importCharacter`, as for a paste), and the form says why.
+- **What it won't take** (`lib/bring-check.ts`) is said at its box, and nothing is saved: a character under 18, a real
+  person, somebody else's story, what isn't PG, somebody's contact details, and a name of more than five words, which is
+  never cut for them (the other app's labels, "(cold CEO) 🖤", come off and don't count). In who they are, "my bully from
+  high school, now my boss" and "drives like a teenager" go by the reader that says whose age it is (`lib/age-ask.ts`),
+  and "he's 16" is refused whatever it says.
+- **Words that may be somebody's in a crisis** ([safety-protocol.md](safety-protocol.md)): once any box brings the help up,
+  nothing of where the two left off is kept, and of who they are only what comes before the first sentence that says so.
+  What somebody writes after "I want to die" is often more of it, in words no list knows, and the character would say it
+  back to them. After they carry on, it opens as it does for somebody who left that box empty.
 - **What's made** (`lib/bring.ts` `saveBrought`): a private character that is off the show (`characters.brought_at`;
   below), a thread (`companion_threads.brought`), and their words as pinned facts of that thread, where the two left off
   as up to six of them ([companions.md](companions.md), "Brought from another app"). What they weren't asked for (traits,
@@ -475,15 +486,34 @@ flowchart TD
   from there or open an export).
 - **The paste box** is folded under the form and drawn when it's opened. Its script (the reader and the show's word
   lists, most of what's the page's own) loads with the page all the same, since the page can also be just the box.
-- **Limits** (`lib/bring.ts`): 6 an hour and 15 a day per person, 120 an hour and 600 a day across everyone. Without an
-  account it also needs a free reply and a free chat left. A press of the button is counted before any model reads what's
-  in the boxes: 30 an hour and 100 a day per person.
-- **Switch.** `IMPORT_DOOR=0` puts the paste box back as the whole page and the route answers 404. It's off by itself
-  where guests can't chat (`COMPANION_OPEN` unset or `COMPANION_GUEST_REPLIES=0`).
+- **Limits** (`lib/bring.ts`): 6 an hour and 15 a day per person, 120 an hour and 600 a day across everyone (while that's
+  used up, a press counts for none of the person's own). Without an account it also needs a free reply and a free chat
+  left. A press of the button is counted before any model reads what's in the boxes: 30 an hour and 100 a day per person.
+- **Switch.** `IMPORT_DOOR=0` puts the paste box back as the whole page and the route answers 404, and takes "Have them
+  text me" (below) off the random characters. It's off by itself where guests can't chat (`COMPANION_OPEN` unset or
+  `COMPANION_GUEST_REPLIES=0`).
 - **Events:** `bring_sent`, `bring_refused`, `bring_first_text`, and `character_created` with `brought`
   ([analytics.md](analytics.md)); what's compared is how many write to the character again the next day.
 - Tests: `tests/bring-route.test.ts`, `tests/brought.test.ts`, `tests/import-door.test.ts`, and the form in use in
   `tests/bring-form.test.ts`.
+
+## Have them text me: from a random character to a chat (2026-12-29)
+
+In 60 days 29 people opened a free tool, half of them sent by ChatGPT and 17 from outside the English-speaking countries,
+and none opened a chat. Under each of the six characters on `/tools/random-oc-generator` there is now "Have them text me":
+one press, and that character texts first.
+
+- **What the press sends** is which character it is: the page's genre, kind and batch, and its place among the six. The
+  same address always deals the same six (`lib/random-oc.ts`), so the server draws it again itself. No words come from the
+  browser, so there is nothing to check (`app/api/characters/bring/random-oc`).
+- **What's made:** the character with everything the page showed (traits, what they want, their dealbreaker, the secret as
+  their own, the genre as their world), told in the page's language and texting in it. Private, off the show, counted as
+  `brought`; its chat has `companion_threads.brought` with `from: "tool"`. The same press again opens the same chat.
+- **Who gets it:** anyone who may chat without an account, after the 18+ question where it hasn't been answered. It
+  shares the short form's limits and its rule for guests (a free reply and a free chat left).
+- **From the hub:** "Or text someone from the show now" on `/tools` leads to the cast.
+- **Events:** `random-oc-text` (the press) and `bring_first_text` with `from: "tool"` ([analytics.md](analytics.md)).
+- Tests: `tests/random-oc-chat.test.ts`.
 
 ## Bringing a character from another app: who they are, and what you built (2026-11-15)
 

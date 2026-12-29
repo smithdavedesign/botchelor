@@ -22,8 +22,10 @@ concurrency:
 permissions:
   contents: read
 
-# A clone takes 5 to 20 seconds. Twice on 2026-12-27 one sat silent for 17 minutes and took its job past the timeout with
-# it. Git gives up after a minute without a kilobyte a second, and the checkout step then tries again (up to three times).
+# A clone takes 5 to 20 seconds. Three times in two days (2026-12-27 and 28) one sat silent for 17 minutes and took its job
+# past the timeout with it. Git gives up after a minute without a kilobyte a second, and the checkout step then tries
+# again (up to three times). One that hangs before a byte has come never meets that limit, so each job's clone is stopped
+# after two minutes and a second step starts a fresh one.
 env:
   GIT_HTTP_LOW_SPEED_LIMIT: "1000"
   GIT_HTTP_LOW_SPEED_TIME: "60"
@@ -50,6 +52,14 @@ jobs:
       # Two commits deep: HEAD^1 is the base the schema upgrade starts from (a pull request's target branch, as its merge
       # commit's first parent; on a push to main, the commit before).
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        id: clone
+        timeout-minutes: 2
+        continue-on-error: true
+        with:
+          fetch-depth: 2
+      - if: steps.clone.outcome != 'success'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 3
         with:
           fetch-depth: 2
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -76,6 +86,14 @@ jobs:
       issues: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        id: clone
+        timeout-minutes: 2
+        continue-on-error: true
+        with:
+          sparse-checkout: .github/scripts
+      - if: steps.clone.outcome != 'success'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 3
         with:
           sparse-checkout: .github/scripts
       - env:

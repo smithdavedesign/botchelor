@@ -1,6 +1,8 @@
+import { languagesIn } from "./chat-language";
 import type { Db } from "./db";
 import { crisisIntent } from "./crisis";
 import { saysMinor } from "./age-said";
+import { explicitAbroad } from "./pg-abroad";
 import { checkShowText } from "./safety";
 
 /*
@@ -12,7 +14,7 @@ import { checkShowText } from "./safety";
  *
  * What may be quoted: one line, short, no links, handles or long numbers, and it passes the show's own check for what
  * airs (checkShowText: personal info, hate, threats, anything sexual) and the crisis and under-18 checks. Anything else
- * is skipped, never trimmed into shape.
+ * is skipped, never trimmed into shape, and so is whatever tells of somebody being hurt (lib/hurt.ts).
  */
 
 export const VIEWER_QUOTE_MIN = 12;
@@ -24,6 +26,8 @@ export function quotable(raw: string | null | undefined): string | null {
   if (text.length < VIEWER_QUOTE_MIN || text.length > VIEWER_QUOTE_MAX) return null;
   // Links, handles, emails and anything number-like (a phone, an address) never go on the show.
   if (/https?:|www\.|\.(com|net|org|io|me)\b|@|#|\d{3,}/i.test(text)) return null;
+  // The show is in English, and so is the check it goes through.
+  if (languagesIn([text], null)[0] !== "en" || explicitAbroad(text)) return null;
   if (crisisIntent(text) || saysMinor(text)) return null;
   return checkShowText({ dialogue: text }).ok ? text : null;
 }
@@ -41,7 +45,7 @@ export async function viewerQuote(db: Db, leadId: string, since: Date, now: Date
        join companion_threads t on t.id = m.thread_id
        join plan_entitlements p on p.user_id = t.user_id and p.plan = 'companion'
       where t.character_id = $1 and t.quote_ok and t.paused_at is null and t.minor_declared_at is null
-        and m.role = 'user' and m.replaced_by is null and m.reported is null and m.created_at >= $2
+        and m.role = 'user' and m.replaced_by is null and m.reported is null and not m.painful and m.created_at >= $2
         and p.status in ('active', 'cancelled') and (p.period_end is null or p.period_end > $3)
       order by m.created_at desc
       limit 40`,

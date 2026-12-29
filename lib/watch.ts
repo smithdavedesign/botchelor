@@ -13,13 +13,14 @@
  *  - template: an always-on house-vs-house date; starts_at is null until the first viewer joins, then it
  *    plays on one shared clock — "join and the date starts" — so there is always something to drop into.
  */
-import { fileDates, seasonAtSql, seasonKeysOn } from "./show-seasons";
+import { airSeasonSql, fileDates, seasonKeysOn } from "./show-seasons";
 import { isInsider, showCrowd } from "./crowd-threshold";
-import { offShowDateSql } from "./brought";
+import { filmedSql, offShowDateSql, savedVisibilitySql } from "./brought";
 import { dateKeptToOwner, refuseIf } from "./brought-gate";
 import type { Db } from "./db";
 import { mayOpenDateSql } from "./date-access";
 import { dateNumberSql } from "./date-number";
+import { unmarked } from "./date-turn";
 import { decideTraced, seedFrom } from "./engine";
 import { introductionFor, type Introduction } from "./social/introductions";
 import { trackDateQuality } from "./analytics";
@@ -28,7 +29,7 @@ import { failureReason } from "./jobs";
 import { houseRoomTextsOn, isAfterglowEnabled } from "./afterglow";
 import { firstPickOn, leadAndSuitors, showCastIds, suitorInTurn } from "./season-cast";
 import type { BoxScore, CharacterRef, DateSetup } from "./game";
-import { SHOW_ID } from "./show-id";
+import { notAnotherShowsSql } from "./show-id";
 import { portraitForSql, portraitPathSql } from "./portrait-sql";
 import { shotsJsonSql, shotUrlsOf } from "./show-shots-sql";
 import { claimPaidDate } from "./limits";
@@ -103,7 +104,7 @@ import { soundsOf } from "./voice-side";
 /** House-vs-house template episodes have no human creator: this fixed id never matches a real user's. */
 export const SYSTEM_CREATOR_ID = "system";
 /** SQL: an episode `e` that no second show made (lib/show-dates.ts). */
-const OURS = `coalesce(e.made_for, '') in ('', '${SHOW_ID}')`;
+const OURS = notAnotherShowsSql("e");
 
 /**
  * The genuineness index (lib/quality.ts) a template date must reach before it airs in the lobby without a
@@ -371,10 +372,10 @@ const ROOM_SELECT = `
   select w.kind, w.host_id, w.starts_at, e.id as episode_id, e.setting, e.goals, e.scenes, e.twist,
          e.finale, e.ending, e.drama_question, e.drama_answer, e.best_line, e.setup, e.transcript,
          e.revealed_at is not null as revealed,
-         a.id as a_id, a.name as a_name, a.is_house as a_house, a.avatar_hue as a_hue, ${portraitForSql("a", "$2::text")} as a_portrait,
-         a.pronouns as a_pronouns, a.extras #>> '{looks,gender}' as a_look_gender, a.appearance as a_appearance,
-         b.id as b_id, b.name as b_name, b.is_house as b_house, b.avatar_hue as b_hue, ${portraitForSql("b", "$2::text")} as b_portrait,
-         b.pronouns as b_pronouns, b.extras #>> '{looks,gender}' as b_look_gender, b.appearance as b_appearance,
+         a.id as a_id, ${filmedSql("a", "name", "$2::text")} as a_name, a.is_house as a_house, a.avatar_hue as a_hue, ${portraitForSql("a", "$2::text")} as a_portrait,
+         ${filmedSql("a", "pronouns", "$2::text")} as a_pronouns, a.extras #>> '{looks,gender}' as a_look_gender, a.appearance as a_appearance,
+         b.id as b_id, ${filmedSql("b", "name", "$2::text")} as b_name, b.is_house as b_house, b.avatar_hue as b_hue, ${portraitForSql("b", "$2::text")} as b_portrait,
+         ${filmedSql("b", "pronouns", "$2::text")} as b_pronouns, b.extras #>> '{looks,gender}' as b_look_gender, b.appearance as b_appearance,
          coalesce($2::text in (a.owner_id, b.owner_id), false) as is_creator,
          ${dateNumberSql("e")} as date_number,
          (a.visibility = 'private' and a.owner_id is distinct from $2::text) as a_private,
@@ -538,7 +539,9 @@ export async function getRoomState(
   const transcript = (row.transcript ?? []) as Turn[];
   const schedule = turnSchedule(transcript);
   // Once the clock has run out the room is a replay: every line is in (a long final act may run past the aftermath).
-  const turns = clock.ended ? transcript : transcript.filter((_, i) => clock.started && clock.elapsed >= schedule[i]);
+  const shown = clock.ended ? transcript : transcript.filter((_, i) => clock.started && clock.elapsed >= schedule[i]);
+  // Until it airs, no line is marked as the answer to the date's dealbreaker quiz.
+  const turns = row.revealed ? shown : unmarked(shown, "a");
   // The next line is "being typed" only while its act's window is open (so a pause between acts stays quiet).
   const nextIndex = turns.length < transcript.length ? turns.length : -1;
   const nextWindow = nextIndex >= 0 ? ACT_WINDOWS[transcript[nextIndex].act] : undefined;
@@ -662,7 +665,7 @@ export async function syncRoom(
   if (watchClock(startsAt, now).phase_index >= WATCH_DECISION_INDEX) {
     const aired = (
       await db.query<{ character_a: string; character_b: string }>(
-        `update episodes set revealed_at = now()${seasonKeysOn() ? `, season_id = coalesce(episodes.season_id, ${seasonAtSql("now()", "episodes.show_id")})` : ""}
+        `update episodes set revealed_at = now()${seasonKeysOn() ? `, season_id = coalesce(episodes.season_id, ${airSeasonSql("now()", "episodes")})` : ""}
           where id = $1 and revealed_at is null
             and (select count(*) from reports r where r.episode_id = episodes.id) < $2
          returning character_a, character_b`,
@@ -1000,6 +1003,7 @@ async function templateDate(
     creatorId: PUBLIC_ONLY,
     roleplay: opts.roleplay ?? null,
     venuePool: opts.venuePool ?? null,
+    crossings: "deal",
     ...(opts.avoidVenues?.length ? { alsoAvoidVenues: opts.avoidVenues } : {}),
     producerPick: opts.producer ?? null,
     introduction: opts.introduction ? { ...(opts.introduction.a === aId ? opts.introduction.lines : { a: opts.introduction.lines.b, b: opts.introduction.lines.a }), by: opts.introduction.byName } : null,
@@ -1091,9 +1095,9 @@ export async function createTemplateParty(db: Db, aId: string, bId: string, opts
   await db.query(
     `insert into episodes (id, creator_id, character_a, character_b, setting, goals, scenes, twist, finale, ending,
                            drama_question, drama_answer, seed, box_score, sides, best_line, confessionals, setup, transcript, generated_with, engine_trace,
-                           turn_meta, inner_life, afterglow, made_for)
+                           turn_meta, inner_life, afterglow, made_for, visibility)
      values ($1, $2, $3, $4, $5, $6::jsonb, $7::jsonb, $8, $9, $10, $11, $12, $13, $14::jsonb, $15::jsonb, $16, $17::jsonb, $18::jsonb, $19::jsonb, $20::jsonb, $21::jsonb,
-             $22::jsonb, $23::jsonb, $24::jsonb, $25)`,
+             $22::jsonb, $23::jsonb, $24::jsonb, $25, ${savedVisibilitySql("'public'", "$3", "$4")})`,
     [
       episodeId,
       SYSTEM_CREATOR_ID,

@@ -19,15 +19,22 @@ review.
 4. `/who` picks which companion Telegram talks with (their eight newest), `/stop` unlinks, `/help` explains and
    `/privacy` links the privacy notice. The site's Settings shows the link and has **Unlink Telegram**.
 
+What the bot itself says is in the language they were reading the site in when they made the link; the commands' names
+and descriptions are English. What the character says is in the language of the chat ([companions.md](companions.md)).
+
 ## The rules are the site's
 
-A line from Telegram goes through `lib/companion.ts` `sendMessage`, so everything a reply on the site has, it has:
+A line from Telegram goes through `lib/companion-relay.ts`, which Discord's lines go through too: the site's checks in the
+site's order, then `lib/companion.ts` `sendMessage`. So everything a reply on the site has, it has:
 
 - **The free replies and the plan** (`lib/companion-plan.ts` `takeReply`): the same daily count, taken before the
   reply and given back when none came. At the end of the free ones the bot says when they come back, and nothing
   about the plan ([below](#telegrams-payment-rule)).
 - **The PG line and the self-harm protocol**: a crisis line pauses the thread and the bot sends the helplines in
-  full; carrying on happens on the site.
+  full, in the chat's language; carrying on happens on the site.
+- **The help for somebody who was hurt** ([companions.md](companions.md), "When somebody was hurt") comes as a message of its
+  own after the first reply about it, in the chat's language. The words stay in Telegram's own history: deleting them on
+  the site doesn't reach it.
 - **The AI notice** (New York GBL Art. 47, SB 243): put in the thread when due and sent to Telegram with the reply,
   and said once at linking.
 - **18+**: the link is made on the site, by an account that is past the 18+ gate. An under-18 statement closes the
@@ -36,6 +43,11 @@ A line from Telegram goes through `lib/companion.ts` `sendMessage`, so everythin
 Words only. No pictures, voice notes or scenes' pictures go to Telegram (a text with a photo says the photo is on the
 site), the bot reads no pictures or voice, and it says nothing in a group. After Dark never leaves the site: a text
 about a picture kept there (`lib/locked-picture-texts.ts`) isn't sent to Telegram.
+
+A text whose words the site keeps off its own notification (one asking after something private,
+`lib/follow-up-texts.ts`) arrives as "{name} texted you", the same neutral line the site's notification has, and a
+button to read it on the site. A message sent without a sound still shows its words on a locked phone, and a spoiler
+relies on each phone's app to hide it, so the words themselves aren't sent.
 
 ## Telegram's payment rule
 
@@ -62,6 +74,8 @@ Star. Worth building only if linked people keep meeting the wall (`telegram_wall
 
 - `telegram_links`: one row a person. The link code is kept hashed; `/start <code>` trades it for the chat's id. A
   chat belongs to one account at a time. `last_update_id` answers an update once when Telegram sends it twice.
+  `locale` is the site's language when they last pressed the button in Settings; a link from before 29 December 2026
+  has none, and the bot speaks English there until they press it again.
 - `POST /api/webhooks/telegram`: checks the `X-Telegram-Bot-Api-Secret-Token` header (derived from the token,
   `telegramWebhookSecret`, so there is one secret to keep), answers 200 at once and does the work after the response.
 - `GET`/`POST /api/companion/telegram`: where a person's link stands, `link` and `unlink`.

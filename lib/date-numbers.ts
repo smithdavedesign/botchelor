@@ -44,7 +44,7 @@ export async function readDateNumbers(db: Db): Promise<DateNumbers> {
     `with d as materialized (
        select e.ending, e.character_a, e.character_b, e.followup_of is not null as again,
               (select count(*) from jsonb_array_elements(s.sides) x where x->>'want_met' is not null) as wants,
-              (select count(*) from jsonb_array_elements(s.sides) x where x->>'dealbreaker_hit' is not null) as deal,
+              (select count(*) from jsonb_array_elements(s.sides) x where x->>'dealbreaker_hit' is not null or x->>'crossed' = 'true') as deal,
               (select count(*) from jsonb_array_elements(s.sides) x where x->>'wants_another' = 'true') as another
          from episodes e
          cross join lateral (select case when jsonb_typeof(e.sides) = 'array' then e.sides else '[]'::jsonb end as sides) s

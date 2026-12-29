@@ -4,6 +4,7 @@ import type { Metric, MetricDef, RealUse as RealUseData, RealWindow } from "@/li
 const SECTIONS: { key: MetricDef["section"]; title: string }[] = [
   { key: "people", title: "People" },
   { key: "journey", title: "Creator journey" },
+  { key: "companions", title: "Companions" },
   { key: "agents", title: "Agents (MCP)" },
   { key: "dates", title: "Dates" },
   { key: "engagement", title: "Engagement" },

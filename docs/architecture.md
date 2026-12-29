@@ -210,10 +210,11 @@ There is no `"use server"` sprinkling to reason about; the split is by module:
   API like any other caller, which keeps one validated write surface.
 
 Identity is **anonymous by default**: a random UUID in an HttpOnly cookie (`lib/http.ts`). An **account is
-optional** (a handle and password, or Google; `lib/auth.ts`) and attaches to that same id, so signing up moves no data
-([accounts-and-byok.md](accounts-and-byok.md)). Anonymous play always works, which is why a visitor can create a
-character and watch a date within a minute, and why "who made this" needs explicit consent to show. Buying a date
-pack or a plan needs an account, and so does After Dark; the operator pass is keyed on the agent's id instead.
+optional** (a handle and password, Google, or an address with a link by email; `lib/auth.ts`) and attaches to that
+same id, so signing up moves no data ([accounts-and-byok.md](accounts-and-byok.md)). Anonymous play always works, which
+is why a visitor can create a character and watch a date within a minute, and why "who made this" needs explicit
+consent to show. Buying a date pack or a plan needs an account, and so does After Dark; the operator pass is keyed on
+the agent's id instead.
 
 ## Money
 

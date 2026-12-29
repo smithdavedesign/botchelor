@@ -4,9 +4,10 @@ import { handle, json, parseBody, readJson, session } from "@/lib/http";
 import { overLimit, visitorKey } from "@/lib/limits";
 import { COMPANION_GUEST_OPEN_IP_LIMITS, COMPANION_OPEN_LIMITS, guestOpening, listCompanions, openThread } from "@/lib/companion";
 import { companionAllowance } from "@/lib/companion-plan";
-import { getMetaT } from "@/lib/i18n/server";
+import { getMetaLocale, getMetaT } from "@/lib/i18n/server";
 import { companionRefusal } from "./access";
 import { TOWN_PHASES } from "@/lib/town-map";
+import { turnAway } from "../refusal";
 
 /** Your companion threads, and who else you could talk with (lib/companion.ts listCompanions). */
 export const GET = handle(async (req: Request) => {
@@ -48,10 +49,7 @@ export const POST = handle(async (req: Request) => {
       return json({ error: "rate_limited", message: t("That's a lot of new conversations from here. A free account lifts the limit.") }, 429, sess);
     }
   }
-  const r = await openThread(db, sess.userId, input.character_id, new Date(), { met: input.met ?? null });
-  if (!r.ok) {
-    const { ok: _ok, status, ...body } = r;
-    return json(body, status, sess);
-  }
+  const r = await openThread(db, sess.userId, input.character_id, new Date(), { met: input.met ?? null, lang: await getMetaLocale() });
+  if (!r.ok) return turnAway(sess, r);
   return json({ thread_id: r.thread_id, resumed: r.resumed }, r.resumed ? 200 : 201, sess);
 });

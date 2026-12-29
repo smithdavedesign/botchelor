@@ -10,6 +10,8 @@ import { useNewFace } from "@/app/useNewFace";
 import { english, type T } from "@/lib/i18n/translate";
 import { characterPortrait, sized } from "@/lib/portraits";
 import CrisisNotice, { crisisFrom } from "@/app/CrisisNotice";
+import HurtHelp from "./HurtHelp";
+import { helpUnder } from "@/lib/help-lines";
 import { queueEvent } from "@/app/engagement";
 import { refusalLinkOf, requestJson } from "@/app/request";
 import { linkSafety } from "@/app/safetyLink";
@@ -46,11 +48,16 @@ import {
   COMPANION_REPORT_REASONS,
   companionPictureUrl,
   extraPrice,
+  aboutDateLabel,
+  companionNotice,
   offerLabel,
+  sceneLineIn,
   onlyThePlanPays,
   REPLY_LENGTH_LABELS,
   REPLY_LENGTHS,
   SCENE_PLACES,
+  textMeShown,
+  type TypedAddress,
   type CompanionExtraKind,
   type CompanionExtraState,
   type CompanionMessageView,
@@ -67,7 +74,10 @@ import type { LockedDoor } from "@/lib/locked-picture";
 import AnswerBox from "./AnswerBox";
 import DiscordLink from "./DiscordLink";
 import FollowUps from "./FollowUps";
+import GuestWall from "./GuestWall";
+import TextMe, { type WayBackAsk } from "./TextMe";
 import type { FollowUpsInput } from "@/lib/follow-up-texts";
+import { deviceTimeZone } from "@/lib/quiet-hours";
 import TelegramLink from "./TelegramLink";
 import { isPracticeNote, PRACTICE_LANG_CODES, PRACTICE_LANGS, PRACTICE_LEVEL_LABELS, PRACTICE_LEVELS, practiceNoteText, type PracticeLang, type PracticeLevel } from "@/lib/companion-practice";
 import type { Locale } from "@/lib/i18n/locales";
@@ -79,7 +89,14 @@ import { useFirstText } from "./useFirstText";
 type Extras = Record<CompanionExtraKind, CompanionExtraState> | null;
 /** Who they are, for the panel beside the thread (the page reads it): their job, the first line of their bio, their week on the show. */
 export type CompanionAbout = { job: string | null; hook: string | null; week: string | null };
-type Reply = { view?: CompanionThreadView; message?: string; allowance?: CompanionAllowance; extras?: Extras; voice?: { message_id: string; url: string } };
+
+/** What a move in the thread answers with: the view and the count as they are now, or a refusal and where it points. */
+type Reply = { view?: CompanionThreadView; error?: string; message?: string; href?: string; allowance?: CompanionAllowance; extras?: Extras; voice?: { message_id: string; url: string } };
+
+/** The chat was opened from its email in another browser (lib/way-back.ts openedElsewhere): what this one says, and where to get a link. */
+type Elsewhere = { message: string; href: string };
+
+const elsewhereFrom = (data: Reply | null): Elsewhere | null => (data?.error === "opened_elsewhere" && data.message && data.href ? { message: data.message, href: data.href } : null);
 
 /** "in 5 hours", "in 40 minutes": until the free count starts again. */
 function untilReset(iso: string, now = Date.now(), t: T = english): string {
@@ -88,7 +105,7 @@ function untilReset(iso: string, now = Date.now(), t: T = english): string {
 }
 
 /** You, on the stage across from them. */
-const YOU: CharacterRef = { id: "you", name: "You", house: false, hue: 210, portrait: null };
+const YOU: Omit<CharacterRef, "name"> = { id: "you", house: false, hue: 210, portrait: null };
 
 /**
  * The story's goal and dots, the ending, and "Where things stand" (app/stage/Story.tsx, app/stage/SheetFold.tsx): the
@@ -102,6 +119,10 @@ const MARK: Record<NonNullable<CompanionMessageView["marker"]> | "notice", strin
 
 /** How much room is kept above the reply being read when the thread follows its ideas down (CSS pixels). */
 const REPLY_TOP_ROOM_PX = 12;
+/** Where reading starts when the help for somebody who was hurt is the last thing in the thread. */
+const READ_FROM = "[data-read-from]";
+/** How far down the scroller something starts, less that room. */
+const topIn = (el: Element, child: Element) => child.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop - REPLY_TOP_ROOM_PX;
 
 /**
  * What's read aloud of a reply (lib/narrator.ts replyParts), in order: with the narrator on, a story reply's narration
@@ -161,6 +182,7 @@ export default function CompanionChat({
   followUps = false,
   pushKey = null,
   discord = null,
+  google = null,
   locale = "en",
 }: {
   initial: CompanionThreadView;
@@ -199,6 +221,8 @@ export default function CompanionChat({
   pushKey?: string | null;
   /** The companions' Discord app is set up (lib/discord-app.ts): Settings offers the link. `back`: how the trip to Discord's page just ended, which opens Settings to say so. */
   discord?: { back: DiscordLinkEnd | null } | null;
+  /** A guest can sign in with Google from here: where that starts, coming back to this chat (lib/auth.ts googleConfigured). */
+  google?: string | null;
   /** The language the person reads the site in: a practice note is written in it, so it isn't offered to practise. */
   locale?: Locale;
 }) {
@@ -229,6 +253,10 @@ export default function CompanionChat({
   // Where that note points, when it does: a date the show wouldn't book until something's done on their page.
   const [noteLink, setNoteLink] = useState<{ under: string; href: string; label: string } | null>(null);
   const [crisis, setCrisis] = useState<CrisisResources | null>(initialCrisis);
+  // The address they gave for this character's texts, whole, in this tab only: the server only ever gives it back masked.
+  const [typedAddress, setTypedAddress] = useState<TypedAddress | null>(null);
+  // The chat went on in another browser, where its email's button was pressed: said in place of the box.
+  const [elsewhere, setElsewhere] = useState<Elsewhere | null>(null);
   const [editing, setEditing] = useState(false);
   const [reporting, setReporting] = useState<string | null>(null);
   // An earlier reply whose ⋯ is open: its voice note and Report (the newest reply shows them without it).
@@ -269,6 +297,9 @@ export default function CompanionChat({
   // The composer as the "For next time" note (a nudge for the last date's partner), and the help if that note read as crisis.
   const [forNextTime, setForNextTime] = useState(false);
   const [noteCrisis, setNoteCrisis] = useState<CrisisResources | null>(null);
+  // The help for somebody who was hurt (lib/hurt.ts): with a refusal, and closed under the replies for this visit.
+  const [hurtRefused, setHurtRefused] = useState<{ said: string; resources: CrisisResources } | null>(null);
+  const [hurtClosed, setHurtClosed] = useState(false);
   // Ideas for what to say (lib/companion-ideas.ts), asked for once the newest reply has landed, for that reply.
   // `ideasSettled`: this device's choice has been read, so nothing is asked for that they'd switched off.
   const [ideasOn, setIdeasOn] = useState(true);
@@ -281,11 +312,11 @@ export default function CompanionChat({
   const speech = useSpeech();
   // The narrator (lib/narrator.ts): on by default, as on every read-aloud (app/stage/useNarrator.ts).
   const narrator = useNarrator("show");
-  // A character they brought from another app (lib/brought.ts): it texts first, and its portrait is drawn once they write.
+  // A character they brought here to text with (lib/brought.ts): it texts first, and its portrait is drawn once they write.
   const textingFirst = useFirstText(view, (theirs) => {
     if (pending === null) setView(theirs);
   });
-  const face = useNewFace(view.character.id, view.character.portrait, view.brought === true && view.messages.some((m) => m.role === "user"));
+  const face = useNewFace(view.character.id, view.character.portrait, view.brought !== undefined && view.messages.some((m) => m.role === "user"));
   const c = { ...view.character, portrait: face };
   const first = shortName(c.name);
   const who = { id: c.id, pronouns: c.pronouns ?? null, sounds: c.sounds ?? null };
@@ -307,6 +338,8 @@ export default function CompanionChat({
     return { them: here.findLast((m) => m.role === "character") ?? null, you: here.findLast((m) => m.role === "user") ?? null };
   }, [shown, since]);
   const newest = shown.findLast((m) => m.role === "character") ?? null;
+  // The replies the help for somebody who was hurt stands under (lib/help-lines.ts).
+  const helpedAt = useMemo(() => (hurtClosed ? [] : helpUnder(shown)), [shown, hurtClosed]);
   // Whether a reply shows its voice note and Report: the newest that can have them (a photo has neither) always, an
   // earlier one once its ⋯ is open (or while it's being recorded or reported).
   const newestSaid = shown.findLast((m) => m.role === "character" && !m.photo) ?? null;
@@ -323,7 +356,11 @@ export default function CompanionChat({
 
   useLayoutEffect(() => {
     const el = scroller.current;
-    if (el) el.scrollTop = el.scrollHeight;
+    if (!el) return;
+    el.scrollTop = el.scrollHeight;
+    // The help is as tall as a phone's thread: what it comes with is read first, and the rest is a scroll away.
+    const from = el.querySelector(READ_FROM);
+    if (from) el.scrollTop = Math.min(el.scrollTop, topIn(el, from));
   }, [shown.length, pending, busy]);
 
   useEffect(() => setCanCall(callSupported() || (liveCalls && liveSupported())), [liveCalls]);
@@ -351,9 +388,8 @@ export default function CompanionChat({
       const now = slot.getBoundingClientRect().height;
       const grew = now - height;
       height = now;
-      const reply = el.querySelector<HTMLElement>(".companion-thread > li:last-child");
-      const keepTop = reply ? reply.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop - REPLY_TOP_ROOM_PX : null;
-      const to = followEnd(el, grew, keepTop);
+      const reply = el.querySelector(READ_FROM) ?? el.querySelector(".companion-thread > li:last-child");
+      const to = followEnd(el, grew, reply ? topIn(el, reply) : null);
       if (to === null) return;
       const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
       el.scrollTo({ top: to, behavior: still ? "auto" : "smooth" });
@@ -372,7 +408,7 @@ export default function CompanionChat({
   // when a new line comes: the voice's settings are read, not watched.
   const newestId = newest?.id ?? null;
   const sayNewest = useEffectEvent(() => {
-    if (newest?.scene && speech.on) void speech.speakParts(partsOf(newest, first, narrator.on, who), [who]);
+    if (newest?.scene && speech.on) void speech.speakParts(partsOf(newest, first, narrator.on, who), [who], newest.lang);
   });
   useEffect(() => {
     if (!newestId || newestId === spoken.current) return;
@@ -389,7 +425,10 @@ export default function CompanionChat({
     quiet = false,
   ): Promise<{ ok: boolean; status: number; data: (Reply & Record<string, unknown>) | null; crisis: boolean }> {
     setBusy(true);
-    if (!quiet) setNote(null);
+    if (!quiet) {
+      setNote(null);
+      setHurtRefused(null);
+    }
     try {
       const res = await fetch(`/api/companion/${view.id}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
       const data = (await res.json().catch(() => null)) as (Reply & Record<string, unknown>) | null;
@@ -399,6 +438,15 @@ export default function CompanionChat({
         setView((v) => ({ ...v, paused: true }));
         return { ok: false, status: res.status, data, crisis: true };
       }
+
+      const moved = elsewhereFrom(data);
+
+      if (moved) {
+        setElsewhere(moved);
+
+        return { ok: false, status: res.status, data, crisis: false };
+      }
+
       if (data?.view) setView(data.view);
       if (res.status === 403 && data?.error === "adults_only" && typeof data.message === "string") {
         const closed = data.message;
@@ -408,7 +456,13 @@ export default function CompanionChat({
       }
       if (data?.allowance) setAllowance(data.allowance);
       if (data && "extras" in data) setExtras(data.extras ?? null);
-      if (!res.ok && res.status !== 402 && !quiet) setNote(data?.message ?? t("That didn't work. Try again in a moment."));
+      if (!res.ok && res.status !== 402 && !quiet) {
+        const said = data?.message ?? t("That didn't work. Try again in a moment.");
+        const resources = crisisFrom(data, "hurt_resources");
+
+        if (resources) setHurtRefused({ said, resources });
+        else setNote(said);
+      }
       return { ok: res.ok, status: res.status, data, crisis: false };
     } catch {
       if (!quiet) setNote(t("Network error. Try again."));
@@ -425,6 +479,36 @@ export default function CompanionChat({
     const before = view.follow_ups ?? { on: false as const };
     if (before.on) setView((v) => ({ ...v, follow_ups: next.on ? { ...before, ...next, on: true } : { on: false } }));
     if (!(await post({ action: "follow_ups", ...next }))) setView((v) => ({ ...v, follow_ups: before }));
+  }
+
+  /**
+   * "Where should it reach you?" (TextMe, GuestWall; POST …/way-back): their address, the same link once more, or the
+   * account's own. What comes back settles the line and the count; the answer is what went wrong, or null.
+   */
+  async function wayBack(ask: WayBackAsk): Promise<string | null> {
+    const body = "email" in ask ? { email: ask.email } : "again" in ask ? { again: true } : {};
+    const res = await requestJson(`/api/companion/${view.id}/way-back`, { ...body, time_zone: deviceTimeZone() }).catch(() => null);
+
+    if (!res) return t("Network error. Try again.");
+    // SAFETY: what our own route answers with (app/api/companion/[id]/way-back/route.ts): a view and an allowance, or a refusal.
+    const data = res.data as Reply;
+    const moved = elsewhereFrom(data);
+
+    if (moved) {
+      setElsewhere(moved);
+
+      return moved.message;
+    }
+
+    if (!res.ok) return res.message;
+
+    if (data.view) setView(data.view);
+
+    if (data.allowance) setAllowance(data.allowance);
+
+    if ("email" in ask) setTypedAddress({ email: ask.email, at: Date.now() });
+
+    return null;
   }
 
   /** A line said on the call: in like a message (marked 📞), and their reply back for the call to say. */
@@ -664,7 +748,7 @@ export default function CompanionChat({
     const next = !speech.on;
     speech.setOn(next);
     // Turned on with a tap, so the line on stage can be read now (Safari speaks only after one).
-    if (next && onStage.them) void speech.speakParts(partsOf(onStage.them, first, narrator.on, who), [who]);
+    if (next && onStage.them) void speech.speakParts(partsOf(onStage.them, first, narrator.on, who), [who], onStage.them.lang);
   }
 
   /** Plays a voice note (one at a time); a second tap on the one playing stops it. */
@@ -799,13 +883,14 @@ export default function CompanionChat({
   }
 
   async function remove() {
-    if (!window.confirm(`Delete your conversation with ${first}? Everything ${first} remembers about you goes with it.`)) return;
+    if (!window.confirm(t("Delete your conversation with {name}? Everything {name} remembers about you goes with it.", { name: first }))) return;
     const res = await fetch(`/api/companion/${view.id}`, { method: "DELETE" });
     if (res.ok) router.push("/companion");
     else setNote(t("Couldn't delete it. Try again."));
   }
 
-  const paused = view.paused || Boolean(crisis) || Boolean(view.adults_only);
+  // Opened elsewhere: nothing more can be said from this browser, so it stands still like a paused one.
+  const paused = view.paused || Boolean(crisis) || Boolean(view.adults_only) || elsewhere !== null;
   // The box takes any length (2026-11-21: a 1,170-character paste was cut to 1,000 mid-word without a word); past the
   // limit, the count says by how much and Send waits until it's shorter.
   const lineMax = forNextTime ? COMPANION_NEXT_TIME_MAX : COMPANION_MESSAGE_MAX;
@@ -817,16 +902,10 @@ export default function CompanionChat({
   /** In the app, an extra nothing here can pay for isn't offered: its button would only lead to a price. */
   const outOfReach = (kind: "picture" | "voice"): boolean => storeApp && onlyThePlanPays(extras?.[kind]);
   const withPlan = t("with the Companion Plan");
-  const voicePrice = planOffered("voice") ? withPlan : extraPrice("voice", extras?.voice);
+  const voicePrice = planOffered("voice") ? withPlan : extraPrice("voice", extras?.voice, t);
   // What a picture costs this person before it's taken ("" when the next one is already paid for), in the page's words.
   const pictureState = extras?.picture;
-  const picturePrice = planOffered("picture")
-    ? withPlan
-    : extraPrice("picture", pictureState) === ""
-      ? ""
-      : (pictureState?.tokens ?? COMPANION_EXTRAS.picture.tokens) === 1
-        ? t("{bundle} pictures for 1 bought date", { bundle: pictureState?.bundle ?? COMPANION_EXTRAS.picture.bundle })
-        : t("{bundle} pictures for {n} bought dates", { bundle: pictureState?.bundle ?? COMPANION_EXTRAS.picture.bundle, n: pictureState?.tokens ?? COMPANION_EXTRAS.picture.tokens });
+  const picturePrice = planOffered("picture") ? withPlan : extraPrice("picture", pictureState, t);
   // The picture standing in the character's place in the scene (Step in's "Use as the scene's picture").
   const scenePicture = view.scene ? besidePicture(view.pictures) : null;
   const outOfReplies = !allowance.unlimited && allowance.left === 0;
@@ -841,6 +920,9 @@ export default function CompanionChat({
   const typing = textingFirst || (busy && (pending !== null || waitingOnThem || opening || continuing));
   // The newest reply's row (draws, Continue, ↻ Again…): under it while it's the last word and nothing is on the way.
   const underReply = !paused && lastIsCharacter && !typing && !(picking && !view.scene);
+  // "Want {name} to text you tomorrow evening?" and what came of it (lib/text-me.ts), where they stand; never on a call.
+  const textMe = underReply && !calling ? textMeShown(view.text_me, allowance) : null;
+  const accountHref = `/account?next=${encodeURIComponent(`/companion/${view.id}`)}`;
   // The roleplay's story (lib/companion-story.ts): read for the newest reply once it has landed and nothing else is
   // going on, at most once a reply (free, never counted); the view takes what comes back.
   const storyDue = view.scene && view.story?.due && !paused && !busy && !typing ? (newest?.id ?? null) : null;
@@ -892,12 +974,12 @@ export default function CompanionChat({
           // eslint-disable-next-line @next/next/no-img-element -- their own portrait, already sized by the asset route
           <img className="companion-side-portrait" src={portrait} alt={t("{name} portrait", { name: c.name })} width={320} height={320} />
         ) : (
-          <Avatar seed={c.id} name={c.name} hue={c.hue} house={c.house} portraitSrc={c.portrait} size={120} />
+          <Avatar seed={c.id} name={c.name} hue={c.hue} house={c.house} portraitSrc={c.portrait} size={120} t={t} />
         )}
         <h2 className="companion-side-name">{c.name}</h2>
         <p className="companion-side-meta">
           <span className="chip companion-ai">🤖 {t("AI character")}</span>
-          {c.pronouns && <span className="muted small">{c.pronouns}</span>}
+          {c.pronouns && <span className="muted small">{t(c.pronouns)}</span>}
         </p>
         {about?.job && <p className="companion-side-job">{about.job}</p>}
         {about?.hook && <p className="companion-side-hook">{about.hook}</p>}
@@ -918,10 +1000,10 @@ export default function CompanionChat({
         <Link href="/companion" className="button-ghost small" aria-label={t("All companions")}>
           ←
         </Link>
-        <Avatar seed={c.id} name={c.name} hue={c.hue} house={c.house} portraitSrc={c.portrait} size={40} />
+        <Avatar seed={c.id} name={c.name} hue={c.hue} house={c.house} portraitSrc={c.portrait} size={40} t={t} />
         <div className="companion-head-name">
           <strong>{c.name}</strong>
-          <span className="chip companion-ai" title={t("{name} is an AI character, not a real person.", { name: first })}>
+          <span className="chip companion-ai" title={companionNotice(c.name, t)}>
             🤖<span className="companion-ai-words"> {t("AI character")}</span>
           </span>
         </div>
@@ -1155,8 +1237,8 @@ export default function CompanionChat({
       </header>
 
       {/* How well the two know each other (app/stage/Bond.tsx, lib/companion-bond.ts): the same quiet fold as After Dark's
-          Step in has in its header. It only ever goes up. Not for one they brought here: those two have a past it can't count. */}
-      {view.bond && !view.brought && <BondChip bond={view.bond} name={first} attr="companion-bond" days="days" keptNote={t("Messages you've since deleted still count.")} className="companion-bond" />}
+          Step in has in its header. It only ever goes up. Not for one from another app: those two have a past it can't count. */}
+      {view.bond && view.brought !== "back" && <BondChip bond={view.bond} name={first} attr="companion-bond" days="days" keptNote={t("Messages you've since deleted still count.")} className="companion-bond" />}
 
       {about?.week && !view.scene && (
         <p className="companion-week" title={about.week}>
@@ -1172,7 +1254,7 @@ export default function CompanionChat({
         <section className="place-picker companion-roleplay-step" aria-label={t("A roleplay, or just the two of you")}>
           <header className="place-picker-head">
             <h2>
-              {t("{place}: play a roleplay?", { place: venueName(placed) })}
+              {t("{place}: play a roleplay?", { place: t(venueName(placed)) })}
             </h2>
             <button type="button" className="button-ghost small place-picker-cancel" onClick={() => setPlaced(null)}>
               ← {t("Places")}
@@ -1199,7 +1281,8 @@ export default function CompanionChat({
       {view.scene && (
         <div className="companion-stage">
           <Scene
-            characters={[c, YOU]}
+            characters={[c, { ...YOU, name: t("You") }]}
+            t={t}
             venue={view.scene}
             lineA={
               onStage.them && !opening ? (
@@ -1215,7 +1298,7 @@ export default function CompanionChat({
               ) : null
             }
             lineB={pending ?? onStage.you?.text ?? null}
-            actLabel={view.roleplay ? `${view.roleplay.icon} ${view.roleplay.title} · ${venueName(view.scene)}` : `🎭 ${venueName(view.scene)}`}
+            actLabel={view.roleplay ? `${view.roleplay.icon} ${view.roleplay.title} · ${t(venueName(view.scene))}` : `🎭 ${t(venueName(view.scene))}`}
             placeholder={opening ? t("{name} is on the way…", { name: first }) : null}
             faceSize={96}
             faceA={
@@ -1286,17 +1369,19 @@ export default function CompanionChat({
             m.role === "system" ? (
               <li key={m.id} className="chat-item">
                 <p className={`chat-note${m.marker ? ` chat-note-${m.marker}` : ""}`} role="note">
-                  {MARK[m.marker ?? "notice"]} {m.text}
+                  {/* These lines are kept in English and said in the reader's language: what they are (lib/companion-shared.ts
+                      companionNotice), and where a scene starts or stops (sceneLineIn). */}
+                  {MARK[m.marker ?? "notice"]} {m.marker ? sceneLineIn(m, t) : companionNotice(c.name, t)}
                 </p>
               </li>
             ) : (
-              <li key={m.id} className="chat-item">
+              <li key={m.id} className="chat-item" data-read-from={i === lastUserAt + 1 && helpedAt.at(-1) === last?.id ? "" : undefined}>
                 <div className={`chat-row ${m.role === "user" ? "chat-row-b" : "chat-row-a"}`}>
                   {m.role === "character" &&
                     (shown[i + 1]?.role === "character" ? (
                       <span className="companion-avatar-gap" aria-hidden />
                     ) : (
-                      <Avatar seed={c.id} name={c.name} hue={c.hue} house={c.house} portraitSrc={c.portrait} size={36} />
+                      <Avatar seed={c.id} name={c.name} hue={c.hue} house={c.house} portraitSrc={c.portrait} size={36} t={t} />
                     ))}
                   <div className="chat-col">
                     {/* Who's talking, at the top of each run (as the show's own threads do, app/ChatThread.tsx): a thread
@@ -1308,7 +1393,7 @@ export default function CompanionChat({
                     {m.form === "story" ? (
                       // Story mode (lib/narration.ts): prose at reading size. What's said out loud is in the text colour;
                       // the narration around it is in the narrator's quieter voice (as .chat-beat is).
-                      <div className="chat-story" data-story>
+                      <div className="chat-story" data-story lang={m.lang ?? "en"}>
                         {storyParagraphs(m.text).map((p, k) => (
                           <p key={k}>
                             {storySegments(p).map((s, j) => (
@@ -1320,8 +1405,8 @@ export default function CompanionChat({
                         ))}
                       </div>
                     ) : m.photo ? (
-                      // A photo from one of their dates (./DatePhoto.tsx): the message's text is its alt text.
-                      <DatePhoto src={m.photo.src} alt={m.text} href={m.photo.href} t={t} />
+                      // A photo from one of their dates (./DatePhoto.tsx): the message's text is its alt text, in English.
+                      <DatePhoto src={m.photo.src} alt={m.photo.partner ? t("A photo from the date: {name} and {partner}.", { name: first, partner: shortName(m.photo.partner) }) : m.text} href={m.photo.href} t={t} />
                     ) : m.role === "character" && isPracticeNote(m.text) ? (
                       // A practice note (lib/companion-practice.ts): the margin of the reply, not something said.
                       <p className="practice-note" data-practice-note>
@@ -1329,7 +1414,7 @@ export default function CompanionChat({
                         {practiceNoteText(m.text)}
                       </p>
                     ) : (
-                      <p className="chat-bubble">
+                      <p className="chat-bubble" lang={m.lang ?? "en"}>
                         {m.call && (
                           <span className="companion-call-tag" title={t("Said on a call")} aria-label={`${t("Said on a call")}: `}>
                             📞{" "}
@@ -1347,7 +1432,7 @@ export default function CompanionChat({
                       // The date this text is about (the cast's opener, the tease): one tap to watch it.
                       <p className="companion-offers">
                         <Link className="button-ghost small" href={m.link.href} data-track="companion-watch-date">
-                          ▶ {m.link.label}
+                          ▶ {t(m.link.label)}
                         </Link>
                       </p>
                     )}
@@ -1357,7 +1442,7 @@ export default function CompanionChat({
                       <p className="companion-offers muted small" data-chat-about>
                         {/* The click names its character and its date (app/engagement.ts trackKey): this page's address has neither. */}
                         <Link href={m.about.href} data-track="companion-about-date" data-track-character={c.id} data-track-episode={m.about.episode}>
-                          {m.about.label}
+                          {aboutDateLabel({ yours: c.yours, character: c.name, partner: m.about.partner }, t)}
                         </Link>
                       </p>
                     )}
@@ -1373,7 +1458,7 @@ export default function CompanionChat({
                             disabled={busy || offering !== null}
                             data-track={`companion-offer-${k}`}
                           >
-                            {offering === k ? (k === "advice" ? t("One sec…") : t("Booking…")) : offerLabel(k, { partner: m.offers!.partner, character: c.name })}
+                            {offering === k ? (k === "advice" ? t("One sec…") : t("Booking…")) : offerLabel(k, { partner: m.offers!.partner, character: c.name }, t)}
                           </button>
                         ))}
                       </div>
@@ -1397,7 +1482,7 @@ export default function CompanionChat({
                         src={view.pictures.pictures[m.id] ? companionPictureUrl(view.id, view.pictures.pictures[m.id]) : null}
                         href={view.pictures.pictures[m.id] ? companionPictureUrl(view.id, view.pictures.pictures[m.id]) : null}
                         drawing={snapping === m.id || view.pictures.drawing.includes(m.id)}
-                        canAsk={Boolean(extras) && !outOfReach("picture") && view.pictures.can && !paused && newestSaid?.id === m.id && snapping === null}
+                        canAsk={Boolean(extras) && !outOfReach("picture") && view.pictures.can && !paused && !m.painful && newestSaid?.id === m.id && snapping === null}
                         price={picturePrice}
                         left={pictureLeft?.for === m.id ? pictureLeft.text : null}
                         error={pictureError?.for === m.id ? pictureError.text : null}
@@ -1439,7 +1524,7 @@ export default function CompanionChat({
                             {playing === m.id ? `⏸ ${t("Playing")}` : `▶ ${t("Voice note")}`}
                           </button>
                         ) : !footOpen(m) ? null : extras ? (
-                          !paused && !outOfReach("voice") && (
+                          !paused && !m.lang && !m.painful && !outOfReach("voice") && (
                             <button
                               type="button"
                               className="button-ghost small companion-voice-note"
@@ -1452,9 +1537,10 @@ export default function CompanionChat({
                             </button>
                           )
                         ) : (
-                          // A guest: asked once, on the newest reply, to sign in for them.
-                          newestSaid?.id === m.id && (
-                            <Link className="button-ghost small companion-voice-note" href={`/account?next=${encodeURIComponent(`/companion/${view.id}`)}`} title={t("Voice notes come with a free account")} data-track="companion-voice-signin">
+                          // A guest: asked once, on the newest reply, to sign in for them. Never under a reply to somebody
+                          // who was hurt, where nothing is offered.
+                          newestSaid?.id === m.id && !m.lang && !m.painful && (
+                            <Link className="button-ghost small companion-voice-note" href={accountHref} title={t("Voice notes come with a free account")} data-track="companion-voice-signin">
                               🔊 {t("Voice notes with a free account")}
                             </Link>
                           )
@@ -1481,6 +1567,9 @@ export default function CompanionChat({
                     )}
                   </div>
                 </div>
+                {helpedAt.includes(m.id) && (
+                  <HurtHelp name={first} busy={busy} onClose={() => setHurtClosed(true)} onDelete={messageDelete ? () => void post({ action: "delete_painful" }) : undefined} />
+                )}
               </li>
             ),
           )}
@@ -1497,7 +1586,7 @@ export default function CompanionChat({
           {typing && (
             <li className="chat-item" aria-label={t("{name} is typing", { name: first })}>
               <div className="chat-row chat-row-a">
-                <Avatar seed={c.id} name={c.name} hue={c.hue} house={c.house} portraitSrc={c.portrait} size={36} />
+                <Avatar seed={c.id} name={c.name} hue={c.hue} house={c.house} portraitSrc={c.portrait} size={36} t={t} />
                 <div className="chat-col">
                   {shown[shown.length - 1]?.role !== "character" && <span className="chat-name">{c.name}</span>}
                   <p className="chat-bubble chat-typing" aria-hidden>
@@ -1510,8 +1599,14 @@ export default function CompanionChat({
             </li>
           )}
         </ol>
-        {/* A level reached by the reply just above: said once, in one line, as in Step in (app/stage/Bond.tsx). */}
-        {!typing && !view.brought && <BondReached bond={view.bond} name={first} attr="companion-bond" className="companion-bond-up" />}
+        {hurtRefused && (
+          <div data-read-from>
+            <CrisisNotice said={hurtRefused.said} resources={hurtRefused.resources} onClose={() => setHurtRefused(null)} />
+          </div>
+        )}
+        {/* A level reached by the reply just above: said once, in one line, as in Step in (app/stage/Bond.tsx). Never
+            under an answer to somebody who was hurt. */}
+        {!typing && view.brought !== "back" && !newest?.painful && <BondReached bond={view.bond} name={first} attr="companion-bond" className="companion-bond-up" />}
         {/* Under the newest reply, as in After Dark's Step in: its row (‹ 2 of 3 › · Continue · ↻ Again…, app/stage/Again.tsx),
             the choices "↻ Again…" opens, then ideas for what to say (lib/companion-ideas.ts: up to three lines, each with
             its tone, on your side of the thread; a tap puts one in the box and nothing is sent until they send it). The
@@ -1560,6 +1655,20 @@ export default function CompanionChat({
               onWords={setAgainWords}
               track="companion-redraw"
               data-companion-again
+            />
+          )}
+          {textMe && (
+            <TextMe
+              line={textMe}
+              threadId={view.id}
+              name={first}
+              guest={allowance.guest === true}
+              busy={busy}
+              typed={typedAddress}
+              google={google}
+              pushKey={pushKey}
+              onAnswer={(answer) => void post({ action: "text_me", answer, time_zone: deviceTimeZone() })}
+              onSend={wayBack}
             />
           )}
           {ideasWaiting && (
@@ -1626,20 +1735,21 @@ export default function CompanionChat({
         />
       )}
 
-      {!paused && outOfReplies && allowance.guest && (
-        // A guest's free replies are gone (lib/companion-shared.ts): an account adopts this visitor's id (lib/auth.ts), so
-        // the conversation and what they remember carry straight on.
-        <div className="companion-out" role="status">
-          <p>
-            <strong>{t("That's your {n} free replies without an account.", { n: allowance.per_day })}</strong>{" "}
-            {t("Make a free account to keep talking: this conversation is kept, and {name} remembers all of it.", { name: first })}
-          </p>
+      {elsewhere && (
+        <div className="companion-out" role="status" data-opened-elsewhere>
+          <p>{elsewhere.message}</p>
           <p className="cta-row">
-            <Link className="button" href={`/account?next=${encodeURIComponent(`/companion/${view.id}`)}`} data-track="companion-guest-signup">
-              {t("Keep talking with {name}", { name: first })}
-            </Link>
+            {/* A full load: the account page signs this browser in, and the nav is drawn again for it. */}
+            <a className="button" href={elsewhere.href}>
+              {t("Get a link")}
+            </a>
           </p>
         </div>
+      )}
+
+      {!paused && outOfReplies && allowance.guest && (
+        // A guest's free replies are gone: where should the character text them (./GuestWall.tsx)?
+        <GuestWall allowance={allowance} name={first} account={accountHref} google={google} typed={typedAddress} busy={busy} onSend={wayBack} />
       )}
 
       {!paused && outOfReplies && !allowance.guest && (
@@ -1757,7 +1867,7 @@ export default function CompanionChat({
                 <>
                   {" · "}
                   {allowance.left === 1 ? t("1 free reply left") : t("{n} free replies left", { n: allowance.left })} ·{" "}
-                  <Link href={`/account?next=${encodeURIComponent(`/companion/${view.id}`)}`}>{t("Free account: keep going")}</Link>
+                  <Link href={accountHref}>{t("Free account: keep going")}</Link>
                 </>
               )}
               {!forNextTime && !allowance.guest && !allowance.unlimited && allowance.left !== null && (

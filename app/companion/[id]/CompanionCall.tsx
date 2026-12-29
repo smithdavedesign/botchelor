@@ -17,7 +17,7 @@ import { shortName } from "@/lib/names";
 import { fillNodes } from "@/app/fillNodes";
 import { useT } from "@/app/I18nProvider";
 import { NotInStoreApp } from "@/app/StoreApp";
-import { english, type T } from "@/lib/i18n/translate";
+import { clientMsg, english, type T } from "@/lib/i18n/translate";
 import CallNotice from "./CallNotice";
 import CallTranscript from "./CallTranscript";
 import LiveFace, { type LiveFaceHandle } from "./LiveFace";
@@ -60,7 +60,7 @@ export function minutesWords(s: CompanionExtraState | null | undefined, t: T = e
   if ((s.included_left ?? 0) > 0)
     return s.included_left === 1 ? t("1 minute left this month with the plan") : t("{n} minutes left this month with the plan", { n: s.included_left ?? 0 });
   if (s.credits > 0) return s.credits === 1 ? t("1 minute left") : t("{n} minutes left", { n: s.credits });
-  return extraPrice("minute", s);
+  return extraPrice("minute", s, t);
 }
 
 /** The browser's speech recognition, as much of it as a call uses (not in TypeScript's DOM types). */
@@ -128,16 +128,17 @@ const AURA_GONE = new Set(["voice_off", "voice_down", "busy"]);
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
-const MIC_BLOCKED =
-  "Your browser didn't let the call use the microphone. Allow it for this site (on an iPhone, turn on Dictation in Settings → General → Keyboard), then tap to talk.";
+const MIC_BLOCKED = clientMsg(
+  "Your browser didn't let the call use the microphone. Allow it for this site (on an iPhone, turn on Dictation in Settings → General → Keyboard), then tap to talk.",
+);
 /** A live call that didn't connect in LIVE_CONNECT_MS: most often the browser's microphone question, still unanswered. */
-const CONNECT_TIMED_OUT = "The call didn't connect. If your browser is asking to use the microphone, allow it, then try again.";
+const CONNECT_TIMED_OUT = clientMsg("The call didn't connect. If your browser is asking to use the microphone, allow it, then try again.");
 const RECOGNITION_ERRORS: Record<string, string> = {
   "not-allowed": MIC_BLOCKED,
   "service-not-allowed": MIC_BLOCKED,
-  "audio-capture": "No microphone was found. Plug one in or pick another, then tap to talk.",
-  network: "Hearing you needs a connection, and it dropped. Tap to talk when you're back online.",
-  "language-not-supported": "Your browser can't hear this language. Try another browser, or text instead.",
+  "audio-capture": clientMsg("No microphone was found. Plug one in or pick another, then tap to talk."),
+  network: clientMsg("Hearing you needs a connection, and it dropped. Tap to talk when you're back online."),
+  "language-not-supported": clientMsg("Your browser can't hear this language. Try another browser, or text instead."),
 };
 
 /**
@@ -358,9 +359,9 @@ export default function CompanionCall({
   function listen() {
     if (ended.current) return;
     // Their answer came while the tab was in the background: wait for them to come back rather than listen to the room.
-    if (document.visibilityState === "hidden") return pause("Paused while you were away.");
+    if (document.visibilityState === "hidden") return pause(t("Paused while you were away."));
     const Ctor = recognition();
-    if (!Ctor) return end("This browser can't hear you, so calls don't work here. Try Chrome, Edge or Safari.");
+    if (!Ctor) return end(t("This browser can't hear you, so calls don't work here. Try Chrome, Edge or Safari."));
     stopListening();
     go("listening");
     const r = new Ctor();
@@ -389,7 +390,7 @@ export default function CompanionCall({
         void turn(text);
         return;
       }
-      if (error && RECOGNITION_ERRORS[error]) return pause(RECOGNITION_ERRORS[error]);
+      if (error && RECOGNITION_ERRORS[error]) return pause(t(RECOGNITION_ERRORS[error]));
       // Nothing heard: listen again a few times, then wait for a tap (a phone left on the table stops listening).
       if (++silences.current >= SILENCES) return pause(null);
       listen();
@@ -398,7 +399,7 @@ export default function CompanionCall({
     try {
       r.start();
     } catch {
-      pause("The microphone didn't start. Tap to talk to try again.");
+      pause(t("The microphone didn't start. Tap to talk to try again."));
     }
   }
 
@@ -622,10 +623,10 @@ export default function CompanionCall({
     hear("");
     window.clearTimeout(connectTimer.current);
     connectTimer.current = window.setTimeout(() => {
-      if (!stale()) pause(CONNECT_TIMED_OUT, false, true);
+      if (!stale()) pause(t(CONNECT_TIMED_OUT), false, true);
     }, LIVE_CONNECT_MS);
     const audio = ctx.current;
-    if (!audio) return classicInstead("This browser can't play a live call");
+    if (!audio) return classicInstead(t("This browser can't play a live call."));
     player.current ??= new PcmPlayer(audio);
     try {
       mic.current?.stop();
@@ -633,7 +634,7 @@ export default function CompanionCall({
       await mic.current.start(audio, (pcm) => socket.current?.send(pcm));
     } catch {
       if (stale()) return;
-      return pause(MIC_BLOCKED);
+      return pause(t(MIC_BLOCKED));
     }
     if (stale()) return;
     const r = await livePost({ action: "start", buy, lang: navigator.language });
@@ -657,7 +658,7 @@ export default function CompanionCall({
     if (r.status === 402) return pause(message, true);
     if (r.status === 401 || r.status === 409 || r.status === 429) return end(message);
     // Off, down or unreachable: the free way, if this browser can hear.
-    return classicInstead("Live calls aren't working right now");
+    return classicInstead(t("Live calls aren't working right now."));
   }
 
   /** The socket to Deepgram, once the microphone is on and the call has started. */
@@ -668,7 +669,7 @@ export default function CompanionCall({
     } catch {
       if (stale()) return;
       closeLive();
-      return classicInstead("The live line didn't connect");
+      return classicInstead(t("The live line didn't connect."));
     }
     // Let go of meanwhile (pause and End call already hung up the rest): only this socket is left to close.
     if (stale()) return line.close();
@@ -687,12 +688,12 @@ export default function CompanionCall({
     const stt = r.data?.stt as { url?: string; token?: string } | undefined;
     if (ended.current || (phaseNow.current as Phase) === "paused") return;
     if (r.status === 402) return pause(typeof r.data?.message === "string" ? r.data.message : null, true);
-    if (r.status !== 200 || !stt?.url || !stt.token) return pause("The connection dropped. Tap to talk to try again.");
+    if (r.status !== 200 || !stt?.url || !stt.token) return pause(t("The connection dropped. Tap to talk to try again."));
     if (!face.current?.live()) setFaceSession((r.data?.face as LiveFaceSession | null | undefined) ?? null);
     try {
       socket.current = await listenLive(stt.url, stt.token, { heard: onHeard, closed: () => void reconnect() });
     } catch {
-      pause("The connection dropped. Tap to talk to try again.");
+      pause(t("The connection dropped. Tap to talk to try again."));
     }
   }
 
@@ -735,12 +736,13 @@ export default function CompanionCall({
     face.current?.clear();
   }
 
+  /** The free way instead, saying `why` (a whole sentence) and then that it is. */
   function classicInstead(why: string) {
     closeLive();
-    if (!callSupported()) return end(`${why}, and this browser can't take turns either. Try Chrome, Edge or Safari, or text instead.`);
+    if (!callSupported()) return end(`${why} ${t("This browser can't take turns either. Try Chrome, Edge or Safari, or text instead.")}`);
     modeNow.current = "classic";
     setMode("classic");
-    setNote(t("{why}, so this call takes turns.", { why }));
+    setNote(`${why} ${t("You two take turns on this call instead.")}`);
     voiceNow.current = "device";
     setVoice("device");
     props.current.onStart("device");
@@ -829,7 +831,7 @@ export default function CompanionCall({
       // `frags`: this browser can play streamed clauses (LiveFace.frags), so Ditto's clips may come as fragments while they render.
       res = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "turn", call_id: id, text, frags: face.current?.frags() === true }), signal: abort.signal });
     } catch {
-      if (current()) pause("The connection dropped. Tap to talk to try again.");
+      if (current()) pause(t("The connection dropped. Tap to talk to try again."));
       return;
     }
     if (!current()) return;
@@ -1111,14 +1113,14 @@ export default function CompanionCall({
     if (ended.current) return;
     setSeconds(Math.round((Date.now() - startedAt.current) / 1000));
     if (Date.now() - lastAt.current > QUIET_END_MS && phaseNow.current !== "thinking" && phaseNow.current !== "speaking") {
-      end(`The call with ${first} ended after five quiet minutes.`);
+      end(t("The call with {name} ended after five quiet minutes.", { name: first }));
       return;
     }
     if (modeNow.current !== "live" || !callId.current) return;
     // Still connecting: no minute ticks until it has (LIVE_CONNECT_MS stops it trying, and gives the first one back).
     if (phaseNow.current === "connecting") return;
     if (phaseNow.current === "listening" && !liveState.current.said && !liveState.current.interim && Date.now() - Math.max(heardAt.current, lastAt.current) > LIVE_QUIET_MS) {
-      pause("Paused after a quiet minute, so it isn't using your call minutes.");
+      pause(t("Paused after a quiet minute, so it isn't using your call minutes."));
       return;
     }
     if (Date.now() - lastTick.current >= TICK_MS) {
@@ -1136,9 +1138,10 @@ export default function CompanionCall({
   }, [ready]);
 
   // Away from the tab: it stops listening and talking until you're back and tap.
+  const awayPause = useEffectEvent(() => pause(t("Paused while you were away.")));
   useEffect(() => {
     const away = () => {
-      if (document.visibilityState === "hidden" && (phaseNow.current === "listening" || phaseNow.current === "speaking")) pause("Paused while you were away.");
+      if (document.visibilityState === "hidden" && (phaseNow.current === "listening" || phaseNow.current === "speaking")) awayPause();
     };
     document.addEventListener("visibilitychange", away);
     return () => document.removeEventListener("visibilitychange", away);
@@ -1211,7 +1214,7 @@ export default function CompanionCall({
                 // eslint-disable-next-line @next/next/no-img-element -- their portrait at the tile's size (Avatar draws a fixed one)
                 <img src={portrait} alt="" className="companion-call-portrait" draggable={false} />
               ) : (
-                <Avatar seed={character.id} name={character.name} hue={character.hue} house={character.house} portraitSrc={character.portrait} size={big ? 200 : 136} round />
+                <Avatar seed={character.id} name={character.name} hue={character.hue} house={character.house} portraitSrc={character.portrait} size={big ? 200 : 136} round t={t} />
               )
             }
           />
@@ -1347,9 +1350,9 @@ export default function CompanionCall({
               {phase === "paused" ? (
                 <button type="button" className="button" onClick={resume} ref={mainButton} data-track="companion-call-resume">
                   {retryOffer
-                    ? `↻ ${t("Try again")}${modeNow.current === "live" && extraPrice("minute", minutes) !== "" ? ` · ${extraPrice("minute", minutes)}` : ""}`
+                    ? `↻ ${t("Try again")}${modeNow.current === "live" && extraPrice("minute", minutes) !== "" ? ` · ${extraPrice("minute", minutes, t)}` : ""}`
                     : modeNow.current === "live" && extraPrice("minute", minutes) !== ""
-                      ? `🎙 ${buyOffer ? t("Keep talking") : t("Tap to talk")} · ${extraPrice("minute", minutes)}`
+                      ? `🎙 ${buyOffer ? t("Keep talking") : t("Tap to talk")} · ${extraPrice("minute", minutes, t)}`
                       : `🎙 ${t("Tap to talk")}`}
                 </button>
               ) : (

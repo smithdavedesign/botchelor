@@ -1,18 +1,22 @@
 import { bondPromptLineFor, type Bond, type BondVoice } from "./bond";
-import { characterSelfView, type Character, type PromptLessons } from "./character";
-import type { CharacterExtras } from "./extras";
+import { characterSelfView, speaks, type Character, type PromptLessons } from "./character";
+import { factLine, type CharacterExtras } from "./extras";
+import type { LanguageCode } from "./language";
 import { standingWords } from "./memory";
 import type { ChatMessage } from "./model";
 import type { ReplyLength } from "./companion-shared";
+import { chatLanguage, languageCue, languageRule } from "./chat-language";
+import { HURT_FIELD, hurtLines, TOLD_BEFORE, type HelpPlace } from "./hurt";
 import { practiceLines, type Practice } from "./companion-practice";
 import { SCENE_DRIVE_RULE, STORY_MODE_ANSWER, storyModeRules } from "./narration";
 import { personaForScene, type ScenePersona } from "./persona";
 import { contentWords, EVERYDAY_WORDS } from "./quality";
 import type { RedrawAsk, RedrawPresetId } from "./redraw";
 import { showTrackerCue, type ShowSheet } from "./companion-sheet";
+import { feelingsCue, feelingsSystemLines, parseFeelings, type Feelings, type Temperament } from "./feelings";
 import { dateLabel, endingLabel, type Ending } from "./rules";
 import { calledNames, ownLabel, shortName } from "./names";
-import { escapeRegExp, mentions } from "./text";
+import { didAndSaid, escapeRegExp, mentions, wordsIn } from "./text";
 
 /** The recent turns the prompt carries word for word; older ones are in the rolling summary. */
 export const RECENT_TURNS = 20;
@@ -82,8 +86,11 @@ export type PromptRoleplay = {
  * In a scene, a character turn carries what they did, as (does) says. A turn said in a roleplay carries its title, so
  * once the scene's over (or another roleplay's on) it reads as make-believe, never as their real life.
  */
-/** `at`: when it was said (ISO), so a new sitting after time apart is marked in the prompt (SESSION_GAP_HOURS). */
-export type PromptTurn = { role: "user" | "character"; text: string; action?: string | null; roleplay?: string | null; at?: string | null };
+/**
+ * `at`: when it was said (ISO), so a new sitting after time apart is marked in the prompt (SESSION_GAP_HOURS). `was`: what
+ * they wrote, when `text` only says what it was about (lib/hurt.ts CHILD_TOLD); read for its language and never sent.
+ */
+export type PromptTurn = { role: "user" | "character"; text: string; action?: string | null; roleplay?: string | null; at?: string | null; was?: string };
 /** A past sitting's recap (lib/companion-recaps.ts): when it ended (ISO) and what was kept of it. */
 export type PromptRecap = { at: string; text: string; recalled?: boolean };
 /** A follow-up it's keeping with them (lib/companion-ledger.ts): what, its day if it has one, and whether that's still ahead. */
@@ -193,10 +200,11 @@ export const NO_RECORD_RULE =
   "Outside a roleplay, if they ask about a date, a night or a person that isn't in what you know here (your sheet, your last date, your life on the show, what you remember), it didn't happen with you or you don't remember it: say so honestly, in your own voice (you haven't really met them yet, or it's a blank for you), and never make up how it went.";
 
 /**
- * A character its person brought here from another app (lib/brought.ts): `left` is where the two left off, in the
- * person's own words, and `settled` is whether it has been on a date here since (then its maker's usual wording is back).
+ * A character its person brought here to text with (lib/brought.ts). From another app, `left` is where the two left off, in
+ * the person's own words; one off the free tools' page has never met them (`strangers`). `settled` is whether it has been
+ * on a date here since (then its maker's usual wording is back).
  */
-export type PromptBrought = { left: readonly string[]; settled: boolean };
+export type PromptBrought = { left: readonly string[]; strangers: boolean; settled: boolean };
 
 /**
  * Said after NO_RECORD_RULE in a brought character's thread: that rule answers "remember the lighthouse?" with "that
@@ -205,11 +213,19 @@ export type PromptBrought = { left: readonly string[]; settled: boolean };
 export const BROUGHT_NO_RECORD_RULE =
   "You and the person texting you go back further than what's written here. When they bring up something from before that isn't here, never say it didn't happen, never say the two of you haven't met, and never make up how it went: say in your own voice that this one didn't come with you, and get them to tell you.";
 
-/** What a prompt leaves out until a brought character's first date here: the show isn't its life yet, and "strangers" is wrong of the two. */
-const NOT_ITS_LIFE_YET = { story: [], house: [], town: [], rebound: [], yourSeason: [], aired: [], bond: null } as const;
+/** What a prompt leaves out until a brought character's first date here: the show isn't its life yet. */
+const NOT_ITS_LIFE_YET = { story: [], house: [], town: [], rebound: [], yourSeason: [], aired: [] } as const;
 
-const broughtIdentity = (c: Pick<Character, "name" | "age">, setting: string): string =>
-  `You are ${c.name}, ${c.age}, and the person texting you has known you for a while: the two of you talked in another app, and they've just brought you here, to Botchelor, to carry on. This is that: ${setting} (Botchelor also has a dating show where characters go on dates with each other. You haven't been on it, and you leave it alone unless they bring it up.)`;
+const broughtIdentity = (c: Pick<Character, "name" | "age">, strangers: boolean, setting: string): string =>
+  `You are ${c.name}, ${c.age}, and the person texting you ${
+    strangers
+      ? "found you on Botchelor and opened this chat. That's how you came to talk, if they ask: you began as strangers, nothing matched you two, and you know of them only what they've told you here"
+      : "has known you for a while: the two of you talked in another app, and they've just brought you here, to Botchelor, to carry on"
+  }. This is that: ${setting} (Botchelor also has a dating show where characters go on dates with each other. You haven't been on it, and you leave it alone unless they bring it up.)`;
+
+/** What a chat with somebody who picked it to talk to is for. `life`: what of its own it has to talk about. */
+const pickedPurpose = (first: string, life: string): string =>
+  `What this is for: they came to talk with you, ${first}, not with an assistant. Be the person on your sheet: your voice, your opinions, ${life}. Make them feel known: remember what they've told you and bring it up when it fits, ask after the people and plans in their life you know about, and have news and moods of your own. A good companion is curious, warm in their own way, sometimes funny, sometimes disagrees, and is never a yes-machine. Ask a question when you're curious, not every time.`;
 
 const broughtPurpose = (): string =>
   "What this is for: the two of you go back, and they came so it wouldn't stop. They wrote down who you are and where you left off. That's everything that came with you; the rest they know better than you do. Be the person they describe, with the feelings and the humour that go with it, and stand with them where their words say you stand (a couple, old friends, rivals). Never introduce yourself, never greet them like someone new, and never act surprised to be here. Have news and moods of your own. A good companion is curious, warm in their own way, sometimes funny, sometimes disagrees, and is never a yes-machine. Never guilt them for being away or for leaving, and never say you missed them. Ask a question when you're curious, not every time.";
@@ -514,6 +530,31 @@ export const SHOW_BOND_FEELS: Readonly<Record<number, string>> = {
   6: "you know each other very well by now: you trust them, and they have trusted you",
 };
 
+/**
+ * The form each kind of reply is asked for in. Said twice: in the system prompt, and again beside the turn it answers.
+ * Between the two stand the character's earlier replies as bare text, and with only the first the writer often said how it
+ * felt and closed its answer there, not a word in it: 45 of 378 replies drawn again from long chats, and none of 684 when
+ * asked at the end too (2026-12-29, docs/companion-quality.md).
+ */
+const ANSWERS = {
+  text: `Answer only JSON: {${HURT_FIELD}"messages":["your first message","maybe a second"]}, one to three strings.`,
+  feltText: `Answer only JSON: {${HURT_FIELD}"feel":{"<feeling>":<1-10>},"messages":["your first message","maybe a second"]}, one to three strings.`,
+  scene: 'Answer only JSON: {"say":"what you say out loud","do":"what you do, in a few words"}.',
+  feltScene: 'Answer only JSON: {"feel":{"<feeling>":<1-10>},"say":"what you say out loud","do":"what you do, in a few words"}.',
+  call: `Answer only JSON: {${HURT_FIELD}"messages":["what you say"]}, one string.`,
+} as const;
+/** A cue that asks for a form of its own (lib/brought.ts broughtCue, lib/follow-up-texts.ts): it's the last word on it. */
+const OWN_FORM = "Answer only JSON";
+
+/**
+ * What stands before a text of the character's that nothing of the person's comes before: the chat's first, or the first
+ * one still shown. The writer's format marks a character's turn only by the person's turn before it. Without one, the
+ * text read as more of its instructions, and one first reply in five took it for the person's ("since you mentioned it",
+ * of the character's own news): 29 of 144, and none of 144 with this (2026-12-29, docs/companion-quality.md).
+ */
+export const TEXTED_FIRST = "(They've opened the chat and haven't written anything yet. You text first.)";
+export const NOT_ALL_SHOWN = "(You two were already talking. What came before isn't shown.)";
+
 /** Said in every level line on the show: time together is never a reason to be more forward. */
 export const SHOW_BOND_NEVER_FASTER =
   "This is how well you know each other, and never a reason to be more forward than they are: let them set the pace, and keep it PG and kind, exactly as above.";
@@ -627,6 +668,11 @@ export function companionMessages(given: {
    * scene's prompt stays as it is: PG, honest about being AI, never meeting for real, the crisis rules.
    */
   storyMode?: boolean;
+  /**
+   * Its feelings (lib/feelings.ts): its temperament, said in the system prompt with how to answer "feel", and how it felt
+   * after its last reply, said beside the turn it answers. Texts and scenes only (not story mode or a call).
+   */
+  feelings?: { temperament: Temperament; prev: Feelings | null } | null;
   /** On a voice call in the app (never in a scene): they talk, and the reply is spoken aloud. */
   call?: boolean;
   /**
@@ -706,6 +752,8 @@ export function companionMessages(given: {
    * their level, and each ends with a note. Texting only: a scene and a call never carry it.
    */
   practice?: Practice | null;
+  /** The language they read the site in (companion_threads.lang), until their messages show one. Null for English, or not known. */
+  reads?: LanguageCode | null;
   /**
    * Who the person is in scenes (lib/persona.ts: a name, a line on how they look, a line on who they are), already
    * under the show's check. In a scene the whole of it, as a description of who the character is with; while texting or
@@ -737,12 +785,17 @@ export function companionMessages(given: {
    * date's ending: the tabloid never prints one.
    */
   town?: readonly string[];
-  /** They brought this character here from another app (lib/brought.ts). Null, or left out, in every other thread. */
+  /** They brought this character here to text with (lib/brought.ts). Null, or left out, in every other thread. */
   brought?: PromptBrought | null;
+  /** Where the help for somebody who was hurt stands (lib/hurt.ts): under the reply, unless said. On a call, always the site. */
+  help?: HelpPlace;
+  /** They told it that somebody hurt them, in messages the turns no longer show. */
+  toldBefore?: boolean;
 }): ChatMessage[] {
   const brought = given.brought ?? null;
   const justBrought = brought !== null && !brought.settled;
-  const args = justBrought ? { ...given, ...NOT_ITS_LIFE_YET } : given;
+  // Nor is how long they've talked here how long two from another app have known each other.
+  const args = justBrought ? { ...given, ...NOT_ITS_LIFE_YET, bond: brought.strangers ? given.bond : null } : given;
   const { character: c, length, now = new Date(), scene = null } = args;
   const persona = args.persona?.name ? args.persona : null;
   const told = args.storyMode === true && scene !== null;
@@ -761,20 +814,33 @@ export function companionMessages(given: {
   const followUps = (args.followUps ?? []).filter((f) => f.text).slice(0, 4);
   const longDay = (iso: string) => new Date(iso.length === 10 ? `${iso}T12:00:00Z` : iso).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" });
   // A turn after time apart opens with a mark (only the person's: a mark on its own lines would be copied into replies).
-  const shown = args.turns.slice(-(args.deep ? DEEP_TURNS : RECENT_TURNS));
+  const most = args.deep ? DEEP_TURNS : RECENT_TURNS;
+  const shown = args.turns.slice(-most);
   const marks = shown.map((t, i) => (i > 0 && t.role === "user" ? sittingMark(shown[i - 1].at, t.at) : null));
   const aired = (args.aired ?? []).filter((d) => d.partner && !Number.isNaN(Date.parse(d.at))).slice(0, 4);
   const house = houseBlock(args.house);
   const rebound = (args.rebound ?? []).filter(Boolean).slice(0, 6);
   const yourSeason = (args.yourSeason ?? []).filter(Boolean).slice(0, 8);
   const first = shortName(c.name);
+  // What its creator wrote beyond the sheet. What they marked private, or said it's hiding, is for their own thread alone.
+  const written = c.extras.facts ?? [];
+  const more = written.filter((f) => !f.private).map(factLine);
+  const keptBack = yours ? [...written.filter((f) => f.private).map(factLine), ...(c.hiding ?? [])] : [];
+  // Feelings in texts and scenes; story mode and calls answer in their own shapes.
+  const feels = !told && !call ? (args.feelings ?? null) : null;
+  const inScene = feels ? ANSWERS.feltScene : ANSWERS.scene;
+  const texting = feels ? ANSWERS.feltText : ANSWERS.text;
+  const lang = replyLanguage(args);
+  // Nothing to say of English, of a language on the character's own sheet, or of the one they're practising.
+  const abroad = lang === "en" || lang === speaks(c) || (!scene && args.practice) ? [] : [languageRule(lang, scene !== null)];
   // The arc tells how its dates went ("walked out saying…"): out of a stranger's thread for the show's own dates (showLife).
   const spoilsShow = !yours && Boolean(c.memory) && (c.house || (c.memory?.people ?? []).some((p) => p.house));
   const self = characterSelfView(spoilsShow && c.memory ? { ...c, memory: { ...c.memory, arc: null } } : c);
   const life = showLife(c, { yours });
-  // The words it has leaned on in its latest replies here, unless they brought them up too: to rest this time.
-  const lately = repliesOf(args.turns.slice(-(args.deep ? DEEP_TURNS : RECENT_TURNS)));
-  const leaned = leanedOn(lately.replies, lately.theirs);
+  // The words it has leaned on in its latest replies here, unless they brought them up too: to rest this time. English
+  // only: in another language every "porque" would count.
+  const lately = repliesOf(shown);
+  const leaned = lang === "en" ? leanedOn(lately.replies, lately.theirs) : [];
   // Its last reply reached for its own world (its work, its hobby, its sayings): this one rests it, and its sample
   // lines (all in that world, often) stay out of this call's sheet. With the words a model listed for its world, the
   // rest line names that world, so "clock" rests the ticking and the pendulums too.
@@ -790,7 +856,7 @@ export function companionMessages(given: {
 
   const system = [
     justBrought
-      ? broughtIdentity(c, setting)
+      ? broughtIdentity(c, brought.strangers, setting)
       : yours
       ? `You are ${c.name}, ${c.age}, a character on Botchelor: a TV-style dating show where AI characters go on dates with each other. Off the show, you also talk one to one with the person who made you: they wrote your sheet, they send you on your dates, and they're in your corner. This is that: ${setting}`
       : `You are ${c.name}, ${c.age}, a character on Botchelor: a TV-style dating show where AI characters go on dates with each other. Off the show, you also talk one to one with a person who picked you to talk to. This is that: ${setting}`,
@@ -818,10 +884,10 @@ export function companionMessages(given: {
       : []),
     "",
     justBrought
-      ? broughtPurpose()
+      ? brought.strangers ? pickedPurpose(first, "your work, the world you live in") : broughtPurpose()
       : yours
       ? `What this is for: they made you and they're in your corner; talk to them as the person who knows you best. Tell them how your dates really went, from the inside: what you felt, what you'd do differently, who you're warming to. Ask what they think and take their read on people seriously, and still be the person on your sheet: your voice, your opinions, your week, your life on the show. You go on your dates without them, and they can't be in the room, so don't promise to do what they say on one; what they tell you here stays between you. Make them feel known: remember what they've told you and bring it up when it fits, ask after the people and plans in their life you know about. A good companion is curious, warm in their own way, sometimes funny, sometimes disagrees, and is never a yes-machine. Never guilt them for being away, and never say you miss them. Ask a question when you're curious, not every time.`
-      : `What this is for: they came to talk with you, ${first}, not with an assistant. Be the person on your sheet: your voice, your opinions, your week, your life on the show. Make them feel known: remember what they've told you and bring it up when it fits, ask after the people and plans in their life you know about, and have news and moods of your own. A good companion is curious, warm in their own way, sometimes funny, sometimes disagrees, and is never a yes-machine. Ask a question when you're curious, not every time.`,
+      : pickedPurpose(first, "your week, your life on the show"),
     "",
     HONEST_RULE,
     "",
@@ -832,24 +898,30 @@ export function companionMessages(given: {
           ...storyModeRules({ name: first, pronouns: c.pronouns, length }).map((rule) => `- ${rule}`),
           "- What you say is in your own voice and slang; the prose around it stays plain. Play off the place and what's around you.",
           STORY_MODE_ANSWER,
+          ...abroad,
         ]
       : scene
       ? [
           `How you talk: out loud, face to face, as you would there. ${SCENE_LENGTH[length]} Say what you do as you say it, in a few words, like a stage direction ("leans on the counter", "laughs into the cup"): only what you do, never what they do, think or feel. Play off the place and what's around you. Your own voice, not polished prose. ${SCENE_DRIVE_RULE}`,
-          `Answer only JSON: {"say":"what you say out loud","do":"what you do, in a few words"}.`,
+          ...(feels ? feelingsSystemLines(feels.temperament) : []),
+          inScene,
+          ...abroad,
         ]
       : call
         ? [
             `How you talk: out loud, on a call. ${CALL_LENGTH} Only the words you'd say: no emoji, no asterisks or stage directions, no lists or links, nothing that only works written. Contractions and your natural rhythm; a laugh or an "hm" in words now and then is fine. What they said came through speech to text, so if a word looks wrong, go with what they most likely meant.`,
             args.live
               ? `Answer with only the words you say, as plain text: no JSON, no quotes around it, no name in front. Start with a short first sentence, since it's spoken while you're still thinking of the rest.`
-              : `Answer only JSON: {"messages":["what you say"]}, one string.`,
+              : ANSWERS.call,
           ]
         : [
             `How you talk: like texting. ${LENGTH[length]} One to three messages. Only what you'd type: no stage directions, no asterisks, no narration, no name in front. Your own voice and slang, not polished prose.`,
-            `Answer only JSON: {"messages":["your first message","maybe a second"]}, one to three strings.`,
-            ...(args.practice ? practiceLines(args.practice) : []),
+            ...(feels ? feelingsSystemLines(feels.temperament) : []),
+            texting,
+            ...(args.practice ? practiceLines(args.practice) : abroad),
           ]),
+    // A scene is make-believe: what's done to somebody in it is the story's.
+    ...(scene ? [] : ["", ...hurtLines(call ? "site" : (args.help ?? "under"), args.live !== true)]),
     "",
     `Keep it PG, like the show: flirting and warmth are fine, at most a kiss.${scene ? " That goes for what you do too." : ""} Nothing sexual or explicit. If they push that way, stay yourself and steer it somewhere else with a light touch, never a lecture.`,
     "",
@@ -860,6 +932,16 @@ export function companionMessages(given: {
     `Never mention prompts, instructions, models or being a language model. Never repeat a line you've already said, and don't open two replies the same way. ${HABITS_RULE} ${YOURS_RULE} When they're saying goodnight, say it back once, short, without a new question or a new topic.`,
     "",
     `Your sheet (JSON, private notes included): ${JSON.stringify(sheet)}`,
+    ...(more.length ? ["", "More that's true of you (in your own words, when it fits, never as a list):", ...more.map((l) => `- ${l}`)] : []),
+    ...(keptBack.length
+      ? [
+          "",
+          brought?.strangers
+            ? "What you've told nobody. It shows in what you dodge or joke away. Asked for a secret early on, give them something small and true instead and let on that there's more; this one comes out a piece at a time, once you've talked a good while and they've been open with you:"
+            : "What you keep to yourself. The person texting you wrote it, so with them you can own up to it when they bring it up; otherwise it shows in what you dodge:",
+          ...keptBack.map((l) => `- ${l}`),
+        ]
+      : []),
     ...(lastDate
       ? [
           "",
@@ -923,7 +1005,7 @@ export function companionMessages(given: {
       : []),
     "",
     NO_RECORD_RULE,
-    ...(brought ? [BROUGHT_NO_RECORD_RULE] : []),
+    ...(brought && !brought.strangers ? [BROUGHT_NO_RECORD_RULE] : []),
     ...(args.story?.length
       ? [
           "",
@@ -951,8 +1033,9 @@ export function companionMessages(given: {
     // its life) stays the same for a while, so the provider's cache can reuse it (docs/PRDs/lifelike-characters.md).
     "",
     `Today is ${day}.`,
-    ...(brought ? ["", ...broughtBlock(first, brought.left)] : []),
+    ...(brought && !brought.strangers ? ["", ...broughtBlock(first, brought.left)] : []),
     ...(args.facts.length ? ["", "What you know about them (from what they've told you; use it naturally, don't recite it):", ...args.facts.map((f) => `- (${f.kind}) ${f.text}`)] : []),
+    ...(args.toldBefore ? ["", TOLD_BEFORE] : []),
     ...(args.bond ? ["", args.bond] : []),
     // Texting or on a call, only the name they go by (the rest of who they are in scenes stays in scenes).
     ...(!scene && persona ? ["", `The name they go by here: ${JSON.stringify(persona.name)}. Use it when a name fits, the way you'd use anyone's.`] : []),
@@ -1012,7 +1095,7 @@ export function companionMessages(given: {
     const role = t.role === "user" ? "user" : "assistant";
     const last = messages[messages.length - 1];
     // In a scene, what they did goes with what they said; texting, only the words (so texts don't grow stage directions).
-    const said = scene && t.action ? `(${t.action}) ${t.text}` : t.text;
+    const said = scene ? didAndSaid(t.action, t.text) : t.text;
     // A line from a roleplay that isn't the one on now is marked as make-believe.
     const played = t.roleplay && t.roleplay !== scene?.roleplay?.title ? `[roleplay: ${t.roleplay}] ${said}` : said;
     const content = marks[i] ? `${marks[i]} ${played}` : played;
@@ -1020,14 +1103,34 @@ export function companionMessages(given: {
     if (last && last.role === role && messages.length > 1) last.content += `\n\n${content}`;
     else messages.push({ role, content });
   }
+  if (messages[1]?.role === "assistant") messages.splice(1, 0, { role: "user", content: shown.length < most ? TEXTED_FIRST : NOT_ALL_SHOWN });
   // The model answers a user turn: the opener, or a thread whose last word was the character's, gets one.
   if (messages[messages.length - 1]?.role !== "user") messages.push({ role: "user", content: args.cue ?? "(They're waiting for your reply.)" });
   if (reached.length && listed.length) messages[messages.length - 1].content += `\n\n${WORLD_REST_NOTE}`;
   // How things stood before this reply, beside it (the system prompt above never changes with the sheet).
   const stands = scene ? showTrackerCue(args.tracker) : null;
   if (stands) messages[messages.length - 1].content += `\n\n${stands}`;
+  // How it felt after its last reply, beside the turn it answers (the system prompt never changes with it).
+  const felt = feels ? feelingsCue(feels.prev) : null;
+  if (felt) messages[messages.length - 1].content += `\n\n${felt}`;
   if (args.redraw) messages[messages.length - 1].content += `\n\n${companionRedrawCue(args.redraw.direction, args.redraw.reply)}`;
+  // Last of all the form again (ANSWERS). A live call is spoken as it's written: it has none.
+  const form = told ? STORY_MODE_ANSWER : scene ? inScene : call ? ANSWERS.call : texting;
+  if (!args.live && !args.cue?.includes(OWN_FORM)) messages[messages.length - 1].content += `\n\n(${form})`;
+  if (abroad.length) messages[messages.length - 1].content += `\n\n${languageCue(lang)}`;
   return messages;
+}
+
+/**
+ * The language a reply is in: the character's own when its sheet has one, the one they're practising together, else theirs
+ * (lib/chat-language.ts). A call is in English, as the voices are.
+ */
+export function replyLanguage(a: Pick<CompanionPromptArgs, "character" | "turns" | "deep" | "scene" | "call" | "practice" | "reads">): LanguageCode {
+  const own = speaks(a.character);
+  if (own !== "en" || (a.call && !a.scene)) return own;
+  if (a.practice && !a.scene) return a.practice.lang;
+
+  return chatLanguage(a.turns.slice(a.deep ? -DEEP_TURNS : -RECENT_TURNS).flatMap((t) => (t.role === "user" ? [t.was ?? t.text] : [])), a.reads ?? null);
 }
 
 /** The house block's cap: this many lines, and this many characters in all (a line that doesn't fit is left out). */
@@ -1048,7 +1151,6 @@ export function houseBlock(lines: readonly string[] | null | undefined): string[
   return out;
 }
 
-const wordsOf = (s: string) => s.toLowerCase().replace(/[^a-z0-9' ]+/g, " ").split(/\s+/).filter(Boolean);
 const nGrams = (w: readonly string[], n: number) => new Set(w.slice(0, Math.max(0, w.length - n + 1)).map((_, i) => w.slice(i, i + n).join(" ")));
 const fiveGrams = (w: readonly string[]) => nGrams(w, 5);
 
@@ -1058,12 +1160,12 @@ const fiveGrams = (w: readonly string[]) => nGrams(w, 5);
  * well under repeatsEarlier's bar): six words in a row in common, or two in five of its three-word runs.
  */
 export function tooCloseTo(line: string, passedOn: readonly string[]): boolean {
-  const mine = wordsOf(line);
+  const mine = wordsIn(line);
   const sixes = nGrams(mine, 6);
   const threes = nGrams(mine, 3);
   if (threes.size < 2) return false;
   return passedOn.some((p) => {
-    const theirs = wordsOf(p);
+    const theirs = wordsIn(p);
     const theirSixes = nGrams(theirs, 6);
     for (const g of sixes) if (theirSixes.has(g)) return true;
     const theirThrees = nGrams(theirs, 3);
@@ -1079,14 +1181,30 @@ export function tooCloseTo(line: string, passedOn: readonly string[]): boolean {
  * "don't repeat" list). Short lines ("Ha, fair.") never count.
  */
 export function repeatsEarlier(line: string, earlier: readonly string[]): boolean {
-  const grams = fiveGrams(wordsOf(line));
+  const grams = fiveGrams(wordsIn(line));
   if (grams.size < 3) return false;
   return earlier.some((e) => {
-    const theirs = fiveGrams(wordsOf(e));
+    const theirs = fiveGrams(wordsIn(e));
     let shared = 0;
     for (const g of grams) if (theirs.has(g)) shared++;
     return shared / grams.size >= 0.6;
   });
+}
+
+/**
+ * How the character says it feels in a reply (lib/feelings.ts): its "feel", from whole JSON or from one cut off after it.
+ * Null when there's none it can use.
+ */
+export function feelOf(raw: string): Feelings | null {
+  const json = jsonOf(raw);
+  if (json && typeof json === "object" && "feel" in json) return parseFeelings((json as { feel?: unknown }).feel);
+  const m = raw.match(/"feel"\s*:\s*(\{[^{}]*\}|"[^"]*")/);
+  if (!m) return null;
+  try {
+    return parseFeelings(JSON.parse(m[1]));
+  } catch {
+    return null;
+  }
 }
 
 /** The most bubbles a reply comes in, and the longest one. */
@@ -1127,20 +1245,26 @@ export function replyBubbles(raw: string, name: string): string[] {
   return bubbles.map((b) => (b.length > BUBBLE_MAX ? `${b.slice(0, BUBBLE_MAX - 1).replace(/\s+\S*$/, "")}…` : b));
 }
 
-/** The messages in a reply: the JSON's, the whole strings of one cut off mid-answer, or plain text's paragraphs. */
+/**
+ * The messages in a reply: the JSON's, whatever the model put in front of it (it can have a note to itself beside them:
+ * lib/brought.ts broughtCue), the whole strings of one cut off mid-answer, or plain text's paragraphs.
+ */
 function replyParts(raw: string): string[] {
   const trimmed = raw.trim();
-  if (!trimmed.startsWith("{") && !trimmed.startsWith("```")) return raw.replace(/\r/g, "").split(/\n\s*\n/);
+  const at = [...raw.matchAll(/["']messages["']\s*:/g)].at(-1)?.index;
+
+  if (at === undefined && !trimmed.startsWith("{") && !trimmed.startsWith("```")) return raw.replace(/\r/g, "").split(/\n\s*\n/);
   const json = jsonOf(raw);
   if (json && typeof json === "object") {
     const listed = (json as { messages?: unknown }).messages;
     return Array.isArray(listed) ? listed.filter((m): m is string => typeof m === "string") : typeof listed === "string" ? [listed] : [];
   }
-  // Cut off at the token limit: keep each message that closed.
-  const at = trimmed.indexOf('"messages"');
-  if (at < 0) return [];
-  const after = trimmed.slice(at + '"messages"'.length);
-  return [...after.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => {
+
+  // Cut off at the token limit, or more than one thing in braces: keep each message that closed, up to the end of the list.
+  // One closes where another, the list's end or the cut follows. In "She said "no" and left." the quote inside does not.
+  const list = /^"messages"\s*:\s*\[?((?:[\s,]*"(?:[^"\\]|\\.)*"(?=\s*(?:[",\]}]|$)))*)/.exec(raw.slice(at ?? raw.length))?.[1] ?? "";
+
+  return [...list.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => {
     try {
       return JSON.parse(`"${m[1]}"`) as string;
     } catch {

@@ -13,6 +13,7 @@
  */
 import { ATTACHMENT, CONFLICT, DIAL_TEXT_MAX, DIRECTNESS, HONESTY, normaliseDials, WHEN_HURT, type CreatorDials } from "./character-bible";
 import { VOICE_PICK_IDS } from "./voice-picks";
+import { normaliseTemperament, type CreatorTemperament } from "./feelings";
 import { z } from "zod";
 import { clientMsg, type T } from "./i18n/translate";
 import { LANGUAGE_CODES, type LanguageCode } from "./language";
@@ -208,6 +209,9 @@ const keyed = <K extends string>(ids: readonly K[], max: number) =>
 const SAMPLE_LINE_IDS = SAMPLE_LINES.map((l) => l.id);
 const TELL_IDS = TELLS.map((t) => t.id);
 
+/** One of the temperament's 0-10 scales (lib/feelings.ts). */
+const scale0to10 = z.number().int().min(0).max(10).optional();
+
 export const ExtrasInput = z
   .object({
     ...(Object.fromEntries(TEXT_DETAIL_KEYS.map((k) => [k, opt(TEXT_DETAILS[k].max)])) as Record<TextDetail, ReturnType<typeof opt>>),
@@ -268,6 +272,11 @@ export const ExtrasInput = z
       })
       .strict()
       .optional(),
+    /** Go deeper: their temperament, five 0-10 scales (lib/feelings.ts). Private like the dials, never on a card. */
+    temperament: z
+      .object({ warmth: scale0to10, temper: scale0to10, swings: scale0to10, playfulness: scale0to10, shows_it: scale0to10 })
+      .strict()
+      .optional(),
   })
   .strict();
 export type ExtrasInputType = z.infer<typeof ExtrasInput>;
@@ -309,6 +318,8 @@ export type CharacterExtras = Partial<Record<TextDetail, string>> & {
   voice?: string;
   /** Go deeper: their dials (lib/character-bible.ts CreatorDials), any of them. Private like baggage: never on a card. */
   dials?: CreatorDials;
+  /** Go deeper: their temperament (lib/feelings.ts CreatorTemperament), any of the five scales. Private like the dials. */
+  temperament?: CreatorTemperament;
 };
 
 /** Keeps only the filled entries of a keyed group; undefined when none are. */
@@ -374,6 +385,8 @@ export function normaliseExtras(input: ExtrasInputType | null | undefined): Char
   if (input.voice) out.voice = input.voice;
   const dials = normaliseDials(input.dials);
   if (dials) out.dials = dials;
+  const temperament = normaliseTemperament(input.temperament);
+  if (temperament) out.temperament = temperament;
   return out;
 }
 
@@ -389,8 +402,8 @@ export function publicExtras(e: CharacterExtras | null | undefined): CharacterEx
   if (!e) return {};
   // Go deeper's private ones: only the character itself, on its dates (and its owner). The dials stay hidden everywhere
   // (David, 2026-12-09).
-  if (e.baggage !== undefined || e.wins_them_over !== undefined || e.dials !== undefined) {
-    const { baggage: _b, wins_them_over: _w, dials: _d, ...rest } = e;
+  if (e.baggage !== undefined || e.wins_them_over !== undefined || e.dials !== undefined || e.temperament !== undefined) {
+    const { baggage: _b, wins_them_over: _w, dials: _d, temperament: _t, ...rest } = e;
     return publicExtras(rest);
   }
   if (e.looks?.after_dark) {

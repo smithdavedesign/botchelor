@@ -297,6 +297,32 @@ describe("the Engagement tab", () => {
     expect(e.totals).toMatchObject({ visitors: 2, glance_visitors: 1, unseen_visitors: 0, engaged_visitors: 1 });
   });
 
+  it("counts a hand on the page, not what a page sends by itself: a clip that starts alone, a page that opens (2026-12-29)", async () => {
+    const V4 = "44444444-4444-4444-8444-444444444444";
+    const S4 = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+    // A script that ran the home page: the clip started by itself, and nothing else ever came.
+    await visit(V1, S1, {}, [{ e: "page_view", path: "/" }, { e: "cut_play", path: "/", props: { place: "home", where: "home_wide", auto: true, of: 24 } }]);
+    // Somebody who watched the clip play for twelve seconds and left: a visitor, and a bounce.
+    await visit(V2, S2, {}, [
+      { e: "page_view", path: "/" },
+      { e: "cut_play", path: "/", props: { place: "home", where: "home_phone", auto: true, of: 24 } },
+      { e: "cut_left", path: "/", props: { place: "home", where: "home_phone", via: "hidden", at: 12, of: 24, pct: 50 } },
+      { e: "page_leave", path: "/", props: { seconds: 12, scroll: 0 } },
+    ], IPHONE);
+    // Somebody who pressed the clip's own play button: that is a hand, however short the stay.
+    await visit(V3, S3, {}, [
+      { e: "page_view", path: "/" },
+      { e: "cut_play", path: "/", props: { place: "home", where: "home_wide", auto: false, of: 24 } },
+      { e: "page_leave", path: "/", props: { seconds: 1, scroll: 0 } },
+    ]);
+    // The import page opening says so by itself: a fetcher that loaded it for under a second is still a glance.
+    await visit(V4, S4, {}, [{ e: "import_opened", path: "/import" }, { e: "page_view", path: "/import" }, { e: "page_leave", path: "/import", props: { seconds: 0.5, scroll: 0 } }]);
+    const e = await loadEngagement(t.db, { from: today, to: today, includeOurs: false, host: "all" });
+    expect(e.totals).toMatchObject({ visitors: 2, glance_visitors: 2, unseen_visitors: 0, engaged_visitors: 1, bounce_rate: 50 });
+    // The clip's own counts are still read from the events table, for the visitors who were there.
+    expect(e.events.find((r) => r.key === "cut_play")).toMatchObject({ count: 2, visitors: 2 });
+  });
+
   it("reads each section as seen → clicked, and a section seen is never engagement on its own (2026-12-06)", async () => {
     // V1 saw the hero and the ways in, and clicked in the ways in; V2 saw the hero, scrolled and clicked nothing.
     await visit(V1, S1, {}, [

@@ -9,6 +9,7 @@ import { seasonFormatSlug, setSeasonFormat } from "@/lib/season-format-store";
 import { seasonNumber } from "@/lib/season-ref";
 import { SEASON_VOTE_MIN, voteSeasonFormat } from "@/lib/season-vote";
 import { MONTHLY_FROM, nextSeasonStart, seasonIdOf } from "@/lib/season-window";
+import { openShowSeason } from "@/lib/show-run";
 import { backfillEpisodeSeasons, fileDates, ensureShowSeasons, freezeFormat, frozenFormat, seasonKeyHealth, seasonKeysUpkeep, seasonSpans, SHOW_ID } from "@/lib/show-seasons";
 import { BASE_URL, setupEpisode, startTestDb } from "./helpers";
 
@@ -30,6 +31,7 @@ afterEach(() => {
 
 const at = (iso: string) => new Date(iso);
 const seasons = async () => (await t.db.query<{ id: string; number: number | null; format: string | null; format_source: string | null; show_id: string }>(`select id, number, format, format_source, show_id from show_seasons order by starts_at`)).rows;
+const DAY = 24 * 60 * 60 * 1000;
 const aired = async (id: string, when: string) => t.db.query(`update episodes set revealed_at = $2, season_id = null where id = $1`, [id, when]);
 const seasonOf = async (id: string) => (await t.db.query<{ season_id: string | null; show_id: string }>(`select season_id, show_id from episodes where id = $1`, [id])).rows[0];
 
@@ -104,6 +106,33 @@ describe("a date knows its season", () => {
     await t.db.query(`update episodes set revealed_at = null, status = 'ready', visibility = 'public' where id = $1`, [ep.id]);
     expect(await airEpisode(t.db, ep.id, creator)).not.toBeNull();
     expect((await seasonOf(ep.id)).season_id).toBe(seasonIdOf(new Date()));
+  });
+
+  it("a second show's date is stamped with that show's season, its recoupling night's too, and Botchelor's month still is Botchelor's", async () => {
+    const now = new Date();
+    await ensureShowSeasons(t.db);
+    await openShowSeason(t.db, { show: "bot-island", title: "Bot Island", format: "island", starts: new Date(now.getTime() - DAY), ends: new Date(now.getTime() + 20 * DAY) }, now);
+    const [made, night, ours] = [(await setupEpisode()).episode.id, (await setupEpisode()).episode.id, (await setupEpisode()).episode.id];
+    await t.db.query(`update episodes set made_for = 'bot-island' where id = $1`, [made]);
+    // A night's dates carry only the night until they air (fileDates names the show then).
+    await t.db.query(`insert into group_nights (id, kind, venue, created_by, status, couple_a, couple_b) values ('g1', 'mixer', 'beach', 'system', 'booked', '{}', '{}')`);
+    await t.db.query(`insert into recoupling_nights (season_id, question, choices, night_at, night_id) values ('bot-island-s1', 'couple_in_trouble', '[]', now(), 'g1')`);
+    await t.db.query(`update episodes set group_id = 'g1' where id = $1`, [night]);
+    const seasonsOf = async () => [(await seasonOf(made)).season_id, (await seasonOf(night)).season_id, (await seasonOf(ours)).season_id];
+    const right = ["bot-island-s1", "bot-island-s1", seasonIdOf(now)];
+
+    for (const id of [made, night, ours]) {
+      const { creator_id } = (await t.db.query<{ creator_id: string }>(`update episodes set revealed_at = null, status = 'ready', visibility = 'public' where id = $1 returning creator_id`, [id])).rows[0];
+      expect(await airEpisode(t.db, id, creator_id)).not.toBeNull();
+    }
+
+    expect(await seasonsOf()).toEqual(right);
+    expect(await seasonKeyHealth(t.db)).toMatchObject({ stamped: 3, mismatched: 0 });
+
+    // The hourly backfill, for one that aired without a stamp, says the same.
+    await t.db.query(`update episodes set season_id = null`);
+    expect(await backfillEpisodeSeasons(t.db)).toBe(3);
+    expect(await seasonsOf()).toEqual(right);
   });
 
   it("older dates are filled a batch at a time, each from the season its air time falls in, and unaired ones never", async () => {

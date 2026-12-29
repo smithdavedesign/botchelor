@@ -1,13 +1,12 @@
 /**
  * What the season pages draw that the frozen finale (lib/season-recap.ts) doesn't store: which venue's photo stands behind
- * a rewatch row or the finale's hero, and how long the running season has left. Pure: no database, no model.
+ * a rewatch row or the finale's hero, and what a premiere is called. Pure: no database, no model.
  *
  * A finale stores each date's place as the short phrase its lines use ("a basement jazz bar", "Chud's place"), not the
  * venue's id, and the stored shape is frozen (RECAP_VERSION). The phrase is a pure function of the id (placeOf), so the
  * id is found again by computing every venue's phrase once; a place of their own ("Chud's place") has no set and no photo.
  */
 import type { NextPremiere } from "@/lib/premiere-clock";
-import { seasonArc, type SeasonFormatDef } from "@/lib/season-format";
 import { placeOf, type RecapEpisode, type SeasonRecapData } from "@/lib/season-recap";
 import { DATE_VENUES, EXTRA_VENUES, venueIdFor } from "@/lib/venues";
 
@@ -43,20 +42,6 @@ export function heroVenue(d: Pick<SeasonRecapData, "golden" | "rewatch">): strin
     if (id) return id;
   }
   return null;
-}
-
-const days = (n: number) => `${n} ${n === 1 ? "day" : "days"}`;
-
-/**
- * The month clock on the seasons index, by the same count as the season's arc under the header (lib/season-format.ts
- * seasonArc, app/SeasonBanner.tsx): the days to the finale, or after a lead format's final rose, to the season's end.
- * It counted nights to the month's end its own way, tonight included, so "11 nights left in the month" sat under the
- * strip's "10 days to the finale" (visual audit 2026-11-20). `def`: the running season's format, as the strip gets it.
- */
-export function daysLeftLabel(now: Date, def: SeasonFormatDef | null = null): string {
-  const { left, to } = seasonArc(now, def);
-  if (to === "end") return left === 0 ? "Last night of the season" : `${days(left)} left in the season`;
-  return left === 0 ? "The finale is tonight" : `${days(left)} to the finale`;
 }
 
 /**

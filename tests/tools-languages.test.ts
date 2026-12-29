@@ -5,9 +5,10 @@
 // word by word, its {placeholders} kept. So an English word still on a page is one that never went through t(), wherever
 // it was put together. The real translations are held by tests/i18n.test.ts.
 import type { Metadata } from "next";
+import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
 import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const LETTERS = { en: "", es: "б", pt: "в", fr: "г", de: "д", ja: "ж", ko: "з", id: "и" } satisfies Record<Locale, string>;
 
@@ -43,6 +44,8 @@ vi.mock("@/lib/db", async (original) => ({
 
 import I18nProvider from "@/app/I18nProvider";
 import * as Ship from "@/app/ship/[a]/[b]/page";
+import CaiExportPage from "@/app/tools/character-ai-export/page";
+import { useBring } from "@/app/tools/character-ai-export/useBring";
 import * as Hub from "@/app/tools/page";
 import * as Chemistry from "@/app/tools/oc-chemistry-test/page";
 import * as ChemistryResult from "@/app/tools/oc-chemistry-test/result/page";
@@ -61,6 +64,7 @@ import { isLocalizedPath, languageAlternates, localizedPath } from "@/lib/i18n/p
 import { tFor } from "@/lib/i18n/server";
 import { translator, type Messages } from "@/lib/i18n/translate";
 import { formFor, GENDERS, type Words } from "@/lib/i18n/words";
+import { keepWords } from "@/lib/i18n/words-kept";
 import { OC_NAME_STYLES, ocNamesHref } from "@/lib/oc-names";
 import { OC_QUESTION_THEMES, OC_QUESTIONS } from "@/lib/oc-questions";
 import { PLACE_NAMES_PATH, placeNamesHref } from "@/lib/place-names";
@@ -71,6 +75,7 @@ import { ogLocale, staticSitemap } from "@/lib/seo";
 import { CHEMISTRY_TEST_PATH, LOCALIZED_TOOL_PATHS, OC_NAMES_PATH, OC_QUESTIONS_PATH, RANDOM_OC_PATH, RANDOM_SHIP_PATH, SHIP_TOOL_PATH, TOOLS_PATH, TROPES_PATH } from "@/lib/tool-paths";
 import { FREE_TOOLS } from "@/lib/tools";
 import { keySets } from "../scripts/i18n-keys";
+import { aBrowser, inUse } from "./in-use";
 
 const OTHERS = LOCALES.filter((locale) => locale !== "en");
 const KEYS = keySets().all;
@@ -126,8 +131,10 @@ async function read(address: string, from: { address?: Locale; browser?: Locale 
   const [a, b] = pathname.split("/").slice(-2);
   const props = (): Props => ({ params: Promise.resolve({ style: b, mood: b, a, b }), searchParams: Promise.resolve(Object.fromEntries(searchParams)) });
 
-  // In the browser's words too, as the root layout hands them to the page (app/layout.tsx).
-  const html = renderToStaticMarkup(createElement(I18nProvider, { locale, messages: state.catalogs[locale] ?? {}, children: await page.default(props()) }));
+  // With the words client components show, as the root layout names them for the page (app/layout.tsx).
+  const words = `/i18n/${locale}-test.json`;
+  keepWords(words, state.catalogs[locale] ?? {});
+  const html = renderToStaticMarkup(createElement(I18nProvider, { locale, words, children: await page.default(props()) }));
 
   return { html, meta: await page.generateMetadata(props()) };
 }
@@ -162,6 +169,8 @@ beforeEach(() => {
   state.address = null;
   state.browser = null;
 });
+
+afterEach(() => vi.unstubAllGlobals());
 
 describe("an address per language (lib/tool-paths.ts, lib/i18n/paths.ts)", () => {
   it("covers the hub, every tool, style and mood; the place names stay in English and a ship's names keep their one address", () => {
@@ -428,5 +437,33 @@ describe("a random character's words fit whoever they're about (lib/i18n/words.t
     }
 
     expect(quoted).toBeGreaterThan(50);
+  });
+});
+
+describe("on from the Character.AI export reader (/tools/character-ai-export)", () => {
+  it.each([
+    ["es", "/es/tools/character-ai-export", "/es/import?from=cai"],
+    [null, "/tools/character-ai-export", "/import?from=cai"],
+  ] as const)("the import page is in the language of the address (%s), by the link and with somebody from the export", async (locale, pathname, to) => {
+    state.address = locale;
+    state.browser = "de";
+    expect(pointsAt(renderToStaticMarkup(await CaiExportPage())).filter((path) => path.includes("/import"))).toEqual([to]);
+
+    aBrowser();
+    vi.stubGlobal("location", { pathname });
+    const sentTo: string[] = [];
+    const none = () => {};
+    const router = { push: (address: string) => void sentTo.push(address), replace: none, refresh: none, back: none, forward: none, prefetch: none, bfcacheId: "1" };
+    const oriel = { name: "Captain Oriel", title: "", description: "He used to fly.", greeting: "", definition: "" };
+
+    function Bring() {
+      const { bring } = useBring();
+
+      return createElement("button", { onClick: () => bring(null, oriel) });
+    }
+
+    const page = inUse(createElement(AppRouterContext.Provider, { value: router, children: createElement(Bring) }));
+    page.fire(page.find((el) => el.tag === "button")!, "onClick");
+    await page.until(() => expect(sentTo).toEqual([to]));
   });
 });

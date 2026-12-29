@@ -95,7 +95,7 @@ export type AnalyticsEvent =
   | "companion_report" // a person reported a companion's reply: the reason only
   | "companion_scene" // a companion thread started a scene at a place, or went back to texting: the place only
   | "companion_message_delete" // a person deleted one message of a companion thread (lib/companion-message-delete.ts): whose it was and whether it was said on a call; never the words
-  | "bring_first_text" // a character somebody brought from another app texted them first (lib/brought-hello.ts): by the model or the written line, and how long it took; never the words
+  | "bring_first_text" // a character somebody brought here texted them first (lib/brought-hello.ts): from another app or off the tools page, by the model or the written line, and how long it took; never the words
   | "companion_text" // a character texted its person first (lib/companion.ts postFromCharacter): the kind of text and how many bubbles; never the words
   | "express_draft" // one-sentence create drafted a sheet, or didn't (app/api/characters/draft): ready or the reason; never the words
   | "character_question" // a character asked its owner about its own sheet (lib/character-questions.ts): the field only
@@ -148,7 +148,10 @@ export type AnalyticsEvent =
   | "inactive_identities_due" // the same job's count of them while EXPIRE_INACTIVE isn't 1: report only (lib/retention.ts)
   | "story_check" // one pass of the story check (lib/story-check.ts): verdict counts, repairs, tokens and cost; never a date or its words
   | "plus_interest" // a tap on the "Botchelor Plus" intent tile (lib/plus-interest.ts): where, and whether an email was left
-  | "identity_claimed"; // someone brought what they made before signing in into their account (lib/account-claim.ts): counts only, never who
+  | "identity_claimed" // someone brought what they made before signing in into their account (lib/account-claim.ts): counts only, never who
+  | "companion_text_asked" // someone answered "Want {name} to text you tomorrow evening?" under a chat (lib/text-me.ts): the answer (yes or not_now) and who (guest or account); never whose, or which chat
+  | "way_back_sent" // someone gave their character an address to text them at (lib/way-back.ts): a guest's link went to it, or an account's email was asked for there (who: guest or account); never the address
+  | "way_back_opened"; // a link to a chat was opened from its email (lib/link-sign-in.ts): what came of it (outcome: account_made, signed_in, joined, in_account or dead), never whose
 
 export type Props = Record<string, string | number | boolean | null | undefined>;
 
