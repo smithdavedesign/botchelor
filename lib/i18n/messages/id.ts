@@ -3657,7 +3657,7 @@ const catalog: Catalog = {
     "A good mystery: slow start, great ending.": "Cerita misteri yang bagus: awalnya pelan, akhirnya luar biasa.",
     "A grandmother who has opinions about everyone's shoes": "Nenek yang selalu punya komentar soal sepatu semua orang",
     "A gravelly voice": "Serak",
-    "A guilty pleasure": "Kesukaan yang bikin malu",
+    "A guilty pleasure": "Diam-diam suka",
     "A kazoo cover of a sea shanty": "Lagu pelaut versi kazoo",
     "I'm 18 or over. Botchelor is an 18+ show.": "Saya berusia 18 tahun ke atas. Botchelor adalah acara 18+.",
     "I'm going to need a minute and possibly a snack.": "Aku butuh waktu sebentar, dan mungkin camilan.",

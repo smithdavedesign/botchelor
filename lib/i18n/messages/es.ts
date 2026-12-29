@@ -3893,7 +3893,7 @@ const catalog: Catalog = {
     "Most surprising": "Más sorprendente",
     "Hottest": "El más sexy",
     "Biggest flirt": "El más coqueto",
-    "Biggest regret": "Su mayor arrepentimiento",
+    "Biggest regret": "Lo que más lamenta",
     "Bikini": "Bikini",
     "Best villain": "Mejor villano",
     "Best-friend energy: always shows up.": "Como las mejores amistades: siempre está ahí.",

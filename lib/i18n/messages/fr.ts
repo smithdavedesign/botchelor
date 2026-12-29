@@ -2679,7 +2679,7 @@ const catalog: Catalog = {
     "portraits": "les portraits",
     "clips": "les clips",
     "Also use this key for": "Utiliser aussi cette clé pour",
-    "Always carries": "A toujours dans sa poche",
+    "Always carries": "Toujours en poche",
     "Filter models": "Filtrer les modèles",
     "Filter {length} models": "Filtrer {length} modèles",
     "Show only": "Afficher seulement",
