@@ -41,8 +41,8 @@ export function stylesAudience(env: Env = process.env): StylesAudience {
 /** Whether they have the depth the Companion Plan sells (Narrated, stories, the longer memory): the plan, or an admin. */
 export async function hasDepth(db: Db, userId: string | null | undefined, now: Date = new Date()): Promise<boolean> {
   if (!userId) return false;
-  if (await isAdmin(db, userId).catch(() => false)) return true;
-  return (await planState(db, userId, "companion", now).catch(() => null))?.active === true;
+  const [admin, plan] = await Promise.all([isAdmin(db, userId).catch(() => false), planState(db, userId, "companion", now).catch(() => null)]);
+  return admin || plan?.active === true;
 }
 
 /**
@@ -55,10 +55,8 @@ export async function stylesOpen(db: Db, userId: string | null | undefined, side
   if (!userId) return false;
   const audience = stylesAudience(opts.env);
   if (audience === "off") return false;
-  const admin = await isAdmin(db, userId).catch(() => false);
-  if (admin) return true;
-  if (side === "adult") return opts.adultOpenToAll === true;
-  return audience === "members" && (await hasDepth(db, userId));
+  if (side === "show" && audience === "members") return hasDepth(db, userId);
+  return (side === "adult" && opts.adultOpenToAll === true) || isAdmin(db, userId).catch(() => false);
 }
 
 /** Their styles as stored (script where they never picked). */

@@ -24,7 +24,7 @@ import { MCP_SERVER_INFO, ALL_TOOLS_HINT, CORE_TOOLS_HINT, START_HERE, SINCE_FOR
 import { MORE_TOOLS_HTTP_LINE } from "./parse-hint";
 import { type RouteHandler, callRoute, mcpUrl } from "./session";
 import { examplePlaceholder, CHEATSHEET_EXAMPLES, ID_WIDTH, toolsListResult } from "./tool-list";
-import { privateIds, venueNamed } from "./tools/shared";
+import { dramaQuestionNamed, privateIds, venueNamed } from "./tools/shared";
 import { WAIT_FINISH_MS } from "./waits";
 
 /**
@@ -389,7 +389,8 @@ export async function readResource(uri: string, db: Db, base?: string): Promise<
   if (episode) {
     const r = await callRoute(getEpisodeRoute as unknown as RouteHandler, { method: "GET", params: { id: episode[1] } });
     // #2734: the venue by its name, as get_episode and the booking replies show it (#2641), the id beside it as venue_id.
-    const shown = r.data && typeof r.data === "object" && !Array.isArray(r.data) ? venueNamed(r.data as Record<string, unknown>) : r.data;
+    // #3095: and the drama question in words.
+    const shown = r.data && typeof r.data === "object" && !Array.isArray(r.data) ? dramaQuestionNamed(venueNamed(r.data as Record<string, unknown>)) : r.data;
     return r.ok ? { mimeType: "application/json", text: JSON.stringify(shown, null, 2) } : null;
   }
   return null;

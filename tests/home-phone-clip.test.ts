@@ -1,10 +1,10 @@
 /**
- * The clip on the stage (HOME_PHONE_CLIP, 2026-11-23): on a phone the day's clip plays in the first screen, standing
- * where the neon heart hangs with the cast either side. Pure parts: the switch, the cast line in two halves
- * (lib/home-open.ts stageSides), the screen as rendered, the play counter the engagement report reads
- * (lib/clip-count.ts, the short version's cut_* events with where: "home_phone"), what the server keeps of those events,
- * how the clip is wired to them (events never send from dev or a headless browser, so the plumbing is tested here), and
- * the stylesheet (phones only; from 861px the screen is as it was).
+ * The clip on the stage (HOME_PHONE_CLIP, 2026-11-23): on a phone the day's clip plays in the first screen, beside the
+ * headline (2026-12-29), so the field and its button are in it too. Pure parts: the switch, the headline's long words,
+ * the screen as rendered, the play counter the engagement report reads (lib/clip-count.ts, the short version's cut_*
+ * events with where: "home_phone"), what the server keeps of those events, how the clip is wired to them (events never
+ * send from dev or a headless browser, so the plumbing is tested here), and the stylesheet (phones only; from 861px the
+ * screen is as it was). That the button really stands in the first screen is measured in a browser (scripts/e2e.mjs).
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -12,17 +12,15 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import HomeClip from "@/app/HomeClip";
-import HomeOpen from "@/app/HomeOpen";
+import HomeOpen, { holdHyphens } from "@/app/HomeOpen";
 import { clipCounter, clipWhere, PHONE_MEDIA, type ClipEvent } from "@/lib/clip-count";
 import { cleanBeacon } from "@/lib/engagement";
-import { homePhoneClipOn, stageSides, type OpenFace } from "@/lib/home-open";
+import { homePhoneClipOn, type OpenFace } from "@/lib/home-open";
 
 const root = join(__dirname, "..");
 const read = (path: string) => readFileSync(join(root, path), "utf8");
 const face = (id: string): OpenFace => ({ id, name: id, hue: null, portrait: null });
 const slot = (id: string, lead = false) => ({ face: face(id), lead });
-/** A side as "id" for a face standing on a phone, "(id)" for one stepped out there, "*" for a lead. */
-const say = (side: { face: OpenFace; lead: boolean; far: boolean }[]) => side.map((s) => `${s.far ? "(" : ""}${s.face.id}${s.lead ? "*" : ""}${s.far ? ")" : ""}`);
 
 describe("the switch", () => {
   it("is on unless HOME_PHONE_CLIP=0", () => {
@@ -32,34 +30,14 @@ describe("the switch", () => {
   });
 });
 
-describe("the cast either side of the phone", () => {
-  it("puts tonight's two nearest the phone, one a side, with one stepped-back face each; the rest step out", () => {
-    const { left, right } = stageSides([slot("a"), slot("b"), slot("x", true), slot("y", true), slot("c"), slot("d")]);
-    expect(say(left)).toEqual(["(a)", "b", "x*"]);
-    expect(say(right)).toEqual(["y*", "c", "(d)"]);
-  });
+describe("the headline beside the clip", () => {
+  const drawn = (text: string) => renderToStaticMarkup(createElement("h1", null, holdHyphens(text)));
 
-  it("is the line itself read left then right, so a wide screen shows it as one row", () => {
-    const line = [slot("a"), slot("x", true), slot("y", true), slot("z", true), slot("b")];
-    const { left, right } = stageSides(line);
-    expect([...left, ...right].map((s) => s.face.id)).toEqual(line.map((s) => s.face.id));
-  });
-
-  it("keeps all three of tonight's people when there are three, and steps the others out", () => {
-    const { left, right } = stageSides([slot("a"), slot("x", true), slot("y", true), slot("z", true), slot("b")]);
-    expect(say(left)).toEqual(["(a)", "x*", "y*"]);
-    expect(say(right)).toEqual(["z*", "(b)"]);
-  });
-
-  it("keeps as many stepped-back faces a side, so the phone stays in the middle", () => {
-    const one = stageSides([slot("a"), slot("x", true), slot("y", true)]);
-    expect(say(one.left)).toEqual(["(a)", "x*"]);
-    expect(say(one.right)).toEqual(["y*"]);
-    const none = stageSides([slot("a"), slot("b"), slot("c")]);
-    expect(say(none.left)).toEqual(["(a)", "b"]);
-    expect(say(none.right)).toEqual(["c"]);
-    expect(stageSides([slot("x", true), slot("y", true)])).toEqual({ left: [{ face: face("x"), lead: true, far: false }], right: [{ face: face("y"), lead: true, far: false }] });
-    expect(stageSides([])).toEqual({ left: [], right: [] });
+  it("keeps a hyphenated word whole, and lets one too long for the column break at a hyphen", () => {
+    expect(drawn("An AI blind-date show where nobody steers.")).toBe('<h1>An AI <span class="nowrap">blind-date</span> show where nobody steers.</h1>');
+    expect(drawn("Une émission de rendez-vous à l'aveugle")).toContain('<span class="nowrap">rendez-vous</span>');
+    // Held whole, it ran under the clip on every phone (2026-12-29).
+    expect(drawn("Eine KI-Blind-Date-Show, die niemand lenkt.")).toBe("<h1>Eine KI-Blind-Date-Show, die niemand lenkt.</h1>");
   });
 });
 
@@ -68,11 +46,10 @@ describe("the screen", () => {
   const line = [slot("a"), slot("x", true), slot("y", true), slot("b")];
   const render = (onStage: boolean, withClip = true) => renderToStaticMarkup(createElement(HomeOpen, { arc: false, line, lede: "Describe a character in a sentence.", box: null, clip: withClip ? clip : null, onStage }));
 
-  it("stands the clip on the stage with the cast in two halves either side of it", () => {
+  it("stands the clip on the stage beside the words", () => {
     const html = render(true);
     expect(html).toContain('class="home-open home-open--one home-open--on-stage"');
-    expect(html).toContain('<div class="home-open-cast" aria-hidden="true"><ul class="home-open-side is-left"><li class="home-open-back">');
-    expect(html).toContain('<ul class="home-open-side is-right"><li class="home-open-lead">');
+    expect(html).toContain('<ul class="home-open-cast" aria-hidden="true"><li class="home-open-back">');
     expect(html.match(/class="home-open-lead"/g)?.length).toBe(2);
     // The clip is the screen's, poster first: muted, looping, inline, nothing fetched before it plays, no autoplay
     // attribute (the script starts it on screen, so reduced motion and Save-Data keep the poster).
@@ -84,10 +61,9 @@ describe("the screen", () => {
     expect(html.match(/<a\b/g)?.length).toBe(2); // the plain "Make your character" (no box here) and the clip's watch button
   });
 
-  it("is the line as one list with the switch off, or with no clip to stand there", () => {
+  it("is the screen of 2026-11-21 with the switch off, or with no clip to stand there", () => {
     for (const html of [render(false), render(true, false)]) {
       expect(html).not.toContain("home-open--on-stage");
-      expect(html).not.toContain("home-open-side");
       expect(html).toContain('<ul class="home-open-cast" aria-hidden="true"><li class="home-open-back">');
     }
   });
@@ -192,14 +168,13 @@ describe("the stylesheet", () => {
     expect(start).toBeGreaterThan(0);
     const media = block.indexOf("@media (max-width: 860px) {");
     expect(media).toBeGreaterThan(0);
-    // Before the query: the halves as one row, and the tap target and its cue hidden or inert anywhere else.
+    // Before the query: the tap target and its cue, hidden or inert anywhere else.
     expect(block.slice(0, media)).not.toContain("home-open--on-stage");
-    expect(block.slice(0, media)).toMatch(/\.home-open-side \{\s*display: contents;/);
     expect(block.slice(0, media)).toMatch(/\.home-clip-tap \{\s*display: none;/);
-    expect(block.slice(media)).toContain(".home-open--on-stage .home-clip .phone {\n    grid-area: 1 / 2;");
-    expect(block.slice(media)).toContain(".home-open--on-stage .home-open-side .is-far {\n    display: none;");
-    // Three leads put two on one side: then every lead shrinks to fit two in a side's share, so the phone stays centred.
-    expect(block.slice(media)).toContain(".home-open--on-stage:has(.home-open-lead + .home-open-lead) {\n    --stage-lead: min(clamp(3rem, 14.5vw, 4.25rem), (100vw - 2 * var(--gutter) - var(--stage-clip) - 1.5rem) / 4);");
+    expect(block.slice(media).match(/@media/g)?.length).toBe(block.slice(media).match(/@media \(max-width: (?:560|860)px\)/g)?.length);
+    // The words' column first, the phone as tall as all of its rows beside them.
+    expect(block).toContain("grid-template-columns: minmax(0, 1fr) auto;");
+    expect(block).toContain(".home-open--on-stage .home-clip .phone {\n    grid-area: 1 / 2 / span 4;");
     // The wide screen's own rules never name the stage.
     const wide = front.slice(front.indexOf("@media (min-width: 861px) {"), start);
     expect(wide).not.toContain("on-stage");

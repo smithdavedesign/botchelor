@@ -68,7 +68,7 @@ export default function HomeExpressBox() {
           {t("Make them")}
         </button>
       </div>
-      <div className="express-examples home-express-examples" role="group" aria-label={t("Examples that fill the box")}>
+      <div className="express-examples home-express-examples scroll-row" role="group" aria-label={t("Examples that fill the box")}>
         <span className="muted small">{t("Try")}</span>
         {EXPRESS_EXAMPLES.map((ex) => (
           <button

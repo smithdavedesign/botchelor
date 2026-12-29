@@ -13,6 +13,7 @@ import { getPersona, type ScenePersona } from "./persona";
 import { escapeRegExp } from "./text";
 import { cosine, embed, embedModel } from "./originality-concept";
 import { meaningBonus, memoryEmbedOn, RECALL_TIMEOUT_MS } from "./recall";
+import { inBackground } from "./sets";
 
 export { meaningBonus, memoryEmbedOn, RECALL_TIMEOUT_MS };
 
@@ -138,7 +139,9 @@ export async function factsForPrompt(
   const worth = rows.length > FACTS_IN_PROMPT && rows.some((r) => r.embedding?.length && r.embed_model === model);
   const query = worth ? await (deps.queryVector ?? ((a: string) => queryVector(db, a, env)))(about).catch(() => null) : null;
   const ranked = rankFacts(rows, about, query, model).slice(0, FACTS_IN_PROMPT);
-  await db.query(`update companion_facts set uses = uses + 1, last_used_at = $2 where id = any($1::text[])`, [ranked.map((r) => r.id), now.toISOString()]);
+  // Which ones were used decides what's let go of first (capFacts); no reply waits for that to be written down.
+  inBackground(() => db.query(`update companion_facts set uses = uses + 1, last_used_at = $2 where id = any($1::text[])`, [ranked.map((r) => r.id), now.toISOString()]));
+
   return ranked.map((r) => ({ kind: r.kind, text: r.text }));
 }
 

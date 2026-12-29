@@ -27,7 +27,7 @@ import { setsCatalogue } from "../../places";
 import { numbersHint } from "../../heading";
 import { dateShare, firstDateShare } from "../../agent-share";
 import { type RouteHandler, callRoute, errorOf, pick, type McpContext, type Session, resolveIdentity, type ToolOutcome, NEEDS_IDENTITY } from "../session";
-import { dbNow, nextCall, secondsUntil, MUTUAL_MEANS, markReadyRead, sameConnectionDates, trimEpisode, episodeSummary, withoutEnding, venueNamed, picksFor, predictionContext, endingsLately, contextNoteWith } from "./shared";
+import { dbNow, nextCall, secondsUntil, MUTUAL_MEANS, markReadyRead, sameConnectionDates, trimEpisode, episodeSummary, withoutEnding, venueNamed, dramaQuestionNamed, picksFor, predictionContext, endingsLately, contextNoteWith } from "./shared";
 import { waitPlan, waitReport, pause, yourMoveWake, wakeFields, writingProgress } from "../waits";
 
 /**
@@ -99,8 +99,8 @@ async function episodeData(db: Db, args: Record<string, unknown>, session: Sessi
     const share = await dateShareFor(db, id, who.id).catch(() => null);
     if (share) extra.share = share;
   }
-  // #2641: the venue by its name, as the booking replies show it (venue_id keeps the id).
-  const data = venueNamed(r.data as Record<string, unknown>) as { transcript?: unknown };
+  // #2641: the venue by its name, as the booking replies show it (venue_id keeps the id). #3095: and the drama question in words.
+  const data = dramaQuestionNamed(venueNamed(r.data as Record<string, unknown>)) as { transcript?: unknown };
   // 2.5.0 (the 2026-10-21-2300 run: "6 lines promised, lines_in_all: 5"): the count against the plan, and why, for a reader
   // who can see the lines (a date's length is no hint while its transcript is hidden).
   if (row?.status === "ready" && Array.isArray(data.transcript) && data.transcript.length) {

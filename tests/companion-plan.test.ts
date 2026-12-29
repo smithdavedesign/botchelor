@@ -6,7 +6,8 @@ import { POST as checkoutRoute } from "@/app/api/plans/checkout/route";
 import { GET as plansRoute } from "@/app/api/plans/route";
 import { POST as plansWebhook } from "@/app/api/webhooks/stripe-plans/route";
 import { setCompanionModelForTests } from "@/lib/companion";
-import { COMPANION_FAIR_USE_PER_MONTH, COMPANION_FREE_PER_DAY, companionAllowance, pruneCompanionUsage } from "@/lib/companion-plan";
+import { COMPANION_FAIR_USE_PER_MONTH, COMPANION_FREE_PER_DAY, companionAllowance, giveBackReply, pruneCompanionUsage, takeReply } from "@/lib/companion-plan";
+import { COMPANION_WAY_BACK_REPLIES } from "@/lib/companion-shared";
 import { setEmailSenderForTests, type EmailMessage } from "@/lib/email";
 import { HOUSE_CHARACTERS } from "@/lib/house";
 import { grantPlan, planLink, planPrice, planState, plansOn, PLANS, prunePlanCheckouts, sendPlanReminders, subscriptionOwner, yearSaving } from "@/lib/paid-plans";
@@ -141,6 +142,85 @@ describe("the free tier", () => {
     const r = await say(admin.cookie, id);
     expect(r.body.allowance).toMatchObject({ unlimited: true, admin: true, left: null });
     expect(await usage(admin.id)).toBe(0);
+  });
+});
+
+describe("a reply's ticket", () => {
+  const NOW = new Date("2026-12-10T12:00:00Z");
+  const TODAY = "2026-12-10";
+  const ENV = { COMPANION_FREE_PER_DAY: "3", COMPANION_GUEST_REPLIES: "3", COMPANION_WAY_BACK: "1", RESEND_API_KEY: "re_x" };
+  const counted = async (who: string) => (await t.db.query<{ n: number }>(`select coalesce(sum(replies), 0)::int as n from companion_usage where user_id = $1`, [who])).rows[0]?.n;
+  const before = (who: string, day: string, replies: number) => t.db.query(`insert into companion_usage (user_id, day, replies) values ($1, $2, $3)`, [who, day, replies]);
+
+  it.each([
+    ["somebody new", {}, async () => {}, 3, "free_used_up"],
+    ["somebody who used two yesterday", {}, (who: string) => before(who, "2026-12-09", 2), 3, "free_used_up"],
+    ["a guest", { guest: true }, async () => {}, 3, "guest_used_up"],
+    ["a guest who used two yesterday", { guest: true }, (who: string) => before(who, "2026-12-09", 2), 1, "guest_used_up"],
+    [
+      "a guest who gave an address",
+      { guest: true },
+      (who: string) => t.db.query(`insert into email_links (id, token_hash, user_id, email, kind, expires_at) values ($1, $1, $2, 'mara@example.com', 'way_back', '2027-01-10T12:00:00Z')`, [crypto.randomUUID(), who]),
+      3 + COMPANION_WAY_BACK_REPLIES,
+      "guest_used_up",
+    ],
+    ["a member close to the month's fair use", {}, (who: string) => grantPlan(t.db, who, "companion", "initial", { subscriptionId: "sub_1" }).then(() => before(who, "2026-12-02", COMPANION_FAIR_USE_PER_MONTH - 2)), 2, "fair_use"],
+  ])("tells %s what a fresh look would, to the last reply they have", async (_, opts, was, replies, ending) => {
+    const who = crypto.randomUUID();
+    await was(who);
+    const theirs = await counted(who);
+    let taken = 0;
+    let ticket = await takeReply(t.db, who, NOW, ENV, opts);
+
+    while (ticket.ok) {
+      taken++;
+      expect(ticket).toMatchObject({ day: TODAY, counted: true });
+      expect(ticket.allowance).toEqual(await companionAllowance(t.db, who, NOW, ENV, opts));
+      expect(await counted(who)).toBe((theirs ?? 0) + taken);
+      // What was read beside the last move is what the next one is taken from.
+      ticket = await takeReply(t.db, who, NOW, ENV, { ...opts, allowance: ticket.allowance });
+    }
+
+    expect(ticket.error).toBe(ending);
+    expect(ticket.allowance).toEqual(await companionAllowance(t.db, who, NOW, ENV, opts));
+    expect(taken).toBe(replies);
+    // The refusal took nothing, and everybody's count holds the free ones alone.
+    expect(await counted(who)).toBe((theirs ?? 0) + taken);
+    expect(await counted("*free*")).toBe(ending === "fair_use" ? 0 : taken);
+  });
+
+  it("isn't counted for an admin, and one given back leaves everything as it was", async () => {
+    const admin = (await person({ admin: true })).id;
+    expect(await takeReply(t.db, admin, NOW, ENV)).toMatchObject({ ok: true, free: false, counted: false, allowance: { unlimited: true, left: null } });
+    expect(await counted(admin)).toBe(0);
+
+    const who = crypto.randomUUID();
+    const as = await companionAllowance(t.db, who, NOW, ENV);
+    const ticket = await takeReply(t.db, who, NOW, ENV);
+    if (!ticket.ok) throw new Error(ticket.error);
+    await giveBackReply(t.db, who, ticket);
+
+    expect(await companionAllowance(t.db, who, NOW, ENV)).toEqual(as);
+    expect(await counted("*free*")).toBe(0);
+  });
+
+  it("gives theirs back when everybody's have run out, and leaves everybody's alone when theirs have", async () => {
+    const [a, b] = [crypto.randomUUID(), crypto.randomUUID()];
+    const env = { ...ENV, COMPANION_FREE_ALL_PER_DAY: "4" };
+    for (let i = 0; i < 3; i++) expect((await takeReply(t.db, a, NOW, env)).ok).toBe(true);
+    // Out of their own: the count for everybody isn't touched.
+    expect(await takeReply(t.db, a, NOW, env)).toMatchObject({ ok: false, status: 402, error: "free_used_up", allowance: { left: 0 } });
+    expect(await counted("*free*")).toBe(3);
+    expect((await takeReply(t.db, b, NOW, env)).ok).toBe(true);
+    expect(await takeReply(t.db, b, NOW, env)).toMatchObject({ ok: false, status: 429, error: "free_busy", allowance: { left: 2 } });
+    expect(await counted(b)).toBe(1);
+    expect(await counted("*free*")).toBe(4);
+  });
+
+  it("is none at all where no reply is free", async () => {
+    const who = crypto.randomUUID();
+    expect(await takeReply(t.db, who, NOW, { ...ENV, COMPANION_FREE_PER_DAY: "0" })).toMatchObject({ ok: false, error: "free_used_up" });
+    expect(await counted(who)).toBe(0);
   });
 });
 

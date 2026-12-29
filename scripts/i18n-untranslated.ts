@@ -46,7 +46,8 @@ export type Untranslated = { file: string; line: number; text: string };
 const readable = (s: string) => /[A-Za-z]{2,}/.test(s.replace(/&[a-z]+;/g, ""));
 
 export function untranslated(file: string, src = readFileSync(file, "utf8")): Untranslated[] {
-  const sf = ts.createSourceFile(file, src, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  // Only a .tsx file holds tags: read as one, a library's `<T>(read: …) =>` opens a tag that swallows the rest of it.
+  const sf = ts.createSourceFile(file, src, ts.ScriptTarget.Latest, true, file.endsWith(".ts") ? ts.ScriptKind.TS : ts.ScriptKind.TSX);
   const out: Untranslated[] = [];
   const add = (node: ts.Node, text: string) => {
     const t = text.replace(/\s+/g, " ").trim();

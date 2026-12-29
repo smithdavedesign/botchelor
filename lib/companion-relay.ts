@@ -6,8 +6,8 @@
  */
 import { liveBan } from "./bans";
 import { knownToSql } from "./brought";
-import { COMPANION_LIMITS, companionAllowed, givenBack, sendMessage, urgentIn, type CompanionFail } from "./companion";
-import { giveBackReply, takeReply, type ReplyTicket } from "./companion-plan";
+import { COMPANION_LIMITS, companionAllowed, givenBack, openChat, sendMessage, urgentIn, type CompanionFail } from "./companion";
+import { companionAllowance, giveBackReply, takeReply, type ReplyTicket } from "./companion-plan";
 import { companionAfterReply } from "./companion-scene-reads";
 import { companionNotice, sceneLineIn, type CompanionMessageView, type CompanionThreadView } from "./companion-shared";
 import type { Db } from "./db";
@@ -65,8 +65,11 @@ export async function relayLine(db: Db, a: RelayArgs): Promise<Relayed> {
     return urgent ? refused(db, threadId, urgent) : why;
   };
 
-  if (await overLimit(db, "companion", userId, COMPANION_LIMITS, now)) return turnedAway({ kind: "too_fast" });
-  const ticket = await takeReply(db, userId, now, env, { offer: a.offer });
+  // None of these waits for another, and the person is waiting for all of them.
+  const [tooFast, allowance, opened] = await Promise.all([overLimit(db, "companion", userId, COMPANION_LIMITS, now), companionAllowance(db, userId, now, env), openChat(db, userId, threadId)]);
+
+  if (tooFast) return turnedAway({ kind: "too_fast" });
+  const ticket = await takeReply(db, userId, now, env, { offer: a.offer, allowance });
 
   if (!ticket.ok) {
     const [t] = await theirWords(db, threadId);
@@ -82,7 +85,7 @@ export async function relayLine(db: Db, a: RelayArgs): Promise<Relayed> {
   }
 
   await a.onTyping?.();
-  const r = await sendMessage(db, userId, threadId, a.text, now, "companion");
+  const r = await sendMessage(db, userId, threadId, a.text, now, "companion", { opened });
 
   if (givenBack(r)) await giveBack();
 

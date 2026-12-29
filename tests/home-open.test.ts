@@ -107,7 +107,7 @@ describe("home's first screen", () => {
   it("opens a stranger's home as one screen: the stage, the promise, the box and the clip (2026-11-21)", async () => {
     await arcNight();
     const html = await home();
-    // On a phone the clip stands on the stage, playing in the first screen (HOME_PHONE_CLIP, 2026-11-23).
+    // On a phone the clip stands on the stage beside the headline, playing in the first screen (HOME_PHONE_CLIP).
     expect(html).toContain('class="home-open home-open--one home-open--arc home-open--on-stage"');
     expect(html).toContain('An AI <span class="nowrap">blind-date</span> show where nobody steers.');
     // Plain words where the season's number and night stood, and tonight's two step forward on the stage without their
@@ -138,7 +138,6 @@ describe("home's first screen", () => {
     const html = await home();
     expect(html).toContain('class="home-open home-open--one home-open--arc"');
     expect(html).not.toContain("home-open--on-stage");
-    expect(html).not.toContain("home-open-side");
     expect(html).toContain('<ul class="home-open-cast" aria-hidden="true">');
     expect(html.match(/class="home-open-lead"/g)?.length).toBe(2);
     const screen = html.slice(html.indexOf('class="home-open home-open--one'), html.indexOf('class="home-open-tail"'));

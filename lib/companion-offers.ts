@@ -15,7 +15,7 @@ import { pickFirstPartner } from "./first-date";
 import { takenSql } from "./partners";
 import { lastDateOf } from "./last-date";
 import { shortName } from "./names";
-import { activeNudge } from "./between-dates";
+import { activeNudges } from "./between-dates";
 import { leadAndSuitors, seasonCastIds } from "./season-cast";
 import { COMPANION_OFFER_KINDS, type CompanionNextTime, type CompanionOfferKind, type CompanionOffersView } from "./companion-shared";
 import { msg, told, type Told, type Vars } from "./i18n/translate";
@@ -107,10 +107,10 @@ export async function hasNewerDate(db: Db, characterId: string, episodeId: strin
 
 /** The thread's "For next time": the last finished date's partner and the standing note (null without a date). */
 export async function nextTimeFor(db: Db, characterId: string): Promise<CompanionNextTime | null> {
-  const last = await lastDateOf(db, characterId);
+  const [last, notes] = await Promise.all([lastDateOf(db, characterId), activeNudges(db, characterId).catch(() => null)]);
   if (!last) return null;
-  const note = await activeNudge(db, characterId, last.partnerId).catch(() => null);
-  return { episode_id: last.episodeId, partner_id: last.partnerId, partner: last.partner, note };
+
+  return { episode_id: last.episodeId, partner_id: last.partnerId, partner: last.partner, note: notes?.get(last.partnerId) ?? null };
 }
 
 export type OfferFail = Told & { ok: false; status: number; error: string };

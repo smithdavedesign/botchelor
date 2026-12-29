@@ -101,12 +101,11 @@ export function endingMarksShort(version: number = CURRENT_ENGINE_VERSION): stri
   return `friends ${mark(m.friendsAt)}, second date ${mark(m.secondDateAt)}`;
 }
 
-/** #2733: a date no one number sank: how far short of the friends mark it came, where that can be worked out exactly. */
-function fellShort(box: Box, sides: readonly SideOutcome[] | null | undefined, strategy: Strategy | null | undefined, version: number | null | undefined): string {
-  const s = score(box, sides, strategy, version);
-  if (!s || s.rel >= s.friendsAt) return "nothing landed hard enough";
+type Score = NonNullable<ReturnType<typeof score>>;
+/** How far short of the friends mark a date came: "fell short overall, +7.8 where friends needs +11.0". */
+function shortBy(s: Score): string {
   const digits = scoreDigits(s.rel, [s.friendsAt, s.secondDateAt]);
-  return `it fell short overall, ${signed(s.rel, digits)} where friends needs ${signed(s.friendsAt, digits)}`;
+  return `fell short overall, ${signed(s.rel, digits)} where friends needs ${signed(s.friendsAt, digits)}`;
 }
 
 /**
@@ -179,7 +178,12 @@ export function endingWhy(
     const lowWords = lows.length ? [`${lows.map((v) => say(box, v)).join(" and ")} finished low${leanNote(lows[0])}`] : [];
     const awkWords = awkward >= 50 ? [`awkwardness finished at ${awkward}`] : spot === "awkwardness" ? [`awkwardness ran to ${awkward} (an ordinary date starts at ${NEUTRAL_START.awkwardness})`] : [];
     const reasons = [...(dealbreakerWords ? [dealbreakerWords] : []), ...(spot === "awkwardness" ? [...awkWords, ...lowWords] : [...lowWords, ...awkWords])];
-    const despite = at(box, best) >= 60 ? `, and that outweighed ${say(box, best)}` : "";
+    // #3094 (the 2026-12-29-0610 run: "trust 39 finished low, and that outweighed chemistry 65" on a date above an ordinary
+    // one): what cost the date outweighed its best number only when the score came out at or below an ordinary date's (0);
+    // above it, the date fell short of the friends mark.
+    const s = score(box, sides, strategy, version);
+    const short = s && s.rel < s.friendsAt ? s : null;
+    const despite = at(box, best) < 60 ? "" : short && short.rel > 0 ? `, and the date ${shortBy(short)} (best was ${say(box, best)})` : `, and that outweighed ${say(box, best)}`;
     // MCP 2.11.0 (#656, the 2026-10-22-0936 run: "a warm date ended as a disaster although the box score looked fine"): the
     // number that cost it most, in plain words (lib/heading.ts weighs them as the ending does).
     // #2704: with no number below where an ordinary date starts, none was a weak spot: the date just didn't rise far enough,
@@ -188,7 +192,7 @@ export function endingWhy(
       weakSpotLine(box, strategy, version) ??
       `${w && w.pull < 0 ? "No number cost it much on its own" : "No number finished worse than an ordinary date starts"}; ${say(box, lowest ?? worst)} just never got high enough.`;
     const weighs = spot && lowest && lowest !== spot ? ` As this date weighs the four, it cost more than ${say(box, lowest)} did.` : "";
-    line = `A disaster: ${reasons.length ? `${reasons.join(", ")}${despite}` : `${noneCost ? fellShort(box, sides, strategy, version) : "nothing landed hard enough"} (best was ${say(box, best)})`}.${weak ? ` ${weak}${weighs}` : ""}`;
+    line = `A disaster: ${reasons.length ? `${reasons.join(", ")}${despite}` : `${noneCost && short ? `it ${shortBy(short)}` : "nothing landed hard enough"} (best was ${say(box, best)})`}.${weak ? ` ${weak}${weighs}` : ""}`;
   }
   const numbers = endingNumbers(box, sides, strategy, version, dateNumber);
   return `${line} Endings read where the numbers finished, not how far they moved.${numbers ? ` ${numbers}` : ""}`;

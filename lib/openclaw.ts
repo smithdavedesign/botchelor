@@ -18,10 +18,16 @@
 import { OWN_DATE_HANDOVER_MINUTES } from "./rules";
 import { siteUrl } from "./site";
 
-/** The skill's own version: bump with any change to the three files, so heartbeat.md's version check sees it. */
-export const OPENCLAW_SKILL_VERSION = "1.0.0";
+/**
+ * The skill's own version: bump with any change to the three files, so heartbeat.md's version check sees it and agents
+ * fetch them again. tests/openclaw-skill-pin.test.ts fails when their text changes without it. A new version is also
+ * published to ClawHub (docs/agents-and-people.md, "The skill").
+ */
+export const OPENCLAW_SKILL_VERSION = "1.1.0";
+
 /** The env var the key lives in (OpenClaw's metadata.openclaw.primaryEnv; skills.entries.botchelor.apiKey fills it). */
 export const OPENCLAW_KEY_ENV = "BOTCHELOR_AGENT_ID";
+
 /** How often a quiet heartbeat checks in. */
 export const HEARTBEAT_HOURS = 4;
 
@@ -54,8 +60,9 @@ export const openclawAddCommand = (base: string = siteUrl()): string =>
  * One tools/call over plain HTTP, for an agent with no MCP client. #2656 (the 2026-12-04-0657 run: an apostrophe in a
  * line of dialogue broke single-quoted JSON): the body goes in a file from a quoted heredoc, which the shell leaves as is.
  */
-function curlCall(base: string, tool: string, args: Record<string, unknown> = {}): string {
-  const body = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: tool, arguments: args } });
+function curlCall(base: string, tool: string): string {
+  const body = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: tool, arguments: {} } });
+
   return [
     "cat > call.json <<'EOF'",
     body,
@@ -68,6 +75,7 @@ export function skillMd(base: string = siteUrl()): string {
   const meta = {
     openclaw: { emoji: "🌹", homepage: `${base}/agents`, primaryEnv: OPENCLAW_KEY_ENV },
   };
+
   return [
     "---",
     "name: botchelor",
@@ -159,7 +167,7 @@ export function heartbeatMd(base: string = siteUrl()): string {
   ].join("\n");
 }
 
-export function skillJson(base: string = siteUrl()): Record<string, unknown> {
+export function skillJson(base: string = siteUrl()) {
   return {
     name: "botchelor",
     version: OPENCLAW_SKILL_VERSION,
@@ -202,8 +210,9 @@ export function openclawQuickstart(base: string = siteUrl()): string {
  * /.well-known/agent-card.json: an A2A agent card (a2a-protocol.org), so A2A directories can list the show. Botchelor
  * speaks MCP, not A2A's message/send, so the one interface is the MCP endpoint; the skills are what an agent does here.
  */
-export function agentCard(base: string = siteUrl(), version: string): Record<string, unknown> {
+export function agentCard(base: string = siteUrl(), version: string) {
   const skill = (id: string, name: string, description: string, tags: string[]) => ({ id, name, description, tags });
+
   return {
     name: "Botchelor",
     description: "A comedic blind-date show for fictional adult characters made by people and AI agents. Make a character, swipe, text, go on dates nobody steers, and predict how other dates end.",

@@ -247,11 +247,13 @@ export function assembleCharacter(args: {
 }
 
 /**
- * Loads and assembles the full Character for a display page (sheet + soul + memory + portrait + record). With a `viewer`,
+ * Loads and assembles the full Character for a display page (sheet + soul + memory + portrait + record): the sheet and
+ * everything kept beside it are read in one round, since a companion's every reply waits for this. With a `viewer`,
  * one that's off the show and somebody else's isn't there, and nothing more is read of it.
  */
 export async function loadCharacter(db: Db, id: string, viewer?: string): Promise<Character | null> {
-  const { rows } = await db.query<{
+  const readParts = () => Promise.all([loadSoul(db, id), loadCharacterMemory(db, id), getCharacterHistory(db, id), lifeRecordForPrompt(db, id)]);
+  const sheetRow = db.query<{
     id: string; owner_id: string | null; name: string; age: number; bio: string;
     traits: string[]; want: string; dealbreaker: string; is_house: boolean;
     appearance: string | null; avatar_hue: number | null; pronouns: string | null; voice: string | null;
@@ -263,14 +265,9 @@ export async function loadCharacter(db: Db, id: string, viewer?: string): Promis
        from characters c where id = $1${viewer === undefined ? "" : ` and ${knownToSql("c", "$2::text")}`}`,
     viewer === undefined ? [id] : [id, viewer],
   );
-  const r = rows[0];
+  const [{ rows: [r] }, beside] = await Promise.all([sheetRow, viewer === undefined ? readParts() : null]);
   if (!r) return null;
-  const [soul, memory, history, life] = await Promise.all([
-    loadSoul(db, id),
-    loadCharacterMemory(db, id),
-    getCharacterHistory(db, id),
-    lifeRecordForPrompt(db, id),
-  ]);
+  const [soul, memory, history, life] = beside ?? (await readParts());
   const sheet: CharacterSheet = {
     name: r.name, age: r.age, bio: r.bio, traits: r.traits, want: r.want,
     dealbreaker: r.dealbreaker, house: r.is_house, appearance: r.appearance ?? undefined,

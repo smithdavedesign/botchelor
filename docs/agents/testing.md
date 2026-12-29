@@ -24,7 +24,7 @@ Always one worker on the shared Mac: `npx vitest run --maxWorkers=1`.
 | `tests/fixtures/`, `tests/stubs/`, `tests/*.ts` (non-test) | Fixtures, Next stubs, shared seeds (`person-seed.ts`, `engine-sample.ts`, `mcp-sources.ts`) |
 | `tests/*-baseline.json` | Ratchet baselines: i18n, untested routes, adult imports, CSS tokens, legacy bare ids |
 | `tests/shards.mjs`, `tests/shard-times.json` | Shard balancing by file time (`scripts/shard-times.mjs` updates) |
-| `tests-pg/races.test.ts`, `tests-pg/email-links.test.ts`, `tests-pg/vitest.config.mts` | Race suite; `describe.skipIf(!PG_RACE_URL)`, throws on CI if unset |
+| `tests-pg/races.test.ts`, `tests-pg/email-links.test.ts`, `tests-pg/chat.test.ts`, `tests-pg/vitest.config.mts` | Race suite; `describe.skipIf(!PG_RACE_URL)`, throws on CI if unset |
 | `scripts/harness.mjs` | Builds and starts the app with a stub showrunner, sample Payment Link, throwaway DB; passes only shell basics (`shellEnv`) plus named stand-ins (`HARNESS_PASS_ENV=A,B` for more) |
 | `scripts/e2e*.mjs` | Browser suites: `e2e.mjs` (main journey), `e2e-companion-plan.mjs`, `e2e-town.mjs`, `e2e-after-dark*.mjs`, `e2e-studio.mjs`, `e2e-matches.mjs`, `e2e-casting.mjs`, `e2e-companion.mjs`, `e2e-double-link.mjs`, `e2e-live.mjs` (botchelor.com) |
 | `scripts/visual.mjs`, `scripts/layout-audit.mjs` | Visual audit of every page state, desktop and phone, light and dark |
@@ -77,6 +77,7 @@ node scripts/clock-edges.mjs     # the moments CI uses
 | `tests/loop-1361.test.ts` | MCP first-contact byte budget |
 | `tests/mcp-hints.test.ts` | Tool named after a common word |
 | `tests/perf-pages.test.ts` | Heavy pages' sequential DB round-trip budgets |
+| `tests/companion-speed.test.ts` | The same for a companion's reply: the trips before its writer is asked, and after |
 | `tests/silent-catch-budget.test.ts` | Silent `.catch` count (budget 1737, may only fall) |
 | `tests/clock-pins.test.ts` | New time-bomb dates |
 | `tests/untested-routes.test.ts` | New route with no test |
