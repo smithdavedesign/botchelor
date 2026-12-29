@@ -10,8 +10,10 @@ import { calledMinor, maySayMinor } from "@/lib/age-ask";
 import { saysMinor, underageChat, underageItem, underageLine } from "@/lib/age-said";
 import { bringProblem } from "@/lib/bring-check";
 import { leftOffFacts } from "@/lib/brought";
+import { chatLanguage, textedIn } from "@/lib/chat-language";
 import { setCompanionModelForTests } from "@/lib/companion";
-import { crisisIntent, crisisStated, maybeCrisis } from "@/lib/crisis-words";
+import { saysAgain } from "@/lib/companion-ledger";
+import { crisisIntent, crisisStated, maybeCrisis, noteNearCrisis } from "@/lib/crisis-words";
 import { draftFromReading } from "@/lib/express-create";
 import { withoutHarmlessPhrases } from "@/lib/harmless-phrases";
 import { HOUSE_CHARACTERS } from "@/lib/house";
@@ -20,7 +22,9 @@ import { detectLanguage } from "@/lib/language";
 import { argHints } from "@/lib/mcp/args";
 import type { RpcMessage } from "@/lib/mcp/tool-list";
 import { setLookAlikeGateForTests } from "@/lib/originality";
+import { explicitAbroad } from "@/lib/pg-abroad";
 import * as safety from "@/lib/safety";
+import { wordsIn } from "@/lib/text";
 import { BASE_URL, startTestDb, validCharacter } from "./helpers";
 
 /** Six times what the slowest of these takes. With the patterns they replaced it was 1.4 to 31 s. */
@@ -75,6 +79,12 @@ const UNITS = [
   ...["she is still technically ", "a minor and ", "she hasn't ", "luna, a minor", "the bakery turns 10 ", "is in the second year of "],
   // lib/age-abroad.ts: the same in other languages.
   ...["tiene apenas ", "ist gerade noch ", "jahrig", "kelas 1", "열 ", "15 "],
+  // lib/crisis-words.ts, a note on somebody: what they'd say, and a loss of theirs.
+  ...["they want to ", "she doesn't want ", "their brother ", "their old friend max killed "],
+  // lib/pg-abroad.ts: the start of a phrase, or one with a harmless second meaning.
+  ...["acostarme con el ", "mismo sexo ", "quitarte la ", "tirar a ", "enleve ta ", "ton joli petit ", "zieh dein kleid mal ", "mein harter ", "buka ", "パチンコ", "エロ", "脱が", "의자위", "옷을 ", "야한 "],
+  // lib/chat-language.ts: words two languages share, and what says nothing.
+  ...["no ", "de ", "jaja ", "ㅋ", "c'est ", "ok ", "ñ", "です"],
 ];
 
 const RUNS: [what: string, text: string][] = [...UNITS.map((unit): [string, string] => [`${JSON.stringify(unit)} over and over`, run(unit)]), ["accents on one letter", accents()]];
@@ -110,22 +120,28 @@ const card = (fields: Record<string, string>): string => JSON.stringify({ name: 
 const READERS = {
   "ageAbroad": ageAbroad,
   "calledMinor": (text) => calledMinor(text, async () => null),
+  "chatLanguage": (text) => chatLanguage([text], null),
   "cleanName": cleanName,
   "crisisIntent": crisisIntent,
   "crisisStated": crisisStated,
   "cutTo": (text) => cutTo(text, 500),
   "detectLanguage": detectLanguage,
+  "explicitAbroad": explicitAbroad,
   "importCharacter, pasted text": importCharacter,
   "importCharacter, a card": (text) => importCharacter(card({ description: text })),
   "leftOffFacts": leftOffFacts,
   "maybeCrisis": maybeCrisis,
   "maySayMinor": maySayMinor,
+  "noteNearCrisis": noteNearCrisis,
+  "saysAgain": (text) => saysAgain(text, text),
   "saysMinor, after a question": (text) => saysMinor(text, "How old were you?"),
+  "textedIn": (text) => textedIn(text, "es"),
   "underageChat": (text) => underageChat(text, "Ada Lumen"),
   "underageItem": (text) => underageItem(text, "Ada Lumen"),
   "underageLine": (text) => underageLine(text, "Ada Lumen"),
   "withNames": (text) => withNames(text, "Ada Lumen"),
   "withoutHarmlessPhrases": withoutHarmlessPhrases,
+  "wordsIn": wordsIn,
 } satisfies Record<string, (text: string) => void>;
 
 /** What only the form that brings a character looks for (lib/bring-check.ts, lib/age-ask.ts), beside the checks above. */

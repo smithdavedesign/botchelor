@@ -253,7 +253,7 @@ export const POST = handle(async (req: Request, ctx: Ctx) => {
   let r: CompanionSend;
   switch (input.action) {
     case "send":
-      r = await sendMessage(db, sess.userId, id, input.text, new Date(), input.town === true ? "town_companion" : "companion", { call: input.call === true });
+      r = await sendMessage(db, sess.userId, id, input.text, new Date(), input.town === true ? "town_companion" : "companion", { call: input.call === true, lang: await getMetaLocale() });
       // One they brought here gets its face with their first line to it (the hourly sweep draws one that failed).
       if (r.ok && r.view.brought && r.view.messages.filter((m) => m.role === "user").length === 1) await schedulePortrait(db, r.view.character.id);
       break;

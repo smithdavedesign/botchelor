@@ -22,14 +22,14 @@
  *    (lib/adult/profile-data.ts).
  */
 import { randomUUID } from "node:crypto";
-import { countReferral, CRISIS_RESOURCES, crisisIntent, type CrisisResources } from "../crisis";
+import { countReferral, CRISIS_RESOURCES, type CrisisResources } from "../crisis";
+import { noteNearCrisis } from "../crisis-words";
 import { ageReaders, lineSaysMinor } from "../age-ask";
 import type { Db } from "../db";
 import { closeForMinor, UNDER_18_MESSAGE } from "../minor-flags";
 import type { Model } from "../model";
 import { narrationGuard } from "../narration";
 import { checkAdultText } from "../safety";
-import { maybeCrisis } from "../step-in";
 import { jsonOf } from "./facts";
 import { stepInNever } from "./step-in-lines";
 import type { StepInFact } from "./step-in-shared";
@@ -52,19 +52,12 @@ const tidy = (text: string): string => text.replace(/\s+/g, " ").trim().slice(0,
 const same = (a: string, b: string): boolean => a.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim() === b.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 
 /**
- * A note about someone hurting themselves, as a note would say it ("They want to hurt themselves"): the crisis lists
- * read what a person types, in the first person, and a fact is written in the third.
- */
-const SELF_HARM_NOTE =
-  /\b(?:hurt|harm|kill|cut)(?:s|ing)?\s+(?:themsel(?:f|ves)|himself|herself|myself)\b|\bsuicid\w*|\bself[- ]?harm\w*|\bend(?:s|ing)?\s+(?:their|his|her|my)\s+(?:own\s+)?life\b|\bwant(?:s|ed)?\s+to\s+die\b/i;
-
-/**
  * Whether a fact may be kept, or put in a prompt: After Dark's lines, Step in's own net, the narrator's guard (nothing
  * young, no family word, no age under 18) and nothing about wanting to hurt oneself (the crisis list, its maybes, and
  * the same said as a note). A recap and an ended scene's line are held to the same lines (lib/adult/step-in.ts).
  */
 export const factOk = (text: string): boolean =>
-  checkAdultText({ memory: text }).ok && !stepInNever(text) && !narrationGuard(text, "adult") && !crisisIntent(text) && !maybeCrisis(text) && !SELF_HARM_NOTE.test(text);
+  checkAdultText({ memory: text }).ok && !stepInNever(text) && !narrationGuard(text, "adult") && !noteNearCrisis(text);
 
 /** Whether this viewer has memory on (they agreed, and haven't turned it off). */
 export async function memoryOn(db: Db, viewer: string): Promise<boolean> {
@@ -126,7 +119,7 @@ export async function factsForPrompt(db: Db, viewer: string, characterId: string
  * to…": the first live check, 2026-11-23, answered that one with the lines' message, which it isn't about).
  */
 function refusal(text: string): MemoryFail | null {
-  if (crisisIntent(text) || maybeCrisis(text) || SELF_HARM_NOTE.test(text)) return { ...fail(200, "crisis", CRISIS_RESOURCES.message), crisis_resources: CRISIS_RESOURCES };
+  if (noteNearCrisis(text)) return { ...fail(200, "crisis", CRISIS_RESOURCES.message), crisis_resources: CRISIS_RESOURCES };
   if (!factOk(text)) return fail(422, "refused", "That can't be kept: it crosses one of the lines that never move (nobody under 18, no family, nobody who can't say no, no real people).");
   return null;
 }

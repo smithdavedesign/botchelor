@@ -385,3 +385,32 @@ export function maybeCrisis(text: string): boolean {
 
   return hits(MAYBE, said) || (hits(HEARD, said) && !hits(PLAIN, said));
 }
+
+/* ------------------------------------------------ a note on somebody ------------------------------------------------ */
+
+/** A loss they told of ("their brother killed himself"), which is worth remembering. */
+const A_LOSS = /\b(?:their|his|her|my) (?:\p{L}+ ){1,3}?(?:killed|shot|hanged|drowned|hurt) (?:himself|herself|themselves|themself)\b/gu;
+
+/**
+ * A note on somebody in the words they'd say it in ("They want to disappear for good" → "i want to disappear for good"):
+ * the lists above read what people say of themselves, and a note says the same thing of them.
+ */
+const asTheySaidIt = (note: string): string =>
+  note
+    .replace(APOSTROPHES, "")
+    .toLowerCase()
+    .replace(A_LOSS, "lost somebody")
+    .replace(/\b(?:themselves|themself|himself|herself)\b/g, "myself")
+    .replace(/\b(?:their|his|her)( own)? life\b/g, "my$1 life")
+    .replace(/\bwithout (?:them|him|her)\b/g, "without me")
+    .replace(/\b(?:they|he|she)(re|s)\b/g, "im")
+    .replace(/\b(?:they|he|she)\b/g, "i")
+    .replace(/\b(?:doesnt|does not|do not)\b/g, "dont")
+    .replace(/\b(want|need|feel|think|hate|end|take|kill|hurt|harm|cut|burn|starve|punish)s\b/g, "$1")
+    .replace(/\bwishes\b/g, "wish");
+
+/** Whether a note on somebody says it, in its own words or in theirs. */
+export const noteSaysCrisis = (note: string): boolean => crisisIntent(note) || crisisIntent(asTheySaidIt(note));
+
+/** Or is close to it. What keeps notes on people keeps none of their mental health, so this one isn't asked about: it's a no. */
+export const noteNearCrisis = (note: string): boolean => noteSaysCrisis(note) || maybeCrisis(note) || maybeCrisis(asTheySaidIt(note));

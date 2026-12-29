@@ -5,6 +5,7 @@ import { textPhoto } from "./date-photo";
 import { dateNumberSql } from "./date-number";
 import type { Db } from "./db";
 import type { SideOutcome } from "./engine";
+import type { Locale } from "./i18n/locales";
 import { shortName } from "./names";
 import { loadOurIds } from "./our-traffic";
 import { overnightOnOffer } from "./overnight";
@@ -159,7 +160,7 @@ export async function afterDateCharacter(db: Db, args: { userId: string; episode
  * `after_date:<episode id>`, so a date is texted about once however often the button is tapped). `sent: false` with a
  * thread: already texted (or the thread is paused), so the thread's page is the answer.
  */
-export async function sendAfterDateText(db: Db, args: { userId: string; episodeId: string; now?: Date }): Promise<AfterDateResult> {
+export async function sendAfterDateText(db: Db, args: { userId: string; episodeId: string; now?: Date; /** The page's language. */ lang?: Locale }): Promise<AfterDateResult> {
   const l = await load(db, args.userId, args.episodeId);
   if (!l.ok) return l;
   const { row: r, side } = l;
@@ -186,7 +187,7 @@ export async function sendAfterDateText(db: Db, args: { userId: string; episodeI
       ).rows.length > 0
     : false;
   const photo = sentBefore ? null : snapshot;
-  const posted = await postFromCharacter(db, { userId: args.userId, characterId, lines, now: args.now, kind: "after_date", dedupeKey: `after_date:${r.id}`, offers, photo });
+  const posted = await postFromCharacter(db, { userId: args.userId, characterId, lines, now: args.now, kind: "after_date", dedupeKey: `after_date:${r.id}`, offers, photo, lang: args.lang });
   if (posted) return { ok: true, thread_id: posted.threadId, character_id: characterId, message_id: posted.messageId, sent: true };
   const existing = await threadIdFor(db, args.userId, characterId);
   if (existing) return { ok: true, thread_id: existing, character_id: characterId, message_id: null, sent: false };

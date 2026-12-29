@@ -7,6 +7,7 @@ import type { Practice } from "./companion-practice";
 import type { FollowUpsView } from "./follow-up-texts";
 import type { SceneStory } from "./scene-story";
 import { clientMsg, english, type T } from "./i18n/translate";
+import type { LanguageCode } from "./language";
 import type { MomentPictures } from "./moment-picture";
 import { shortName } from "./names";
 import { VENUE_IDS, type VenueId } from "./venues";
@@ -400,6 +401,8 @@ export type CompanionMessageView = {
   form?: "story";
   /** Its voice note, once one's been made (lib/companion-voice.ts): where it plays from. */
   voice?: string | null;
+  /** The language it's in, when that isn't English (lib/chat-language.ts): read aloud in it, and no voice note is offered. */
+  lang?: LanguageCode;
   /** A system line that starts a scene or goes back to texting (null: the AI notice). */
   marker: "scene" | "texting" | null;
   /** The roleplay's title when it was said in one (make-believe, never a fact about the person). */

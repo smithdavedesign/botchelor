@@ -13,6 +13,7 @@ import { OWN_SEASON } from "./cast-secrets";
 import { companionGuestsOpen, companionNotice } from "./companion-shared";
 import type { Db } from "./db";
 import type { CharacterExtras } from "./extras";
+import type { Locale } from "./i18n/locales";
 
 /**
  * The short form on /import. IMPORT_DOOR=0 takes it away and /import is the paste box it was. It ends in a chat, so it's
@@ -44,6 +45,8 @@ export type Bringing = {
   left: readonly string[];
   /** What the character should know about them, already screened: what it calls them, the lines they kept from a chat. */
   about: readonly { kind: "name" | "other"; text: string }[];
+  /** The language of the page it was brought on. */
+  lang?: Locale;
   /** The chat opens paused, on the help for somebody in a crisis: it goes on when they say so. */
   paused?: boolean;
 };
@@ -95,8 +98,8 @@ export async function saveBrought(db: Db, b: Bringing, now: Date = new Date()): 
          on conflict (id) do update set id = excluded.id where characters.owner_id = excluded.owner_id
          returning id
        ), chat as (
-         insert into companion_threads (id, user_id, character_id, created_at, last_at, notice_at, brought, paused_at)
-         select $8, $2, them.id, $7, $7, $7, $9::jsonb, $13 from them
+         insert into companion_threads (id, user_id, character_id, created_at, last_at, notice_at, brought, paused_at, lang)
+         select $8, $2, them.id, $7, $7, $7, $9::jsonb, $13, $19 from them
          on conflict (user_id, character_id) do nothing
          returning id
        ), notice as (
@@ -115,7 +118,7 @@ export async function saveBrought(db: Db, b: Bringing, now: Date = new Date()): 
       [
         characterId, b.userId, b.name, b.age, b.who, b.pronouns, now.toISOString(),
         threadId, JSON.stringify(brought), randomUUID(), companionNotice(b.name), JSON.stringify(facts), b.paused ? now.toISOString() : null,
-        JSON.stringify(b.sheet?.traits ?? []), b.sheet?.want ?? "", b.sheet?.dealbreaker ?? "", JSON.stringify(b.sheet?.extras ?? {}), b.sheet?.secret ?? null,
+        JSON.stringify(b.sheet?.traits ?? []), b.sheet?.want ?? "", b.sheet?.dealbreaker ?? "", JSON.stringify(b.sheet?.extras ?? {}), b.sheet?.secret ?? null, b.lang ?? null,
       ],
     );
 

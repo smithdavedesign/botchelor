@@ -391,7 +391,7 @@ export default function CompanionChat({
   // when a new line comes: the voice's settings are read, not watched.
   const newestId = newest?.id ?? null;
   const sayNewest = useEffectEvent(() => {
-    if (newest?.scene && speech.on) void speech.speakParts(partsOf(newest, first, narrator.on, who), [who]);
+    if (newest?.scene && speech.on) void speech.speakParts(partsOf(newest, first, narrator.on, who), [who], newest.lang);
   });
   useEffect(() => {
     if (!newestId || newestId === spoken.current) return;
@@ -722,7 +722,7 @@ export default function CompanionChat({
     const next = !speech.on;
     speech.setOn(next);
     // Turned on with a tap, so the line on stage can be read now (Safari speaks only after one).
-    if (next && onStage.them) void speech.speakParts(partsOf(onStage.them, first, narrator.on, who), [who]);
+    if (next && onStage.them) void speech.speakParts(partsOf(onStage.them, first, narrator.on, who), [who], onStage.them.lang);
   }
 
   /** Plays a voice note (one at a time); a second tap on the one playing stops it. */
@@ -1371,7 +1371,7 @@ export default function CompanionChat({
                     {m.form === "story" ? (
                       // Story mode (lib/narration.ts): prose at reading size. What's said out loud is in the text colour;
                       // the narration around it is in the narrator's quieter voice (as .chat-beat is).
-                      <div className="chat-story" data-story>
+                      <div className="chat-story" data-story lang={m.lang ?? "en"}>
                         {storyParagraphs(m.text).map((p, k) => (
                           <p key={k}>
                             {storySegments(p).map((s, j) => (
@@ -1392,7 +1392,7 @@ export default function CompanionChat({
                         {practiceNoteText(m.text)}
                       </p>
                     ) : (
-                      <p className="chat-bubble">
+                      <p className="chat-bubble" lang={m.lang ?? "en"}>
                         {m.call && (
                           <span className="companion-call-tag" title={t("Said on a call")} aria-label={`${t("Said on a call")}: `}>
                             📞{" "}
@@ -1502,7 +1502,7 @@ export default function CompanionChat({
                             {playing === m.id ? `⏸ ${t("Playing")}` : `▶ ${t("Voice note")}`}
                           </button>
                         ) : !footOpen(m) ? null : extras ? (
-                          !paused && !outOfReach("voice") && (
+                          !paused && !m.lang && !outOfReach("voice") && (
                             <button
                               type="button"
                               className="button-ghost small companion-voice-note"
@@ -1516,7 +1516,7 @@ export default function CompanionChat({
                           )
                         ) : (
                           // A guest: asked once, on the newest reply, to sign in for them.
-                          newestSaid?.id === m.id && (
+                          newestSaid?.id === m.id && !m.lang && (
                             <Link className="button-ghost small companion-voice-note" href={accountHref} title={t("Voice notes come with a free account")} data-track="companion-voice-signin">
                               🔊 {t("Voice notes with a free account")}
                             </Link>

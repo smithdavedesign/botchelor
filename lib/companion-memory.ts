@@ -1,11 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { LEFT_OFF_FACTS, LEFT_OFF_KIND } from "./brought";
+import { notesIn, notesLanguage } from "./chat-language";
+import { mayKeep, overlap, saysAgain, words } from "./companion-ledger";
 import type { Db } from "./db";
 import type { Model } from "./model";
 import { COMPANION_GUEST_REPLIES, type CompanionFactView } from "./companion-shared";
 import { checkFamilyTalk, factSaysUnder18 } from "./safety";
-import { crisisIntent } from "./crisis";
-import { maybeCrisis } from "./step-in";
+import { noteNearCrisis, noteSaysCrisis } from "./crisis-words";
 import { jsonOf, RECENT_TURNS, type PromptFact } from "./companion-prompt";
 import { getPersona, type ScenePersona } from "./persona";
 import { escapeRegExp } from "./text";
@@ -45,14 +46,6 @@ const KIND_WEIGHT: Record<string, number> = { name: 2, people: 1, work: 1, plans
 export const SUMMARY_EVERY = 12;
 export const FACT_MAX = 160;
 export const FACT_KINDS = ["name", "likes", "dislikes", "people", "events", "plans", "work", "boundaries", "jokes", "other"] as const;
-
-const words = (s: string): Set<string> => new Set(s.toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter((w) => w.length > 3));
-function overlap(a: Set<string>, b: Set<string>): number {
-  if (!a.size || !b.size) return 0;
-  let n = 0;
-  for (const w of a) if (b.has(w)) n++;
-  return n / Math.min(a.size, b.size);
-}
 
 type FactRow = {
   id: string;
@@ -189,7 +182,7 @@ const FACTS_PROMPT = (name: string) =>
  * a failed or unreadable one changes nothing. Returns how many facts were added.
  */
 export async function updateFacts(db: Db, threadId: string, name: string, model: Model, now: Date = new Date(), every: number = FACTS_EVERY): Promise<number> {
-  const t = (await db.query<{ facts_upto: string | null; user_id: string }>(`select facts_upto, user_id from companion_threads where id = $1`, [threadId])).rows[0];
+  const t = (await db.query<{ facts_upto: string | null; user_id: string; lang: string | null; practice: unknown }>(`select facts_upto, user_id, lang, practice from companion_threads where id = $1`, [threadId])).rows[0];
   if (!t) return 0;
   const { rows: msgs } = await db.query<{ role: string; text: string; created_at: string; roleplay: string | null }>(
     `select role, text, created_at, roleplay from companion_messages
@@ -218,14 +211,19 @@ export async function updateFacts(db: Db, threadId: string, name: string, model:
     await db.query(`update companion_threads set facts_upto = $2 where id = $1`, [threadId, msgs[msgs.length - 1].created_at]);
     return 0;
   }
+  const lang = notesLanguage(fromThem.map((m) => m.text).toReversed(), t);
+  const translated =
+    lang === "en"
+      ? ""
+      : ` ${notesIn(lang, `every "text"`)} Give each fact an "english" too, the same thing in English with nothing softened or left out.`;
   let raw: string;
   try {
     raw = await model.complete(
       [
-        { role: "system", content: FACTS_PROMPT(name) },
+        { role: "system", content: `${FACTS_PROMPT(name)}${translated}` },
         { role: "user", content: `Already known:\n${known.map((k, i) => `[${i + 1}] ${k}`).join("\n") || "(nothing yet)"}\n\nThe conversation:\n${convo}` },
       ],
-      { temperature: 0.2, maxTokens: 600 },
+      { temperature: 0.2, maxTokens: lang === "en" ? 600 : 1200 },
     );
   } catch {
     return 0;
@@ -234,7 +232,6 @@ export async function updateFacts(db: Db, threadId: string, name: string, model:
   await db.query(`update companion_threads set facts_upto = $2 where id = $1`, [threadId, msgs[msgs.length - 1].created_at]);
   const parsed = (jsonOf(raw) as { facts?: unknown } | null)?.facts;
   if (!Array.isArray(parsed)) return 0;
-  const knownWords = known.map(words);
   // A fact that changes one already known ("They moved to Denver" over "They live in Austin") replaces it, unless the
   // person pinned or edited that one: theirs is never written over (both stay, and they can forget one).
   const replaced = new Set<number>();
@@ -249,10 +246,9 @@ export async function updateFacts(db: Db, threadId: string, name: string, model:
     if (persona && fromPersona(text, persona, ownWords)) continue;
     // Never the words of a crisis (not even a maybe: a companion keeps no notes on someone's mental health), never
     // anything the show wouldn't say.
-    if (crisisIntent(text) || maybeCrisis(text) || !checkFamilyTalk(text).ok) continue;
-    const w = words(text);
+    if (!mayKeep(text, lang, f?.english)) continue;
     const old = replacesOf(f?.replaces, knownRows.length);
-    if (knownWords.some((k, i) => i !== old && overlap(k, w) >= 0.8)) continue;
+    if (known.some((k, i) => i !== old && saysAgain(text, k))) continue;
     if (old !== null && !replaced.has(old)) {
       const prior = knownRows[old];
       if (!prior.pinned && !prior.edited_by_user) {
@@ -269,7 +265,7 @@ export async function updateFacts(db: Db, threadId: string, name: string, model:
       importanceOf(f?.importance),
       now.toISOString(),
     ]);
-    knownWords.push(w);
+    known.push(text);
     added++;
   }
   await capFacts(db, threadId);
@@ -320,7 +316,7 @@ const SUMMARY_PROMPT = (name: string) =>
  * one. One model call; a failure keeps the old summary.
  */
 export async function updateSummary(db: Db, threadId: string, name: string, model: Model): Promise<boolean> {
-  const t = (await db.query<{ summary: string | null; summary_upto: string | null }>(`select summary, summary_upto from companion_threads where id = $1`, [threadId])).rows[0];
+  const t = (await db.query<{ summary: string | null; summary_upto: string | null; lang: string | null }>(`select summary, summary_upto, lang from companion_threads where id = $1`, [threadId])).rows[0];
   if (!t) return false;
   const { rows } = await db.query<{ role: string; text: string; created_at: string; roleplay: string | null }>(
     `select role, text, created_at, roleplay from companion_messages
@@ -330,11 +326,13 @@ export async function updateSummary(db: Db, threadId: string, name: string, mode
   );
   const older = rows.slice(0, Math.max(0, rows.length - RECENT_TURNS));
   if (older.length < SUMMARY_EVERY) return false;
+  // Only ever read by the character (and, for its maker's own chat, by the show, which is in English).
+  const inEnglish = notesLanguage(older.flatMap((m) => (m.role === "user" ? [m.text] : [])), t) === "en" ? "" : " Write the notes in English, whatever language they talk in.";
   let next: string;
   try {
     next = await model.complete(
       [
-        { role: "system", content: SUMMARY_PROMPT(name) },
+        { role: "system", content: `${SUMMARY_PROMPT(name)}${inEnglish}` },
         { role: "user", content: `Notes so far: ${t.summary ?? "(none yet)"}\n\nThe next stretch:\n${older.map((m) => `${m.roleplay ? `[roleplay: ${m.roleplay}] ` : ""}${m.role === "user" ? "Them" : name}: ${m.text}`).join("\n")}` },
       ],
       { temperature: 0.2, maxTokens: 400 },
@@ -344,7 +342,7 @@ export async function updateSummary(db: Db, threadId: string, name: string, mode
   }
   const notes = (jsonOf(next) as { notes?: unknown } | null)?.notes;
   next = (typeof notes === "string" ? notes : next.trim().startsWith("{") ? "" : next).replace(/\s+/g, " ").trim().slice(0, 1800);
-  if (!next || crisisIntent(next)) return false;
+  if (!next || noteSaysCrisis(next)) return false;
   await db.query(`update companion_threads set summary = $2, summary_upto = $3 where id = $1`, [threadId, next, older[older.length - 1].created_at]);
   return true;
 }
@@ -383,7 +381,7 @@ export async function editFacts(db: Db, threadId: string, e: FactEdit, now: Date
     if (factSaysUnder18(text)) return "Botchelor is for adults (18+), so a companion never keeps an age under 18.";
     if (!checkFamilyTalk(text).ok) return "That can't go in a companion's memory: the show is PG.";
     // Like the facts it draws, never a note on someone's mental health (the crisis check ran first: screenFact).
-    if (crisisIntent(text) || maybeCrisis(text)) return "That's one a companion doesn't keep notes on. You can still talk with them about it.";
+    if (noteNearCrisis(text)) return "That's one a companion doesn't keep notes on. You can still talk with them about it.";
     if (e.op === "add") {
       // Theirs are never dropped to make room, so they stop at the thread's cap.
       const n = (await db.query<{ n: number }>(`select count(*)::int as n from companion_facts where thread_id = $1`, [threadId])).rows[0]?.n ?? 0;
