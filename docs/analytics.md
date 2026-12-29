@@ -228,6 +228,15 @@ Every page in the browser sends, in batches of up to 25 every few seconds and wh
   screen (Chrome prerendering it, or a script with a browser's name). They were a third of November's "visitors", all
   counted as bounces. The report leaves them out of every number and shows how many as `totals.unseen_visitors`; the
   client also waits for `prerenderingchange` before counting a prerendered page.
+- **Glances are left out, and "did something" means a hand on the page** (2026-11-28, 2026-12-29): a visitor who never
+  did anything by hand, spent under 2 seconds on their pages in all and never scrolled is a glance (a link preview's
+  fetcher, mostly): left out of every number, counted as `totals.glance_visitors`. A row counts as done by hand unless
+  the page sends it by itself (`lib/engagement.ts` `BY_HAND_SQL`): `page_view`, `page_leave`, `section_seen`,
+  `create_opened`, `import_opened`, `cold_open`, `cut_ended`, `theater_left`, `up_next_autoplay`, a `cut_play` with
+  `auto`, and a `cut_left` whose `via` isn't `tap` or `close`. Until 2026-12-29 any of those but the first three made a
+  visit "engaged": in the 30 days before, 44 of 128 such visitors had never clicked or scrolled (the home clip had
+  started by itself for a script), and "direct" showed 47 where 16 had done anything. `totals.engaged_visitors` and the
+  bounce rate are not comparable with earlier days; the sources table's "Clicked" always was by hand.
 - **Who:** `visitor` is a random id in localStorage (`bz_vid`), `session` a visit in sessionStorage (`bz_sid`), renewed
   after 30 minutes idle as GA4 counts one; `user_id` the signed cookie's id when there is one. Device from the user
   agent, country from the edge (`lib/place.ts`), host `show` or `after_dark`.
