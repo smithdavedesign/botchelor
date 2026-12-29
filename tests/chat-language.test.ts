@@ -58,6 +58,44 @@ describe("a chat (chatLanguage)", () => {
   it("goes by one borrowed word only when nothing else says", () => {
     expect(chatLanguage(["hola"], null)).toBe("es");
     expect(chatLanguage(["hola"], "de")).toBe("de");
+    // The character has answered "hey" in English: one word isn't a change of language.
+    expect(chatLanguage(["hey", "merci"], null)).toBe("en");
+    expect(chatLanguage(["hey", "merci beaucoup, et toi ?"], null)).toBe("fr");
+    // "hey" itself is said in all of them.
+    expect(chatLanguage(["how was your day?", "hey wie gehts"], null)).toBe("de");
+    expect(chatLanguage(["hola", "good"], null)).toBe("en");
+  });
+
+  // "yo" was answered in Spanish, where it means "I" (found 2026-12-29 in a chat with the live writer).
+  it("takes an English hello for English, however short", () => {
+    const hellos = ["yo", "Yo!", "yooo", "heyyy", "hiii", "sup", "well", "goood", "kk", "nada", "ta", "sus", "chef", "male", "voila", "encore", "moment", "studio", "chat", "even", "ask", "total", "hehe"];
+
+    for (const line of hellos) expect(chatLanguage([line], null), line).toBe("en");
+  });
+
+  it("still hears the hellos of the others in one word", () => {
+    const hellos = { es: ["hola", "holaaaa", "buenas"], pt: ["oi", "oiii", "bom dia"], fr: ["salut", "bonsoir", "coucouuu"], de: ["moin", "hallooo", "servus"], id: ["halo", "aku"], ja: ["やあ"], ko: ["안녕"] } as const;
+
+    for (const [lang, lines] of Object.entries(hellos)) for (const line of lines) expect(chatLanguage([line], null), line).toBe(lang);
+  });
+
+  it("goes back to English at once for somebody who asks for it", () => {
+    for (const line of ["speak english", "english please", "in english", "English?", "i don't speak spanish", "sorry i don't understand", "what language is that"])
+      expect(chatLanguage(["holaa qué tal", line], null), line).toBe("en");
+  });
+
+  it("and to another language when they name it in its own words", () => {
+    expect(chatLanguage(["how was your day?", "en español"], null)).toBe("es");
+    expect(chatLanguage(["how was your day?", "en français"], null)).toBe("fr");
+    expect(chatLanguage(["how was your day?", "auf deutsch"], null)).toBe("de");
+    expect(chatLanguage(["how was your day?", "em português"], null)).toBe("pt");
+  });
+
+  it("isn't moved by what everybody says in French or Italian", () => {
+    for (const line of ["c'est la vie", "Mamma mia!", "hasta la vista", "oui oui", "bon appétit 🍝", "por favor"]) {
+      expect(chatLanguage(["how was your day?", line], null), line).toBe("en");
+      expect(chatLanguage([line], "fr"), line).toBe("fr");
+    }
   });
 
   it("says each message's own (languagesIn), a shown-nothing in the last one's", () => {

@@ -20,7 +20,7 @@ const TEXTED = {
   en: `the you your u ur ure youre what whats how hows my i'm im it's its that thats this with have having had were
     are arent aren't and but not just like love loved want wanted need know think thinking thought really good great
     nice night goodnight day today tonight tomorrow yesterday morning evening week work working home sleep asleep
-    awake tired thanks thank thx ty please pls yeah yes yep yup nah nope hey hi hello sup where when why who which
+    awake tired thanks thank thx ty please pls yeah yes yep yup nah nope sup well where when why who which
     for from about there here her his she they them their us our been being going gonna wanna gotta kinda lemme gimme
     would could should will won't wont i'll i'd i've ive you're you've he's hes she's shes let's lets tell told talk
     talking make made making get got getting come coming see seen saw watch watched watching feel feeling feels felt
@@ -31,10 +31,13 @@ const TEXTED = {
     food eat eating hungry coffee dog cat rain cold hot long short little lot lots thing things time life people
     person say said says mean means meant miss missed hope happy sad alone lonely crying funny cute pretty weird
     crazy awkward story book movie show episode season play playing try trying find found give take keep help every
-    everyone nothing nobody enough way world old new big real heart hug hugs bye later soon school job boss mom dad
+    everyone nothing nobody enough way world old new big real heart hug hugs later soon school job boss mom dad
     sister brother house money car phone actually honestly literally totally seriously bored broke busy sick needs
     need's learned focus brain bruh yikes word cheers mate appreciate idea trick finally growing chill man has
-    opinions though definitely basically probably apparently okay`,
+    opinions though definitely basically probably apparently okay yo kk ta sus nada male chat even total ate ask
+    comment content moment studio chef plus arrive chose pour sore net bin per son hay tan sale sip voila encore speak
+    speaking spoke english spanish french german italian portuguese japanese korean language languages translate
+    translation understand understood`,
   es: `hola holaa holaaa holi holis buenas buenos dias noche noches tarde tardes estas esta estoy estaba estamos
     estan esto este ese esa eso esos esas eres soy somos son es los las unos unas del al con por para pero porque xq
     pq muy mucho mucha muchos muchas gracias graciass porfa porfavor favor yo ella ellos ellas mis tus su sus usted
@@ -52,11 +55,11 @@ const TEXTED = {
     despierto besos beso abrazo cuidate chau adios venga vaya igual estuvo pasa paso pasando ando extrano extranas
     llevabamos tres anos salgo sales sale anoche mes van tener estar ser decir sigue sigues alegro alegra necesito
     mierda joder ostras jo dormi dormiste dormido manches chido padre lindisimo parece parecio pareces aburria llevas
-    llevo vienes vengo viene suena suenas entiendo habria quieras hubiera alguno ningun ninguna demasiado cafe mia
+    llevo vienes vengo viene suena suenas espanol amor entiendo habria quieras hubiera alguno ningun ninguna demasiado cafe mia
     mio tuyo echo hable hablemos dejame deja dejar olvido olvide`,
   pt: `oi oii oiii oie ola opa eai eae tudo bem vc vcs voce voces ce ta tao tava tavam estou estava nao n sim
     obrigado obrigada obg brigada brigado valeu vlw bom boa boas dia noite tarde meu minha meus minhas seu sua seus
-    suas dele dela eu ele eles elas nos uma umas com em na nas do da dos das pra pro pras pelo pela mas muito muita
+    suas dele dela eu ele eles elas nos uma umas com em na nas da dos das portugues pra pro pras pelo pela mas muito muita
     muitos muitas mto mt hoje ontem amanha agora depois antes sempre nunca tambem tb tbm ainda aqui ali onde quando
     quem qual porque pq foi fui era sou somos sao tem tenho tinha tenha quero quer queria posso pode podia consigo
     consegui vou vai vamos bora fazer fazendo faz faco fez gosto gosta gostei gostou gostaria adorei adoro amei amo
@@ -81,7 +84,7 @@ const TEXTED = {
     vie gens pluie froid chaud chien cafe dimanche samedi vendredi jeudi mercredi mardi lundi semaine vacances et
     envie parler besoin quelqu'un quelque ans annee meme juste grave tellement franchement enfin d'ailleurs qu'est
     qu'elle qu'il qu'on n'importe j'avoue j'hesite ravi ravie mercis y'a ya carrement parfait cours chaton rigolote
-    rigolo anecdote toute tous toutes moment peur peine dormi reveille reveillee arrive arriver fini finir chatte`,
+    rigolo francais anecdote toute tous toutes moment peur peine dormi reveille reveillee arrive arriver fini finir chatte`,
   de: `hallo halloo hallochen moin moinsen servus gruss tag tach guten gut gute guter gutes morgen abend nacht schlaf
     schlafen schlafe schlafst geschlafen ich du dich dir mich mir mein meine meinen meinem meiner dein deine deinen
     deinem deiner sein seine ihr ihm ihn sie er wir uns euch und oder aber auch nicht nich net kein keine keinen der
@@ -95,19 +98,19 @@ const TEXTED = {
     irgendwie egal erzahl erzahle sag alles nichts nix viel viele spass wochenende ne nen bisschen bissl nett suss
     lustig traurig allein einsam glucklich freu freue freut froh hund katze regen kalt kaffee chef tschuss tschau bis
     bald wetter bzw eigentlich endlich wahrscheinlich vielleicht hoffe hoff langweilig langweilt gelangweilt lenk
-    schau schaue guck gucke serie deutsch halt na ach stimmt jup jep beiden erster neuen job lauft total sich
+    schau schaue guck gucke serie deutsch halt na ach stimmt jup jep beiden erster neuen job lauft sich
     hoffentlich kommt komm kommst wohl bissle nachste woche wenig`,
   id: `aku kamu gue gua gw lu loe saya dia anda kita kami mereka yang yg dan atau tapi tp dengan dgn buat untuk dari
     ini itu tuh nih gak ga nggak ngga enggak engga tidak tdk bukan jangan belum belom blm udah sudah udh sdh dah lagi
     lg aja saja doang banget bgt bngt sangat sekali juga jg apa apaan gimana gmn bagaimana kenapa knp siapa kapan
     mana dimana berapa kalo kalau klo kok dong deh sih kan lah loh lho yaa iya iyaa iyah yap wkwk wkwkwk wkwkwkwk
-    hehe halo haloo hai pagi siang sore malam mlm selamat met tidur bobo bobok makan lapar laper capek cape capeek
+    halo haloo hai pagi siang sore malam mlm selamat met tidur bobo bobok makan lapar laper capek cape capeek
     lelah kerja kerjaan kantor sekolah kuliah kampus tugas besok bsk kemarin kmrn hari minggu sabtu nanti ntar
     sekarang skrg terus trus suka sayang cinta kangen rindu sedih senang seneng bosan bosen sendiri sendirian temen
     teman pacar pacarku putus kencan nonton lihat liat cerita ceritain ceritakan bilang tau tahu gatau gatw mau
     pengen pengin ingin bisa harus makasih makasi makasii terima kasih maaf orang orangnya baik lucu cantik ganteng
     keren semangat emang emangnya kayak kaya kayaknya menurutku menurutmu enaknya enak abis habis jadi jd tahun
-    bareng lama baru dulu hujan panas kucing anjing kopi istirahat sibuk ngapain sip oke balas bulan tumben chat
+    bareng lama baru dulu hujan panas kucing anjing kopi istirahat sibuk ngapain sip oke balas bulan tumben
     makasihh infonya gaji naik`,
   it: `ciao ciaoo buongiorno buonasera buonanotte notte come stai sto sei sono sta stanno cosa cose perche xche dove
     chi grazie prego scusa scusami bene male benissimo anche ancora adesso oggi domani ieri sera stasera mattina
@@ -146,13 +149,13 @@ const TEXTED = {
 /** The little words, most of them in several of these: each counts for LITTLE, in every language that has it. */
 const LITTLE_WORDS = {
   es: "no que se me te mi si la lo de en un una y a o el le os",
-  pt: "que se me te de a o e os as um ja la so por eh si to",
+  pt: "que se me te de do a o e os as um ja la so por eh si to",
   fr: "que se me te de la le les en un une si y a ma ta sa on",
   it: "no che se me te mi ti ci si la lo le de un una e a i o non in",
   de: "die in am im so es war man an was hat",
   nl: "de het een en is in je me te die er of was so",
   id: "si di ya in ke ada sama",
-  en: "a i me no in on so to is it was he be we man of or an as at do",
+  en: "hey hi hello bye a i am me no in on so to is it was he be we man of or an as at do",
   pl: "to w z i a na do o u no sie mi",
   tr: "de da bu o ne mi az her",
 } as const satisfies Partial<Record<LanguageCode, string>>;
@@ -175,12 +178,13 @@ const WEIGHTS: ReadonlyMap<string, readonly (readonly [LanguageCode, number])[]>
   return weights;
 })();
 
-/** Letters and signs only one of these languages writes: as good as a word. */
+/** Letters and signs only one of these languages writes, and its own name for itself ("speak english"): as good as a word. */
 const TELLING: readonly (readonly [LanguageCode, RegExp])[] = [
+  ["en", /\benglish\b/],
   ["es", /[ñ¿¡]/],
   ["pt", /[ãõ]/],
   ["de", /ß/],
-  ["fr", /œ|\p{L}'(?:est|ai|as|es|a)(?!\p{L})/u],
+  ["fr", /œ|\p{L}'(?:est|ai|as|es|a)(?!\p{L})|\bfran[cç]ais\b/u],
   ["pl", /[ąęłśźż]/],
   ["tr", /[ğşı]/],
 ];
@@ -191,6 +195,16 @@ const LAUGHING = /[ㄱ-ㅎㅏ-ㅣ]+/gu;
 /** A text without accents, in small letters, as the words above are written. */
 const plain = (text: string): string =>
   normalized(text.toLowerCase().replace(/[’‘]/g, "'"), "NFD").replace(/\p{M}/gu, "").replace(/ß/g, "ss").replace(/ı/g, "i").replace(/ł/g, "l");
+
+/** A word drawn out ("heyyy", "goood", "holaaaa") is the word. Nobody means one longer than this. */
+const LONGEST_WORD = 40;
+const DRAWN_OUT = /(\p{L})\1{2,}/gu;
+
+const weightsOf = (w: string) =>
+  WEIGHTS.get(w) ?? (w.length > LONGEST_WORD ? [] : (WEIGHTS.get(w.replace(DRAWN_OUT, "$1$1")) ?? WEIGHTS.get(w.replace(DRAWN_OUT, "$1")) ?? []));
+
+/** What people say who speak no other word of it: a whole message of this shows no language. */
+const BORROWED = /^[^a-z]*(?:c'?est la vie|mamma mia|hasta la vista|bon appetit|bon voyage|deja vu|carpe diem|oui oui|por favor|adios amigos?|no problemo)[^a-z]*$/;
 
 /** How much more the language they've been texting in counts than another, in a close call. */
 const EXPECTED = 1.5;
@@ -208,10 +222,14 @@ export function textedIn(text: string, expected: LanguageCode | null = null): Re
   // Two signs are a word. Characters alone may be Japanese or Chinese, so a few of them are only a guess.
   if (letters) return letters.n < 2 ? null : { lang: letters.lang, sure: letters.lang !== "zh" || letters.n >= 6 };
 
+  const written = plain(said);
+
+  if (BORROWED.test(written)) return null;
+
   const scores = new Map<LanguageCode, number>();
   const count = (lang: LanguageCode, n: number) => scores.set(lang, (scores.get(lang) ?? 0) + n);
 
-  for (const w of plain(said).split(/[^\p{L}']+/u)) for (const [lang, n] of WEIGHTS.get(w) ?? []) count(lang, n);
+  for (const w of written.split(/[^\p{L}']+/u)) for (const [lang, n] of weightsOf(w)) count(lang, n);
 
   for (const [lang, letter] of TELLING) if (letter.test(said.toLowerCase())) count(lang, 1);
 
@@ -229,17 +247,18 @@ export function textedIn(text: string, expected: LanguageCode | null = null): Re
 
 /**
  * The language to talk with them in, from their messages, oldest first: the last that surely shows one, else the one they
- * read the site in (`reads`, null for English or not known), else what a word of theirs lets on ("bonsoir :)").
+ * read the site in (`reads`, null for English or not known), else what their hello lets on ("bonsoir :)"). Later on, one
+ * word of another language in an English chat is a borrowed one ("hey" … "merci").
  */
 export function chatLanguage(theirs: readonly string[], reads: LanguageCode | null): LanguageCode {
   let now = reads;
   let guess: LanguageCode | null = null;
 
-  for (const text of theirs) {
+  for (const [i, text] of theirs.entries()) {
     const read = textedIn(text, now);
 
     if (read?.sure) now = read.lang;
-    else guess = read?.lang ?? guess;
+    else if (read && (i === 0 || read.lang === "en")) guess = read.lang;
   }
 
   return now ?? guess ?? "en";
