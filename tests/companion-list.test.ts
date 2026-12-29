@@ -133,6 +133,14 @@ describe("who that leaves", () => {
     expect(sorted(trio, "suggested")).toEqual(trio);
   });
 
+  it("looks for an emoji as it was typed, and for a name with dots in one piece", () => {
+    const pair = [person({ id: "tj", name: "T.J. Moss", bio: "Plays 🎸 at weddings." }), person({ id: "ana", name: "Ana", bio: "Just tidy." })];
+    const found = (q: string) => names(list(pair, { q }).people);
+
+    expect([found("🎸"), found("T.J."), found("just, tidy!")]).toEqual([["T.J. Moss"], ["T.J. Moss"], ["Ana"]]);
+    expect(found("!!!")).toEqual([]);
+  });
+
   it("offers only people with a face; yours always stay (2026-12-06)", () => {
     const [faceless, mine] = [person({ id: "f1", portrait: null }), person({ id: "m1", portrait: null, source: "yours" })];
 
@@ -256,6 +264,17 @@ describe("everybody somebody could talk with (lib/companion.ts listCompanions)",
     }
     expect(await page({ q: "Person 0004" }, signedInCookie(me))).toContain("Person 0004");
     expect(await page({ q: "Person 0004" })).toContain("Nobody matches that");
+  });
+
+  it("lists somebody once, as theirs, right after they brought them into their account", async () => {
+    setSharedCacheForTests(true);
+    await openCast(2);
+    expect((await listCompanions(t.db, "")).cast.map((c) => c.id)).toContain("many-1");
+    await t.db.query("update characters set owner_id = 'newcomer' where id = 'many-1'");
+
+    const { yours, cast } = await listCompanions(t.db, "newcomer");
+    expect(yours.map((c) => c.id)).toEqual(["many-1"]);
+    expect(cast.map((c) => c.id)).not.toContain("many-1");
   });
 
   it("is one read for everybody, with nobody's own in it, and forgets somebody the moment they go private", async () => {

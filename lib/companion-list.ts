@@ -95,14 +95,18 @@ export const matchesStyle = (c: CompanionListItem, style: Style): boolean => sty
 export const matchesType = (c: CompanionListItem, type: string): boolean => type === "any" || c.tags.some((tag) => tag === type);
 export const matchesLove = (c: CompanionListItem, love: Love): boolean => love === "any" || c.status === love;
 
-/** Every word of a search is somewhere in the name, the bio or the traits, however it's written: "renee" finds Renée. */
+/**
+ * Every word of a search is somewhere in the name, the bio or the traits, however it's written: "renee" finds Renée. One
+ * without a letter in it (an emoji) is looked for as it was typed.
+ */
 export function matchesQuery(c: CompanionListItem, q: string): boolean {
   if (!q) return true;
-  const told = plainWords(`${c.name} ${c.bio} ${c.traits.join(" ")}`);
+  const told = `${c.name} ${c.bio} ${c.traits.join(" ")}`;
+  const asked = q.split(" ").map(plainWords).filter(Boolean);
+  if (!asked.length) return told.includes(q);
+  const plain = plainWords(told);
 
-  return plainWords(q)
-    .split(" ")
-    .every((word) => told.includes(word));
+  return asked.every((word) => plain.includes(word));
 }
 
 export function sorted(list: CompanionListItem[], sort: Sort): CompanionListItem[] {

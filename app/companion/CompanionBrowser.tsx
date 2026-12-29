@@ -244,10 +244,11 @@ export default function CompanionBrowser({
     show(companionFilters({ sort: picked.sort }));
   };
 
-  // The address can lose its words without the box (the header's own link here): the box follows, unless it's being typed in.
+  // The address can lose its words without the box (the header's own link here): the box follows each answer (a new
+  // `filters`, also with the same words in it), unless it's being typed in.
   useEffect(() => {
     if (box.current && box.current !== document.activeElement) box.current.value = filters.q;
-  }, [filters.q]);
+  }, [filters]);
   useEffect(() => () => clearTimeout(pause.current), []);
 
   // Most wanted first: ours (lib/tag-demand.ts), else the census.

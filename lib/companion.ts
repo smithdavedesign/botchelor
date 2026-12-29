@@ -1070,7 +1070,8 @@ export async function listCompanions(
   };
   /**
    * Who they haven't talked with yet. Whom anybody may text is the same for everyone and by far the most of it, so all
-   * viewers share one read of that (nobody's own in it, 30 s at most), and only what's theirs is read for them.
+   * viewers share one read of that (nobody's own in it), and only what's theirs is read for them. 30 s at most, never an
+   * older one while it's read again: somebody can go private on After Dark's server, which can't clear this one's copy.
    */
   const toMeet = async (): Promise<Row[]> => {
     const anybodys = shared("companions", () => unmet(companionEligibleSql("c", "$1", "$2"), ["", DELETED_OWNER]));
@@ -1082,8 +1083,10 @@ export async function listCompanions(
       db.query<{ character_id: string }>("select character_id from companion_threads where user_id = $1", [userId]),
     ]);
     const met = new Set(talked.rows.map((thread) => thread.character_id));
+    // By who's theirs now: the shared copy can still have a character they've just brought in under its old owner.
+    const own = new Set(theirs.map((c) => c.id));
 
-    return [...theirs, ...open.filter((c) => c.owner_id !== userId)].filter((c) => !met.has(c.id));
+    return [...theirs, ...open.filter((c) => c.owner_id !== userId && !own.has(c.id))].filter((c) => !met.has(c.id));
   };
   const [threads, others, marks] = await Promise.all([
     db.query<Row>(

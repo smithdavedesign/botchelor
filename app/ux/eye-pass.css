@@ -53,14 +53,16 @@
 .companion-set .companion-phone figcaption {
   color: var(--set-hero-soft);
 }
-/* The phone is a light card on the dark set, so its words take the card's ink. The set's own rules for `strong`, `p` and
-   links reach inside it: the name and "Watch the date" stood white on white until 2026-12-29. */
-.companion-set .companion-phone-screen,
-.companion-set .companion-phone-screen :is(strong, .companion-cta-note) {
+/* The phone is a light card on the dark set. The set's rules (stage.css) reach inside it, and here what they draw with is
+   the card's own: its words, a quiet button and the keyboard's ring (white on white until 2026-12-29). */
+.companion-set .companion-phone-screen {
+  --on-photo: var(--ink);
+  --set-hero-soft: var(--muted);
+  --set-hero-edge: color-mix(in srgb, var(--accent) 55%, var(--line));
   color: var(--ink);
 }
-.companion-set .companion-phone-screen .muted {
-  color: var(--muted);
+.companion-set .companion-phone-screen .companion-cta-note {
+  color: var(--ink);
 }
 .companion-set .companion-phone-screen a:not(.button, .button-ghost) {
   color: var(--accent-text);

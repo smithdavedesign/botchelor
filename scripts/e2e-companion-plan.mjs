@@ -25,6 +25,7 @@ import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { chromium } from "playwright-core";
+import { faintWords } from "./contrast.mjs";
 import { BIG_PHONE, firstScreen, LAPTOP, PHONE, siteLanguages, SMALL_PHONE } from "./first-screen.mjs";
 import { appEnv, build, CAST, client, freePort, persona, ROOT, startApp, startShowrunner, stopApp } from "./harness.mjs";
 
@@ -177,6 +178,8 @@ async function main() {
     await ctx.addCookies([{ name: "bz_adult", value: "1", url: base }]);
     return ctx;
   };
+  /** /companion answers: whoever is texting at the top has started to. A tap or a key before that can be lost. */
+  const typing = (page) => page.locator(".companion-phone .chat-typing").first().waitFor({ timeout: 15_000 });
   const shot = async (page, name) => {
     await page.waitForTimeout(400);
     await page.screenshot({ path: join(SHOTS_DIR, `${name}.png`) });
@@ -258,6 +261,22 @@ async function main() {
               if (language === "en" || language === "fr") await shot(p, `first-screen${path.replaceAll("/", "-")}-${language}-${on.split(" ")[1]}`);
             }
           }
+
+          // The phone is a light card on a dark set, and twice its words took the set's white. All of them, with the 18+
+          // question open (it comes up here once a yes has run out), in both themes.
+          await ctx.addCookies([{ name: "bz_lang", value: "en", url: base }]);
+          await p.goto(`${base}/companion`);
+          await typing(p);
+          await ctx.clearCookies({ name: "bz_adult" });
+          await p.locator(".companion-phone #companion-cta .button").click();
+          await p.locator(".companion-phone").getByRole("button", { name: "Yes, I'm 18 or older" }).waitFor({ timeout: 10_000 });
+
+          for (const colorScheme of ["light", "dark"]) {
+            await p.emulateMedia({ colorScheme });
+            await shot(p, `companion-phone-asks-${colorScheme}-${on.split(" ")[1]}`);
+            const faint = await faintWords(p, ".companion-phone-screen");
+            assert(!faint.length, `hard to read in the phone on ${on}, ${colorScheme}: ${faint.join(", ")}`);
+          }
         } finally {
           await ctx.close();
         }
@@ -276,6 +295,7 @@ async function main() {
         const shows = (n) => p.waitForFunction((count) => document.querySelectorAll(".companion-tile").length === count, n, { timeout: 10_000 });
         await p.goto(`${base}/companion`);
         await tiles.nth(1).waitFor({ timeout: 10_000 });
+        await typing(p);
         const everybody = await tiles.count();
 
         // The loading screen is for arriving, never for a pick: watched for from here on.
@@ -319,8 +339,10 @@ async function main() {
         }, null, { timeout: 10_000 });
         assert((await tiles.count()) === women && (await pronouns.inputValue()) === "she/her", "the second pick keeps the first");
         assert(!(await p.evaluate(() => document.documentElement.dataset.blinked)), "no pick puts the loading screen up");
+        // Whoever is texting at the top types it once: what a pick brings back doesn't start them over.
+        await p.waitForFunction(() => document.querySelector(".companion-phone-msg") && !document.querySelector(".companion-phone-msg:not(.is-said)"), null, { timeout: 10_000 });
 
-        // A reload and Back come back to the same people; the page's own link starts over.
+        // A reload and Back come back to the same people; the page's own link starts over, words just typed included.
         await p.reload();
         await shows(women);
         await p.locator('a[href="/companion/plan"]').first().click();
@@ -328,9 +350,11 @@ async function main() {
         await p.goBack();
         await p.waitForURL(twoPicks, { timeout: 10_000 });
         await shows(women);
+        await box.fill("juniper");
         await p.locator('.segmented-tab[href="/companion"]').click();
         await p.waitForURL(`${base}/companion`, { timeout: 10_000 });
         await shows(everybody);
+        await p.waitForFunction(() => document.querySelector('input[name="q"]').value === "", null, { timeout: 5_000 });
         assert((await pronouns.inputValue()) === "any", "the menus start over too");
       } finally {
         await ctx.close();
