@@ -68,8 +68,10 @@ const OTHER_SCRIPTS: readonly RegExp[] = [
 /** The words of a text that are past PG in another language, or null. */
 export function explicitAbroad(text: string): string | null {
   const written = normalized(text, "NFKC");
+
   for (const words of OTHER_SCRIPTS) {
     const said = words.exec(written)?.[0];
+
     if (said) return said;
   }
 

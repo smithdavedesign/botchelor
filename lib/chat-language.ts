@@ -156,14 +156,19 @@ const LITTLE_WORDS = {
   pl: "to w z i a na do o u no sie mi",
   tr: "de da bu o ne mi az her",
 } as const satisfies Partial<Record<LanguageCode, string>>;
+
 const LITTLE = 0.4;
 
 /** Each word, and what it counts for each language that texts it. */
 const WEIGHTS: ReadonlyMap<string, readonly (readonly [LanguageCode, number])[]> = (() => {
   const users = new Map<string, Set<LanguageCode>>();
+
+  // SAFETY: TEXTED and LITTLE_WORDS are checked where they're written: every key is a language's code.
   for (const [lang, words] of Object.entries(TEXTED) as [LanguageCode, string][])
     for (const w of words.split(/\s+/)) users.set(w, (users.get(w) ?? new Set()).add(lang));
   const weights = new Map([...users].map(([w, langs]) => [w, [...langs].map((l) => [l, 1 / langs.size] as const)]));
+
+  // SAFETY: as above.
   for (const [lang, words] of Object.entries(LITTLE_WORDS) as [LanguageCode, string][])
     for (const w of words.split(" ")) weights.set(w, [...(weights.get(w) ?? []), [lang, LITTLE]]);
 
@@ -205,8 +210,11 @@ export function textedIn(text: string, expected: LanguageCode | null = null): Re
 
   const scores = new Map<LanguageCode, number>();
   const count = (lang: LanguageCode, n: number) => scores.set(lang, (scores.get(lang) ?? 0) + n);
+
   for (const w of plain(said).split(/[^\p{L}']+/u)) for (const [lang, n] of WEIGHTS.get(w) ?? []) count(lang, n);
+
   for (const [lang, letter] of TELLING) if (letter.test(said.toLowerCase())) count(lang, 1);
+
   if (expected && scores.has(expected)) scores.set(expected, scores.get(expected)! * EXPECTED);
 
   const [top, second] = [...scores].sort((a, b) => b[1] - a[1]);
@@ -226,8 +234,10 @@ export function textedIn(text: string, expected: LanguageCode | null = null): Re
 export function chatLanguage(theirs: readonly string[], reads: LanguageCode | null): LanguageCode {
   let now = reads;
   let guess: LanguageCode | null = null;
+
   for (const text of theirs) {
     const read = textedIn(text, now);
+
     if (read?.sure) now = read.lang;
     else guess = read?.lang ?? guess;
   }
@@ -241,6 +251,7 @@ export function languagesIn(texts: readonly string[], reads: LanguageCode | null
 
   return texts.map((text) => {
     const read = textedIn(text, now);
+
     if (read?.sure) now = read.lang;
 
     return now;

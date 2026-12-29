@@ -4,10 +4,12 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const page = vi.hoisted(() => ({ lang: null as string | null }));
+
 vi.mock("next/headers", () => ({
   cookies: async () => ({ get: (name: string) => (name === "bz_lang" && page.lang ? { name, value: page.lang } : undefined), has: () => false, getAll: () => [] }),
   headers: async () => new Headers(),
 }));
+
 vi.mock("@/lib/sets", async (orig) => ({ ...((await orig()) as object), inBackground: () => {} }));
 
 import { GET as viewRoute, POST as actRoute } from "@/app/api/companion/[id]/route";
@@ -26,9 +28,11 @@ import type { ChatMessage, Model } from "@/lib/model";
 import { api, BASE_URL, setupEpisode, signedInCookie, startTestDb, TEST_SESSION_SECRET } from "./helpers";
 
 let t: Awaited<ReturnType<typeof startTestDb>>;
+
 beforeAll(async () => {
   t = await startTestDb();
 });
+
 afterAll(async () => {
   await t.close();
 });
@@ -41,7 +45,9 @@ const FIRST = CAST.name.split(" ")[0]!;
 let prompts: ChatMessage[][] = [];
 let say: () => string[] = () => ["Tell me more."];
 /** What it answers when a text the app wrote is to be said again in another language. */
+
 let again: () => string = () => "{}";
+
 beforeEach(async () => {
   await t.reset();
   page.lang = null;
@@ -54,7 +60,9 @@ beforeEach(async () => {
   setCompanionModelForTests({
     async complete(messages) {
       const system = messages[0]?.content ?? "";
+
       if (system.startsWith("You check one message")) return `{"risk": false}`;
+
       if (!system.startsWith("You are ")) return "{}";
       prompts.push(messages);
 
@@ -62,6 +70,7 @@ beforeEach(async () => {
     },
   });
 });
+
 afterEach(() => {
   setCompanionModelForTests(null);
   vi.restoreAllMocks();
@@ -69,27 +78,38 @@ afterEach(() => {
 });
 
 type Act = { status: number; error?: string; message?: string; view?: CompanionThreadView };
+
 const me = (id: string = crypto.randomUUID()) => `${signedInCookie(id)}; bz_adult=1`;
+
 const req = (path: string, body: unknown, cookie: string) =>
   new Request(BASE_URL + path, { method: body === null ? "GET" : "POST", headers: { "content-type": "application/json", cookie }, ...(body === null ? {} : { body: JSON.stringify(body) }) });
+
 const ctx = (id: string) => ({ params: Promise.resolve({ id }) });
+
 async function open(cookie: string): Promise<string> {
   const res = await openRoute(req("/api/companion", { character_id: CAST.id }, cookie));
+
   // SAFETY: the route's own answer for a chat it opened.
   return ((await res.json()) as { thread_id: string }).thread_id;
 }
+
 async function act(cookie: string, id: string, body: Record<string, unknown>): Promise<Act> {
   const res = await actRoute(req(`/api/companion/${id}`, body, cookie), ctx(id));
+
   // SAFETY: the route answers with the chat, or an error and its message.
   return { ...((await res.json()) as Omit<Act, "status">), status: res.status };
 }
+
 const send = (cookie: string, id: string, text: string) => act(cookie, id, { action: "send", text });
+
 async function view(cookie: string, id: string): Promise<CompanionThreadView> {
   // SAFETY: the route's own answer.
   return ((await (await viewRoute(req(`/api/companion/${id}`, null, cookie), ctx(id))).json()) as { view: CompanionThreadView }).view;
 }
+
 const langOf = async (id: string) => (await t.db.query<{ lang: string | null }>(`select lang from companion_threads where id = $1`, [id])).rows[0]!.lang;
 /** The whole of the last prompt, and the last thing it says. */
+
 const asked = () => prompts.at(-1)!.map((m) => m.content).join("\n");
 const lastWord = () => prompts.at(-1)!.at(-1)!.content;
 
@@ -107,6 +127,7 @@ const NELL = {
   look: { appearance: null, hue: null, portrait: null }, persona: { traits: ["dry", "warm"], want: "Someone who laughs first" }, pronouns: "she/her",
   voice: "Short sentences, deadpan.", dealbreaker: "Rudeness to waiters", soul: null, memory: null, extras: {}, thisWeek: null,
 } as unknown as Character; // eslint-disable-line -- only what the prompt reads
+
 const base = { character: NELL, facts: [], summary: null, length: "normal" as const, avoid: [], now: new Date("2026-11-04T12:00:00Z") };
 const theySaid = (...texts: string[]): PromptTurn[] => texts.map((text) => ({ role: "user" as const, text }));
 
@@ -246,6 +267,7 @@ describe("a text the app writes for it", () => {
   const EN_ESPANOL = ["Ya he vuelto de la cita con Nell.", "Ven a ver qué tal fue."];
   const tease = (userId: string, lines: readonly string[] = LINES) => postFromCharacter(t.db, { userId, characterId: CAST.id, lines, kind: "tease", dedupeKey: "tease:some-date" });
   /** A chat of somebody's, after they've written `text` in it and been answered. */
+
   async function chat(text: string, answer = "Tell me more."): Promise<{ userId: string; id: string; said: () => Promise<string[]> }> {
     const userId = crypto.randomUUID();
     const id = await open(me(userId));
@@ -301,6 +323,7 @@ describe("a text the app writes for it", () => {
 
       return first();
     };
+
     await tease(userId);
     await other;
     expect((await said()).filter((text) => text === EN_ESPANOL[0])).toHaveLength(1);
@@ -318,7 +341,7 @@ describe("the plain lines a guard falls back on", () => {
 
 /* ------------------------------------------------------ memory ------------------------------------------------------ */
 
-const scripted = (answer: unknown): Model & { seen: string[] } => {
+const scripted = (answer: string | object): Model & { seen: string[] } => {
   const seen: string[] = [];
 
   return {
@@ -331,19 +354,23 @@ const scripted = (answer: unknown): Model & { seen: string[] } => {
   };
 };
 /** A chat with these lines, theirs first and then the character's in turn, from a few days ago. */
+
 async function chatOf(lines: string[], daysAgo = 3): Promise<string> {
   const id = await open(me());
   await t.db.query(`delete from companion_messages where thread_id = $1`, [id]);
+
   for (const [i, text] of lines.entries())
     await t.db.query(`insert into companion_messages (id, thread_id, role, text, created_at) values ($1, $2, $3, $4, now() - make_interval(days => $5) + make_interval(mins => $6))`, [crypto.randomUUID(), id, i % 2 ? "character" : "user", text, daysAgo, i]);
 
   return id;
 }
+
 const SPANISH = ["holaa, me llamo Ana", "Encantada. ¿Qué tal el día?", "bien, mi gata Luna rompió otro vaso jaja", "Pobre vaso.", "el viernes tengo una entrevista en el banco", "¿Me cuentas luego cómo fue?", "claro que sí", "Te deseo suerte."];
 
 describe("what it remembers of a chat in Spanish", () => {
   it("is kept in Spanish, each fact read by the checks in English too, and never kept without that", async () => {
     const id = await chatOf(SPANISH);
+
     const model = scripted({
       facts: [
         { kind: "name", text: "Se llama Ana.", english: "Their name is Ana." },
@@ -352,6 +379,7 @@ describe("what it remembers of a chat in Spanish", () => {
         { kind: "other", text: "A veces piensa en dejarlo todo atrás.", english: "They sometimes want to kill themselves." },
       ],
     });
+
     expect(await updateFacts(t.db, id, CAST.name, model, new Date(), 1)).toBe(2);
     const kept = (await t.db.query<{ text: string }>(`select text from companion_facts where thread_id = $1 order by text`, [id])).rows.map((r) => r.text);
     expect(kept).toEqual(["Se llama Ana.", "Tiene una gata que se llama Luna."]);
@@ -367,6 +395,7 @@ describe("what it remembers of a chat in Spanish", () => {
 
   it("has the night's recap and follow-ups the same way", async () => {
     const id = await chatOf(SPANISH);
+
     const model = scripted({
       recap: "Ana contó que su gata Luna rompió otro vaso.",
       about_self: [`${FIRST} dijo que la tienda estuvo llena.`, `${FIRST} dijo que odia los vasos.`],
@@ -374,6 +403,7 @@ describe("what it remembers of a chat in Spanish", () => {
       done: [],
       english: { recap: "Ana said her cat Luna broke another glass.", about_self: [`${FIRST} said the shop was busy.`], follow_ups: ["Ask how the interview at the bank went"] },
     });
+
     expect(await updateRecaps(t.db, id, CAST.name, model)).toBe(1);
     expect(model.seen[0]).toContain(`They talk in Spanish`);
     const of = async (table: string) => (await t.db.query<{ text: string }>(`select text from ${table} where thread_id = $1`, [id])).rows.map((r) => r.text);
@@ -384,6 +414,7 @@ describe("what it remembers of a chat in Spanish", () => {
 
   it("has no recap when the English copy is missing, or is one no chat keeps", async () => {
     const recap = "Ana contó que lleva una semana muy difícil.";
+
     for (const english of [undefined, { recap: "Ana said she wants to kill herself." }]) {
       const id = await chatOf(SPANISH);
       // The first of the two was a night nobody could check; the second says something no chat keeps.

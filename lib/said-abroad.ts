@@ -26,6 +26,7 @@ export async function saidAbroad(lines: readonly string[], lang: LanguageCode, w
     { role: "system" as const, content: PROMPT(who.pronouns ? `${who.name} (${who.pronouns})` : who.name, lang, lines.length) },
     { role: "user" as const, content: JSON.stringify({ before, texts: lines }) },
   ];
+
   const raw = await writer.complete(asked, { temperature: 0.4, maxTokens: 600 }).catch(soft("companion: a text in their language", null));
 
   return raw === null ? null : (z.object({ texts: z.array(z.string().trim().min(1)).length(lines.length) }).safeParse(jsonOf(raw)).data?.texts ?? null);

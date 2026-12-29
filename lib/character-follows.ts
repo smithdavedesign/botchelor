@@ -79,7 +79,7 @@ export async function followCharacter(db: Db, who: FollowWho, characterId: strin
   if (c.owner_id === who.userId) return fail(409, "own", "They're yours: you already hear everything that happens to them.");
   if (c.visibility !== "public") return fail(404, "private", "Their creator keeps this character private.");
   await db.query(`insert into character_follows (user_id, character_id) values ($1, $2) on conflict do nothing`, [who.userId, characterId]);
-  const texts = await turnTextsOn(db, who, characterId, opts.now ?? new Date(), env, opts.lang).catch(() => ({ on: false, thread_id: null as string | null }));
+  const texts = await turnTextsOn(db, who, characterId, opts.now ?? new Date(), env, opts.lang).catch((): Awaited<ReturnType<typeof turnTextsOn>> => ({ on: false, thread_id: null }));
   return { ok: true, state: await characterFollowState(db, characterId, who.userId), texts: texts.on, thread_id: texts.thread_id };
 }
 

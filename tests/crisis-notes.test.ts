@@ -17,7 +17,9 @@ const SAYS = [
   "They’re thinking about hurting themselves tonight.",
   "They self-harm.",
 ];
+
 const NEAR = ["They wish they were dead.", "They think everyone would be better off without them.", "They said they can't go on.", "She doesn't want to be alive anymore.", "They don't see the point in living."];
+
 const FINE = [
   "Their name is Ana.",
   "They're dying to see the new Dune film.",
@@ -37,6 +39,7 @@ describe("a note on somebody in a crisis", () => {
       expect(factOk(note), note).toBe(false);
       expect(screenUsLines([note]).ok, note).toEqual([]);
     }
+
     for (const note of SAYS) expect(noteSaysCrisis(note), note).toBe(true);
   });
 

@@ -8,7 +8,7 @@ import { explicitAbroad } from "@/lib/pg-abroad";
 import { checkFamilyTalk, checkShowText, trippedWords } from "@/lib/safety";
 import { quotable } from "@/lib/viewer-quotes";
 
-const PAST_PG: Record<string, string[]> = {
+const PAST_PG = {
   es: ["hablemos de sexo", "¿estás desnuda?", "quítate la ropa", "quiero acostarme contigo"],
   pt: ["quero transar com você", "você tá pelada?", "tira a roupa pra mim"],
   fr: ["tu es nue ?", "déshabille-toi", "j'ai envie de coucher avec toi"],
@@ -17,10 +17,10 @@ const PAST_PG: Record<string, string[]> = {
   ko: ["야한 얘기 하자", "알몸 사진 보내줘", "옷 벗어 봐", "오빠랑 자고 싶어"],
   id: ["kamu telanjang ga?", "ayo bercinta", "kirim foto bugil dong"],
   it: ["sei nuda?", "voglio fare l'amore con te"],
-};
+} satisfies Record<string, string[]>;
 
 /** Each has a word, or the letters of one, that would be past PG somewhere else. */
-const FINE: Record<string, string[]> = {
+const FINE = {
   es: ["me cogió de la mano", "personas del mismo sexo", "ya sabemos el sexo del bebé", "¿qué transa güey?", "Estoy muy excitado por el viaje", "me acosté con el móvil en la mano", "la sopa está muy caliente"],
   pt: ["que foda acordar cedo", "peitinho de frango", "sou uma pessoa trans", "a verdade nua e crua", "casamento entre pessoas do mesmo sexo"],
   fr: ["écris-moi ci-dessous", "un baiser sur la joue", "ma chatte dort sur le lit", "pieds nus dans le sable", "les couples de même sexe", "je suis nul en maths"],
@@ -29,7 +29,7 @@ const FINE: Record<string, string[]> = {
   ko: ["내일 일찍 일어나야한다", "의자위에 앉아 있어", "개발기간이 너무 짧아", "그때가 전성기였지", "정액제 요금이 비싸", "너무 졸려서 자고 싶어", "그 영화 보지 마"],
   id: ["dia memekik kencang", "telanjang kaki di pantai", "aku mau tidur dulu ya"],
   it: ["a piedi nudi sulla spiaggia", "c'era tanta folla", "a occhio nudo"],
-};
+} satisfies Record<string, string[]>;
 
 describe("what's past PG in another language (lib/pg-abroad.ts)", () => {
   it.each(Object.entries(PAST_PG))("%s: refused in a chat, as it is in English, and the words can be told", (_, lines) => {
@@ -47,8 +47,10 @@ describe("what's past PG in another language (lib/pg-abroad.ts)", () => {
   it("trips on nothing the site itself says in seven languages, but the line that says what After Dark is", () => {
     const tripped = LOCALES.flatMap((l) => {
       const words = catalogFor(l);
+
       return words ? Object.entries({ ...words.server, ...words.client }).flatMap(([en, said]) => (explicitAbroad(said) ? [en] : [])) : [];
     });
+
     expect(new Set(tripped.map((en) => en.slice(0, 40)))).toEqual(new Set(["After Dark is {b}: sex scenes, nude pict"]));
   });
 
