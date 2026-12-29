@@ -74,7 +74,7 @@ beforeEach(async () => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   vi.stubEnv("SESSION_SECRET", TEST_SESSION_SECRET);
   vi.stubEnv("COMPANION_OPEN", "1");
-  setAgeReadersForTests([]);
+  setAgeReadersForTests({ quick: null, careful: null });
   setCompanionModelForTests({
     async complete(messages) {
       const system = messages[0]?.content ?? "";
