@@ -684,6 +684,8 @@ export type PostFromCharacterArgs = {
   notice?: string;
   /** When a model wrote the lines (draftFirstText): which, and what it cost, kept on the first bubble like a reply's. */
   drawn?: { model: string | null; cost: number | null };
+  /** The language of the page they asked for the text on. A job has none. */
+  lang?: Locale;
 };
 
 /**
@@ -704,7 +706,7 @@ export async function postFromCharacter(db: Db, args: PostFromCharacterArgs): Pr
   if (!(await companionEligible(db, args.userId, args.characterId))) return null;
   const character = await loadCharacter(db, args.characterId);
   if (!character) return null;
-  const opened = await openThread(db, args.userId, args.characterId, now, { opener: false });
+  const opened = await openThread(db, args.userId, args.characterId, now, { opener: false, lang: args.lang });
   if (!opened.ok) return null;
   const t = await ownThread(db, args.userId, opened.thread_id);
   if (!t || t.paused_at) return null;

@@ -2,6 +2,7 @@
 // then the one they text in. The first message, the lines that change the subject, what it remembers, the voice notes and
 // the prompt itself; and for somebody writing English, the prompt as it always was.
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 
 const page = vi.hoisted(() => ({ lang: null as string | null }));
 
@@ -13,6 +14,7 @@ vi.mock("next/headers", () => ({
 vi.mock("@/lib/sets", async (orig) => ({ ...((await orig()) as object), inBackground: () => {} }));
 
 import { GET as viewRoute, POST as actRoute } from "@/app/api/companion/[id]/route";
+import { POST as afterDateRoute } from "@/app/api/companion/after-date/route";
 import { POST as openRoute } from "@/app/api/companion/route";
 import type { Character } from "@/lib/character";
 import { languageCue, languageRule } from "@/lib/chat-language";
@@ -287,6 +289,22 @@ describe("a text the app writes for it", () => {
     expect(prompts).toHaveLength(1);
     expect(asked()).toContain(languageRule("es", false));
     expect(JSON.parse(lastWord())).toEqual({ before: ["Hoy ha sido un día larguísimo en la tienda."], texts: LINES });
+  });
+
+  it("is said in the page's when it starts the chat: your own character, back from its first date", async () => {
+    const { creator, episode } = await setupEpisode("friends");
+    await api.reveal(episode.id, creator);
+    const cookie = `${creator}; bz_adult=1`;
+    page.lang = "es";
+    const count = () => z.object({ texts: z.array(z.string()) }).parse(JSON.parse(lastWord())).texts.length;
+    again = () => JSON.stringify({ texts: Array.from({ length: count() }, (_, i) => EN_ESPANOL[i] ?? "Cuéntame qué te parece.") });
+    const res = await afterDateRoute(req("/api/companion/after-date", { episode_id: episode.id }, cookie));
+    expect(res.status).toBe(201);
+    const { thread_id } = z.object({ thread_id: z.string() }).parse(await res.json());
+    expect(await langOf(thread_id)).toBe("es");
+    const said = (await view(cookie, thread_id)).messages.flatMap((m) => (m.role === "character" && !m.photo ? [m.text] : []));
+    expect(said.slice(0, 2)).toEqual(EN_ESPANOL);
+    expect(asked()).toContain(languageRule("es", false));
   });
 
   it.each([

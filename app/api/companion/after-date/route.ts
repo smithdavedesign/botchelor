@@ -5,7 +5,7 @@ import { overLimit, visitorKey } from "@/lib/limits";
 import { COMPANION_GUEST_OPEN_IP_LIMITS, COMPANION_OPEN_LIMITS, guestOpening } from "@/lib/companion";
 import { companionAllowance } from "@/lib/companion-plan";
 import { afterDateCharacter, sendAfterDateText } from "@/lib/after-date-text";
-import { getMetaT } from "@/lib/i18n/server";
+import { getMetaLocale, getMetaT } from "@/lib/i18n/server";
 import { companionRefusal } from "../access";
 
 const Body = z.object({ episode_id: z.string().min(1).max(64) });
@@ -45,7 +45,7 @@ export const POST = handle(async (req: Request) => {
       return json({ error: "rate_limited", message: t("That's a lot of new conversations from here. A free account lifts the limit.") }, 429, sess);
     }
   }
-  const r = await sendAfterDateText(db, { userId: sess.userId, episodeId: input.episode_id, now: new Date() });
+  const r = await sendAfterDateText(db, { userId: sess.userId, episodeId: input.episode_id, now: new Date(), lang: await getMetaLocale() });
   if (!r.ok) {
     const { ok: _ok, status, ...body } = r;
     return json(body, status, sess);
