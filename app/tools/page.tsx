@@ -25,7 +25,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
   return pageMetadata({
     title: t("Free OC tools: names, ships and chemistry · Botchelor"),
-    description: t("Free tools for original characters: random OCs, names, places, questions, ship names, random ships, tropes and a compatibility test. No sign-up, no AI."),
+    description: t("Free tools for original characters: random OCs, names, places, questions, ship names, tropes, relationship charts and a compatibility test. No sign-up, no AI."),
     path: TOOLS_PATH,
     // Its own card beside it (app/tools/opengraph-image.tsx).
     image: null,
@@ -130,7 +130,7 @@ export default async function ToolsPage() {
         <h1>{t(LIST_NAME)}</h1>
         <p className="lede">
           {t(
-            "Roll a character, name them and their world, get to know them, ship them (or let a random pair ship themselves), pick their trope, and see if the ship holds. {count} tools for people who make characters, free and with no sign-up.",
+            "Roll a character, name them and their world, get to know them, ship them (or let a random pair ship themselves), pick their trope, chart who feels what about whom, and see if the ship holds. {count} tools for people who make characters, free and with no sign-up.",
             { count: FREE_TOOLS.length },
           )}
         </p>
@@ -149,7 +149,7 @@ export default async function ToolsPage() {
         </section>
       ))}
 
-      {/* Not one of the eight: it reads a person's own file, so there's no result to share and no link for one. */}
+      {/* Not one of the tools above: it reads a person's own file, so there's no result to share and no link for one. */}
       <section className="card tools-item" aria-labelledby="tool-character-ai-export">
         <h2 id="tool-character-ai-export">
           <Link href={to(CAI_EXPORT_TOOL_PATH)}>{t("Open your Character.AI export")}</Link>

@@ -218,6 +218,10 @@ Every page in the browser sends, in batches of up to 25 every few seconds and wh
 | `export_failed` | A picked file didn't open | `reason` (`unreadable`, `wrong_password`, `too_big`, `empty`, `not_loaded`) |
 | `export_saved` | They saved their chats as text on their own device | `what` (`chat`, `all`) |
 | `export_brought` | They took somebody from the export on to /import | `made` (a character of theirs, with its record), `messages` (0 for a character with no chat) |
+| `chart_started` | Somebody began a chart of their own on /tools/relationship-chart: the first name typed, a list read, or another's link taken over ([relationship-chart.md](relationship-chart.md); 2026-12-29) | `from` (`list`, `link`, or the cast it began with: `triangle`, `lovers`, `family`, `houses`, `friends`); never a name or a word |
+| `chart_saved` | The picture was made | `how` (`shared` through a phone's share sheet, `saved` to the downloads, `closed`: the sheet was shut without choosing), `look` (`light`, `night`), `people`, `ties`: counts only |
+| `chart_link` | Its link was copied | `people`, `ties` |
+| `chart_next` | A link in the card under a finished chart was followed | `to` (`ship`: the ship name generator, `test`: the compatibility test, `create`) |
 | `express_started` | One-sentence create: "Make them" tapped on /create's one box (`lib/express-create.ts`; 2026-11-15) | `length`, `named`, `example` (an example filled the box); never the words |
 | `express_drafted` | A draft came back | `ready` (true: on to Look; false: the form, with what came in), `invented_name`, `look` |
 | `express_failed` | No draft: the form opened with their words in the bio | `reason` (`minor`, `real_person`, `unsafe`, `limited`, `model`, `timeout`, `network`, `unreadable`, `off`) |

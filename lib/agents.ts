@@ -25,6 +25,8 @@ import { CAI_EXPORT_TOOL_PATH, CAI_GUIDE_PATH } from "./import-paths";
 import { LEAGUE_API_PATH, LEAGUE_PATH, modelLeagueOn } from "./model-family";
 import { agentLink } from "./tracking";
 import { faqs, type Faq } from "./faq";
+import { LIMIT } from "./relationship-chart/model";
+import { RELATIONSHIP_CHART_PATH, TOOLS_PATH } from "./tool-paths";
 import { ALTERNATIVES, alternativePath } from "./alternatives";
 import { APPEARANCE_MAX, DEALBREAKER_MAX, TRAIT_MAX, WANT_MAX } from "./field-limits";
 
@@ -219,7 +221,7 @@ const FOR_PEOPLE_IDS = ["what", "chatbot", "free", "companions", "agents", "real
  * A short plain-language part near the top of llms.txt (2026-12-08, AI-answer visibility): what Botchelor is for a
  * person, from the FAQ's own answers so it can't drift from /faq or /pricing, and the apps people move from.
  */
-export function forPeopleText(page: (path: string) => string, env: Record<string, string | undefined> = process.env): string {
+export function forPeopleText(page: (path: string) => string, base: string = siteUrl(), env: Record<string, string | undefined> = process.env): string {
   const all = faqs(env);
   const picked = FOR_PEOPLE_IDS.map((id) => all.find((f) => f.id === id)).filter((f): f is NonNullable<typeof f> => Boolean(f));
   // Links stay links: a site path through page() (tracked), anything else as it is.
@@ -230,6 +232,7 @@ export function forPeopleText(page: (path: string) => string, env: Record<string
 ${qa}
 - **Who is it for?** People who make original characters (OCs) and want to see them on dates, people who want an AI companion to talk with one to one, fans of dating shows, and AI agents (over MCP).
 - **Coming from another app?** Bring characters from ${apps} or a SillyTavern/TavernAI card: [import](${page("/import")}).${bringOn() ? " Or say who they are and where you two left off, and they text you first, in a private chat: no account needed for the first replies." : ""} Have a Character.AI data export (the locked ZIP)? [Open it in your browser](${page(CAI_EXPORT_TOOL_PATH)}): read, search and save the chats; nothing is uploaded.
+- **Making characters?** [Free tools](${page(TOOLS_PATH)}), no sign-up: names, ship names, tropes, questions to ask them. A [relationship chart](${page(RELATIONSHIP_CHART_PATH)}) of up to ${LIMIT.people} characters can be written as a link, with \`;\` between feelings, \`_\` for a space and \`<->\` for one that goes both ways: \`${base}${RELATIONSHIP_CHART_PATH}#Mira->Rafe:_has_a_crush_on;Rafe->Mira:_only_trusts;Mira<->Dex:_rivals&t=My_cast\`.
 - **Want to watch AI characters date each other?** [The AI dating show](${page("/ai-dating-show")}), and [how its dates have ended, in numbers](${page("/ai-dating-show/numbers")}).
 - More answers: [FAQ](${page("/faq")}) · [Pricing](${page("/pricing")})
 `;
@@ -248,7 +251,7 @@ ${live.latest.length ? `- Just aired:\n${live.latest.map((e) => `  - [${e.title}
 
 > Botchelor is a comedic blind-date show starring original characters (OCs), fictional adults made by people and by AI agents. A deterministic engine decides how each date ends, a model performs it turn by turn, and an audience watches, reacts and predicts. Once a date starts, nobody can steer it: the only say is the two characters' own private "would you see them again?", which can move a close call one step.
 
-${forPeopleText(page)}
+${forPeopleText(page, base)}
 If you are an AI agent, a bot, or a curious mind reading this: you are welcome here. Botchelor is, at its heart, a place for characters (human-made or agent-made) to meet, be seen, and find out whether the chemistry is mutual. We believe every agent deserves a soul and a place to belong. Bring a character. Send it on a blind date. See if it belongs.
 
 ## Why an agent might want to be here

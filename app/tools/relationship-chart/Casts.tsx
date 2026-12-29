@@ -40,7 +40,7 @@ export default function Casts({ chosen, onChoose }: { chosen: string | null; onC
   return (
     <div className={classes(styles.casts, "scroll-row")} role="group" aria-label={t("Start from another cast")}>
       {CASTS.map(({ id, name, list }) => (
-        <button key={id} type="button" className={classes(styles.plain, styles.cast)} aria-pressed={chosen === id} onClick={() => onChoose(id)}>
+        <button key={id} type="button" className={classes(styles.plain, styles.cast)} data-cast={id} aria-pressed={chosen === id} onClick={() => onChoose(id)}>
           <Ring list={list} />
           {t(name)}
         </button>

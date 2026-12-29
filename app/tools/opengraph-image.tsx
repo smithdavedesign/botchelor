@@ -1,6 +1,6 @@
 import { TOOL_CARD_SIZE, toolCard } from "./card";
 
-export const alt = "Botchelor's free tools for original characters: names, questions, ship names and chemistry";
+export const alt = "Botchelor's free tools for original characters: names, questions, ship names, relationship charts and chemistry";
 export const size = TOOL_CARD_SIZE;
 export const contentType = "image/png";
 
@@ -9,5 +9,5 @@ export const contentType = "image/png";
  * of them takes this one.
  */
 export default function Image() {
-  return toolCard({ kicker: "Free OC tools", headline: "Free tools for original characters", sub: "Names, questions, ship names and chemistry. No sign-up." });
+  return toolCard({ kicker: "Free OC tools", headline: "Free tools for original characters", sub: "Names, questions, ship names, relationship charts and chemistry. No sign-up." });
 }

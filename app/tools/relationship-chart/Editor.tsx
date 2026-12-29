@@ -267,7 +267,7 @@ export default function Editor({ maker, hand, leads, count, children }: { maker:
               <Tool sign="tidy" label={t("Tidy up")} disabled={busy} onClick={() => void maker.tidyUp()} />
             </>
           )}
-          <button type="button" className={styles.save} onClick={() => void save()}>
+          <button type="button" className={styles.save} data-chart-save="" onClick={() => void save()}>
             <span className={styles.short}>{t("Save")}</span>
             <span className={styles.long}>{t("Save picture")}</span>
           </button>
@@ -295,7 +295,7 @@ export default function Editor({ maker, hand, leads, count, children }: { maker:
             {fillNodes(t("Your chart from before is kept. {back}"), {
               back: (
                 <button type="button" className="link-button" onClick={() => maker.swap()}>
-                  {t("Go back to it")}
+                  {t("Open that one")}
                 </button>
               ),
             })}

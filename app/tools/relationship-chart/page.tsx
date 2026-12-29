@@ -5,6 +5,7 @@ import { fillNodes } from "@/app/fillNodes";
 import JsonLd from "@/app/JsonLd";
 import { pageWords, urlMetaT } from "@/lib/i18n/server";
 import { msg } from "@/lib/i18n/translate";
+import { EXAMPLE, EXAMPLE_SIZE, exampleInWords, examplePicture } from "@/lib/relationship-chart/example";
 import { pageMetadata, toolJsonLd } from "@/lib/seo";
 import { CHEMISTRY_RESULT_PATH, RELATIONSHIP_CHART_PATH } from "@/lib/tool-paths";
 import MoreTools from "../MoreTools";
@@ -44,7 +45,7 @@ const GOOD_FOR = [
  */
 export default async function RelationshipChartPage() {
   const words = await pageWords();
-  const { t, to } = words;
+  const { t, locale, to } = words;
 
   return (
     <div className="page-wide">
@@ -71,7 +72,12 @@ export default async function RelationshipChartPage() {
           </ol>
         </section>
 
-        <section className="card">
+        <section className={`card ${styles.goodFor}`}>
+          <figure className={styles.example}>
+            {/* eslint-disable-next-line @next/next/no-img-element -- a static public asset, drawn by the maker and committed */}
+            <img src={examplePicture(locale)} alt={exampleInWords(t(EXAMPLE.list))} {...EXAMPLE_SIZE} loading="lazy" decoding="async" />
+            <figcaption className="muted small">{t("A finished chart: {name}", { name: t(EXAMPLE.name) })}</figcaption>
+          </figure>
           <h2>{t("What a relationship chart is good for")}</h2>
           <ul className="ship-how-list">
             {GOOD_FOR.map((use) => (
