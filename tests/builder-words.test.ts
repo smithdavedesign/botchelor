@@ -51,7 +51,7 @@ import {
 import { APPEARANCE_MAX, BIO_MAX, DEALBREAKER_MAX, NAME_MAX, PROMPT_ANSWER_MAX, TRAIT_MAX, WANT_MAX } from "@/lib/field-limits";
 import { GIFTS } from "@/lib/gift-catalog";
 import { catalogFor } from "@/lib/i18n/catalogs";
-import { DEFAULT_LOCALE, LOCALES } from "@/lib/i18n/locales";
+import { DEFAULT_LOCALE, LOCALES, type Locale } from "@/lib/i18n/locales";
 import { LOCALE_HEADER } from "@/lib/i18n/paths";
 import { askedT, everyLanguage, tFor } from "@/lib/i18n/server";
 import { english, translator, type Messages } from "@/lib/i18n/translate";
@@ -159,6 +159,20 @@ describe("the builder in another language", () => {
 
         expect(html, `${locale}, ${part}`).not.toContain(" | ");
       }
+    }
+  });
+
+  it("keeps a menu's choices as short as a closed menu on a phone can show", () => {
+    // Its 238 px hold about 31 Latin letters. English's own two that are longer stood before the other languages did.
+    const room: Partial<Record<Locale, number>> = { ja: 14, ko: 18 };
+
+    for (const locale of LOCALES.filter((l) => l !== DEFAULT_LOCALE)) {
+      const messages = catalogFor(locale)?.client ?? {};
+      const page = parts(SHEET, "Μυρτώ").map(([, el]) => renderToStaticMarkup(createElement(I18nProvider, { locale, messages, children: el }))).join("");
+      const choices = [...page.matchAll(/<option[^>]*>(.*?)<\/option>/g)].map((m) => m[1].replace(/&[^;]+;/g, "'"));
+
+      expect(choices.length).toBeGreaterThan(80);
+      expect(choices.filter((choice) => choice.length > (room[locale] ?? 31)), locale).toEqual([]);
     }
   });
 
