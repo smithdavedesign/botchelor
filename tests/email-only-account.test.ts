@@ -18,12 +18,13 @@ import I18nProvider from "@/app/I18nProvider";
 import { exportAccount } from "@/lib/account";
 import { FORGOT_ANSWER, LINK_PROOF_MINUTES } from "@/lib/account-recovery";
 import { accountEmail } from "@/lib/adult/billing";
-import { googleAccountExists, loginWithGoogle } from "@/lib/auth";
+import { googleAccountExists, loginWithGoogle, signLinkProof } from "@/lib/auth";
 import { setEmailSenderForTests, type EmailMessage } from "@/lib/email";
 import { LINK_CONNECTION_LIMITS, LINK_ROWS_KEPT_DAYS, makeLink, readLink } from "@/lib/email-links";
 import { MCP_CALL_PATH } from "@/lib/http";
 import { closeForMinor } from "@/lib/minor-flags";
 import { BASE_URL, startTestDb } from "./helpers";
+import { bumpSessionVersion } from "@/lib/session-versions";
 import { Browser, chatWith, closeSite, DAY, guestWithLink, HOUR, hoursOn, member, MINUTE, noAccounts, openSite, PASSWORD, secretIn, type Answer } from "./email-link-kit";
 import { aBrowser, inUse } from "./in-use";
 
@@ -116,7 +117,7 @@ describe("Email me a link", () => {
     await new Browser().emailMeALink(ADDRESS);
     const secret = secretIn(mail[0]);
     const phone = new Browser();
-    expect((await phone.look(secret)).body).toEqual({ kind: "sign_in", email: MASKED, signed_in: false, signed_in_as: null, switches: false });
+    expect((await phone.look(secret)).body).toEqual({ kind: "sign_in", email: MASKED, signed_in: false, signed_in_as: null, switches: false, into: "reads_maps" });
 
     const done = await phone.press(secret);
     expect(done).toMatchObject({ status: 200, body: { outcome: "signed_in", href: "/account?signed_in=1" } });
@@ -172,6 +173,21 @@ describe("Email me a link", () => {
     expect(mail.map((m) => m.subject)).toEqual(["Sign in to Botchelor"]);
   });
 
+  it("doesn't outlive \"Sign out everywhere\" or a new password: an unopened link ends with the sessions", async () => {
+    const { id } = await member(t.db, "reads_maps", ADDRESS);
+    await new Browser().emailMeALink(ADDRESS);
+    const secret = secretIn(mail[0]);
+    expect((await new Browser().look(secret)).body.kind).toBe("sign_in");
+    await bumpSessionVersion(t.db, id);
+    expect((await new Browser().look(secret)).body.error).toBe("invalid_link");
+    expect((await new Browser().press(secret)).body.error).toBe("invalid_link");
+
+    // A chat's link that was sent to the account's address ends with them too.
+    const visitor = await guestWithLink(t.db, mail, ADDRESS);
+    await bumpSessionVersion(t.db, id);
+    expect((await new Browser().press(visitor.secret)).body.error).toBe("invalid_link");
+  });
+
   it("goes to an address whose owner turned our emails off, because they asked", async () => {
     const { id } = await member(t.db, "reads_maps", ADDRESS);
     await t.db.query(`insert into email_prefs (user_id, email, status) values ($1, $2, 'off')`, [id, ADDRESS]);
@@ -203,6 +219,33 @@ it("sends a link to sign in for a forgotten password there never was, a reset fo
     [ADDRESS, "Sign in to Botchelor"],
     [at("ann"), "Reset your Botchelor password"],
   ]);
+});
+
+it("gives a Google sign-in an account of its own when its id became somebody's while it ran", async () => {
+  // The first browser signs in with Google in the same moment the link is pressed elsewhere and makes an account of the
+  // id both hold. Played here by a database that makes that account just before the sign-in writes its own row.
+  const id = randomUUID();
+  let pressed = false;
+
+  // SAFETY: the test database's own query, with one statement slipped in before another; every call goes on to it.
+  const racing: typeof t.db = {
+    ...t.db,
+    query: (async (sql: string, params?: unknown[]) => {
+      if (!pressed && /insert into accounts \(user_id, google_sub, email\)/.test(sql)) {
+        pressed = true;
+        await t.db.query(`insert into accounts (user_id, email) values ($1, $2)`, [id, ADDRESS]);
+      }
+
+      return t.db.query(sql, params);
+    }) as typeof t.db.query,
+  };
+
+  const signedInAs = await loginWithGoogle(racing, id, { sub: "sub-racing", email: at("other"), hosted: false });
+  expect(pressed).toBe(true);
+  expect(signedInAs).not.toBe(id);
+  // The link's account is untouched: no Google sign-in was attached to it.
+  expect(await accountOf(id)).toEqual({ handle: null, email: ADDRESS, google_sub: null, password: false });
+  expect(await accountOf(signedInAs)).toMatchObject({ google_sub: "sub-racing" });
 });
 
 describe("an account with only an address", () => {
@@ -251,7 +294,7 @@ describe("an account with only an address", () => {
     expect(await accountOf(id)).toMatchObject({ email: null, password: true });
   });
 
-  it("asks for a link first once that was a while ago, and one opened anywhere will do", async () => {
+  it("asks for a link first once that was a while ago, and only the browser that opens it may choose", async () => {
     const { id, browser } = await linkOnly();
     hoursOn(MINUTES(LINK_PROOF_MINUTES + 1));
     expect(await choose(browser)).toMatchObject({ status: 403, body: { error: "open_link_first" } });
@@ -260,8 +303,34 @@ describe("an account with only an address", () => {
     await browser.emailMeALink(ADDRESS);
     // Sent isn't opened: a browser left signed in can ask for a link, and that proves nothing.
     expect((await choose(browser)).body.error).toBe("open_link_first");
-    await new Browser().press(secretIn(mail[0]));
-    expect((await choose(browser)).status).toBe(200);
+    // Opened somewhere else isn't opened here either: a browser left signed in mustn't ride on its owner's own sign-in
+    // (2026-12-29 review: it could then set a password, take the address off and keep the account).
+    const owners = new Browser();
+    await owners.press(secretIn(mail[0]));
+    expect((await choose(browser)).body.error).toBe("open_link_first");
+    expect((await howItSignsIn(browser)).first_password).toBe("link_first");
+    expect(await accountOf(id)).toMatchObject({ handle: null, password: false });
+    // The one that pressed it may, once: the proof goes with the choice.
+    expect((await howItSignsIn(owners)).first_password).toBe("now");
+    const chosen = await choose(owners);
+    expect(chosen.status).toBe(200);
+    expect(chosen.set.some((c) => c.startsWith("bz_link_proof=;"))).toBe(true);
+  });
+
+  it("takes no proof made for another account, another address or an earlier day", async () => {
+    const { id, browser } = await linkOnly();
+    const forged = (token: string | null) => new Browser().as({ uid: id, authenticated: true }).withCookie("bz_link_proof", token ?? "");
+    const other = randomUUID();
+    expect((await choose(forged(signLinkProof({ account: other, email: ADDRESS })))).body.error).toBe("open_link_first");
+    expect((await choose(forged(signLinkProof({ account: id, email: at("somebody.else") })))).body.error).toBe("open_link_first");
+    expect((await choose(forged(signLinkProof({ account: id, email: ADDRESS }, process.env, Date.now() - MINUTES(LINK_PROOF_MINUTES + 1) * 3_600_000)))).body.error).toBe("open_link_first");
+    // Nor one that ran out and had its end moved later: the signature is over it.
+    const [word, version, ends, signature] = signLinkProof({ account: id, email: ADDRESS }, process.env, Date.now() - 3_600_000)!.split(".");
+    expect((await choose(forged([word, version, Number(ends) + 7200, signature].join(".")))).body.error).toBe("open_link_first");
+    // A session, signed with the same secret, is no proof.
+    expect((await choose(forged(browser.cookie("bz_sess")))).body.error).toBe("open_link_first");
+    expect(await accountOf(id)).toMatchObject({ handle: null, password: false });
+    expect((await choose(forged(signLinkProof({ account: id, email: ADDRESS.toUpperCase() })))).status).toBe(200);
   });
 
   it("is left as it was when what it chose can't be had", async () => {

@@ -325,6 +325,31 @@ describe("the page an email's link opens, in use", () => {
     expect(page.button("Sign in")?.props.href).toBe(`/account?next=${encodeURIComponent(`/companion/${who.thread}`)}&signin=1`);
   });
 
+  it("names the account an address is already on, and says the chat goes into it, before anybody presses", async () => {
+    // The address may have been put on somebody else's account: its handle is what tells the mailbox's reader.
+    const who = await guestWithLink(t.db, mail, ADDRESS);
+    await member(t.db, "has_the_address", ADDRESS);
+    const page = openPage(new Browser(), `#t=${who.secret}`);
+    await page.until(() => expect(page.text()).toContain(`This signs you in here as has_the_address, the account that has ${MASKED}.`));
+    expect(page.text()).toContain("Your chat goes into that account with you.");
+    expect(page.button("Open the chat")).not.toBeNull();
+  });
+
+  it("has no button for an address whose account no link signs in to, and says how the chat gets there", async () => {
+    const who = await guestWithLink(t.db, mail, ADDRESS);
+    const admin = await member(t.db, "runs_the_show", ADDRESS);
+    await t.db.query(`insert into admins (user_id) values ($1)`, [admin.id]);
+    const page = openPage(new Browser(), `#t=${who.secret}`);
+    await page.until(() => expect(page.text()).toContain("Sign in here, then open the link again and your chat comes with you."));
+    expect(page.button("Open the chat")).toBeNull();
+    expect(page.button("Sign in")?.props.href).toBe("/account?next=%2Fcompanion&signin=1");
+
+    // Signed in to it, the same link brings the chat in.
+    const theirs = openPage(admin.browser, `#t=${who.secret}`);
+    await theirs.until(() => expect(theirs.text()).toContain("You're signed in as runs_the_show here, and the chat joins that account."));
+    expect(theirs.button("Open the chat")).not.toBeNull();
+  });
+
   it("says so first when its button would switch this browser to another account", async () => {
     const who = await guestWithLink(t.db, mail, ADDRESS);
     await member(t.db, "has_the_address", ADDRESS);
@@ -352,7 +377,7 @@ describe("\"Email me a link\" on the sign-in card", () => {
     const phone = new Browser();
     const page = openPage(phone, `#t=${secretIn(mail[0])}`);
     await page.until(() => expect(page.text()).toContain("Sign in to Botchelor?"));
-    expect(page.text()).toContain(`This signs you in here with ${MASKED}.`);
+    expect(page.text()).toContain(`This signs you in here as reads_maps, the account that has ${MASKED}.`);
     expect(page.text()).not.toContain("18 or older");
     page.press("Sign in");
     await page.until(() => expect(page.went).toEqual(["/account?signed_in=1"]));

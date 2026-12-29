@@ -1,4 +1,4 @@
-import { sessionsSignable } from "@/lib/auth";
+import { needsSignIn, sessionsSignable } from "@/lib/auth";
 import type { Db } from "@/lib/db";
 import { endedVisitorFromRequest, json, signedIdentity, type Session } from "@/lib/http";
 import { COMPANION_GUEST_IP_LIMITS, COMPANION_LIMITS, companionAllowed, type CompanionFail } from "@/lib/companion";
@@ -29,11 +29,17 @@ export function companionGuest(req: Request, sess: Session): boolean {
  * ended one is what says which chat was theirs, and the next request needs it too.
  */
 export async function companionRefusal(db: Db, req: Request, sess: Session, threadId?: string): Promise<Response | null> {
-  if (threadId && sess.isNew && (await openedElsewhere(db, endedVisitorFromRequest(req), threadId))) {
+  // A visitor's session of an id that has an account by now: the account was made of it where a link was pressed, and
+  // this process (or After Dark's) hasn't heard that the session ended. It is nobody's way in any more.
+  const stale = !sess.authenticated && !sess.isNew && (await needsSignIn(db, sess));
+
+  if (threadId && (sess.isNew || stale) && (await openedElsewhere(db, stale ? sess.userId : endedVisitorFromRequest(req), threadId))) {
     const t = await getMetaT();
 
     return json({ error: "opened_elsewhere", message: t(OPENED_ELSEWHERE_MESSAGE), href: signInHref(companionThreadHref(threadId)) }, 409);
   }
+
+  if (stale) return json({ error: "sign_in", message: "Sign in to talk with a companion." }, 401);
 
   if (!sess.authenticated && !companionGuest(req, sess)) return json({ error: "sign_in", message: "Sign in to talk with a companion." }, 401, sess);
   if (!passedAgeGate(req)) return json({ error: "age_gate", message: "Botchelor is 18+. Confirm your age first." }, 403, sess);

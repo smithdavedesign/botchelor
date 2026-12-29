@@ -150,13 +150,14 @@ describe("the recovery email", () => {
     expect((await recoveryRoute(call("/api/auth/recovery", null, { method: "GET" }))).status).toBe(401);
   });
 
-  it("is set at once when it's the account's confirmed notification address", async () => {
+  it("gets its own link even when the account confirmed that address for its notifications", async () => {
+    // That confirmation happens when its link is loaded, which a mail scanner does; an address on an account signs in to it.
     const user = await account();
-    await t.db.query(`insert into email_prefs (user_id, email, status, confirmed_at) values ($1, $2, 'off', now())`, [user, MAIL]);
+    await t.db.query(`insert into email_prefs (user_id, email, status, confirmed_at) values ($1, $2, 'on', now())`, [user, MAIL]);
     const res = await setRoute(call("/api/auth/recovery", { email: MAIL, password: PW }, { user }));
-    expect(await res.json()).toEqual({ status: "set", email: MAIL });
-    expect(await emailOf(user)).toBe(MAIL);
-    expect(sent).toHaveLength(0);
+    expect(await res.json()).toEqual({ status: "sent", email: MAIL });
+    expect(await emailOf(user)).toBeNull();
+    expect(sent.map((m) => [m.to, m.subject])).toEqual([[MAIL, "Confirm your Botchelor recovery email"]]);
   });
 
   it("never says the address is on another account until its link is clicked", async () => {
@@ -186,8 +187,9 @@ describe("the recovery email", () => {
 
   it("tells the old address when it changes or goes", async () => {
     const user = await account("ann_reads", MAIL);
-    await t.db.query(`insert into email_prefs (user_id, email, status, confirmed_at) values ($1, 'new@example.com', 'on', now())`, [user]);
-    expect(await (await setRoute(call("/api/auth/recovery", { email: "new@example.com", password: PW }, { user }))).json()).toEqual({ status: "set", email: "new@example.com" });
+    expect(await (await setRoute(call("/api/auth/recovery", { email: "new@example.com", password: PW }, { user }))).json()).toEqual({ status: "sent", email: "new@example.com" });
+    await confirmRoute(call(`/api/auth/recovery/confirm?t=${encodeURIComponent(tokenIn(sent[0], "/email/confirm-recovery")!)}`, {}, { accept: "text/html" }));
+    sent.shift();
     expect(sent.map((m) => [m.to, m.subject])).toEqual([[MAIL, "Your Botchelor recovery email was changed"]]);
     expect(sent[0].text).toContain("n•••@example.com");
     expect(sent[0].text).toContain(SUPPORT);

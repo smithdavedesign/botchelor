@@ -670,8 +670,9 @@ three small things in the chat itself: a question, an address, and a text the ne
 - **"Send it again" isn't offered by the page that just sent it:** one more to the same address is refused for an hour.
   "Change the address" works at once (two links a minute to one visitor), so a typo isn't a dead end.
 - **The address may be a stranger's.** The email says that somebody asked for it and never quotes the chat. It names the
-  character only when that is one of the show's own or public: any other name is whatever somebody typed, so it's "your
-  character". It says "texts you tomorrow evening" only when a text is set for tomorrow.
+  character only when that is one of the show's own: any other name, a public character's too, is whatever somebody
+  typed (a web address, a bank's name), so it's "your character". It says "texts you tomorrow evening" only when a text
+  is set for tomorrow.
 - **The page that asked learns nothing** about the address: the answer and the time it takes are the same when it's on an
   account already, and when its owner turned our email off (then no email goes).
 - **Once the link is opened somewhere else**, this browser is out of the chat, and the chat says so in place of the box
@@ -679,7 +680,7 @@ three small things in the chat itself: a question, an address, and a text the ne
   sign-in card, where "Email me a link" gets it back in.
 - **Somebody signed in** turns their account's email on with the same call, at their own address at once ("Email me at
   d•••@gmail.com"), at any other once they press the button in the confirmation email. No link of these, no extra
-  replies.
+  replies. Somebody else's address whose owner turned our email off gets the answer any other does, and no email.
 - **Not for** agents and bots (403 `people_only`), somebody who said they're under 18 (403 `adults_only`) or a chat
   paused on the help lines (409 `paused`).
 

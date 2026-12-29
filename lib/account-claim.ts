@@ -255,13 +255,18 @@ export function claimStatements(fromId: string, toId: string): string[] {
         time_zone = coalesce(mine.time_zone, theirs.time_zone), locale = coalesce(mine.locale, theirs.locale)
        from companion_prefs theirs where mine.user_id = ${to} and theirs.user_id = ${from}`,
     // A text they asked for (lib/text-me.ts) in a chat that stayed behind, because the account talks with that character
-    // already: it comes in the account's own chat, the one that opens.
+    // already: it comes in the account's own chat, the one that opens. Not where the account said no to it in that chat
+    // (text_ask_declined_at: "Not now", or its texts turned off): that no stays, whoever typed the address.
     `update companion_loops l set thread_id = mine.id, id = mine.id || ':' || to_char(l.due_on, 'YYYY-MM-DD')
        from companion_threads left_behind join companion_threads mine on mine.user_id = ${to} and mine.character_id = left_behind.character_id
-      where left_behind.id = l.thread_id and left_behind.user_id = ${from} and ${comingText("l")}
+      where left_behind.id = l.thread_id and left_behind.user_id = ${from} and ${comingText("l")} and mine.text_ask_declined_at is null
         and not exists (select 1 from companion_loops x where x.id = mine.id || ':' || to_char(l.due_on, 'YYYY-MM-DD'))`,
-    `update companion_threads t set muted_proactive = false, follow_up_texts = true, text_ask_declined_at = null
+    `update companion_threads t set muted_proactive = false, follow_up_texts = true
       where t.user_id = ${to} and not (t.follow_up_texts and not t.muted_proactive) and exists (select 1 from companion_loops l where l.thread_id = t.id and ${comingText("l")})`,
+    // One that couldn't move is called off: the chat it was for is one nobody opens any more.
+    `update companion_loops l set status = 'dropped', closed_at = now()
+       from companion_threads left_behind join companion_threads mine on mine.user_id = ${to} and mine.character_id = left_behind.character_id
+      where left_behind.id = l.thread_id and left_behind.user_id = ${from} and ${comingText("l")}`,
     // A "you" from stepping into a date is a character owned by "you:<id>" (lib/step-in-shared.ts): it follows.
     `update characters set owner_id = ${persona(to)} where owner_id = ${persona(from)}`,
     // Nobody rates, reviews, follows or calls their own character (lib/ratings.ts, lib/reviews.ts, lib/character-follows.ts,

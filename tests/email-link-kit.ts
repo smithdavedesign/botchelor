@@ -49,6 +49,8 @@ export type Said = Partial<{
   signed_in: boolean;
   signed_in_as: string | null;
   switches: boolean;
+  into: string | null;
+  brings: boolean;
   again: { thread: string; sent_to: string } | null;
   handle: string;
 }>;
@@ -90,6 +92,13 @@ export class Browser {
 
   cookie(name: string): string | null {
     return this.cookies.get(name) ?? null;
+  }
+
+  /** A cookie somebody put there by hand: copied from another browser, or made up. */
+  withCookie(name: string, value: string): this {
+    this.cookies.set(name, value);
+
+    return this;
   }
 
   /** Who it is to the site right now. */

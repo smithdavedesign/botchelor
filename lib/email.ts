@@ -275,8 +275,12 @@ export type OptInResult = { ok: true; status: "on" | "pending" } | { ok: false; 
  * SQL that's true for an address (`address`: SQL for it, lower case) whose owner turned our email off, from an email's
  * unsubscribe link or their settings. It stays off until they turn it on themselves: typed into a box by whoever, it is
  * neither written to nor turned on (lib/way-back.ts, lib/link-sign-in.ts). Mail about signing in still goes (ACCOUNT_EMAIL_KINDS).
+ *
+ * Only an address its owner confirmed counts: anybody with an account can type somebody else's address into their own
+ * settings and turn it "off" a moment later, and that must not stop the address's owner getting a link they ask for.
  */
-export const addressOffSql = (address: string): string => `exists (select 1 from email_prefs quiet where lower(quiet.email) = ${address} and quiet.status = 'off')`;
+export const addressOffSql = (address: string): string =>
+  `exists (select 1 from email_prefs quiet where lower(quiet.email) = ${address} and quiet.status = 'off' and quiet.confirmed_at is not null)`;
 
 /**
  * Turns email on for a signed-in player. The account's own address (accounts.email) is on at once: whichever way it got

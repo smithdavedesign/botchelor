@@ -496,4 +496,17 @@ describe("what's kept of it", () => {
     expect((await coming(mine))[0].id.startsWith(`${mine}:`)).toBe(true);
     expect(await switches(mine)).toMatchObject({ muted_proactive: false, follow_up_texts: true });
   });
+
+  it("is called off instead where the account said no in its own chat with that character: that no stays, whoever typed the address", async () => {
+    const ADDRESS = "dana@example.com";
+    const account = await member(t.db, "reads_maps", ADDRESS);
+    const mine = await chatWith(t.db, account.id);
+    await t.db.query(`update companion_threads set text_ask_declined_at = now() where id = $1`, [mine]);
+    const visitor = await guestWithLink(t.db, mail, ADDRESS);
+    expect((await new Browser().press(visitor.secret)).body).toMatchObject({ outcome: "signed_in", href: `/companion/${mine}` });
+    expect(await coming(mine)).toEqual([]);
+    expect(await switches(mine)).toEqual({ muted_proactive: true, follow_up_texts: false, declined: true });
+    // What was asked for in the chat left behind doesn't hang on in a chat nobody opens.
+    expect(await coming(visitor.thread)).toMatchObject([{ asked_for: true, status: "dropped" }]);
+  });
 });

@@ -67,7 +67,10 @@ export default async function CompanionThreadPage({ params, searchParams }: { pa
     // The browser this chat began in, once its email's button was pressed in another (lib/way-back.ts): it's told where
     // the chat went and how to carry on here, in place of the sign-in page or "not found". No notification toggle on this
     // page: asking for one would give the browser a new identity, and the ended one is what says the chat was theirs.
-    if (await openedElsewhere(db, endedVisitorFromCookieStore(store), id)) {
+    // The session that ended, or one this app hasn't heard has ended (its id has an account now: lib/companion-access.ts).
+    const visitor = endedVisitorFromCookieStore(store) ?? (signedIn && !signedIn.authenticated ? signedIn.userId : null);
+
+    if (await openedElsewhere(db, visitor, id)) {
       const t = await getT();
 
       return (

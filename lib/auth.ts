@@ -13,7 +13,7 @@
  *
  * No secret or hash is ever logged or returned to the client.
  */
-import { createHmac, randomBytes, randomUUID, scrypt, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, randomUUID, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import type { Db } from "./db";
 import { safeEqual } from "./http";
@@ -251,6 +251,59 @@ export function verifyClaim(token: string | null | undefined, env: Record<string
   }
 }
 
+/* ----------------------------------- having opened a link by email ----------------------------------- */
+
+/** How long a browser counts as the one that pressed the button of a link to an account's address. */
+export const LINK_PROOF_TTL_SECONDS = 30 * 60;
+export const LINK_PROOF_COOKIE = "bz_link_proof";
+
+/** An address as a proof's signature takes it: lower case and hashed, so what's signed has one shape whatever was typed. */
+const addressMark = (email: string): string => b64url(createHash("sha256").update(email.trim().toLowerCase()).digest()).slice(0, 22);
+
+/** A proof's signature: over the account, the address's mark and when it ends, under its own HMAC context. */
+const proofSignature = (secret: string, p: { account: string; email: string }, ends: number): string =>
+  b64url(hmac(secret, `proof:${p.account}:${addressMark(p.email)}:${ends}`));
+
+/**
+ * This browser pressed the button of a link we emailed to `email`, for `account`, a moment ago (app/api/auth/link): the
+ * server's own word for it, kept in an HttpOnly cookie. It stands in for a current password where an account has none:
+ * choosing a first handle and password (lib/account-recovery.ts chooseFirstPassword). Until 2026-12-29 the proof was
+ * "some link to this address was opened lately, anywhere", so a browser left signed in could wait for the owner to open
+ * any link, set a password, take the address off and keep the account. `proof.v1.<ends>.<sig>`: its own prefix and HMAC
+ * context, half an hour long. It names nobody: the account and the address are in the signature alone, so it's checked
+ * against the pair the server asks about and says nothing to whoever reads the cookie.
+ */
+export function signLinkProof(p: { account: string; email: string }, env: Record<string, string | undefined> = process.env, now = Date.now()): string | null {
+  const secret = sessionSecret(env);
+
+  if (!secret || !UUID.test(p.account)) return null;
+  const ends = Math.floor(now / 1000) + LINK_PROOF_TTL_SECONDS;
+
+  return `proof.v1.${ends}.${proofSignature(secret, p, ends)}`;
+}
+
+/** Whether a proof is the server's own, unexpired, and for this account at this address. */
+export function verifyLinkProof(token: string | null | undefined, p: { account: string; email: string }, env: Record<string, string | undefined> = process.env, now = Date.now()): boolean {
+  const secret = sessionSecret(env);
+
+  if (!secret || !token) return false;
+  const parts = token.split(".");
+
+  if (parts.length !== 4 || parts[0] !== "proof" || parts[1] !== "v1" || !/^\d{1,12}$/.test(parts[2])) return false;
+  const ends = Number(parts[2]);
+
+  return ends >= Math.floor(now / 1000) && safeEqual(parts[3], proofSignature(secret, p, ends));
+}
+
+/** The Set-Cookie that carries a proof to the account routes and nowhere else, or (null) the one that takes it away. */
+export function linkProofCookie(token: string | null): string {
+  const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
+
+  return token
+    ? `${LINK_PROOF_COOKIE}=${token}; Path=/api/auth; HttpOnly; SameSite=Lax; Max-Age=${LINK_PROOF_TTL_SECONDS}${secure}`
+    : `${LINK_PROOF_COOKIE}=; Path=/api/auth; HttpOnly; SameSite=Lax; Max-Age=0${secure}`;
+}
+
 /* ----------------------------------- passwords ----------------------------------- */
 
 const SCRYPT_KEYLEN = 64;
@@ -438,13 +491,24 @@ export async function loginWithGoogle(db: Db, currentUserId: string, identity: G
   const userId = currentHasAccount ? randomUUID() : currentUserId;
   // If this Google email already sits on another account, don't collide — link by sub only.
   const emailFree = email ? !(await accountWithEmail(db, email)) : false;
-  await db.query(
+
+  // A row for this id that already signs somebody in is theirs, however it got there since the look above (a link by
+  // email pressed in another browser makes an account of a visitor's id, lib/link-sign-in.ts): only an empty row is filled.
+  const made = await db.query(
     `insert into accounts (user_id, google_sub, email) values ($1, $2, $3)
      on conflict (user_id) do update set google_sub = excluded.google_sub,
-       email = coalesce(accounts.email, excluded.email), updated_at = now()`,
+       email = coalesce(accounts.email, excluded.email), updated_at = now()
+       where accounts.google_sub is null and accounts.handle is null and accounts.email is null and accounts.password_hash is null
+     returning user_id`,
     [userId, sub, emailFree ? email : null],
   );
-  return userId;
+
+  if (made.rows.length) return userId;
+  // The id became somebody's account while this ran: this sign-in gets an account of its own.
+  const own = randomUUID();
+  await db.query(`insert into accounts (user_id, google_sub) values ($1, $2)`, [own, sub]);
+
+  return own;
 }
 
 /* ----------------------------------- Google OAuth ----------------------------------- */

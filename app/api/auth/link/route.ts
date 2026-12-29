@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { offerAtSignIn } from "@/lib/account-claim";
 import { adultCookie } from "@/lib/age";
-import { sessionsSignable } from "@/lib/auth";
+import { linkProofCookie, sessionsSignable, signLinkProof } from "@/lib/auth";
 import { detectBot } from "@/lib/bots";
 import { companionThreadHref } from "@/lib/companion-shared";
 import { getDb, type Db } from "@/lib/db";
@@ -67,7 +67,7 @@ export const POST = handle(async (req: Request) => {
     if (link.kind === "sign_in") return json(link);
     const { thread, ...chat } = link;
 
-    return json({ ...chat, href: link.will === "in_account" ? signInToChat(thread) : null });
+    return json({ ...chat, href: link.will === "in_account" ? signInToChat(thread) : link.will === "sign_in_first" ? signInHref("/companion") : null });
   }
 
   const done = await pressLink(db, input.t, auth);
@@ -81,6 +81,12 @@ export const POST = handle(async (req: Request) => {
       return json({ error: "in_account", message: t("This chat is in an account now. Sign in to open it."), href: signInToChat(done.thread) }, 409);
     case "cannot_join":
       return json({ error: "cannot_join", message: t("This chat can't join the account you're signed in to here. Sign out, then open the link again.") }, 409);
+    case "sign_in_first":
+      // An account no link signs in to (lib/link-sign-in.ts planFor): how to bring the chat in all the same.
+      return json(
+        { error: "sign_in_first", message: t("This address is on an account that signs in with its password or with Google. Sign in here, then open the link again and your chat comes with you."), href: signInHref("/companion") },
+        409,
+      );
     case "not_now":
       return json({ error: "not_now", message: t("That didn't go through, and nothing changed. Press the button again in a moment.") }, 409);
   }
@@ -90,6 +96,11 @@ export const POST = handle(async (req: Request) => {
   const body = { outcome: done.does, href };
   // The chat's button says "you're 18 or older" (its page's words), so it's the age gate's answer too (app/api/age).
   const cookies = chat ? [adultCookie(new URL(req.url).protocol === "https:")] : [];
+  // This browser read that mailbox a moment ago: what an account with no password may choose its first one on
+  // (lib/account-recovery.ts chooseFirstPassword). Kept by this browser alone, for half an hour.
+  const proof = signLinkProof({ account: done.account, email: done.email });
+
+  if (proof) cookies.push(linkProofCookie(proof));
 
   if (done.does === "joined") {
     const res = json(body);

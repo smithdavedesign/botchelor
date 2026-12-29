@@ -18,6 +18,7 @@
  */
 import { AGENT_SQL, claimIdentity, claimRefusal } from "./account-claim";
 import { accountMessage } from "./account-recovery";
+import { isAdmin } from "./admins";
 import { track } from "./analytics";
 import { accountForUser, accountName, accountWithEmail } from "./auth";
 import { knownThreadSql } from "./brought";
@@ -42,7 +43,7 @@ type Env = Record<string, string | undefined>;
  */
 type Acts = { does: "account_made" } | { does: "signed_in" | "joined"; account: string; chat: "comes" | "there" | "stays" };
 
-type Plan = Acts | { does: "in_account" } | { does: "cannot_join" } | { does: "closed" } | { does: "dead" };
+type Plan = Acts | { does: "in_account" } | { does: "cannot_join" } | { does: "sign_in_first" } | { does: "closed" } | { does: "dead" };
 
 /**
  * SQL: an id no account is made of for whoever presses. An agent's: its token, its webhook and its link to a person stay
@@ -66,6 +67,9 @@ async function planFor(db: Db, link: EmailLink, here: string | null): Promise<Pl
 
     if (account?.email?.toLowerCase() !== link.email) return { does: "dead" };
 
+    // An admin's account is never opened from a mailbox: it has its own ways in (sendSignInLink sends it none either).
+    if (await isAdmin(db, link.user_id)) return { does: "dead" };
+
     return (await declaredMinor(db, link.user_id)) ? { does: "closed" } : { does: "signed_in", account: link.user_id, chat: "stays" };
   }
 
@@ -87,6 +91,10 @@ async function planFor(db: Db, link: EmailLink, here: string | null): Promise<Pl
 
   if (!to) return { does: elsewhere ? "in_account" : visitor.not_a_visitor ? "dead" : "account_made" };
   const does = to === here ? "joined" : "signed_in";
+
+  // Nor does a chat's link sign anybody in to an admin's account, whoever typed its address. Its page asks them to sign
+  // in the way they do; in a browser signed in to it, this same link then brings the chat in ("joined").
+  if (does === "signed_in" && (await isAdmin(db, to))) return { does: "sign_in_first" };
 
   if (isIn(to)) return { does, account: to, chat: "there" };
 
@@ -116,10 +124,10 @@ async function linkAndPlan(db: Db, secret: string, here: string | null, now: Dat
 /** The account signed in on this browser, if it still exists. */
 const accountHere = async (db: Db, auth: { userId: string; authenticated: boolean } | null) => (auth?.authenticated ? await accountForUser(db, auth.userId) : null);
 
-/** The character's name, only when it's the show's own or public: any other is whatever somebody typed, and this may be a stranger's inbox. */
+/** The character's name, only when it's the show's own: any other is whatever somebody typed (a public one too), and this may be a stranger's inbox. */
 async function nameInChat(db: Db, link: EmailLink): Promise<string | null> {
   const { rows } = await db.query<{ name: string }>(
-    `select c.name from companion_threads t join characters c on c.id = t.character_id where t.id = $1 and (c.is_house or c.visibility = 'public')`,
+    `select c.name from companion_threads t join characters c on c.id = t.character_id where t.id = $1 and c.is_house`,
     [link.thread_id],
   );
 
@@ -135,9 +143,12 @@ const countDead = (link: EmailLink | null) => {
  * A link as its page shows it. `email` is masked. `will`: what the button would do now. `signed_in`: this browser is
  * signed in, to the account `signed_in_as` names (null for one with neither a handle nor an address). `switches`: the
  * button would sign this browser out of that account and in to another, which the page says before anybody presses.
+ * `into`: the handle of the account the button signs in to, when that account has one: whoever reads the mailbox is told
+ * whose account it is, since somebody else may have put this address on theirs. `brings`: the chat goes into that
+ * account with them (a chat's link whose address is on an account already).
  */
-export type LinkView = { email: string; signed_in: boolean; signed_in_as: string | null; switches: boolean } & (
-  | { kind: "chat"; name: string | null; will: "account_made" | "signed_in" | "joined" | "in_account" | "cannot_join"; thread: string | null }
+export type LinkView = { email: string; signed_in: boolean; signed_in_as: string | null; switches: boolean; into: string | null } & (
+  | { kind: "chat"; name: string | null; will: "account_made" | "signed_in" | "joined" | "in_account" | "cannot_join" | "sign_in_first"; thread: string | null; brings: boolean }
   | { kind: "sign_in" }
 );
 
@@ -154,15 +165,18 @@ export async function describeLink(db: Db, secret: string, auth: { userId: strin
 
   if (plan.does === "closed") return "closed";
   const switches = here !== null && plan.does === "signed_in" && plan.account !== here.user_id;
-  const seen = { email: maskEmail(link.email), signed_in: here !== null, signed_in_as: here && accountName(here), switches };
+  const target = plan.does === "signed_in" ? await accountForUser(db, plan.account) : null;
+  const seen = { email: maskEmail(link.email), signed_in: here !== null, signed_in_as: here && accountName(here), switches, into: target?.handle_display ?? target?.handle ?? null };
 
-  return link.kind === "sign_in" ? { kind: "sign_in", ...seen } : { kind: "chat", name: await nameInChat(db, link), will: plan.does, thread: link.thread_id, ...seen };
+  if (link.kind === "sign_in") return { kind: "sign_in", ...seen };
+
+  return { kind: "chat", name: await nameInChat(db, link), will: plan.does, thread: link.thread_id, brings: plan.does === "signed_in" && plan.chat === "comes", ...seen };
 }
 
 export type Pressed =
-  | { does: "account_made" | "signed_in" | "joined"; kind: EmailLink["kind"]; account: string; /** The chat to open, in that account. */ thread: string | null }
+  | { does: "account_made" | "signed_in" | "joined"; kind: EmailLink["kind"]; account: string; /** The address the link went to: whoever pressed reads its mailbox. */ email: string; /** The chat to open, in that account. */ thread: string | null }
   | { does: "in_account"; thread: string | null }
-  | { does: "cannot_join" | "closed" | "dead" | "not_now" };
+  | { does: "cannot_join" | "sign_in_first" | "closed" | "dead" | "not_now" };
 
 /** A batch that stopped because an account was made, or a chat claimed, since the plan was read. */
 const CHANGED = "email_link: changed";
@@ -172,13 +186,14 @@ const changedSince = (err: Error): boolean => isUniqueViolation(err) || err.mess
 const rowOf = (link: EmailLink) => `(select user_id, email from email_links where id = ${idSql(link.id)})`;
 
 /**
- * Email on for the account, at the address the link was pressed from, unless it's on already or that address was turned
- * off by its owner: that is where the person asked their character to text them.
+ * Email on for the account, at the address the link was pressed from, unless it's on already, the account turned its
+ * email off (at any address: that no is theirs to take back) or that address was turned off by its owner: that is where
+ * the person asked their character to text them.
  */
 const emailOnSql = (link: EmailLink, account: string) =>
   `insert into email_prefs (user_id, email, status, confirmed_at)
      select ${idSql(account)}, l.email, 'on', now() from ${rowOf(link)} l where not ${addressOffSql("l.email")}
-     on conflict (user_id) do update set email = excluded.email, status = 'on', confirmed_at = excluded.confirmed_at, updated_at = now() where email_prefs.status <> 'on'`;
+     on conflict (user_id) do update set email = excluded.email, status = 'on', confirmed_at = excluded.confirmed_at, updated_at = now() where email_prefs.status = 'pending'`;
 
 /** An account for the visitor: the address and no other way in. */
 const accountSql = (link: EmailLink) => `do $$ begin
@@ -253,7 +268,7 @@ export async function pressLink(db: Db, secret: string, auth: { userId: string; 
       return { does: plan.does, thread: link.thread_id };
     }
 
-    if (plan.does === "closed" || plan.does === "cannot_join") return { does: plan.does };
+    if (plan.does === "closed" || plan.does === "cannot_join" || plan.does === "sign_in_first") return { does: plan.does };
     const done = await carryOut(db, link, plan, auth !== null && !auth.authenticated && auth.userId === link.user_id, now);
 
     if (done === "failed") return { does: "not_now" };
@@ -270,7 +285,7 @@ export async function pressLink(db: Db, secret: string, auth: { userId: string; 
 
     if (link.kind === "way_back") track("way_back_opened", { outcome: plan.does });
 
-    return { does: plan.does, kind: link.kind, account, thread: await chatIn(db, link, account) };
+    return { does: plan.does, kind: link.kind, account, email: link.email, thread: await chatIn(db, link, account) };
   }
 
   return { does: "not_now" };
@@ -290,7 +305,8 @@ export async function sendSignInLink(db: Db, ask: { email: string; thread: strin
   if (!emailConfig(env) || !looksLikeEmail(ask.email)) return false;
   const account = await accountWithEmail(db, ask.email);
 
-  if (!account?.email || (await declaredMinor(db, account.user_id))) return false;
+  // Never to an admin's account: it has its own ways in, and a link would make it as open as its mailbox for an hour.
+  if (!account?.email || (await declaredMinor(db, account.user_id)) || (await isAdmin(db, account.user_id))) return false;
   const own = ask.thread ? await db.query(`select 1 from companion_threads where id = $1 and user_id = $2`, [ask.thread, account.user_id]) : null;
   const link = await makeLink(db, { kind: "sign_in", userId: account.user_id, email: account.email, threadId: own?.rows.length ? ask.thread : null }, now);
 

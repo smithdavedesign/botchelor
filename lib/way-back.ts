@@ -7,7 +7,8 @@
  *    this chat on any device and makes the address their account (lib/link-sign-in.ts). They get
  *    COMPANION_WAY_BACK_REPLIES more replies at once, one time (lib/companion-plan.ts).
  *  - **The address may be a stranger's.** The email says that somebody asked, never quotes the chat, and names the
- *    character only when it's the show's own or public: any other name is whatever somebody typed. An address whose owner
+ *    character only when it's the show's own: any other name, a public character's too, is whatever somebody typed (a
+ *    web address, a bank's name), and it would go out in our mail. An address whose owner
  *    turned our email off isn't written to. None of that shows on the page that asked, nor that the address is on an
  *    account: it gets the same answer in the same time, since the email goes after it.
  *  - **Asking signs nobody in**, and once the link is opened somewhere else this browser is out of the chat, which says so
@@ -55,7 +56,7 @@ type Chat = { name: string; known: boolean; paused: boolean; closed: boolean; ag
 /** Their own chat, for an ask from it. `agent`: theirs is an agent's id. */
 async function chatOf(db: Db, userId: string, threadId: string): Promise<Chat | null> {
   const { rows } = await db.query<Chat>(
-    `select c.name, (c.is_house or c.visibility = 'public') as known, t.paused_at is not null as paused, ${saidUnder18Sql("t.user_id")} as closed,
+    `select c.name, c.is_house as known, t.paused_at is not null as paused, ${saidUnder18Sql("t.user_id")} as closed,
             ${AGENT_SQL("t.user_id")} as agent
        from companion_threads t join characters c on c.id = t.character_id
       where t.id = $1 and t.user_id = $2 and ${knownThreadSql("t")}`,
@@ -198,6 +199,14 @@ export async function askAccountEmail(
 
   // Asked for again where it's on already: startEmailOptIn would have them confirm it a second time.
   if (status === "on" && kept?.toLowerCase() === asked) return { ok: true, status, sent_to: maskEmail(asked) };
+
+  // Somebody else's address, which its owner turned our email off for: it isn't written to because it was typed here,
+  // and the answer is the one any other address gets.
+  if (asked !== own?.toLowerCase() && looksLikeEmail(asked)) {
+    const off = await db.query(`select 1 from email_prefs quiet where lower(quiet.email) = $1 and quiet.user_id <> $2 and quiet.status = 'off' and quiet.confirmed_at is not null`, [asked, ask.userId]);
+
+    if (off.rows.length) return { ok: true, status: "pending", sent_to: maskEmail(asked) };
+  }
   const r = await startEmailOptIn(db, ask.userId, asked || null, env, now.getTime());
 
   if (r.ok) {

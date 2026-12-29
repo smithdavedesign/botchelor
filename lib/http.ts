@@ -56,6 +56,9 @@ function cookies(req: Request): Map<string, string> {
   return out;
 }
 
+/** One cookie of a request, by name: for a route that reads a signed cookie of its own (lib/auth.ts LINK_PROOF_COOKIE). */
+export const cookieOf = (req: Request, name: string): string | null => cookies(req).get(name) ?? null;
+
 export type Auth = { userId: string; authenticated: boolean };
 
 type Env = Record<string, string | undefined>;

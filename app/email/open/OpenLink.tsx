@@ -7,8 +7,8 @@ import { useT } from "@/app/I18nProvider";
 import { requestJson, type ApiResult } from "@/app/request";
 
 /** What the link is and what its button would do (app/api/auth/link, lib/link-sign-in.ts LinkView). */
-type LinkSeen = { email: string; signed_in: boolean; signed_in_as: string | null; switches: boolean } & (
-  | { kind: "chat"; name: string | null; will: "account_made" | "signed_in" | "joined" | "in_account" | "cannot_join"; href: string | null }
+type LinkSeen = { email: string; signed_in: boolean; signed_in_as: string | null; switches: boolean; into: string | null } & (
+  | { kind: "chat"; name: string | null; will: "account_made" | "signed_in" | "joined" | "in_account" | "cannot_join" | "sign_in_first"; href: string | null; brings: boolean }
   | { kind: "sign_in" }
 );
 
@@ -246,6 +246,20 @@ export default function OpenLink() {
     );
   }
 
+  if (chat && link.will === "sign_in_first") {
+    return (
+      <>
+        {title(t("This link can't open here"))}
+        <p className="notice">{t("This address is on an account that signs in with its password or with Google. Sign in here, then open the link again and your chat comes with you.")}</p>
+        <p className="cta-row">
+          <a className="button" href={link.href ?? "/account?signin=1"}>
+            {t("Sign in")}
+          </a>
+        </p>
+      </>
+    );
+  }
+
   const joins = chat && link.will === "joined";
 
   const what = joins
@@ -259,12 +273,16 @@ export default function OpenLink() {
             : t("You're signed in to another account here. This button signs this browser in with {email} instead."),
           { email },
         )
-      : fillNodes(t("This signs you in here with {email}."), { email });
+      : link.into
+        ? // Whose account it is, by name: somebody else may have put this address on theirs.
+          fillNodes(t("This signs you in here as {handle}, the account that has {email}.", { handle: link.into }), { email })
+        : fillNodes(t("This signs you in here with {email}."), { email });
 
   return (
     <>
       {title(chat ? (link.name ? t("Open your chat with {name}?", { name: link.name }) : t("Open your chat with your character?")) : t("Sign in to Botchelor?"))}
       <p data-email-open-what>{what}</p>
+      {chat && link.brings && <p data-email-open-brings>{t("Your chat goes into that account with you.")}</p>}
       {chat && (
         <p className="muted small">
           {fillNodes(t("By opening it you say you're 18 or older and agree to the {terms} and the {privacy}."), {

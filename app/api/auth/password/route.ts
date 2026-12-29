@@ -1,8 +1,8 @@
 import { z } from "zod";
 import { changePassword, chooseFirstPassword } from "@/lib/account-recovery";
-import { PASSWORD_MAX, PASSWORD_MIN } from "@/lib/auth";
+import { LINK_PROOF_COOKIE, linkProofCookie, PASSWORD_MAX, PASSWORD_MIN } from "@/lib/auth";
 import { getDb } from "@/lib/db";
-import { authFromRequest, handle, json, jsonWithSession, parseBody, readJson } from "@/lib/http";
+import { authFromRequest, cookieOf, handle, json, jsonWithSession, parseBody, readJson } from "@/lib/http";
 import { getMetaT } from "@/lib/i18n/server";
 import { visitorKey } from "@/lib/limits";
 import { assertSafeName } from "@/lib/people";
@@ -31,8 +31,9 @@ const FirstInput = z.object({
 });
 
 /**
- * A handle and a first password for the signed-in account, when a link by email is its only way in: one opened in the last
- * half hour stands in for the current password. Its address hears about it, and every other session ends, as for a change.
+ * A handle and a first password for the signed-in account, when a link by email is its only way in: having pressed one
+ * in this browser in the last half hour stands in for the current password (the proof cookie app/api/auth/link set). Its
+ * address hears about it, and every other session ends, as for a change. The proof is used up with it.
  */
 export const PUT = handle(async (req) => {
   const t = await getMetaT();
@@ -41,7 +42,7 @@ export const PUT = handle(async (req) => {
   if (!auth?.authenticated) return json({ error: "sign_in_required", message: t("Sign in to do that.") }, 401);
   const input = parseBody(FirstInput, await readJson(req), "invalid_password");
   assertSafeName(input.handle, "handle");
-  const { handle: chosen } = await chooseFirstPassword(await getDb(), auth.userId, input, t);
+  const { handle: chosen } = await chooseFirstPassword(await getDb(), auth.userId, input, t, cookieOf(req, LINK_PROOF_COOKIE));
 
-  return jsonWithSession({ ok: true, handle: chosen }, { userId: auth.userId, authenticated: true });
+  return jsonWithSession({ ok: true, handle: chosen }, { userId: auth.userId, authenticated: true }, 200, [linkProofCookie(null)]);
 });

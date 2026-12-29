@@ -4,6 +4,7 @@
 import { randomUUID } from "node:crypto";
 import { createElement } from "react";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { POST as pushRoute } from "@/app/api/push/route";
 import FunnelBeacon from "@/app/FunnelBeacon";
 import { claimIdentity } from "@/lib/account-claim";
 import { registerAccount } from "@/lib/auth";
@@ -53,7 +54,7 @@ const ownerOf = async (thread: string) => (await t.db.query<{ user_id: string }>
 const cookiesSet = (answer: Answer) =>
   answer.set
     .filter((line) => !/max-age=0\b/i.test(line))
-    .map((line) => line.slice(0, line.indexOf(";")).replace(/^(bz_sess|bz_claim)=.*/, "$1"))
+    .map((line) => line.slice(0, line.indexOf(";")).replace(/^(bz_sess|bz_claim|bz_link_proof)=.*/, "$1"))
     .sort();
 
 /** The sign-in card, and the chat after it. */
@@ -64,7 +65,7 @@ describe("looking at a link", () => {
     const { browser, thread, secret } = await withLink();
     const other = new Browser();
     const seen = await other.look(secret);
-    expect(seen).toEqual({ status: 200, body: { kind: "chat", name: CAST_NAME, email: MASKED, will: "account_made", signed_in: false, signed_in_as: null, switches: false, href: null }, set: [] });
+    expect(seen).toEqual({ status: 200, body: { kind: "chat", name: CAST_NAME, email: MASKED, will: "account_made", signed_in: false, signed_in_as: null, switches: false, into: null, brings: false, href: null }, set: [] });
     // Neither the address in full nor the chat's id: the page doesn't need them, and a forwarded email may be read by anybody.
     expect(JSON.stringify(seen.body)).not.toMatch(new RegExp(`${thread}|${ADDRESS}`));
     expect(await live(secret)).toBe(true);
@@ -97,7 +98,7 @@ describe("pressing it with the address on no account", () => {
     const done = await phone.press(secret);
     expect(done).toMatchObject({ status: 200, body: { outcome: "account_made", href: `/companion/${thread}` } });
     // The session, the page's own 18+ answer, and the one-shot cookie that counts a sign-up.
-    expect(cookiesSet(done)).toEqual(["bz_adult=1", "bz_sess", "bz_signup=email"]);
+    expect(cookiesSet(done)).toEqual(["bz_adult=1", "bz_link_proof", "bz_sess", "bz_signup=email"]);
     expect(phone.session).toEqual({ uid: id, authenticated: true });
 
     expect(await accountOf(id)).toEqual({ handle: null, email: ADDRESS, google_sub: null, password_hash: null });
@@ -112,6 +113,29 @@ describe("pressing it with the address on no account", () => {
     expect(left.body.message).toBe("This chat is open where you pressed the email's button. To carry on here, get a link on the account page.");
     expect(browser.session).toBeNull();
     expect((await browser.wayBack(thread, { again: true })).body.error).toBe("opened_elsewhere");
+  });
+
+  it("shuts out a visitor's session of that id wherever the news hasn't arrived: the account is its own sign-in's", async () => {
+    // Another process (After Dark's app, or this one a moment before it reads the new version) still takes the visitor's
+    // session for good. It is signed, unended as far as that process knows, and not signed in; the id has an account now.
+    const { id, thread, secret } = await withLink();
+    await new Browser().press(secret);
+    const unheard = new Browser().as({ uid: id, authenticated: false }).confirm18();
+    expect(unheard.session).toEqual({ uid: id, authenticated: false });
+    expect(await unheard.chat(thread)).toMatchObject({ status: 409, body: { error: "opened_elsewhere" } });
+    expect((await unheard.move(thread, { action: "text_me", answer: "yes" })).body.error).toBe("opened_elsewhere");
+    // Another chat of nobody's: no way in as a guest either.
+    expect((await unheard.chat(randomUUID())).status).toBe(401);
+
+    // And it can't put its notifications back: they'd carry each text's first line to the first browser for good.
+    vi.stubEnv("VAPID_PUBLIC_KEY", "pub");
+    vi.stubEnv("VAPID_PRIVATE_KEY", ["pri", "vate"].join(""));
+    const subscription = { endpoint: "https://fcm.googleapis.com/fcm/send/abc123", keys: { p256dh: "BKey", auth: "auth" } };
+    expect((await unheard.read(pushRoute(unheard.request("/api/push", subscription)))).status).toBe(401);
+    expect((await t.db.query(`select 1 from push_subscriptions where user_id = $1`, [id])).rows).toEqual([]);
+    // The account's own browser can.
+    const owner = new Browser().as({ uid: id, authenticated: true });
+    expect((await owner.read(pushRoute(owner.request("/api/push", subscription)))).status).toBe(201);
   });
 
   it("keeps the same browser in when it's the one that pressed", async () => {
@@ -142,7 +166,7 @@ describe("pressing it with the address on no account", () => {
 
   it("doesn't turn email on where its owner turned it off after the link was sent", async () => {
     const { id, secret } = await withLink();
-    await t.db.query(`insert into email_prefs (user_id, email, status) values ($1, $2, 'off')`, [randomUUID(), ADDRESS]);
+    await t.db.query(`insert into email_prefs (user_id, email, status, confirmed_at) values ($1, $2, 'off', now())`, [randomUUID(), ADDRESS]);
     expect((await new Browser().press(secret)).body.outcome).toBe("account_made");
     expect(await emailOf(id)).toBeNull();
   });
@@ -153,10 +177,11 @@ describe("pressing it with the address on an account", () => {
     const theirs = await member(t.db, "dana_reads", "Dana@Example.com");
     const { id, browser, thread, secret } = await withLink();
     const phone = new Browser();
-    expect((await phone.look(secret)).body).toMatchObject({ will: "signed_in", signed_in: false });
+    // Whoever reads the mailbox is told whose account it is, and that the chat goes into it, before they press.
+    expect((await phone.look(secret)).body).toMatchObject({ will: "signed_in", signed_in: false, into: "dana_reads", brings: true });
     const done = await phone.press(secret);
     expect(done).toMatchObject({ status: 200, body: { outcome: "signed_in", href: `/companion/${thread}` } });
-    expect(cookiesSet(done)).toEqual(["bz_adult=1", "bz_sess"]);
+    expect(cookiesSet(done)).toEqual(["bz_adult=1", "bz_link_proof", "bz_sess"]);
     expect(phone.session).toEqual({ uid: theirs.id, authenticated: true });
     expect(await ownerOf(thread)).toBe(theirs.id);
     expect(await accountOf(id)).toBeNull();
@@ -179,6 +204,8 @@ describe("pressing it with the address on an account", () => {
     for (const [handle, address, prefs] of [
       ["dana_one", "one@example.com", { email: "work@example.com", status: "on" }],
       ["dana_two", "two@example.com", { email: "two@example.com", status: "off" }],
+      // Off at another address than the link's is still the account's no: a press doesn't take it back.
+      ["dana_three", "three@example.com", { email: "elsewhere@example.com", status: "off" }],
     ] as const) {
       const theirs = await member(t.db, handle, address);
       const asked = await guestWithLink(t.db, mail, address).catch(() => null);
@@ -186,6 +213,27 @@ describe("pressing it with the address on an account", () => {
       expect((await new Browser().press(asked!.secret)).body.outcome).toBe("signed_in");
       expect(await emailOf(theirs.id)).toMatchObject(prefs);
     }
+  });
+
+  it("never signs anybody in to an admin's account, whoever typed its address", async () => {
+    const admin = await member(t.db, "runs_the_show", ADDRESS);
+    await t.db.query(`insert into admins (user_id) values ($1)`, [admin.id]);
+    const { thread, secret } = await withLink();
+    const phone = new Browser();
+    // The page says to sign in the way that account does, and the button signs nobody in.
+    expect((await phone.look(secret)).body).toMatchObject({ will: "sign_in_first", href: "/account?next=%2Fcompanion&signin=1" });
+    expect(await phone.press(secret)).toMatchObject({ status: 409, body: { error: "sign_in_first" }, set: [] });
+    expect(phone.session).toBeNull();
+    expect(await ownerOf(thread)).not.toBe(admin.id);
+    // The link is kept: in a browser signed in to that account it brings the chat in.
+    expect(await live(secret)).toBe(true);
+    expect((await admin.browser.look(secret)).body.will).toBe("joined");
+    expect((await admin.browser.press(secret)).body.outcome).toBe("joined");
+    expect(await ownerOf(thread)).toBe(admin.id);
+    // And "Email me a link" sends an admin's address nothing, with the answer everybody gets.
+    mail.length = 0;
+    expect((await new Browser().emailMeALink(ADDRESS)).status).toBe(200);
+    expect(mail).toEqual([]);
   });
 
   it("is that account's even in a browser signed in to another", async () => {
@@ -206,7 +254,7 @@ describe("pressing it in a browser signed in to an account", () => {
     const { browser, thread, secret } = await withLink();
     const done = await me.browser.press(secret);
     expect(done).toMatchObject({ status: 200, body: { outcome: "joined", href: `/companion/${thread}` } });
-    expect(cookiesSet(done)).toEqual(["bz_adult=1"]);
+    expect(cookiesSet(done)).toEqual(["bz_adult=1", "bz_link_proof"]);
     expect(await ownerOf(thread)).toBe(me.id);
     expect(me.browser.session).toEqual({ uid: me.id, authenticated: true });
     expect(elsewhere.session).toEqual({ uid: me.id, authenticated: true });

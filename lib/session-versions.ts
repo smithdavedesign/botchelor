@@ -82,10 +82,22 @@ export const sessionVersionUpSql = (id: string): string =>
   `insert into session_versions (user_id, version, changed_at) values (${id}, 1, now())
        on conflict (user_id) do update set version = session_versions.version + 1, changed_at = now()`;
 
-/** Ends every session this account has handed out: its version moves up by one, here at once. Returns the new version. */
+/**
+ * Ends every session this account has handed out: its version moves up by one, here at once. Returns the new version.
+ * A link by email that nobody has opened yet is a way in too (lib/email-links.ts), so those end with the sessions: the
+ * account's own, and any sent to its address. "Sign out everywhere" and a new password then leave nothing in an inbox
+ * that still opens the account.
+ */
 export async function bumpSessionVersion(db: Db, userId: string): Promise<number> {
   const { rows } = await db.query<{ version: number }>(`${sessionVersionUpSql("$1")} returning version`, [userId]);
   note(userId, Number(rows[0]?.version ?? 0));
+
+  await db.query(
+    `update email_links set replaced_at = now()
+      where used_at is null and replaced_at is null and (user_id = $1 or email = (select lower(email) from accounts where user_id = $1))`,
+    [userId],
+  );
+
   return knownSessionVersion(userId);
 }
 

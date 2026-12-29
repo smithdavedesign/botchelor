@@ -51,7 +51,9 @@ const MASKED = "d•••@example.com";
 const ENOUGH = { error: "too_many_emails", message: "That's enough emails for now. Try again later." };
 const links = async () => (await t.db.query<{ email: string; sent: boolean }>(`select email, sent from email_links order by created_at`)).rows;
 const repliesUsed = (user: string, n: number) => t.db.query(`update companion_usage set replies = $2 where user_id = $1`, [user, n]);
-const emailOff = (user: string, email: string) => t.db.query(`insert into email_prefs (user_id, email, status) values ($1, $2, 'off')`, [user, email]);
+
+/** An address its owner confirmed, then turned our email off for. */
+const emailOff = (user: string, email: string) => t.db.query(`insert into email_prefs (user_id, email, status, confirmed_at) values ($1, $2, 'off', now())`, [user, email]);
 
 describe("a guest's address", () => {
   it("gets one email with a link to the chat, and the guest more replies at once", async () => {
@@ -140,7 +142,7 @@ describe("the email", () => {
     for (const kept of [THEIR_LINE, ITS_LINE, "umbrella", "Trieste", id, thread]) expect(all).not.toContain(kept);
   });
 
-  it("names a character only when it's the show's own or public", async () => {
+  it("names a character only when it's the show's own: a public one's name is still whatever somebody typed", async () => {
     const who = await guest(t.db);
     const name = "Your Bank <b>Call 555 0100</b>";
     const own = await privateCharacter(t.db, who.id, name);
@@ -150,11 +152,19 @@ describe("the email", () => {
     expect(mail[0].text).toContain("Somebody, we hope you, asked for this on Botchelor: your character texts you tomorrow evening.");
     expect(JSON.stringify(mail)).not.toMatch(/bank|555/i);
 
-    // Once it's public, it was let onto the show under that name.
-    await t.db.query(`update characters set visibility = 'public', name = 'Ines Moreau' where id = $1`, [own]);
+    // Public, it's still a name somebody chose: "evil.example Rose" would put a web address in our mail to a stranger.
+    await t.db.query(`update characters set visibility = 'public', name = 'evil.example Rose' where id = $1`, [own]);
     hoursOn(2);
     await who.browser.wayBack(thread, { again: true });
-    expect(mail[1].subject).toBe("Your chat with Ines");
+    expect(mail[1].subject).toBe("Your chat with your character");
+    expect(JSON.stringify(mail[1])).not.toMatch(/evil\.example/);
+    // And the page the link opens doesn't name it either.
+    expect((await new Browser().look(secretIn(mail[1]))).body).toMatchObject({ kind: "chat", name: null });
+
+    // One of the show's own is named.
+    const cast = await guest(t.db);
+    await cast.browser.wayBack(cast.thread, { email: "cast.fan@example.com" });
+    expect(mail[2].subject).toBe(`Your chat with ${CAST_NAME}`);
   });
 
   it("says a text comes tomorrow evening only when one is set: saying where is saying yes, unless that evening can't be had", async () => {
@@ -211,6 +221,32 @@ describe("what the page that asked learns about the address", () => {
     expect(counted("way_back_sent")).toHaveLength(2);
     // And typing it didn't turn it back on.
     expect((await t.db.query(`select status from email_prefs where lower(email) = $1`, [turnedOff])).rows).toEqual([{ status: "off" }]);
+  });
+});
+
+describe("an address somebody else turned off", () => {
+  it("isn't off unless its owner confirmed it: typing it into your own settings and switching that off stops nothing", async () => {
+    // Anybody with an account can do that to any address (POST then DELETE /api/me/email): the row was never confirmed.
+    const meddler = await member(t.db, "meddler");
+    await t.db.query(`insert into email_prefs (user_id, email, status) values ($1, $2, 'off')`, [meddler.id, ADDRESS]);
+    const who = await guest(t.db);
+    expect((await who.browser.wayBack(who.thread, { email: ADDRESS })).status).toBe(200);
+    expect(mail.map((m) => m.to)).toEqual([ADDRESS]);
+  });
+
+  it("isn't written to because somebody signed in typed it, and they're answered like anybody", async () => {
+    const owner = randomUUID();
+    await emailOff(owner, "Quiet@Example.com");
+    const me = await member(t.db, "reads_maps");
+    const thread = await chatWith(t.db, me.id);
+    const answer = await me.browser.wayBack(thread, { email: "quiet@example.com" });
+    expect(answer).toMatchObject({ status: 200, body: { ok: true, status: "pending", sent_to: "q•••@example.com" } });
+    expect(mail).toEqual([]);
+    // Their own address, which they turned off themselves, they can turn on again here.
+    const mine = await member(t.db, "came_back", "mine@example.com");
+    await emailOff(mine.id, "mine@example.com");
+    const own = await chatWith(t.db, mine.id);
+    expect((await mine.browser.wayBack(own, {})).body).toMatchObject({ ok: true, status: "on" });
   });
 });
 
