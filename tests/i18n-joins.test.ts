@@ -1,4 +1,4 @@
-/** The words beside a name agree with it in Spanish, French, German and Korean (lib/i18n/joins.ts). */
+/** The words beside a name agree with it in Spanish, French, German and Korean (lib/i18n/joins.ts), and French punctuation. */
 import { createElement, Fragment } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -78,6 +78,20 @@ describe("the words beside a name", () => {
   });
 });
 
+describe("French punctuation stays on its line", () => {
+  it.each([
+    ["Quel genre ? (jusqu'à 4 : c'est par là)", "Quel genre\u00a0? (jusqu'à 4\u00a0: c'est par là)"],
+    ["Bravo ! {name} est là ; ouvrez.", "Bravo\u00a0! Teo est là\u00a0; ouvrez."],
+    ["Trop sexuel : « {name} ».", "Trop sexuel\u00a0: «\u00a0Teo\u00a0»."],
+  ])("%s", (sentence, said) => expect(say("fr", sentence, "Teo")).toBe(said));
+
+  it("with the spaces somebody typed left alone", () => {
+    expect(say("fr", "« {name} »", "Qui : moi ?")).toBe("«\u00a0Qui : moi ?\u00a0»");
+  });
+
+  it("and only in French", () => expect(say("es", "Hola : {name} ?", "Teo")).toBe("Hola : Teo ?"));
+});
+
 describe("how Korean hears the end of a name in other letters", () => {
   // Each as it's usually written in Korean: 애덤, 제인, 잭 … on the left end on a consonant, 테오, 루크, 데이비드 … don't.
   const closed = "Adam Ben John Jane Jack Nick Eric Jacob Rob Scott Matt Violet Juliet Charlotte Philip Sterling Megan Brook Simone Wilhelm Elliot Harriet Halloran Pine";
@@ -103,6 +117,7 @@ describe("a sentence with links in it", () => {
 
   it("agrees with the words inside each", () => {
     expect(shown("fr", "Page de {name}", { name: link("Inés") })).toBe("Page d&#x27;<a href=\"/x\">Inés</a>");
+    expect(shown("fr", "Page de {name} : ici", { name: link("Inés") })).toBe("Page d&#x27;<a href=\"/x\">Inés</a>\u00a0: ici");
     expect(shown("es", "{a} y {b}", { a: link("Teo"), b: link("Inés") })).toBe('<a href="/x">Teo</a> e <a href="/x">Inés</a>');
     expect(shown("ko", "{a}와(과) {b}이(가)", { a: link("Teo"), b: link("지민") })).toBe('<a href="/x">Teo</a>와 <a href="/x">지민</a>이');
   });
