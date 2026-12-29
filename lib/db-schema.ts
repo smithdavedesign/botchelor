@@ -3111,6 +3111,12 @@ create table if not exists adult_privacy (
   pin_locked_until timestamptz,
   updated_at timestamptz not null default now()
 );
+-- pin_set_at (2026-12-29): when the PIN in force was set. A reset code goes to the account's notification address only
+-- when that address was confirmed before it (lib/adult/privacy.ts): one put there afterwards may be the address of
+-- whoever holds the unlocked browser, who needs no password to add it. A PIN older than this column counts from its
+-- row's last change.
+alter table adult_privacy add column if not exists pin_set_at timestamptz;
+update adult_privacy set pin_set_at = updated_at where pin_hash is not null and pin_set_at is null;
 -- A video's keyframe passes only Hive's age question (lib/adult/check.ts "keyframe", 2026-10-23), so it's shown on its
 -- own only once a ready video made from it exists (lib/adult/media.ts FRAME_SHOWN): that lookup, by source_image.
 create index if not exists adult_images_source on adult_images (source_image) where source_image is not null;
