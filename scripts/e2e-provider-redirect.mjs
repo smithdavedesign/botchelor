@@ -1,12 +1,12 @@
 /**
- * A Node preload for the browser tests (scripts/e2e-studio.mjs, e2e-after-dark-theater.mjs): loaded with
- * NODE_OPTIONS=--import into the app's own process, it sends every call to an image provider, a picture check or After
- * Dark's text model (OpenRouter) to E2E_PROVIDER_STUB (a local stub), keeping the path and query. Nothing in the app
- * changes, and the app's own checks still run: they just ask the stub. Without E2E_PROVIDER_STUB it does nothing. Never
- * loaded anywhere but a test run.
+ * A Node preload for the browser tests (scripts/e2e-studio.mjs, e2e-after-dark-theater.mjs, e2e-companion-plan.mjs):
+ * loaded with NODE_OPTIONS=--import into the app's own process, it sends every call to an image provider, a picture
+ * check, After Dark's text model (OpenRouter) or the email sender (Resend) to E2E_PROVIDER_STUB (a local stub), keeping
+ * the path and query. Nothing in the app changes, and the app's own checks still run: they just ask the stub. Without
+ * E2E_PROVIDER_STUB it does nothing. Never loaded anywhere but a test run.
  */
 const stub = process.env.E2E_PROVIDER_STUB;
-const HOSTS = new Set(["api.venice.ai", "api.thehive.ai", "api.replicate.com", "queue.fal.run", "fal.run", "api.sightengine.com", "openrouter.ai"]);
+const HOSTS = new Set(["api.venice.ai", "api.thehive.ai", "api.replicate.com", "queue.fal.run", "fal.run", "api.sightengine.com", "openrouter.ai", "api.resend.com"]);
 
 if (stub) {
   const real = globalThis.fetch;

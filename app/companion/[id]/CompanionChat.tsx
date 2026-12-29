@@ -51,6 +51,8 @@ import {
   REPLY_LENGTH_LABELS,
   REPLY_LENGTHS,
   SCENE_PLACES,
+  textMeShown,
+  type TypedAddress,
   type CompanionExtraKind,
   type CompanionExtraState,
   type CompanionMessageView,
@@ -67,7 +69,10 @@ import type { LockedDoor } from "@/lib/locked-picture";
 import AnswerBox from "./AnswerBox";
 import DiscordLink from "./DiscordLink";
 import FollowUps from "./FollowUps";
+import GuestWall from "./GuestWall";
+import TextMe, { type WayBackAsk } from "./TextMe";
 import type { FollowUpsInput } from "@/lib/follow-up-texts";
+import { deviceTimeZone } from "@/lib/quiet-hours";
 import TelegramLink from "./TelegramLink";
 import { isPracticeNote, PRACTICE_LANG_CODES, PRACTICE_LANGS, PRACTICE_LEVEL_LABELS, PRACTICE_LEVELS, practiceNoteText, type PracticeLang, type PracticeLevel } from "@/lib/companion-practice";
 import type { Locale } from "@/lib/i18n/locales";
@@ -79,7 +84,14 @@ import { useFirstText } from "./useFirstText";
 type Extras = Record<CompanionExtraKind, CompanionExtraState> | null;
 /** Who they are, for the panel beside the thread (the page reads it): their job, the first line of their bio, their week on the show. */
 export type CompanionAbout = { job: string | null; hook: string | null; week: string | null };
-type Reply = { view?: CompanionThreadView; message?: string; allowance?: CompanionAllowance; extras?: Extras; voice?: { message_id: string; url: string } };
+
+/** What a move in the thread answers with: the view and the count as they are now, or a refusal and where it points. */
+type Reply = { view?: CompanionThreadView; error?: string; message?: string; href?: string; allowance?: CompanionAllowance; extras?: Extras; voice?: { message_id: string; url: string } };
+
+/** The chat was opened from its email in another browser (lib/way-back.ts openedElsewhere): what this one says, and where to get a link. */
+type Elsewhere = { message: string; href: string };
+
+const elsewhereFrom = (data: Reply | null): Elsewhere | null => (data?.error === "opened_elsewhere" && data.message && data.href ? { message: data.message, href: data.href } : null);
 
 /** "in 5 hours", "in 40 minutes": until the free count starts again. */
 function untilReset(iso: string, now = Date.now(), t: T = english): string {
@@ -161,6 +173,7 @@ export default function CompanionChat({
   followUps = false,
   pushKey = null,
   discord = null,
+  google = null,
   locale = "en",
 }: {
   initial: CompanionThreadView;
@@ -199,6 +212,8 @@ export default function CompanionChat({
   pushKey?: string | null;
   /** The companions' Discord app is set up (lib/discord-app.ts): Settings offers the link. `back`: how the trip to Discord's page just ended, which opens Settings to say so. */
   discord?: { back: DiscordLinkEnd | null } | null;
+  /** A guest can sign in with Google from here: where that starts, coming back to this chat (lib/auth.ts googleConfigured). */
+  google?: string | null;
   /** The language the person reads the site in: a practice note is written in it, so it isn't offered to practise. */
   locale?: Locale;
 }) {
@@ -229,6 +244,10 @@ export default function CompanionChat({
   // Where that note points, when it does: a date the show wouldn't book until something's done on their page.
   const [noteLink, setNoteLink] = useState<{ under: string; href: string; label: string } | null>(null);
   const [crisis, setCrisis] = useState<CrisisResources | null>(initialCrisis);
+  // The address they gave for this character's texts, whole, in this tab only: the server only ever gives it back masked.
+  const [typedAddress, setTypedAddress] = useState<TypedAddress | null>(null);
+  // The chat went on in another browser, where its email's button was pressed: said in place of the box.
+  const [elsewhere, setElsewhere] = useState<Elsewhere | null>(null);
   const [editing, setEditing] = useState(false);
   const [reporting, setReporting] = useState<string | null>(null);
   // An earlier reply whose ⋯ is open: its voice note and Report (the newest reply shows them without it).
@@ -399,6 +418,15 @@ export default function CompanionChat({
         setView((v) => ({ ...v, paused: true }));
         return { ok: false, status: res.status, data, crisis: true };
       }
+
+      const moved = elsewhereFrom(data);
+
+      if (moved) {
+        setElsewhere(moved);
+
+        return { ok: false, status: res.status, data, crisis: false };
+      }
+
       if (data?.view) setView(data.view);
       if (res.status === 403 && data?.error === "adults_only" && typeof data.message === "string") {
         const closed = data.message;
@@ -425,6 +453,36 @@ export default function CompanionChat({
     const before = view.follow_ups ?? { on: false as const };
     if (before.on) setView((v) => ({ ...v, follow_ups: next.on ? { ...before, ...next, on: true } : { on: false } }));
     if (!(await post({ action: "follow_ups", ...next }))) setView((v) => ({ ...v, follow_ups: before }));
+  }
+
+  /**
+   * "Where should it reach you?" (TextMe, GuestWall; POST …/way-back): their address, the same link once more, or the
+   * account's own. What comes back settles the line and the count; the answer is what went wrong, or null.
+   */
+  async function wayBack(ask: WayBackAsk): Promise<string | null> {
+    const body = "email" in ask ? { email: ask.email } : "again" in ask ? { again: true } : {};
+    const res = await requestJson(`/api/companion/${view.id}/way-back`, { ...body, time_zone: deviceTimeZone() }).catch(() => null);
+
+    if (!res) return t("Network error. Try again.");
+    // SAFETY: what our own route answers with (app/api/companion/[id]/way-back/route.ts): a view and an allowance, or a refusal.
+    const data = res.data as Reply;
+    const moved = elsewhereFrom(data);
+
+    if (moved) {
+      setElsewhere(moved);
+
+      return moved.message;
+    }
+
+    if (!res.ok) return res.message;
+
+    if (data.view) setView(data.view);
+
+    if (data.allowance) setAllowance(data.allowance);
+
+    if ("email" in ask) setTypedAddress({ email: ask.email, at: Date.now() });
+
+    return null;
   }
 
   /** A line said on the call: in like a message (marked 📞), and their reply back for the call to say. */
@@ -805,7 +863,8 @@ export default function CompanionChat({
     else setNote(t("Couldn't delete it. Try again."));
   }
 
-  const paused = view.paused || Boolean(crisis) || Boolean(view.adults_only);
+  // Opened elsewhere: nothing more can be said from this browser, so it stands still like a paused one.
+  const paused = view.paused || Boolean(crisis) || Boolean(view.adults_only) || elsewhere !== null;
   // The box takes any length (2026-11-21: a 1,170-character paste was cut to 1,000 mid-word without a word); past the
   // limit, the count says by how much and Send waits until it's shorter.
   const lineMax = forNextTime ? COMPANION_NEXT_TIME_MAX : COMPANION_MESSAGE_MAX;
@@ -841,6 +900,9 @@ export default function CompanionChat({
   const typing = textingFirst || (busy && (pending !== null || waitingOnThem || opening || continuing));
   // The newest reply's row (draws, Continue, ↻ Again…): under it while it's the last word and nothing is on the way.
   const underReply = !paused && lastIsCharacter && !typing && !(picking && !view.scene);
+  // "Want {name} to text you tomorrow evening?" and what came of it (lib/text-me.ts), where they stand; never on a call.
+  const textMe = underReply && !calling ? textMeShown(view.text_me, allowance) : null;
+  const accountHref = `/account?next=${encodeURIComponent(`/companion/${view.id}`)}`;
   // The roleplay's story (lib/companion-story.ts): read for the newest reply once it has landed and nothing else is
   // going on, at most once a reply (free, never counted); the view takes what comes back.
   const storyDue = view.scene && view.story?.due && !paused && !busy && !typing ? (newest?.id ?? null) : null;
@@ -1455,7 +1517,7 @@ export default function CompanionChat({
                         ) : (
                           // A guest: asked once, on the newest reply, to sign in for them.
                           newestSaid?.id === m.id && !m.lang && (
-                            <Link className="button-ghost small companion-voice-note" href={`/account?next=${encodeURIComponent(`/companion/${view.id}`)}`} title={t("Voice notes come with a free account")} data-track="companion-voice-signin">
+                            <Link className="button-ghost small companion-voice-note" href={accountHref} title={t("Voice notes come with a free account")} data-track="companion-voice-signin">
                               🔊 {t("Voice notes with a free account")}
                             </Link>
                           )
@@ -1563,6 +1625,20 @@ export default function CompanionChat({
               data-companion-again
             />
           )}
+          {textMe && (
+            <TextMe
+              line={textMe}
+              threadId={view.id}
+              name={first}
+              guest={allowance.guest === true}
+              busy={busy}
+              typed={typedAddress}
+              google={google}
+              pushKey={pushKey}
+              onAnswer={(answer) => void post({ action: "text_me", answer, time_zone: deviceTimeZone() })}
+              onSend={wayBack}
+            />
+          )}
           {ideasWaiting && (
             <p className="companion-ideas-label companion-ideas-wait" aria-hidden="true" data-companion-ideas-wait>
               💡 {t("Ideas for what to say…")}
@@ -1627,20 +1703,21 @@ export default function CompanionChat({
         />
       )}
 
-      {!paused && outOfReplies && allowance.guest && (
-        // A guest's free replies are gone (lib/companion-shared.ts): an account adopts this visitor's id (lib/auth.ts), so
-        // the conversation and what they remember carry straight on.
-        <div className="companion-out" role="status">
-          <p>
-            <strong>{t("That's your {n} free replies without an account.", { n: allowance.per_day })}</strong>{" "}
-            {t("Make a free account to keep talking: this conversation is kept, and {name} remembers all of it.", { name: first })}
-          </p>
+      {elsewhere && (
+        <div className="companion-out" role="status" data-opened-elsewhere>
+          <p>{elsewhere.message}</p>
           <p className="cta-row">
-            <Link className="button" href={`/account?next=${encodeURIComponent(`/companion/${view.id}`)}`} data-track="companion-guest-signup">
-              {t("Keep talking with {name}", { name: first })}
-            </Link>
+            {/* A full load: the account page signs this browser in, and the nav is drawn again for it. */}
+            <a className="button" href={elsewhere.href}>
+              {t("Get a link")}
+            </a>
           </p>
         </div>
+      )}
+
+      {!paused && outOfReplies && allowance.guest && (
+        // A guest's free replies are gone: where should the character text them (./GuestWall.tsx)?
+        <GuestWall allowance={allowance} name={first} account={accountHref} google={google} typed={typedAddress} busy={busy} onSend={wayBack} />
       )}
 
       {!paused && outOfReplies && !allowance.guest && (
@@ -1758,7 +1835,7 @@ export default function CompanionChat({
                 <>
                   {" · "}
                   {allowance.left === 1 ? t("1 free reply left") : t("{n} free replies left", { n: allowance.left })} ·{" "}
-                  <Link href={`/account?next=${encodeURIComponent(`/companion/${view.id}`)}`}>{t("Free account: keep going")}</Link>
+                  <Link href={accountHref}>{t("Free account: keep going")}</Link>
                 </>
               )}
               {!forNextTime && !allowance.guest && !allowance.unlimited && allowance.left !== null && (

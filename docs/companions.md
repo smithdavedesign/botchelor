@@ -584,7 +584,8 @@ David, 2026-11-04: "open it up to the public and add the paywall with stripe".
 - **Before an account (guests, 2026-11-07 audit item 6):** "Sign in to talk" used to come before a single line. Now a
   visitor without an account gets 5 replies in all (`COMPANION_GUEST_REPLIES`, 0 turns guests off) in up to 3
   conversations (`COMPANION_GUEST_THREADS`), then a free account keeps going: registering adopts the visitor's id, so
-  the conversation and what the character remembers carry over. Only on a signed session (`bz_sess`, or a new one the
+  the conversation and what the character remembers carry over. An address for the character to text them at brings 5
+  more, one time ("The way back", below). Only on a signed session (`bz_sess`, or a new one the
   first Talk signs), never a bare `bz_uid` that anyone could type in to read someone else's thread
   (`app/api/companion/access.ts`, `lib/companion-access.ts`). One address (an HMAC of the IP) holds back a script that
   throws cookies away: 25 replies an hour and 60 a day, 8 new conversations an hour and 20 a day. Guest replies count
@@ -631,6 +632,126 @@ David, 2026-11-04: "open it up to the public and add the paywall with stripe".
   it); the reply counts and Subscribe clicks go. The daily job prunes counts past last month and clicks past a week.
 - `plan_entitlements` is generic (user, plan): the next plan (After Dark's companion add-on goes on the adult processors,
   not here) adds an id to `PLAN_IDS` and a link env.
+
+### The way back (built 2026-12-28 and 29)
+
+A guest's chat hung on one browser's cookie, and nothing the character said could reach them: of the 13 guests who wrote
+to a companion in the 45 days to 2026-12-27, none wrote on a second day. Of the 15 in the 60 days to 2026-12-29, 3 used
+all 5 replies and met the wall, which sent them to a form with four boxes: none of them made an account. Now there are
+three small things in the chat itself: a question, an address, and a text the next evening.
+
+**The one number it's judged by:** people who write to a companion again 12 hours or more after their first message.
+It stands on `/admin/analytics`, Product, Real use, under "Companions", with the steps beside it: said yes to a text,
+gave an address, pressed the email's button (`lib/companion-return.ts`; [analytics.md](analytics.md)).
+
+#### The question under a chat (`lib/text-me.ts`, `app/companion/[id]/TextMe.tsx`)
+
+- **"Want {name} to text you tomorrow evening?" [Yes] [Not now]**, one plain line under the newest reply: no card, no
+  picture, two quiet buttons. For a guest and for somebody signed in, once they've written and been answered. It leaves
+  the message box on a phone's screen and never takes the keyboard.
+- **Never asked** in a chat that's closed, paused on the help lines or in a scene; on a call or while a reply is on its
+  way; of an agent's id; when a text is already coming to that chat; when their quiet hours take up the whole evening;
+  or when another of their characters texts them that evening (it's one text a day from all of them). So nothing is
+  promised that can't be kept. The thread's view carries it as `text_me` (`TextMeView`), read beside the thread's own
+  row, so the page waits on no more queries than before.
+- **Yes** (`{action: "text_me", answer: "yes", time_zone}`) turns on Settings' two switches ("Let {name} text you first"
+  and "ask how your plans went", through the same functions), keeps the device's time zone and the page's language
+  (`companion_prefs.locale`), and leaves one row for the evening: `companion_loops.asked_for`, named
+  `<thread>:<YYYY-MM-DD>`, so pressing twice asks once. "Tomorrow evening" is tomorrow in their own clock; before five in
+  the morning it's the evening of the day that has just begun.
+- **Then the line says what's true:** "{name} will text you tomorrow evening." and where: in this chat, and by email,
+  Telegram, Discord or this device's notifications where those are on. With nowhere but the page to reach them it asks
+  "Where else should it reach you?": one box for an address ("Send me a link"), and under it "or Continue with Google"
+  (guests), "or on this device" (browser notifications, `app/notifications/usePush.ts`) and "Just here is fine", which
+  folds the box away on that device.
+- **"Not now" is for good** in that chat (`companion_threads.text_ask_declined_at`), and so is turning its texts off in
+  Settings, which also calls off a text that was coming.
+- **After they've answered a text they asked for**, the line comes back once: "Again tomorrow evening?" [Yes] [No thanks].
+
+#### The address (`lib/way-back.ts`, `POST /api/companion/:id/way-back`)
+
+- **One address, one email.** `{ "email": "…" }` keeps a link (`email_links`) and sends it after the answer: "Your chat
+  with Sable", one button, works once and for 3 days on any device. `{ "again": true }` sends another to the same
+  address, which the page only has masked (`d•••@gmail.com`) once it has been reloaded: the address is shown whole only
+  in the tab that typed it. What the link does, its limits and who it signs out:
+  [accounts-and-byok.md](accounts-and-byok.md), "Links by email".
+- **Saying where is saying yes.** An address sets tomorrow evening's text too, unless that evening can't be had (then the
+  address is kept, the link goes, and the email promises no text) or it only sends the same link again.
+- **5 more replies at once, one time** (`COMPANION_WAY_BACK_REPLIES`), so the evening isn't cut off while the email is on
+  its way. `companionAllowance` says where a guest stands: `way_back: { open, more, sent_to }`: whether an address can be
+  given, how many replies it still brings, and where the link that works now went, masked.
+- **The guest's wall** (`app/companion/[id]/GuestWall.tsx`) is that box, in place of "Make a free account to keep
+  talking": "Where should {name} text you? You get 5 more replies now, and the link in the email keeps this chat." One
+  box, one loud button ("Keep talking"), and under them Google and "Make an account with a handle". Nobody sees the wall
+  and the question at once. When those replies are gone too: "Open the email we sent to d•••@gmail.com to keep talking",
+  with "Send it again" and "Change the address".
+- **"Send it again" isn't offered by the page that just sent it:** one more to the same address is refused for an hour.
+  "Change the address" works at once (two links a minute to one visitor), so a typo isn't a dead end.
+- **The address may be a stranger's.** The email says that somebody asked for it and never quotes the chat. It names the
+  character only when that is one of the show's own: any other name, a public character's too, is whatever somebody
+  typed (a web address, a bank's name), so it's "your character". It says "texts you tomorrow evening" only when a text
+  is set for tomorrow.
+- **The page that asked learns nothing** about the address: the answer and the time it takes are the same when it's on an
+  account already, and when its owner turned our email off (then no email goes).
+- **Once the link is opened somewhere else**, this browser is out of the chat, and the chat says so in place of the box
+  (on a send, 409 `opened_elsewhere`) and in place of the page (on a reload: "This chat moved"), with a button to the
+  sign-in card, where "Email me a link" gets it back in.
+- **Somebody signed in** turns their account's email on with the same call, at their own address at once ("Email me at
+  d•••@gmail.com"), at any other once they press the button in the confirmation email. No link of these, no extra
+  replies. Somebody else's address whose owner turned our email off gets the answer any other does, and no email.
+- **Not for** agents and bots (403 `people_only`), somebody who said they're under 18 (403 `adults_only`) or a chat
+  paused on the help lines (409 `paused`).
+
+#### The text (`lib/follow-up-texts-pass.ts`, `lib/follow-up-texts.ts`)
+
+- **What was asked for goes first** in the hourly pass, a guest's as an account's, from six in the evening where they
+  are. It isn't held up by something unread, by texts muted as a kind of notice (it comes in the chat all the same) or by
+  texts they left unanswered; only by a chat that's going on (half an hour of quiet first). It comes to somebody with no
+  replies left too (a plan's follow-up doesn't): it was promised and costs them no reply, and what stands under it says
+  how to answer, which for a guest is the address they haven't given or the email they haven't opened.
+- **It's the day's one text.** A plan another of their characters would ask about waits a day; a plan of the same chat
+  whose day has come is asked in the same text. An evening that was missed (the job down, an evening spent talking) is
+  made up the next evening, never the next morning, and after that it's dropped and the chat may ask again.
+- **The cue** (`askedForCue`) asks the character to carry on from their last words, says which weekday it is and which
+  the talk was, never to make up a plan, not to say they asked, and holds it to what every first text is held to (never
+  "I missed you", never where they've been). Read by the real writer before it shipped, five rounds of 30 texts over ten
+  made-up chats (one message only, a sad evening, a flirty one, Spanish, Japanese, a goodnight, a busy tomorrow, a
+  hobby, short answers, a plan due that day):
+
+  | Round | What the cue said | What came back |
+  |---|---|---|
+  | 1 | "it's evening where they are" | 30 of 30 in the right language, none pressing; 2 took it for the same evening; 15 opened with "Evening." |
+  | 2 | how long ago the talk was, "may have happened by now" | 2 asked how a weekend's plan had gone, on the Thursday before it |
+  | 3 | the weekdays; "a plan for today may be over" | 3 asked about a "big day" nobody had mentioned; 1 put a shift a day late |
+  | 4 | never to make up a plan | 1 day slip, 1 hedged ("was the hot pot tonight?") |
+  | 5 | that yesterday's "tomorrow" is today | none of the above in 30; one or two short texts each |
+
+  The five rounds cost under one cent on the simulation key.
+- **Its email reads like the text** (`lib/text-email.ts`, for every `character_texted_you`): the subject is their name
+  and first line ("Juniper: Did the rain ever stop over there?", under 60 characters, cut at a word), then the lines,
+  one button "Answer Juniper", why they get it, Unsubscribe and Settings. A text whose words should stay off a locked
+  phone says only "{name} texted you". Until then it was the frame of every notice, "Something on Botchelor is waiting
+  on you". In the language they read the site in when they said yes. One they asked for always has room in their day
+  (the three-a-day limit is for mail nobody asked for).
+- **When the visitor's chat stays behind** because the account it joins already talks with that character, a text that
+  was coming moves to the account's own chat (`lib/account-claim.ts`).
+- **It's a promise, not a memory:** the ledger never shows, counts or forgets an `asked_for` row; the export says
+  `you_asked_for_it`.
+
+#### Switch, events, tests
+
+- **Switch:** `WAY_BACK=0` takes the question, the box and the email away (the routes answer 404) and the guest's wall is
+  what it was. Links already sent still work, and replies already given stay. `FOLLOW_UP_TEXTS=0` takes the question
+  and the texts away with the rest of them.
+- **Events:** `companion_text_asked` (`answer`: yes or not_now; `who`: guest or account), `way_back_sent`,
+  `way_back_opened` ([analytics.md](analytics.md)). Named presses: `companion-text-me-yes`, `companion-text-me-no`,
+  `companion-way-back-line`, `companion-way-back-wall`, `companion-way-back-again`, `companion-way-back-change`,
+  `companion-way-back-here`, `companion-way-back-push`, `companion-way-back-google`, `email-open-chat`,
+  `email-open-sign-in`, `account-email-link`.
+- **Tests:** `tests/text-me.test.ts` (the question, the evening, the pass, the cue, the email), `tests/way-back-ask.test.ts`
+  (the address), `tests/way-back-pages.test.ts` (the line, the wall, `/email/open` and "Email me a link" as somebody
+  uses them), `tests/email-link-press.test.ts`, `tests/email-only-account.test.ts`, `tests-pg/email-links.test.ts`
+  (two presses at once), and a step of `scripts/e2e-companion-plan.mjs` that walks the whole loop on two devices.
 
 ## Scenes (built 2026-11-04)
 

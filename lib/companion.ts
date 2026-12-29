@@ -31,7 +31,8 @@ import { companionBondMarks, companionBondOf, companionBondSaid, NO_COMPANION_BO
 import { embedFacts, FACTS_EVERY, factsForPrompt, GUEST_FACTS_EVERY, leftOff, updateFacts, updateSummary } from "./companion-memory";
 import { embedRecaps, recapsForPrompt, updateRecaps } from "./companion-recaps";
 import { ledgerForPrompt } from "./companion-ledger";
-import { quietHoursOf, saveQuietHours, type FollowUpsInput } from "./follow-up-texts";
+import { ASKED_FOR_KIND, quietHoursFrom, saveQuietHours, switchFollowUps, switchTexts, type FollowUpsInput } from "./follow-up-texts";
+import { askForText, noTextAsked, textMeOf, textMeOn, textMeSql, type TextMeRow } from "./text-me";
 import type { LanguageCode } from "./language";
 import { notePressure } from "./note-pressure";
 import { saidAbroad, SAID_ABROAD_MS } from "./said-abroad";
@@ -71,7 +72,7 @@ import { threadDates } from "./chat-date-links";
 import { openQuestion, type StoredQuestion } from "./character-question-fields";
 import { textPhoto, type TextPhoto } from "./date-photo";
 import { airedDatesOf, hasWatched, lastAiredDateOf, lastDateOf, privateTakeOf, type LastDate, type PrivateTake } from "./last-date";
-import { lockedPictureEpisode, lockedPictureTextsOn } from "./locked-picture";
+import { LOCKED_PICTURE_KIND, lockedPictureEpisode, lockedPictureTextsOn } from "./locked-picture";
 import { lockedPictureForPrompt } from "./locked-picture-texts";
 import { DEFAULT_LOCALE, isLocale, type Locale } from "./i18n/locales";
 import { tFor } from "./i18n/server";
@@ -79,6 +80,8 @@ import { msg } from "./i18n/translate";
 import { fallbackModel, getModel, openAICompatibleModel, type Model, type Usage } from "./model";
 import { shortName } from "./names";
 import { houseForPrompt } from "./house-texts";
+import type { Locale } from "./i18n/locales";
+import { tFor } from "./i18n/t-for";
 import { reboundOf, reboundOpenerLines, reboundOpenerTag, reboundPromptLines } from "./rebound";
 import { notify } from "./notifications";
 import { loadHouseIds } from "./our-traffic";
@@ -730,11 +733,14 @@ export async function postFromCharacter(db: Db, args: PostFromCharacterArgs): Pr
   await import("./discord-app")
     .then((m) => m.discordTextFromCharacter(db, { userId: args.userId, threadId: t.id, name: character.name, lines, notice: noticed, photo: Boolean(args.photo), kind: args.kind, private: args.notice !== undefined }))
     .catch(soft("companion: text on discord", false));
+  const name = shortName(character.name);
   await notify(db, args.userId, {
     kind: "character_texted_you",
-    title: `💬 ${shortName(character.name)} texted you`,
+    title: `💬 ${name} texted you`,
     body: args.notice ?? lines[0],
     link: `/companion/${t.id}`,
+    // A locked picture's other line offers what an email can't show (lib/locked-picture.ts).
+    texted: { name, lines: args.kind === LOCKED_PICTURE_KIND ? lines.slice(0, 1) : lines, notice: args.notice, photo: Boolean(args.photo), asked: args.kind === ASKED_FOR_KIND },
   });
   track("companion_text", { kind: args.kind, bubbles: lines.length, photo: args.photo ? true : undefined, lang: said ? notEnglish(talk.lang) : undefined });
   return { threadId: t.id, messageId: ids[0] };
@@ -751,12 +757,15 @@ export async function getThread(db: Db, userId: string, threadId: string, o: { t
   if (!t) return missing(db, userId);
   const ref = await characterRef(db, t.character_id, userId);
   if (!ref) return NOT_FOUND;
-  const [{ rows: msgs }, { rows: facts }, nextTime, realPhotos, dates, earlier, known, pictures, taste, quiet, justBrought] = await Promise.all([
+  const now = new Date();
+
+  const [{ rows: msgs }, { rows: beside }, nextTime, realPhotos, dates, earlier, known, pictures, taste, justBrought] = await Promise.all([
     db.query<{ id: string; role: "user" | "character" | "system"; text: string; created_at: string; reported: string | null; scene: string | null; action: string | null; marker: CompanionMessageView["marker"]; roleplay: string | null; voice_key: string | null; on_call: boolean; offers: StoredOffers | null; via: string; media_url: string | null; episode_id: string | null; beat: Beat | null; form: string | null; draw: string | null }>(
       `select id, role, text, created_at, reported, scene, action, marker, roleplay, voice_key, on_call, offers, via, media_url, episode_id, beat, form, draw from companion_messages where thread_id = $1 and replaced_by is null order by created_at asc, id asc`,
       [threadId],
     ),
-    db.query<{ n: number }>(`select count(*)::int as n from companion_facts where thread_id = $1`, [threadId]),
+    // How much it remembers, with what the question under the chat hangs on beside it (lib/text-me.ts).
+    db.query<{ facts: number } & TextMeRow>(textMeSql("(select count(*)::int from companion_facts f where f.thread_id = $1) as facts,"), [threadId, userId, now.toISOString()]),
     // Their own character: who the "For next time" note is for, and the standing note (lib/companion-offers.ts).
     ref.yours ? nextTimeFor(db, ref.id).catch(() => null) : Promise.resolve(null),
     // Their own character's dates may have a real photo, made in the PG Studio (lib/studio/date-photos.ts): it stands
@@ -775,8 +784,6 @@ export async function getThread(db: Db, userId: string, threadId: string, o: { t
     companionPictures(db, userId, threadId).catch(() => null),
     // In a scene, today's taste of the Narrated style for someone without it (lib/narrated-taste.ts): the line under the box.
     t.scene && companionStoryMode() ? narratedTaste(db, userId).catch(soft("companion: narrated taste", null)) : Promise.resolve(null as NarratedTaste | null),
-    // The hours it keeps out of when it may ask how a plan went (lib/follow-up-texts.ts); not read for a thread without.
-    t.follow_up_texts ? quietHoursOf(db, userId) : null,
     // Brought here to text with (lib/brought.ts) and not on a date yet: it has no week on the show.
     t.brought ? lastDateFor(db, t.character_id, true).then((d) => d === null) : false,
   ]);
@@ -786,7 +793,7 @@ export async function getThread(db: Db, userId: string, threadId: string, o: { t
   const langs = languagesIn(spoken.map((m) => m.text), readsIn(t));
   const langOf = new Map(spoken.flatMap((m, i) => (langs[i] === "en" ? [] : [[m.id, langs[i]!] as const])));
   const draws = drawsShown(newest, earlier);
-  const hello = helloOf(t, msgs.some((m) => m.role !== "system"), new Date());
+  const hello = helloOf(t, msgs.some((m) => m.role !== "system"), now);
   const bond = await companionBondSaid(db, userId, t.character_id, known, { told: o.told === true && newest.rows.length > 0 });
   // The link goes under the last bubble of a text whose tag says so: "Watch the date" (the cast's opener, the tease), or
   // the house scene a text is about (lib/companion-shared.ts textLink).
@@ -803,6 +810,9 @@ export async function getThread(db: Db, userId: string, threadId: string, o: { t
   const open = ref.yours ? await openOffers(db, ref.id, msgs).catch(() => null) : null;
   // The answer box: under the newest question the character asked about its own sheet, until it's answered.
   const asked = ref.yours ? openQuestion(msgs) : null;
+  // A text tomorrow evening: the question, or that one is coming (lib/text-me.ts).
+  const said = msgs.findLast((m) => m.role === "user")?.created_at ?? null;
+  const textMeLine = await textMeOf(beside[0], { id: t.id, open: !t.closed && !t.paused_at && !t.scene, answered: said !== null && newest.rows.length > 0, last_said: said }, now);
   return {
     ok: true,
     view: {
@@ -836,7 +846,9 @@ export async function getThread(db: Db, userId: string, threadId: string, o: { t
       reply_length: t.reply_length,
       practice: practiceOf(t.practice),
       texts: !t.muted_proactive,
-      follow_ups: quiet ? { on: true, ...quiet } : { on: false },
+      // The hours it keeps out of when it may ask how a plan went (lib/follow-up-texts.ts).
+      follow_ups: t.follow_up_texts ? { on: true, ...quietHoursFrom(beside[0]) } : { on: false },
+      text_me: textMeLine,
       quote_ok: t.quote_ok === true,
       scene: isScenePlace(t.scene) ? t.scene : null,
       roleplay: t.scene && t.roleplay ? roleplayView(t.roleplay, ref.name) : null,
@@ -845,7 +857,7 @@ export async function getThread(db: Db, userId: string, threadId: string, o: { t
       paused: Boolean(t.paused_at),
       ...(t.closed ? { adults_only: UNDER_18_MESSAGE } : {}),
       ...(draws ? { draws } : {}),
-      facts: facts[0]?.n ?? 0,
+      facts: beside[0].facts,
       bond,
       ...(ref.yours ? { next_time: nextTime } : {}),
       ...(hello ? { hello } : {}),
@@ -2090,7 +2102,7 @@ export async function setPractice(db: Db, userId: string, threadId: string, prac
 export async function setTexts(db: Db, userId: string, threadId: string, on: boolean): Promise<CompanionSend> {
   const t = await ownThread(db, userId, threadId);
   if (!t) return missing(db, userId);
-  await db.query(`update companion_threads set muted_proactive = $2, follow_up_texts = follow_up_texts and not $2 where id = $1`, [t.id, !on]);
+  await switchTexts(db, t.id, on);
   return getThread(db, userId, threadId);
 }
 
@@ -2104,9 +2116,41 @@ export async function setFollowUps(db: Db, userId: string, threadId: string, inp
   if (input.on && t.muted_proactive) return fail(409, "texts_off", "Let them text you first, then turn this on.");
   if (input.on) await saveQuietHours(db, userId, input);
   if (input.on !== (t.follow_up_texts === true)) {
-    await db.query(`update companion_threads set follow_up_texts = $2 where id = $1`, [t.id, input.on]);
+    await switchFollowUps(db, t.id, input.on);
     track(input.on ? "companion_follow_ups_on" : "companion_follow_ups_off", { userId, characterId: t.character_id });
   }
+  return getThread(db, userId, threadId);
+}
+
+/**
+ * Their answer to "Want {name} to text you tomorrow evening?" under this thread (lib/text-me.ts), a guest's or an
+ * account's: a yes sets that one text and turns both switches above on; "not now" is for good here. Never in a thread
+ * that's closed or paused on the help lines, whoever asks.
+ */
+export async function textMe(
+  db: Db,
+  userId: string,
+  threadId: string,
+  a: { answer: "yes" | "not_now"; guest: boolean; time_zone?: string; locale: Locale },
+  now: Date = new Date(),
+): Promise<CompanionSend> {
+  const t = await ownThread(db, userId, threadId);
+
+  if (!t) return missing(db, userId);
+
+  if (t.closed) return CLOSED;
+
+  if (!textMeOn()) return NOT_FOUND;
+
+  if (t.paused_at) return fail(409, "paused", tFor(a.locale)("This conversation is paused. Carry on when you're ready."));
+
+  if (a.answer === "not_now") await noTextAsked(db, t.id, a.guest ? "guest" : "account");
+  else {
+    const set = await askForText(db, { userId, threadId, time_zone: a.time_zone, locale: a.locale }, now);
+
+    if (!set.ok) return set;
+  }
+
   return getThread(db, userId, threadId);
 }
 
@@ -2232,14 +2276,15 @@ const FIRST_TEXT_BUBBLES = 2;
  * What a character would text first, drawn and not kept (lib/follow-up-texts-pass.ts keeps it, through
  * postFromCharacter; lib/brought-hello.ts keeps its own): its own voice, from the prompt a reply gets (its sheet, what
  * it knows of them, their last sittings and turns), answering `cue` where a message of theirs would be. `about` picks
- * what it remembers; `today` is the day where they are, for the prompt's own "Today is". Held to a reply's checks (the
- * PG line, the crisis list, its canon and its dates) and, since nobody asked for it, to notePressure. Drawn once more
- * when one trips; null when that one trips too, or the writer is down. `leash` is for someone watching it come: how
- * long one draw may take, and how early the first must have come back for a second to be worth their wait.
+ * what it remembers (left out: the last thing they said); `today` is the day where they are, for the prompt's own
+ * "Today is". Held to a reply's checks (the PG line, the crisis list, its canon and its dates) and, since nobody asked
+ * for it, to notePressure. Drawn once more when one trips; null when that one trips too, or the writer is down. `leash`
+ * is for someone watching it come: how long one draw may take, and how early the first must have come back for a second
+ * to be worth their wait.
  */
 export async function draftFirstText(
   db: Db,
-  a: { userId: string; threadId: string; cue: string; about: string; today: string; leash?: { drawMs: number; againWithinMs: number } },
+  a: { userId: string; threadId: string; cue: string; about?: string; today: string; leash?: { drawMs: number; againWithinMs: number } },
   now: Date = new Date(),
 ): Promise<{ lines: string[]; private: boolean; model: string | null; cost: number | null } | null> {
   const started = Date.now();
@@ -2248,10 +2293,11 @@ export async function draftFirstText(
   const writer = await followUpWriter(db, a.leash?.drawMs);
   if (!t || !character || !writer) return null;
   const { turns, avoid } = await recentTurns(db, t.id);
+  const about = a.about ?? turns.findLast((x) => x.role === "user")?.text ?? "";
   const [facts, recaps, ledger] = await Promise.all([
-    factsForPrompt(db, t.id, a.about, now),
-    recapsForPrompt(db, t.id, turns[0]?.at ?? null, a.about).catch(soft("companion: recaps", [] as PromptRecap[])),
-    ledgerForPrompt(db, t.id, a.about, now).catch(soft("companion: ledger", { self: [] as string[], loops: [] as PromptFollowUp[] })),
+    factsForPrompt(db, t.id, about, now),
+    recapsForPrompt(db, t.id, turns[0]?.at ?? null, about).catch(soft<PromptRecap[]>("companion: recaps", [])),
+    ledgerForPrompt(db, t.id, about, now).catch(soft<{ self: string[]; loops: PromptFollowUp[] }>("companion: ledger", { self: [], loops: [] })),
   ]);
   const yours = character.ownerId !== null && character.ownerId === t.user_id;
   const brought = t.brought ? await broughtFor(db, t, (await lastDateFor(db, character.id, yours)) !== null) : null;

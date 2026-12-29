@@ -15,11 +15,12 @@ maker's own thread feeds the character's private shared memory).
 | Path | Role |
 | --- | --- |
 | [lib/companion.ts](../../lib/companion.ts) | The engine: `companionEligible`, `companionAllowed`, `openThread`, `sendMessage`, `takeIn`, `liveTurnIn`/`liveReply`, `regenerate`, `editLast`, `continueReply`, `postFromCharacter`, `deleteThread`, `companionFollowUp`, `companionModel`. |
-| [lib/companion-shared.ts](../../lib/companion-shared.ts) | Client-safe: `COMPANION_FREE_PER_DAY` (15), `COMPANION_TRIAL_DAYS` (1), `COMPANION_FAIR_USE_PER_MONTH` (3000), `COMPANION_EXTRAS` (voice 30/100, minute 40/10, picture 60/8), `COMPANION_GUEST_REPLIES` (5). |
+| [lib/companion-shared.ts](../../lib/companion-shared.ts) | Client-safe: `COMPANION_FREE_PER_DAY` (15), `COMPANION_TRIAL_DAYS` (1), `COMPANION_FAIR_USE_PER_MONTH` (3000), `COMPANION_EXTRAS` (voice 30/100, minute 40/10, picture 60/8), `COMPANION_GUEST_REPLIES` (5), `COMPANION_WAY_BACK_REPLIES` (5 more, once, for an address). |
 | [lib/companion-prompt.ts](../../lib/companion-prompt.ts) | The prompt layers (purpose, style, PG, honesty, self, show life, facts, summary, recaps, last 20 turns), `HONEST_RULE`, `HABITS_RULE`, world rest. |
 | [lib/companion-memory.ts](../../lib/companion-memory.ts), [lib/companion-recaps.ts](../../lib/companion-recaps.ts), [lib/companion-ledger.ts](../../lib/companion-ledger.ts), [lib/world-words.ts](../../lib/world-words.ts) | Facts about the person, per-sitting recaps, the character's self-facts and follow-ups, each character's "world" words. |
 | [lib/companion-plan.ts](../../lib/companion-plan.ts), [lib/paid-plans.ts](../../lib/paid-plans.ts), [lib/companion-extras.ts](../../lib/companion-extras.ts) | `takeReply` (count before, give back on failure), plan state, extras and credits. |
 | [app/api/companion/access.ts](../../app/api/companion/access.ts), [lib/companion-access.ts](../../lib/companion-access.ts) | Who may use companions (signed session, 18+ gate, guests on a signed `bz_sess` only). |
+| [lib/way-back.ts](../../lib/way-back.ts), [app/api/companion/[id]/way-back/](../../app/api/companion/[id]/way-back/route.ts) | A guest's address for the character's texts: one email with a link that opens the chat anywhere (accounts-and-auth.md, "Links by email"); `openedElsewhere` for the browser it was opened away from. |
 | [lib/companion-voice.ts](../../lib/companion-voice.ts), [lib/companion-call-voice.ts](../../lib/companion-call-voice.ts), [lib/voice.ts](../../lib/voice.ts), [lib/voice-side.ts](../../lib/voice-side.ts), [lib/voice-picks.ts](../../lib/voice-picks.ts) | Voice notes, a taking-turns call's Aura voice, which voice reads a character. |
 | [lib/companion-live.ts](../../lib/companion-live.ts), [lib/companion-live-shared.ts](../../lib/companion-live-shared.ts), [lib/call-costs.ts](../../lib/call-costs.ts), [lib/call-captions.ts](../../lib/call-captions.ts), [lib/companion-call-transcript.ts](../../lib/companion-call-transcript.ts) | Live calls: Deepgram grant token, SSE reply, minute charging, `ClauseSplitter`, captions. |
 | [lib/live-face/index.ts](../../lib/live-face/index.ts), [lib/live-face-shared.ts](../../lib/live-face-shared.ts), [lib/face-kit.ts](../../lib/face-kit.ts) | The face on a call (`LIVE_FACE_PROVIDER`); the per-character face kit and loop. |
@@ -72,6 +73,8 @@ nothing; a house character replies on the show's model up to `HOUSE_TEXT_REPLIES
   time" nudge (`lib/between-dates.ts setNudge`). Never turn chat text into a nudge.
 - **Who:** never another person's or an outside agent's character (`companionEligible`, `tests/companion.test.ts`).
 - **Guests only on a signed session**, never a bare `bz_uid` (`app/api/companion/access.ts`); registering adopts the id.
+- **An address typed in a chat may be a stranger's**: its email never quotes the chat, names only the show's own or public
+  characters, and nothing on the page says what became of it (`tests/way-back-ask.test.ts`).
 - **AI honesty:** header says AI character; notice at start, after 30 min away, every 3 h (`noticeDue`; NY GBL Art. 47,
   CA SB 243). Never claim to be human, on calls too (`tests/call-honesty.test.ts`).
 - **Crisis and under-18:** every surface (message, fact edit, import, Telegram, Discord) runs the self-harm and minor

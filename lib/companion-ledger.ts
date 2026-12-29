@@ -11,6 +11,9 @@ import { SIGN, wordsIn } from "./text";
  * ages out, and what it's following up on (their interview on Friday, the story it promised to finish), so it asks at
  * the right time and lets it go once it's answered. Both are drawn in the recap's own call (lib/companion-recaps.ts),
  * belong to this thread only, and are shown on the memory page, where the person can forget either.
+ *
+ * A text the person asked for (lib/text-me.ts) is a row of the same table and no memory: nothing here reads, counts or
+ * forgets it.
  */
 
 /** What a thread keeps of what the character said about itself; the oldest go. */
@@ -87,7 +90,7 @@ export type OpenLoop = { id: string; text: string; due_on: string | null };
 /** The thread's open follow-ups (for the recap draw to close and not repeat), oldest first. */
 export async function openLoops(db: Db, threadId: string): Promise<OpenLoop[]> {
   const { rows } = await db.query<{ id: string; text: string; due_on: string | Date | null }>(
-    `select id, text, due_on from companion_loops where thread_id = $1 and status = 'open' order by created_at asc, id asc`,
+    `select id, text, due_on from companion_loops where thread_id = $1 and status = 'open' and not asked_for order by created_at asc, id asc`,
     [threadId],
   );
   return rows.map((r) => ({ id: r.id, text: r.text, due_on: dayOf(r.due_on) }));
@@ -169,8 +172,8 @@ export async function keepFromSitting(
   }
   if (out.loops) {
     await db.query(
-      `update companion_loops set status = 'dropped', closed_at = $3 where thread_id = $1 and status = 'open' and id not in (
-         select id from companion_loops where thread_id = $1 and status = 'open' order by created_at desc limit $2)`,
+      `update companion_loops set status = 'dropped', closed_at = $3 where thread_id = $1 and status = 'open' and not asked_for and id not in (
+         select id from companion_loops where thread_id = $1 and status = 'open' and not asked_for order by created_at desc limit $2)`,
       [threadId, OPEN_LOOPS, now.toISOString()],
     );
   }
@@ -205,7 +208,7 @@ export async function ledgerForPrompt(db: Db, threadId: string, about: string, n
     ]),
     db.query<{ id: string; text: string; due_on: string | Date | null; created_at: string | Date }>(
       // One it has already texted about (lib/follow-up-texts.ts) is in the thread itself: asking again would nag.
-      `select id, text, due_on, created_at from companion_loops where thread_id = $1 and status = 'open' and asked_at is null`,
+      `select id, text, due_on, created_at from companion_loops where thread_id = $1 and status = 'open' and asked_at is null and not asked_for`,
       [threadId],
     ),
   ]);
@@ -247,7 +250,7 @@ export async function listLedger(db: Db, threadId: string): Promise<LedgerView> 
     ),
     db.query<{ id: string; text: string; created_at: string | Date }>(`select id, text, created_at from companion_self_facts where thread_id = $1 order by created_at desc`, [threadId]),
     db.query<{ id: string; text: string; due_on: string | Date | null; created_at: string | Date }>(
-      `select id, text, due_on, created_at from companion_loops where thread_id = $1 and status = 'open' order by coalesce(due_on, created_at::date), created_at`,
+      `select id, text, due_on, created_at from companion_loops where thread_id = $1 and status = 'open' and not asked_for order by coalesce(due_on, created_at::date), created_at`,
       [threadId],
     ),
   ]);
@@ -278,7 +281,7 @@ export async function editLedger(db: Db, threadId: string, e: LedgerEdit, now: D
 /** Forget everything: the ledger goes with the facts and the recaps. */
 export async function forgetLedger(db: Db, threadId: string): Promise<void> {
   await db.query(`delete from companion_self_facts where thread_id = $1`, [threadId]);
-  await db.query(`delete from companion_loops where thread_id = $1`, [threadId]);
+  await db.query(`delete from companion_loops where thread_id = $1 and not asked_for`, [threadId]);
 }
 
 /** A deleted message: what was drawn from its sitting goes with it (its recap goes the same way). */

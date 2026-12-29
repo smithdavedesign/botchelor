@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { needsSignIn } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { handle, json, parseBody, readJson, session } from "@/lib/http";
 import { deleteSubscription, isPushEndpoint, pushKeys, saveSubscription } from "@/lib/push";
@@ -20,7 +21,12 @@ export const POST = handle(async (req: Request) => {
   if (!pushKeys()) return json({ error: "push_unavailable", message: "Browser notifications aren't set up here yet." }, 503, sess);
   const sub = parseBody(Subscription, await readJson(req), "invalid_subscription");
   if (!isPushEndpoint(sub.endpoint)) return json({ error: "invalid_subscription", message: "That isn't a browser push service." }, 422, sess);
-  await saveSubscription(await getDb(), sess.userId, sub);
+  const db = await getDb();
+
+  // An account's notifications go to browsers signed in to it: never to one that only holds the visitor's session the
+  // account was made of (a link pressed elsewhere, lib/link-sign-in.ts), which would go on getting its texts' first lines.
+  if (await needsSignIn(db, sess)) return json({ error: "sign_in_required", message: "Sign in to turn notifications on." }, 401);
+  await saveSubscription(db, sess.userId, sub);
   return json({ subscribed: true }, 201, sess);
 });
 

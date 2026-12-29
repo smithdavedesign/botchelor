@@ -72,13 +72,6 @@ export function afterDarkMetadata(neutralTitle: boolean): Metadata {
 /** A page's own title under the neutral-title switch: "Botchelor" while it's on. */
 export const afterDarkTitle = (neutralTitle: boolean, title: string): string => (neutralTitle ? NEUTRAL_TITLE : title);
 
-/** "j•••@gmail.com": enough for the owner to know where the code went, not enough to read someone's address. */
-export function maskEmail(email: string): string {
-  const at = email.lastIndexOf("@");
-  if (at < 1) return "your email";
-  return `${email.slice(0, 1)}•••${email.slice(at)}`;
-}
-
 /** "in 15 minutes", "in 1 minute", "in 40 seconds": when a wait set by wrong tries ends. */
 export function waitText(seconds: number): string {
   if (seconds < 60) return `in ${Math.max(1, Math.ceil(seconds))} second${Math.ceil(seconds) === 1 ? "" : "s"}`;

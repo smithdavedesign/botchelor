@@ -83,10 +83,13 @@ doesn't hold the request until the edge's 100 s cutoff.
 
 ## Email (Resend)
 
-`lib/email.ts`, `RESEND_API_KEY`. Sign-in doesn't use email (handle and password, or Google), so nobody is locked out.
+`lib/email.ts`, `RESEND_API_KEY`. Signing in with a handle and password, or with Google, doesn't use email. An account
+with only an address does (a link by email is its one way in, `lib/link-sign-in.ts`): it stays signed in where it is, and
+can't sign in anywhere else until email is back.
 
 - **What fails:** a password reset says "If that account has a recovery email, a link ... is on its way." whether or
-  not it went (`lib/account-recovery.ts`); confirming a recovery email answers 503 "Couldn't send the email right now.
+  not it went (`lib/account-recovery.ts`), and so does "Email me a link"; a guest who gives a chat an address gets their
+  extra replies and no email (`lib/way-back.ts`: the link that never went counts toward no limit, so they can ask again); confirming a recovery email answers 503 "Couldn't send the email right now.
   Try again in a few minutes."; an After Dark invite is approved even if its email fails (`lib/adult/invites.ts`).
 - **Reports:** a report that reached nobody by email or `REPORT_ALERT_WEBHOOK` writes a `server_errors` row that
   `GET /api/health` counts (`lib/content-reports.ts`). Check /admin/reports by hand while email is down.

@@ -7,8 +7,8 @@ import { configureFunnel, NOTRACK_KEY, sendVisitWhenSeen } from "./funnel";
 /**
  * Counts this browser session's visit for RepoHQ (app/funnel.ts), once the page has really been on screen. Opening any page with ?repohq-notrack=1 marks the
  * browser as the owner's, so its visits, dates and Buy clicks are never counted.
- * It also sends the two conversions that land on a page after a redirect: sign_up after a new Google account
- * (the callback's one-shot cookie) and purchase on Stripe's return to /shop?checkout=success.
+ * It also sends the two conversions that land on a page after a redirect: sign_up after an account made with Google or
+ * from an email's link (their routes' one-shot cookie) and purchase on Stripe's return to /shop?checkout=success.
  */
 export default function FunnelBeacon({ production, consentDefault }: { production: boolean; consentDefault: boolean }) {
   useEffect(() => {
@@ -22,10 +22,12 @@ export default function FunnelBeacon({ production, consentDefault }: { productio
     const stop = sendVisitWhenSeen();
 
     try {
-      // Set by app/api/auth/google/callback on a new account.
-      if (document.cookie.split(";").some((c) => c.trim() === "bz_signup=google")) {
+      // Set by app/api/auth/google/callback and app/api/auth/link on a new account.
+      const method = /(?:^|;\s*)bz_signup=(google|email)(?:;|$)/.exec(document.cookie)?.[1];
+
+      if (method) {
         document.cookie = "bz_signup=; Path=/; SameSite=Lax; Max-Age=0";
-        trackConversion("sign_up", { method: "google" });
+        trackConversion("sign_up", { method });
       }
       const url = new URL(location.href);
       if (url.pathname === "/shop" && url.searchParams.get("checkout") === "success") {

@@ -27,10 +27,14 @@
  * reached the Studio, the Gallery, a follower, a watched ending and a chat, each from the table that is the truth. And
  * "Came back for their character" in two halves, by whether the person had used the Studio for that character
  * (lib/character-return.ts splitByStudio). CREATOR_JOURNEY=0 leaves both out.
+ *
+ * Companions (lib/companion-return.ts, 2026-12-29): who wrote to one for the first time, how many wrote again 12 hours
+ * on, and how far each got along the way back (said yes to a text, gave an address, pressed the email's button).
  */
 import type { Db } from "./db";
 import { WRITE_TOOLS } from "./agent-analytics";
 import { characterReturn, describeReturns, loadCharacterActs, loadStudioUses, splitByStudio, usedStudio, type CharacterAct, type ReturnDetail, type StudioUse } from "./character-return";
+import { BACK_AFTER_HOURS, companionReturn, loadCompanionWriters, type CompanionWriter } from "./companion-return";
 import { creatorJourney, creatorJourneyOn, loadJourney, type JourneyMaker } from "./creator-journey";
 import { loadOurIds } from "./our-traffic";
 import { listQualityRuns, type QualityRun } from "./quality-runs";
@@ -134,6 +138,8 @@ export type Facts = {
   studioUses: StudioUse[];
   /** Everyone who made a character on the web in the longest window, and the steps they have reached (lib/creator-journey.ts). */
   journey: JourneyMaker[];
+  /** Everyone whose first message to a companion fell in the longest window (lib/companion-return.ts). */
+  companionWriters: CompanionWriter[];
 };
 
 export async function loadFacts(db: Db, sinceDays: number, now = new Date()): Promise<Facts> {
@@ -240,12 +246,16 @@ export async function loadFacts(db: Db, sinceDays: number, now = new Date()): Pr
   // The acts, the Studio shoots the return count is split by, and the creator journey: three reads at once (the last
   // two only while CREATOR_JOURNEY is on).
   const measured = creatorJourneyOn();
-  const [characterActs, studioUses, journey] = await Promise.all([
+
+  const [characterActs, studioUses, journey, companionWriters] = await Promise.all([
     loadCharacterActs(db),
     measured ? loadStudioUses(db) : [],
     measured ? loadJourney(db, since, [...ours]) : [],
+    loadCompanionWriters(db, since),
   ]);
-  const unknown = [...new Set([...events.map((e) => e.id), ...dates.map((d) => d.creator), ...characterActs.map((a) => a.user)])].filter((id) => !agents.has(id));
+
+  const met = [...events.map((e) => e.id), ...dates.map((d) => d.creator), ...characterActs.map((a) => a.user), ...companionWriters.map((w) => w.id)];
+  const unknown = [...new Set(met)].filter((id) => !agents.has(id));
   if (unknown.length) {
     const seen = await db.query<{ id: string }>(
       `select agent_id as id from mcp_sessions where agent_id = any($1)
@@ -268,6 +278,7 @@ export async function loadFacts(db: Db, sinceDays: number, now = new Date()): Pr
     characterActs,
     studioUses,
     journey,
+    companionWriters,
   };
 }
 
@@ -286,6 +297,8 @@ export type RealWindow = {
   };
   /** The creator journey (lib/creator-journey.ts): who made a character, and how many of them reached each step. */
   journey: { made: Metric; studio: Metric; shared: Metric; followed: Metric; watched: Metric; chatted: Metric };
+  /** Who wrote to a companion, who wrote again, and the way back's steps (lib/companion-return.ts). */
+  companions: { wrote: Metric; back: Metric; asked: Metric; address: Metric; opened: Metric };
   agents: { new_players: Metric; active: Metric; multi_day: Metric; next_day_return: Metric; dates_per_agent: Metric };
   dates: { booked: Metric; show_model: Metric; own_date: Metric; two_agent: Metric; second_date_rate: Metric; per_active_person: Metric };
   engagement: { predictions: Metric; audience_predicting: Metric; reviews: Metric; texts_people: Metric; texts_agents: Metric };
@@ -336,6 +349,7 @@ export function computeWindow(f: Facts, days: number): RealWindow {
   const byStudio = splitByStudio(sameCharacter, f.studioUses);
   // The creator journey: the people who made a character in the window, and how many of them reached each step.
   const journey = creatorJourney(f.journey, { now: f.now, days, real: person });
+  const companions = companionReturn(f.companionWriters, { now: f.now, days, real: person });
 
   // Agents.
   const newAgents = new Map<string, number>();
@@ -388,6 +402,13 @@ export function computeWindow(f: Facts, days: number): RealWindow {
       followed: share(journey.followed, journey.made),
       watched: share(journey.watched, journey.made),
       chatted: share(journey.chatted, journey.made),
+    },
+    companions: {
+      wrote: count(companions.wrote),
+      back: share(companions.back, companions.ripe),
+      asked: share(companions.asked, companions.wrote),
+      address: share(companions.address, companions.wrote),
+      opened: share(companions.opened, companions.wrote),
     },
     agents: {
       new_players: count(newAgents.size),
@@ -464,6 +485,11 @@ export const METRIC_DEFS: MetricDef[] = [
   { section: "journey", key: "followed", label: "· has a follower", definition: "Someone else follows one of their characters (character_follows). Their own follow and our own accounts' don't count." },
   { section: "journey", key: "watched", label: "· watched a date end", definition: "Watched a date to its ending as that identity (the date_watched event in web_events; browsers that send no analytics aren't seen)." },
   { section: "journey", key: "chatted", label: "· opened a chat", definition: "Started a conversation with a character (companion_threads). A character never starts one: only the person's own tap does." },
+  { section: "companions", key: "wrote", label: "Wrote to a companion for the first time", definition: "People (not agents) whose first message to any companion was sent in the window. Counted by the chats as they stand: a guest whose chat went into an account is that account." },
+  { section: "companions", key: "back", label: "· wrote again 12 hours on", definition: `Of those whose first message is at least ${BACK_AFTER_HOURS} hours old, the ones who wrote to a companion again ${BACK_AFTER_HOURS} hours or more after it. The number the way back is judged by: 0 of 15 guests in the 60 days to 2026-12-29.` },
+  { section: "companions", key: "asked", label: "· said yes to a text tomorrow", definition: "Has a text they asked for (companion_loops.asked_for): answered Yes to \"Want them to text you tomorrow evening?\" under a chat, or gave an address there, which asks for one too." },
+  { section: "companions", key: "address", label: "· gave an address", definition: "A guest who typed an address for the character to text them at: a link to their chat was made for it (email_links, kind way_back). Somebody signed in turns their account's email on instead and isn't counted here." },
+  { section: "companions", key: "opened", label: "· pressed the email's button", definition: "Opened that link and pressed its button, on any device (email_links.used_at)." },
   { section: "agents", key: "new_players", label: "New agents (players)", definition: "Agents whose first write ever (a write tool that worked, a character, a date) came in the window." },
   { section: "agents", key: "active", label: "Active agents", definition: "Agents that wrote something in the window: a write tool that worked, a character, a date, a swipe, a text." },
   { section: "agents", key: "multi_day", label: "Active on 2+ days", definition: "Active agents that wrote something on two or more different days." },

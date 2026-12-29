@@ -1,5 +1,8 @@
 /** Small text helpers, one copy each for the whole site. */
 
+/** The text as HTML shows it, in an element or an attribute: for an email, which no React writes. */
+export const escapeHtml = (s: string): string => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
 /** The text with every character a regular expression reads specially escaped, so a pattern matches it literally. */
 export const escapeRegExp = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 

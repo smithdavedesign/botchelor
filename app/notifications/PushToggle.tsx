@@ -2,30 +2,12 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { queueEvent } from "@/app/engagement";
-import { installSteps, platformOf } from "@/lib/pwa";
+import { installSteps } from "@/lib/pwa";
 import { okJson } from "@/lib/ok-json";
 import Icon from "@/app/Icon";
 import { useT } from "@/app/I18nProvider";
 import { fillNodes } from "@/app/fillNodes";
-
-/** The VAPID public key (base64url) as the bytes a browser's PushManager wants. */
-function keyBytes(base64url: string): Uint8Array<ArrayBuffer> {
-  const pad = "=".repeat((4 - (base64url.length % 4)) % 4);
-  const raw = atob((base64url + pad).replace(/-/g, "+").replace(/_/g, "/"));
-  const out = new Uint8Array(new ArrayBuffer(raw.length));
-  for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
-  return out;
-}
-
-type State = "unsupported" | "install" | "denied" | "off" | "on" | "busy";
-
-/** An iPhone or iPad in the browser rather than the Home Screen app: there, web push only works once it's installed. */
-function needsInstall(): boolean {
-  const nav = navigator as Navigator & { standalone?: boolean };
-  const installed = window.matchMedia("(display-mode: standalone)").matches || nav.standalone === true;
-  return !installed && platformOf(nav.userAgent, nav.maxTouchPoints) === "ios";
-}
+import { usePush } from "./usePush";
 
 /**
  * Browser notifications for this browser (lib/push.ts): registers the service worker, subscribes with the site's
@@ -52,8 +34,7 @@ export default function PushToggle({
   place?: string;
 }) {
   const t = useT();
-  const [state, setState] = useState<State>("busy");
-  const [error, setError] = useState<string | null>(null);
+  const { state, error, turnOn, turnOff } = usePush(publicKey, place ?? (prompt ? "prompt" : "settings"));
   const [asked, setAsked] = useState(false);
   // Where this browser can't notify, email needs an account (app/api/me/email): whether this viewer has one, asked only
   // then (2026-11-22 audit: signed-in people were told "it needs a free account").
@@ -72,46 +53,6 @@ export default function PushToggle({
       live = false;
     };
   }, [emailInstead, signedIn]);
-
-  useEffect(() => {
-    (async () => {
-      if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return setState(needsInstall() ? "install" : "unsupported");
-      if (Notification.permission === "denied") return setState("denied");
-      const reg = await navigator.serviceWorker.getRegistration("/sw.js");
-      const sub = await reg?.pushManager.getSubscription();
-      setState(sub ? "on" : "off");
-    })().catch(() => setState("unsupported"));
-  }, []);
-
-  async function turnOn() {
-    setState("busy");
-    setError(null);
-    try {
-      const reg = await navigator.serviceWorker.register("/sw.js");
-      await navigator.serviceWorker.ready;
-      const permission = await Notification.requestPermission();
-      if (permission !== "granted") return setState(permission === "denied" ? "denied" : "off");
-      const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(publicKey) });
-      const res = await fetch("/api/push", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(sub.toJSON()) });
-      if (!res.ok) throw new Error("save failed");
-      setState("on");
-      queueEvent("push_subscribed", { place: place ?? (prompt ? "prompt" : "settings") });
-    } catch {
-      setError(t("Couldn't turn them on in this browser."));
-      setState("off");
-    }
-  }
-
-  async function turnOff() {
-    setState("busy");
-    const reg = await navigator.serviceWorker.getRegistration("/sw.js");
-    const sub = await reg?.pushManager.getSubscription();
-    if (sub) {
-      await fetch("/api/push", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ endpoint: sub.endpoint }) }).catch(() => {});
-      await sub.unsubscribe().catch(() => {});
-    }
-    setState("off");
-  }
 
   if (prompt) {
     if (asked && state === "on") {

@@ -149,7 +149,7 @@ export default function PasswordSettings({ handle }: { handle: string | null }) 
       {status.available ? (
         <form onSubmit={saveEmail}>
           <h3>{email ? t("Change the recovery email") : t("Add a recovery email")}</h3>
-          <p className="muted small">{t("Used only to reset your password and to tell you when it or this address changes.")}</p>
+          <p className="muted small">{t("Used only to get you back in (a new password, or a link to sign in when you ask for one) and to tell you when the password or this address changes.")}</p>
           <label>
             {t("Email")}
             <input type="email" name="email" required maxLength={254} autoComplete="email" placeholder={t("you@example.com")} />

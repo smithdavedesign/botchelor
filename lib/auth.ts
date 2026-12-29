@@ -13,10 +13,11 @@
  *
  * No secret or hash is ever logged or returned to the client.
  */
-import { createHmac, randomBytes, randomUUID, scrypt, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, randomUUID, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import type { Db } from "./db";
 import { safeEqual } from "./http";
+import { maskEmail } from "./mask-email";
 import { knownSessionVersion } from "./session-versions";
 import { soft } from "./soft";
 
@@ -65,12 +66,8 @@ export function signSession(
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-/**
- * Reads a session token: its claims, version and issue time. Null if it's missing, malformed or wrongly signed, a
- * signed-in session older than SESSION_MAX_AGE_SECONDS, or one its account has since ended (signed with a version below
- * the account's: a password change, "Sign out everywhere" or the account's deletion; lib/session-versions.ts).
- */
-export function readSession(token: string | null | undefined, env: Record<string, string | undefined> = process.env, now = Date.now()): SessionToken | null {
+/** What a session token says, once it's well formed and signed by us: whatever its age, and even if it has been ended. */
+function signedClaims(token: string | null | undefined, env: Record<string, string | undefined>): SessionToken | null {
   const secret = sessionSecret(env);
   if (!secret || !token) return null;
   const parts = token.split(".");
@@ -81,15 +78,38 @@ export function readSession(token: string | null | undefined, env: Record<string
   try {
     const claims = JSON.parse(Buffer.from(payload, "base64url").toString()) as { u?: unknown; a?: unknown; t?: unknown; v?: unknown };
     if (typeof claims.u !== "string" || !UUID.test(claims.u)) return null;
-    const authenticated = claims.a === 1;
     const issuedAt = typeof claims.t === "number" && Number.isFinite(claims.t) ? claims.t : 0;
     const version = typeof claims.v === "number" && Number.isInteger(claims.v) && claims.v > 0 ? claims.v : 0;
-    if (authenticated && now / 1000 - issuedAt > SESSION_MAX_AGE_SECONDS) return null;
-    if (version < knownSessionVersion(claims.u)) return null;
-    return { uid: claims.u, authenticated, version, issuedAt };
+
+    return { uid: claims.u, authenticated: claims.a === 1, version, issuedAt };
   } catch {
     return null;
   }
+}
+
+/**
+ * Reads a session token: its claims, version and issue time. Null if it's missing, malformed or wrongly signed, a
+ * signed-in session older than SESSION_MAX_AGE_SECONDS, or one its account has since ended (signed with a version below
+ * the account's: a password change, "Sign out everywhere" or the account's deletion; lib/session-versions.ts).
+ */
+export function readSession(token: string | null | undefined, env: Record<string, string | undefined> = process.env, now = Date.now()): SessionToken | null {
+  const session = signedClaims(token, env);
+
+  if (!session) return null;
+
+  if (session.authenticated && now / 1000 - session.issuedAt > SESSION_MAX_AGE_SECONDS) return null;
+
+  return session.version < knownSessionVersion(session.uid) ? null : session;
+}
+
+/**
+ * The visitor (no account) an ended session was signed for, or null. It says who this browser was, never who it is: only
+ * for telling it where its chat went once an email's link opened it somewhere else (lib/way-back.ts openedElsewhere).
+ */
+export function endedVisitor(token: string | null | undefined, env: Record<string, string | undefined> = process.env): string | null {
+  const session = signedClaims(token, env);
+
+  return session && !session.authenticated && session.version < knownSessionVersion(session.uid) ? session.uid : null;
 }
 
 /** Verifies a session token and returns its claims, or null (readSession says when). */
@@ -231,6 +251,59 @@ export function verifyClaim(token: string | null | undefined, env: Record<string
   }
 }
 
+/* ----------------------------------- having opened a link by email ----------------------------------- */
+
+/** How long a browser counts as the one that pressed the button of a link to an account's address. */
+export const LINK_PROOF_TTL_SECONDS = 30 * 60;
+export const LINK_PROOF_COOKIE = "bz_link_proof";
+
+/** An address as a proof's signature takes it: lower case and hashed, so what's signed has one shape whatever was typed. */
+const addressMark = (email: string): string => b64url(createHash("sha256").update(email.trim().toLowerCase()).digest()).slice(0, 22);
+
+/** A proof's signature: over the account, the address's mark and when it ends, under its own HMAC context. */
+const proofSignature = (secret: string, p: { account: string; email: string }, ends: number): string =>
+  b64url(hmac(secret, `proof:${p.account}:${addressMark(p.email)}:${ends}`));
+
+/**
+ * This browser pressed the button of a link we emailed to `email`, for `account`, a moment ago (app/api/auth/link): the
+ * server's own word for it, kept in an HttpOnly cookie. It stands in for a current password where an account has none:
+ * choosing a first handle and password (lib/account-recovery.ts chooseFirstPassword). Until 2026-12-29 the proof was
+ * "some link to this address was opened lately, anywhere", so a browser left signed in could wait for the owner to open
+ * any link, set a password, take the address off and keep the account. `proof.v1.<ends>.<sig>`: its own prefix and HMAC
+ * context, half an hour long. It names nobody: the account and the address are in the signature alone, so it's checked
+ * against the pair the server asks about and says nothing to whoever reads the cookie.
+ */
+export function signLinkProof(p: { account: string; email: string }, env: Record<string, string | undefined> = process.env, now = Date.now()): string | null {
+  const secret = sessionSecret(env);
+
+  if (!secret || !UUID.test(p.account)) return null;
+  const ends = Math.floor(now / 1000) + LINK_PROOF_TTL_SECONDS;
+
+  return `proof.v1.${ends}.${proofSignature(secret, p, ends)}`;
+}
+
+/** Whether a proof is the server's own, unexpired, and for this account at this address. */
+export function verifyLinkProof(token: string | null | undefined, p: { account: string; email: string }, env: Record<string, string | undefined> = process.env, now = Date.now()): boolean {
+  const secret = sessionSecret(env);
+
+  if (!secret || !token) return false;
+  const parts = token.split(".");
+
+  if (parts.length !== 4 || parts[0] !== "proof" || parts[1] !== "v1" || !/^\d{1,12}$/.test(parts[2])) return false;
+  const ends = Number(parts[2]);
+
+  return ends >= Math.floor(now / 1000) && safeEqual(parts[3], proofSignature(secret, p, ends));
+}
+
+/** The Set-Cookie that carries a proof to the account routes and nowhere else, or (null) the one that takes it away. */
+export function linkProofCookie(token: string | null): string {
+  const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
+
+  return token
+    ? `${LINK_PROOF_COOKIE}=${token}; Path=/api/auth; HttpOnly; SameSite=Lax; Max-Age=${LINK_PROOF_TTL_SECONDS}${secure}`
+    : `${LINK_PROOF_COOKIE}=; Path=/api/auth; HttpOnly; SameSite=Lax; Max-Age=0${secure}`;
+}
+
 /* ----------------------------------- passwords ----------------------------------- */
 
 const SCRYPT_KEYLEN = 64;
@@ -316,10 +389,23 @@ export async function needsSignIn(db: Db, auth: { userId: string; authenticated:
   return !auth.authenticated && (await hasAccount(db, auth.userId));
 }
 
-async function accountBy(db: Db, column: "handle" | "google_sub" | "email", value: string): Promise<Account | null> {
+async function accountBy(db: Db, column: "handle" | "google_sub", value: string): Promise<Account | null> {
   const { rows } = await db.query<Account>(`select ${ACCOUNT_COLUMNS} from accounts where ${column} = $1`, [value]);
   return rows[0] ?? null;
 }
+
+/**
+ * The account an address is on, in whatever case it was typed or Google gave it (the column's own unique key goes by
+ * case): the oldest, should there be two.
+ */
+export async function accountWithEmail(db: Db, email: string): Promise<Account | null> {
+  const { rows } = await db.query<Account>(`select ${ACCOUNT_COLUMNS} from accounts where lower(email) = $1 order by created_at, user_id limit 1`, [email.trim().toLowerCase()]);
+
+  return rows[0] ?? null;
+}
+
+/** What to call an account back to its own owner: its handle, else its address, masked. Null for one with neither (a Google account that shared none). */
+export const accountName = (a: Pick<Account, "handle" | "handle_display" | "email">): string | null => a.handle_display ?? a.handle ?? (a.email ? maskEmail(a.email) : null);
 
 export class AuthError extends Error {
   constructor(
@@ -367,29 +453,62 @@ export async function loginWithPassword(db: Db, handleInput: string, password: s
 }
 
 /**
- * Finds or creates the account for a Google identity, returning the session id to issue. If the Google sub
- * is known, logs into that account. Otherwise links Google to the current anonymous id (adopting it) when
- * that id has no account yet, or creates a fresh id when it does.
+ * The account a Google identity signs in to: its own, or the one an email's link made with the same address
+ * (lib/link-sign-in.ts), which has no other way in. Without the second, "Continue with Google" put somebody who had
+ * opened such a link into a new, empty account beside theirs. Only where the address is Google's to give (`hosted`): for
+ * any other, "verified" may be years old and the mailbox somebody else's by now.
  */
-/** Whether this Google identity already has an account, so the callback can tell a sign-up from a sign-in. */
-export async function googleAccountExists(db: Db, sub: string): Promise<boolean> {
-  return Boolean(await accountBy(db, "google_sub", sub));
+async function googleAccount(db: Db, { sub, email, hosted }: GoogleIdentity): Promise<Account | null> {
+  const own = await accountBy(db, "google_sub", sub);
+
+  if (own || !email || !hosted) return own;
+  const byLink = await accountWithEmail(db, email);
+
+  return byLink && !byLink.google_sub && !byLink.password_hash ? byLink : null;
 }
 
-export async function loginWithGoogle(db: Db, currentUserId: string, sub: string, email: string | null): Promise<string> {
-  const existing = await accountBy(db, "google_sub", sub);
-  if (existing) return existing.user_id;
+/** Whether this Google identity already has an account, so the callback can tell a sign-up from a sign-in. */
+export async function googleAccountExists(db: Db, identity: GoogleIdentity): Promise<boolean> {
+  return Boolean(await googleAccount(db, identity));
+}
+
+/**
+ * Finds or creates the account for a Google identity, returning the session id to issue. If it has one (googleAccount),
+ * logs into that. Otherwise links Google to the current anonymous id (adopting it) when that id has no account yet, or
+ * creates a fresh id when it does.
+ */
+export async function loginWithGoogle(db: Db, currentUserId: string, identity: GoogleIdentity): Promise<string> {
+  const { sub, email } = identity;
+  const existing = await googleAccount(db, identity);
+
+  if (existing) {
+    if (!existing.google_sub) await db.query(`update accounts set google_sub = $2, updated_at = now() where user_id = $1 and google_sub is null`, [existing.user_id, sub]);
+
+    return existing.user_id;
+  }
+
   const currentHasAccount = Boolean(await accountForUser(db, currentUserId));
   const userId = currentHasAccount ? randomUUID() : currentUserId;
   // If this Google email already sits on another account, don't collide — link by sub only.
-  const emailFree = email ? !(await accountBy(db, "email", email)) : false;
-  await db.query(
+  const emailFree = email ? !(await accountWithEmail(db, email)) : false;
+
+  // A row for this id that already signs somebody in is theirs, however it got there since the look above (a link by
+  // email pressed in another browser makes an account of a visitor's id, lib/link-sign-in.ts): only an empty row is filled.
+  const made = await db.query(
     `insert into accounts (user_id, google_sub, email) values ($1, $2, $3)
      on conflict (user_id) do update set google_sub = excluded.google_sub,
-       email = coalesce(accounts.email, excluded.email), updated_at = now()`,
+       email = coalesce(accounts.email, excluded.email), updated_at = now()
+       where accounts.google_sub is null and accounts.handle is null and accounts.email is null and accounts.password_hash is null
+     returning user_id`,
     [userId, sub, emailFree ? email : null],
   );
-  return userId;
+
+  if (made.rows.length) return userId;
+
+  // The id became somebody's account while this ran. Once more from the top, as a browser nobody has used: the account
+  // that appeared is joined when it's this person's own by the rule above (googleAccount: the same address, where Google
+  // runs the mailbox), and else this sign-in gets an account of its own. A new id has no row, so this ends there.
+  return loginWithGoogle(db, randomUUID(), identity);
 }
 
 /* ----------------------------------- Google OAuth ----------------------------------- */
@@ -426,7 +545,8 @@ export function verifyOAuthState(state: string | null | undefined, env: Record<s
   return safeEqual(state.slice(dot + 1), b64url(hmac(secret, nonce))) ? nonce : null;
 }
 
-export type GoogleIdentity = { sub: string; email: string | null };
+/** `hosted`: the address is one Google itself hands out (gmail.com, or a Workspace domain), so its word on whose it is holds now. */
+export type GoogleIdentity = { sub: string; email: string | null; hosted: boolean };
 
 /**
  * Exchanges an OAuth code for the user's Google identity. fetchImpl is injectable for tests. The id_token's
@@ -457,7 +577,9 @@ export async function exchangeGoogleCode(
   const sub = typeof payload?.sub === "string" ? payload.sub : null;
   if (!sub) throw new AuthError(502, "google_exchange_failed", "Google sign-in failed. Try again.");
   const email = typeof payload?.email === "string" && payload.email_verified ? payload.email : null;
-  return { sub, email };
+  const hosted = email !== null && (/@(gmail|googlemail)\.com$/i.test(email) || Boolean(payload?.hd));
+
+  return { sub, email, hosted };
 }
 
 function decodeJwtPayload(jwt: string): Record<string, unknown> | null {

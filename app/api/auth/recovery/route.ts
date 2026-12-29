@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { recoveryStatus, removeRecoveryEmail, setRecoveryEmail } from "@/lib/account-recovery";
+import { LINK_PROOF_COOKIE } from "@/lib/auth";
 import { getDb } from "@/lib/db";
-import { authFromRequest, handle, json, parseBody, readJson } from "@/lib/http";
+import { authFromRequest, cookieOf, handle, json, parseBody, readJson } from "@/lib/http";
 import { visitorKey } from "@/lib/limits";
 
 const SetInput = z.object({ email: z.string().trim().min(3).max(254), password: z.string().min(1, "Type your current password.").max(400) });
@@ -13,10 +14,11 @@ const signInFirst = () => json({ error: "sign_in_required", message: "Sign in to
 export const GET = handle(async (req) => {
   const auth = authFromRequest(req);
   if (!auth?.authenticated) return signInFirst();
-  return json(await recoveryStatus(await getDb(), auth.userId));
+
+  return json(await recoveryStatus(await getDb(), auth.userId, cookieOf(req, LINK_PROOF_COOKIE)));
 });
 
-/** Adds or changes the recovery email: the current password, then a link to the address (or at once, if already confirmed). */
+/** Adds or changes the recovery email: the current password, then a link to the address, whose button sets it. */
 export const POST = handle(async (req) => {
   const auth = authFromRequest(req);
   if (!auth?.authenticated) return signInFirst();

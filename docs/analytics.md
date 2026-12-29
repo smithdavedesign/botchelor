@@ -122,6 +122,24 @@ longer to get as far.
     and the split out. Served by `GET /api/admin/real-metrics`, shown by `app/admin/analytics/RealUse.tsx`.
 
     ![Real use on the Product tab: the Creator journey beside People, with the Studio split under "Came back for their character" (a local run)](screenshots/admin-analytics-creator-journey-desktop.png)
+  - **Companions** (2026-12-29, `lib/companion-return.ts`; the section "Companions"): does anybody come back to one?
+    The number the way back is judged by ([companions.md](companions.md), "The way back"), with its steps beside it.
+    From tables only, over the same 7 and 30 days, our own identities and agents left out like the rest:
+
+    | Row | What counts | Read from |
+    |---|---|---|
+    | Wrote to a companion for the first time | A person's first message to any companion fell in the window | `companion_messages` (`role = 'user'`), by the thread's owner |
+    | · wrote again 12 hours on | Of those whose first message is at least 12 hours old, the ones who wrote again 12 hours or more after it: the next morning counts, the same sitting doesn't | the same |
+    | · said yes to a text tomorrow | They have a text they asked for: Yes under a chat, or an address given there | `companion_loops` (`asked_for`) |
+    | · gave an address | A guest typed an address for the character to text them at | `email_links` (`kind = 'way_back'`) |
+    | · pressed the email's button | They opened that link and pressed its button, on any device | `email_links` (`used_at`) |
+
+    The first row is a count of people; the second is a share of those who have had their 12 hours, so somebody who
+    wrote an hour ago waits and isn't counted as lost; the three steps are shares of the first row. A person is
+    counted by the chats as they stand: a guest whose chat went into an account when they pressed the button is that
+    account, first message and all, so the press never makes two people of one. Somebody signed in who asks for
+    their texts by email turns their account's email on and makes no link, so "gave an address" is the guests' row.
+    It was 0 of 15 guests in the 60 days to 2026-12-29, the day the way back went in.
 - **Languages, last 7 and 30 days** (`lib/language-seen.ts`, 2026-10-31): which language people and agents write in.
   A person's /create sheet and their hints for a character's next text, and the prose arguments of every MCP tool call
   (refused ones too), go through `lib/language.ts detectLanguage` (writing system first, then each language's everyday
@@ -188,6 +206,9 @@ Every page in the browser sends, in batches of up to 25 every few seconds and wh
 | `bring_refused` | It didn't | `from`, `reason` (`story`, `real_person`, `pg`, `personal`, `unread`, `long`, `other`, `replies`, `characters`, `limited`, `no_cookies`, `closed`, `invalid_bring`, `network`), `field`; nothing at all is sent for somebody in a crisis or under 18 |
 | `bring_first_text` | The character's first text in a chat it was brought to (`lib/brought-hello.ts`; the server's own event) | `from` (`cai`, `file`, `other`, or `tool`: a random one off the tools' page), `how` (`model`, `written`), `ms`, `cost` |
 | `random-oc-text` | "Have them text me" pressed under a random character (`app/tools/random-oc-generator`; 2026-12-29) | `area` |
+| `companion_text_asked` | Somebody answered "Want {name} to text you tomorrow evening?" under a chat (`lib/text-me.ts`; the server's own event; 2026-12-29), counted once for each answer that changed something | `answer` (`yes`, `not_now`), `who` (`guest`, `account`); never whose, or which chat |
+| `way_back_sent` | Somebody gave their character an address to text them at (`lib/way-back.ts`; the server's own event; 2026-12-28): a guest's link went to it, or an account's email was asked for there | `who` (`guest`, `account`); never the address, the character or the chat |
+| `way_back_opened` | A link to a chat was opened from its email, and what came of it (`lib/link-sign-in.ts`; the server's own event) | `outcome` (`account_made`, `signed_in`, `joined`, `in_account`: the chat was in an account by then, so they were asked to sign in; `dead`: a chat's link that was used, old or replaced) |
 | `imported` | /import read a paste or card and handed it to the builder (`app/import/ImportForm.tsx`, `lib/import-events.ts`; 2026-11-14) | `format` (`labelled`, `chara_card_v2`, `free_text`…), `read_by` (`parser`, `model`, `fallback`), `ready` (true when the builder opened on Review), `from` (the door it was opened by: `cai`, `cai-paste`, `builder`, `casting`, `switching`; absent when none is said) |
 | `import_failed` | /import refused a paste or couldn't hand it over | `reason` (`empty`, `minor`, `real_person`, `unreadable`, `storage`), `from` |
 | `import_history_started` | /import sent a history to the reader ("Bring their history", `lib/import-history.ts`; 2026-11-15) | `pasted` (the second box had text), `card` (the card's own scenario, examples or lorebook were read), `trimmed`, `from`; never the text or its length |

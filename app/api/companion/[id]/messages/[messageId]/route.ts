@@ -14,7 +14,8 @@ export const DELETE = handle(async (req: Request, ctx: Ctx) => {
   const { id, messageId } = await ctx.params;
   const sess = session(req);
   const db = await getDb();
-  const refused = await companionRefusal(db, req, sess);
+  const refused = await companionRefusal(db, req, sess, id);
+
   if (refused) return refused;
   const r = await deleteMessage(db, sess.userId, id, messageId);
   if (!r.ok) {

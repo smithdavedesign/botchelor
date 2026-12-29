@@ -36,9 +36,40 @@ export function companionThreadHref(threadId: string): string {
   return `/companion/${threadId}`;
 }
 
+/** The thread a path of ours opens (companionThreadHref), or null: its page, whatever comes after the id. */
+export const companionThreadIn = (path: string | null | undefined): string | null => /^\/companion\/([0-9a-f-]{36})(?:[/?#]|$)/.exec(path ?? "")?.[1] ?? null;
+
 export const COMPANION_GUEST_REPLIES = 5;
 /** The conversations a guest may open (each starts with a free opener from the character). */
 export const COMPANION_GUEST_THREADS = 3;
+
+/**
+ * What a guest gets on top, once, for an address their character can text them at (lib/way-back.ts): at once, so nobody
+ * has to leave the chat for their inbox to carry on.
+ */
+export const COMPANION_WAY_BACK_REPLIES = 5;
+
+/**
+ * How long after an address was typed in a tab that tab offers "Send it again": one more link to the same address is
+ * refused for an hour (lib/email-links.ts PER_ADDRESS), so until then the button could only answer "that's enough emails".
+ */
+export const WAY_BACK_AGAIN_AFTER_MS = 60 * 60_000;
+
+/** The address somebody typed for their character's texts, whole, and when: kept by the tab that typed it, nowhere else. */
+export type TypedAddress = { email: string; at: number };
+
+/** Whether a tab may offer to send its link again: it didn't send it itself, or did an hour ago. */
+export const mayResend = (typed: TypedAddress | null, now: number = Date.now()): boolean => typed === null || now - typed.at >= WAY_BACK_AGAIN_AFTER_MS;
+
+/**
+ * WAY_BACK, on unless "0" (docs/companions.md, "The way back"): the question whether the character should text tomorrow
+ * evening, the box for an address and the email to a guest's. Off, all of that goes and the end of a guest's replies is
+ * what it was; links already sent still work, and so does "Email me a link" on the sign-in card.
+ */
+export const wayBackOn = (env: Record<string, string | undefined> = process.env): boolean => env.WAY_BACK?.trim() !== "0";
+
+/** What the chat says in the browser it began in, once its email's button was pressed in another (lib/way-back.ts openedElsewhere). */
+export const OPENED_ELSEWHERE_MESSAGE = clientMsg("This chat is open where you pressed the email's button. To carry on here, get a link on the account page.");
 
 export function companionGuestReplies(env: Record<string, string | undefined> = process.env): number {
   const n = Number.parseInt((env.COMPANION_GUEST_REPLIES ?? "").trim(), 10);
@@ -424,6 +455,42 @@ export type CompanionCharacterRef = {
   sounds?: "she" | "he";
 };
 
+/**
+ * The one line under a chat's newest reply about a text tomorrow (lib/text-me.ts), and where that text would reach them.
+ * The page leaves it out while a reply is on its way, on a call, and wherever textMeShown says so.
+ */
+export type TextMeView = {
+  /**
+   * `ask`: "Want {name} to text you tomorrow evening?". `again`: the same once they've answered one they asked for ("Again
+   * tomorrow evening?"). `set`: a text is coming, and the line says so. A Yes is {action: "text_me", answer: "yes"}.
+   */
+  state: "ask" | "again" | "set";
+  /** With `set`, when: later on the day it is for them, or the evening after. "tomorrow" otherwise. */
+  evening: "this" | "tomorrow";
+  /** Where a text reaches them besides this page, in the order to say it. */
+  reaches: TextMeWay[];
+  /** An address can be given here (POST …/way-back): this server sends email, and none of theirs gets the texts yet. */
+  can_email: boolean;
+  /** The address on their account, masked, while texts don't go there: one press turns it on (POST …/way-back, {}). */
+  own_email: string | null;
+  /** Where a guest's link, or an account's confirmation, went that nobody has opened yet, masked. */
+  sent_to: string | null;
+  /** They've had the extra replies an address brings a guest (COMPANION_WAY_BACK_REPLIES). */
+  extra_given: boolean;
+};
+
+export type TextMeWay = "email" | "telegram" | "discord" | "push";
+
+/**
+ * What the page shows of it, given where they stand (lib/companion-plan.ts CompanionAllowance). Out of replies, nobody is
+ * asked anything beside the wall; a guest's wall also says where the text goes, so it stands in for the line.
+ */
+export function textMeShown(line: TextMeView | null | undefined, allowance: { left: number | null; guest?: boolean }): TextMeView | null {
+  if (!line || (allowance.left === 0 && (allowance.guest || line.state !== "set"))) return null;
+
+  return line;
+}
+
 export type CompanionThreadView = {
   id: string;
   character: CompanionCharacterRef;
@@ -435,6 +502,8 @@ export type CompanionThreadView = {
   texts: boolean;
   /** Under `texts`: whether it may ask how a plan they mentioned went, and the hours it keeps out of (lib/follow-up-texts.ts). */
   follow_ups?: FollowUpsView;
+  /** "Want {name} to text you tomorrow evening?" and what came of it; null or absent when there's nothing to say about one. */
+  text_me?: TextMeView | null;
   /** Whether they let this character quote their texts on the show, unsigned (lib/viewer-quotes.ts). */
   quote_ok?: boolean;
   /** The scene they're playing now (null: texting). */
