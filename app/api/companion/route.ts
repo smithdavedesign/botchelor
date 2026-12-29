@@ -4,7 +4,7 @@ import { handle, json, parseBody, readJson, session } from "@/lib/http";
 import { overLimit, visitorKey } from "@/lib/limits";
 import { COMPANION_GUEST_OPEN_IP_LIMITS, COMPANION_OPEN_LIMITS, guestOpening, listCompanions, openThread } from "@/lib/companion";
 import { companionAllowance } from "@/lib/companion-plan";
-import { getMetaT } from "@/lib/i18n/server";
+import { getMetaLocale, getMetaT } from "@/lib/i18n/server";
 import { companionRefusal } from "./access";
 import { TOWN_PHASES } from "@/lib/town-map";
 
@@ -48,7 +48,7 @@ export const POST = handle(async (req: Request) => {
       return json({ error: "rate_limited", message: t("That's a lot of new conversations from here. A free account lifts the limit.") }, 429, sess);
     }
   }
-  const r = await openThread(db, sess.userId, input.character_id, new Date(), { met: input.met ?? null });
+  const r = await openThread(db, sess.userId, input.character_id, new Date(), { met: input.met ?? null, lang: await getMetaLocale() });
   if (!r.ok) {
     const { ok: _ok, status, ...body } = r;
     return json(body, status, sess);

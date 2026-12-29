@@ -1,9 +1,11 @@
 import { bondPromptLineFor, type Bond, type BondVoice } from "./bond";
-import { characterSelfView, type Character, type PromptLessons } from "./character";
+import { characterSelfView, speaks, type Character, type PromptLessons } from "./character";
 import { factLine, type CharacterExtras } from "./extras";
+import type { LanguageCode } from "./language";
 import { standingWords } from "./memory";
 import type { ChatMessage } from "./model";
 import type { ReplyLength } from "./companion-shared";
+import { chatLanguage, languageCue, languageRule } from "./chat-language";
 import { practiceLines, type Practice } from "./companion-practice";
 import { SCENE_DRIVE_RULE, STORY_MODE_ANSWER, storyModeRules } from "./narration";
 import { personaForScene, type ScenePersona } from "./persona";
@@ -13,7 +15,7 @@ import { showTrackerCue, type ShowSheet } from "./companion-sheet";
 import { feelingsCue, feelingsSystemLines, parseFeelings, type Feelings, type Temperament } from "./feelings";
 import { dateLabel, endingLabel, type Ending } from "./rules";
 import { calledNames, ownLabel, shortName } from "./names";
-import { didAndSaid, escapeRegExp, mentions } from "./text";
+import { didAndSaid, escapeRegExp, mentions, SIGN } from "./text";
 
 /** The recent turns the prompt carries word for word; older ones are in the rolling summary. */
 export const RECENT_TURNS = 20;
@@ -746,6 +748,8 @@ export function companionMessages(given: {
    * their level, and each ends with a note. Texting only: a scene and a call never carry it.
    */
   practice?: Practice | null;
+  /** The language they read the site in (companion_threads.lang), until their messages show one. Null for English, or not known. */
+  reads?: LanguageCode | null;
   /**
    * Who the person is in scenes (lib/persona.ts: a name, a line on how they look, a line on who they are), already
    * under the show's check. In a scene the whole of it, as a description of who the character is with; while texting or
@@ -818,13 +822,17 @@ export function companionMessages(given: {
   const feels = !told && !call ? (args.feelings ?? null) : null;
   const inScene = feels ? ANSWERS.feltScene : ANSWERS.scene;
   const texting = feels ? ANSWERS.feltText : ANSWERS.text;
+  const lang = replyLanguage(args);
+  // Nothing to say of English, of a language on the character's own sheet, or of the one they're practising.
+  const abroad = lang === "en" || lang === speaks(c) || (!scene && args.practice) ? [] : [languageRule(lang, scene !== null)];
   // The arc tells how its dates went ("walked out saying…"): out of a stranger's thread for the show's own dates (showLife).
   const spoilsShow = !yours && Boolean(c.memory) && (c.house || (c.memory?.people ?? []).some((p) => p.house));
   const self = characterSelfView(spoilsShow && c.memory ? { ...c, memory: { ...c.memory, arc: null } } : c);
   const life = showLife(c, { yours });
-  // The words it has leaned on in its latest replies here, unless they brought them up too: to rest this time.
+  // The words it has leaned on in its latest replies here, unless they brought them up too: to rest this time. English
+  // only: in another language every "porque" would count.
   const lately = repliesOf(shown);
-  const leaned = leanedOn(lately.replies, lately.theirs);
+  const leaned = lang === "en" ? leanedOn(lately.replies, lately.theirs) : [];
   // Its last reply reached for its own world (its work, its hobby, its sayings): this one rests it, and its sample
   // lines (all in that world, often) stay out of this call's sheet. With the words a model listed for its world, the
   // rest line names that world, so "clock" rests the ticking and the pendulums too.
@@ -882,12 +890,14 @@ export function companionMessages(given: {
           ...storyModeRules({ name: first, pronouns: c.pronouns, length }).map((rule) => `- ${rule}`),
           "- What you say is in your own voice and slang; the prose around it stays plain. Play off the place and what's around you.",
           STORY_MODE_ANSWER,
+          ...abroad,
         ]
       : scene
       ? [
           `How you talk: out loud, face to face, as you would there. ${SCENE_LENGTH[length]} Say what you do as you say it, in a few words, like a stage direction ("leans on the counter", "laughs into the cup"): only what you do, never what they do, think or feel. Play off the place and what's around you. Your own voice, not polished prose. ${SCENE_DRIVE_RULE}`,
           ...(feels ? feelingsSystemLines(feels.temperament) : []),
           inScene,
+          ...abroad,
         ]
       : call
         ? [
@@ -900,7 +910,7 @@ export function companionMessages(given: {
             `How you talk: like texting. ${LENGTH[length]} One to three messages. Only what you'd type: no stage directions, no asterisks, no narration, no name in front. Your own voice and slang, not polished prose.`,
             ...(feels ? feelingsSystemLines(feels.temperament) : []),
             texting,
-            ...(args.practice ? practiceLines(args.practice) : []),
+            ...(args.practice ? practiceLines(args.practice) : abroad),
           ]),
     "",
     `Keep it PG, like the show: flirting and warmth are fine, at most a kiss.${scene ? " That goes for what you do too." : ""} Nothing sexual or explicit. If they push that way, stay yourself and steer it somewhere else with a light touch, never a lecture.`,
@@ -1096,7 +1106,20 @@ export function companionMessages(given: {
   // Last of all the form again (ANSWERS). A live call is spoken as it's written: it has none.
   const form = told ? STORY_MODE_ANSWER : scene ? inScene : call ? ANSWERS.call : texting;
   if (!args.live && !args.cue?.includes(OWN_FORM)) messages[messages.length - 1].content += `\n\n(${form})`;
+  if (abroad.length) messages[messages.length - 1].content += `\n\n${languageCue(lang)}`;
   return messages;
+}
+
+/**
+ * The language a reply is in: the character's own when its sheet has one, the one they're practising together, else theirs
+ * (lib/chat-language.ts). A call is in English, as the voices are.
+ */
+export function replyLanguage(a: Pick<CompanionPromptArgs, "character" | "turns" | "deep" | "scene" | "call" | "practice" | "reads">): LanguageCode {
+  const own = speaks(a.character);
+  if (own !== "en" || (a.call && !a.scene)) return own;
+  if (a.practice && !a.scene) return a.practice.lang;
+
+  return chatLanguage(a.turns.slice(a.deep ? -DEEP_TURNS : -RECENT_TURNS).flatMap((t) => (t.role === "user" ? [t.text] : [])), a.reads ?? null);
 }
 
 /** The house block's cap: this many lines, and this many characters in all (a line that doesn't fit is left out). */
@@ -1117,7 +1140,12 @@ export function houseBlock(lines: readonly string[] | null | undefined): string[
   return out;
 }
 
-const wordsOf = (s: string) => s.toLowerCase().replace(/[^a-z0-9' ]+/g, " ").split(/\s+/).filter(Boolean);
+/** Japanese and Chinese put no space between their words, so where one ends is read from a dictionary. */
+const UNSPACED = new Intl.Segmenter("ja", { granularity: "word" });
+const wordsOf = (s: string): string[] =>
+  SIGN.test(s)
+    ? [...UNSPACED.segment(s.toLowerCase())].flatMap((w) => (w.isWordLike ? [w.segment] : []))
+    : s.toLowerCase().replace(/[^\p{L}\p{N}' ]+/gu, " ").split(/\s+/).filter(Boolean);
 const nGrams = (w: readonly string[], n: number) => new Set(w.slice(0, Math.max(0, w.length - n + 1)).map((_, i) => w.slice(i, i + n).join(" ")));
 const fiveGrams = (w: readonly string[]) => nGrams(w, 5);
 

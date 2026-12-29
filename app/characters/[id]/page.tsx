@@ -596,7 +596,7 @@ export default async function CharacterPage({ params, searchParams }: Props) {
   // paid product, so its button is the page's one filled button and stepping in becomes the outlined second.
   const textLeads = Boolean(text) && !ratings.is_owner;
   // Came from a clip (?text=1, lib/clip-text.ts): they've texted first, and the page opens on it (lib/companion-preview.ts).
-  const firstText = sp.text === "1" && text && textLeads ? await firstTextFor(db, { id: c.id, name: c.name }, companionDateOpener()).catch(soft("character page: first text", null)) : null;
+  const firstText = sp.text === "1" && text && textLeads ? await firstTextFor(db, { id: c.id, name: c.name }, companionDateOpener(), t).catch(soft("character page: first text", null)) : null;
   const stepInEntry = stepIn && (
     <section className="card stepin-entry" aria-labelledby="stepin-entry-title">
       <div>

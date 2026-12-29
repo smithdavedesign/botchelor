@@ -16,6 +16,7 @@ import { bibleFor } from "./character-bible";
 import type { Character } from "./character";
 import type { PromptBrought, PromptLastDate } from "./companion-prompt";
 import { ALL_HOUSE_CHARACTERS } from "./house";
+import { english, type T } from "./i18n/translate";
 import { firstNameOf } from "./social/person-names";
 import { escapeRegExp } from "./text";
 
@@ -169,12 +170,12 @@ export function spoils(reply: string, ctx: Pick<GuardContext, "guarded" | "sentH
  * The plain line sent when a redraw still fails a check that must not fail open: a date it never had, or a show date's
  * ending in a stranger's thread. Null for a canon slip, which keeps the redraw (fails open).
  */
-export function guardFallback(g: { hit: GuardHit; note: string }): string | null {
+export function guardFallback(g: { hit: GuardHit; note: string }, t: T = english): string | null {
   if (g.hit === "invented_date") {
-    const who = /date with (\S+)/.exec(g.note)?.[1]?.replace(/[:,]$/, "") ?? "them";
-    return `I've never been on a date with ${who}. You might be thinking of someone else.`;
+    const who = /date with (\S+)/.exec(g.note)?.[1]?.replace(/[:,]$/, "");
+    return who ? t("I've never been on a date with {who}. You might be thinking of someone else.", { who }) : t("You might be thinking of someone else.");
   }
-  if (g.hit === "spoiler") return "Not telling. You'll have to watch it.";
+  if (g.hit === "spoiler") return t("Not telling. You'll have to watch it.");
   return null;
 }
 

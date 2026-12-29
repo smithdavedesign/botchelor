@@ -47,7 +47,7 @@ import { POST as bookOvernight } from "@/app/api/overnight/route";
 import { COMPANION_OFFER_KINDS, type CompanionOfferKind } from "@/lib/companion-shared";
 import { REDRAW_PRESET_IDS, REDRAW_TEXT_MAX } from "@/lib/redraw";
 import { PRACTICE_LANG_CODES, PRACTICE_LEVELS } from "@/lib/companion-practice";
-import { getLocale, getMetaT } from "@/lib/i18n/server";
+import { getLocale, getMetaLocale, getMetaT } from "@/lib/i18n/server";
 import { loadOffer, markOfferTaken, nobodyNewLines, offerLines, outOfDatesLines, pickSomeoneNew } from "@/lib/companion-offers";
 import { postFromCharacter } from "@/lib/companion";
 import { firstDateFormat } from "@/lib/first-date";
@@ -246,7 +246,7 @@ export const POST = handle(async (req: Request, ctx: Ctx) => {
   let r: CompanionSend;
   switch (input.action) {
     case "send":
-      r = await sendMessage(db, sess.userId, id, input.text, new Date(), input.town === true ? "town_companion" : "companion", { call: input.call === true });
+      r = await sendMessage(db, sess.userId, id, input.text, new Date(), input.town === true ? "town_companion" : "companion", { call: input.call === true, lang: await getMetaLocale() });
       // One they brought here gets its face with their first line to it (the hourly sweep draws one that failed).
       if (r.ok && r.view.brought && r.view.messages.filter((m) => m.role === "user").length === 1) await schedulePortrait(db, r.view.character.id);
       break;

@@ -85,10 +85,10 @@ describe("castOpenerLines (pure)", () => {
       "It aired, so you can watch it. Did I miss something?",
     ]);
     const well = castOpenerLines("Nell Okafor", date({ ending: "second_date" }));
-    expect(well[0]).toBe("Hey, I'm Nell. My last date was with Otto at the night market, and it went well: we both said yes to seeing each other again.");
+    expect(well[0]).toBe("Hey, I'm Nell. My last date was with Otto at the night market. It went well: we both said yes to seeing each other again.");
     expect(well[1]).toBe("There was a moment in there I keep replaying.");
     const bad = castOpenerLines("Nell Okafor", date({ ending: "disaster", venue: null, dateNumber: 3 }));
-    expect(bad[0]).toBe("Hey, I'm Nell. My last date was another one with Otto, and it went about as badly as a date can.");
+    expect(bad[0]).toBe("Hey, I'm Nell. My last date was another one with Otto. It went about as badly as a date can.");
     expect(bad[2]).toBe("It aired, so you can watch the whole thing. What would you have done?");
     for (const lines of [friends, well, bad]) {
       expect(lines).toHaveLength(3);
