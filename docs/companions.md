@@ -85,7 +85,8 @@ Never someone else's character or an outside agent's: their makers never agreed 
 - **A message** (`sendMessage`): the self-harm check (`lineInCrisis`, surface `companion`: the list, then a model
   check on the maybes that fails closed) → the PG check (`checkShowText`, a gentle redirect, nothing kept) → the AI
   notice when due → the reply, split into 1-3 messages, each checked against the PG line and the crisis list; drawn
-  once more if it fails, then a fixed in-world deflection. The model down: the message stays, nothing is answered,
+  again if it fails, twice at the most (`REPLY_DRAWS`), then a fixed in-world deflection. Which check refused a draw is
+  logged (`companion_reply`'s `refused`: the reason, never the words). The model down: the message stays, nothing is answered,
   and "Ask again" answers it. Every answer lands inside Cloudflare's 100 seconds: the main call gets 30 s (the show's
   two fallbacks 25 s each), and a reply is drawn again only if the first came within 40 s (`REDRAW_WITHIN_MS`).
 - **Someone who says they're under 18** (`lineSaysMinor`, `lib/age-ask.ts`; every surface that takes a message, a line of
@@ -632,8 +633,8 @@ David, 2026-11-04: "maybe enable this to go into theater mode too". The show's t
 - **The prompt** is the same one with the scene in it: "playing a scene together, imagining you're both at {place},
   face to face", spoken lines and stage directions, PG for what they do too, and the scene as shared make-believe
   ("never suggest meeting for real"). Their earlier lines carry what they did: `(leans on the railing) …`.
-- **Checks:** what they say and what they do both go through the PG line and the crisis list (drawn once more, then
-  an in-scene deflection); the person's lines go through the full self-harm check, as a text does.
+- **Checks:** what they say and what they do both go through the PG line and the crisis list (drawn again, twice at the
+  most, then an in-scene deflection); the person's lines go through the full self-harm check, as a text does.
 - **Regenerate and edit:** a regenerate right after a scene change opens the scene again (it never replaces a reply
   from before the change); editing your last message is refused once a scene change follows it. The draws a
   regenerate sets aside stay as alternates, and Continue moves the scene on ("Alternates and Continue", below).
@@ -959,6 +960,14 @@ to the character similar to temperatures for LLMs so it can feel more real." Bot
   result is kept on the reply's first message (`companion_messages.feelings`). The next reply is told how it felt,
   beside the turn it answers (`feelingsCue`; never in the system prompt, so the provider's cache holds). Story mode and
   calls answer in their own shapes and say none: the last feelings fade a point. Never shown to the person.
+- **The answer's form is asked for twice** (2026-12-29): in the system prompt, and again at the very end, beside the turn
+  it answers (`ANSWERS`, `lib/companion-prompt.ts`). With only the first, one answer in eight in a long chat was a
+  feeling and no words. Any answer without words is asked for again as it was, up to three times (`worded`), and is
+  counted (`companion_reply`'s `wordless`); when none come the chat says the character can't answer right now, instead of
+  a canned line. A cue with a form of its own (a brought character's first text, a follow-up text) keeps the last word.
+- **Who spoke first** (2026-12-29): a chat opens with the character's own text, so the prompt says so before it
+  (`TEXTED_FIRST`; `NOT_ALL_SHOWN` once the first turns have scrolled out). Without it, one first reply in five took the
+  character's opening line for the person's. The numbers for both are in [companion-quality.md](companion-quality.md).
 - **Temperament, the "temperature".** Five 0-10 scales: warmth, temper, mood swings, playfulness and how much shows on
   its face (`TEMPERAMENT_KEYS`). Mood swings is the temperature-like one: the most one message moves a feeling
   (`stepFor`: 2 for 0, 8 for 10), so a steady character warms up or sulks over several messages and a changeable one
@@ -975,7 +984,7 @@ to the character similar to temperatures for LLMs so it can feel more real." Bot
   goes in. Every word passes the same rules as before (PG check, nobody else, no names). The read costs about 0.01¢ and
   is added to the try's `cost_usd`.
 - **Looked at on the live site the day after** (2026-12-29, nine pictures beside their portraits): each was of its own
-  moment, and six things still fell short. The pictures' were tried on the real models before they shipped (about 20
+  moment, and these still fell short. The pictures' were tried on the real models before they shipped (about 20
   drawings):
   - *The phone was in five of seven selfies.* It takes the picture, so the prompt no longer has the word: an arm reaches
     out of the frame (`SELFIE`), and a read that names the phone anyway is reworded (`withoutPhone`).
@@ -988,9 +997,16 @@ to the character similar to temperatures for LLMs so it can feel more real." Bot
   - *In her car, then at her desk half a minute later.* A text's read gets five messages back instead of two, and where
     the last picture was taken when it was of a reply less than two hours older (`lastPlace`, read out of that
     picture's own prompt).
+  - *On the other person's train* (seen in the second look, the same day). Told "I'm stuck on a train", Kaz answered from
+    the kitchen counter with "Stuck on a train, though. Where are you headed?", and the picture had Kaz on the train. The
+    read is given only the character's side, so it now names where the other person is first (`"other"`), then where the
+    character is. On lines written to be hard to tell, the wrong place came up 31 of 56 times before and 16 of 132 after;
+    a place the character does say it's in is still the one drawn.
   - *The sliders had no bar on a computer.* They shared class names with the inner life's "Fine-tune temperament", whose
     four columns left them a dot between two words. They have names of their own now, their two ends under the bar, and
     the page audit reports a slider with hardly any bar (`slider-squeezed`, `scripts/layout-audit.mjs`).
+  - *The first slider dragged let go after one step.* Its first change brings "Back to the picks above", and Chrome ends a
+    drag when anything is added right under the slider's fieldset. The button now has a place that's always there.
 - After Dark's Step in is unchanged.
 
 ## A picture of the moment, the same as Step in (built 2026-11-28)

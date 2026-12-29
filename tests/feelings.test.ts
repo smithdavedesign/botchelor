@@ -1,7 +1,12 @@
+import { createElement, useState } from "react";
 import { describe, expect, it } from "vitest";
+import I18nProvider from "@/app/I18nProvider";
+import TemperamentField from "@/app/create/TemperamentField";
 import { feelOf, replyBubbles, sceneReply } from "@/lib/companion-prompt";
+import type { CharacterExtras } from "@/lib/extras";
 import { faceFor, feelingsCue, feelingsSystemLines, normaliseTemperament, parseFeelings, settleFeelings, stepFor, TEMPERAMENT_MID, temperamentFromDials, temperamentOf } from "@/lib/feelings";
 import { HOUSE_CHARACTERS } from "@/lib/house";
+import { inUse } from "./in-use";
 
 // Feelings and temperament (lib/feelings.ts; David, 2026-12-28: "emotional tags and scales ... similar to temperatures").
 describe("feelings", () => {
@@ -69,5 +74,26 @@ describe("feelings", () => {
     expect(faceFor({ playful: 8 }, { ...TEMPERAMENT_MID, shows_it: 0 })).toContain("teasing half-smile");
     expect(faceFor({ hurt: 6, fond: 5 })).toContain("with a hint of");
     expect(faceFor(null)).toBe("");
+  });
+});
+
+describe("the temperament sliders", () => {
+  // 2026-12-29, on the live site: the first drag of any of them stopped after one step.
+  it("adds nothing right under their fieldset while one moves: Chrome lets go of a slider being dragged when something is", () => {
+    const Held = () => {
+      const [extras, setExtras] = useState<CharacterExtras>({});
+
+      return createElement(TemperamentField, { extras, setExtras, who: "Wren" });
+    };
+
+    const page = inUse(createElement(I18nProvider, { locale: "en", words: null, children: createElement(Held) }));
+    const field = page.find((el) => el.tag === "fieldset")!;
+    const before = field.kids.length;
+    const temper = page.named("temperament_temper");
+    temper.value = "6";
+    page.fire(temper, "onChange");
+    expect(field.text).toContain("Temper 6");
+    expect(page.find((el) => el.tag === "button")?.text).toBe("Back to the picks above");
+    expect(field.kids).toHaveLength(before);
   });
 });
