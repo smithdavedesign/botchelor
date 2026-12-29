@@ -292,11 +292,15 @@ describe("the page an email's link opens, in use", () => {
     const who = await guestWithLink(t.db, mail, ADDRESS);
     await new Browser().press(who.secret);
 
-    // Any other browser: the sign-in page, where a new link can be asked for.
+    // Any other browser: the sign-in page for an account, and a new link for whoever holds this one. It's told the
+    // same whatever the link was: this one was pressed, so nothing goes.
     const stranger = openPage(new Browser(), `#t=${who.secret}`);
     await stranger.until(() => expect(stranger.text()).toContain("This link doesn't work any more: each one works once."));
     expect(stranger.button("Sign in")?.props.href).toBe("/account?signin=1");
-    expect(stranger.button("Send a new link")).toBeNull();
+    const sentBefore = mail.length;
+    stranger.press("Send a new link");
+    await stranger.until(() => expect(stranger.text()).toContain("If that link was to a chat of yours, a new one is on its way to the address it came to."));
+    expect(mail).toHaveLength(sentBefore);
 
     // The browser that asked for one, with a link that was replaced: it can send another.
     const asker = await guestWithLink(t.db, mail, "eli@example.com");

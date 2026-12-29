@@ -5,20 +5,24 @@ import { linkProofCookie, sessionsSignable, signLinkProof } from "@/lib/auth";
 import { detectBot } from "@/lib/bots";
 import { companionThreadHref } from "@/lib/companion-shared";
 import { getDb, type Db } from "@/lib/db";
-import { LINK_PEOPLE_ONLY } from "@/lib/email-links";
+import { afterAnswer } from "@/lib/after-answer";
+import { LINK_BUCKET, LINK_CONNECTION_LIMITS, LINK_PEOPLE_ONLY } from "@/lib/email-links";
 import { authFromRequest, handle, json, jsonWithSession, parseBody, readJson, type Auth } from "@/lib/http";
-import { getMetaT } from "@/lib/i18n/server";
+import { getMetaLocale, getMetaT } from "@/lib/i18n/server";
 import type { T } from "@/lib/i18n/translate";
 import { describeLink, pressLink } from "@/lib/link-sign-in";
 import { UNDER_18_MESSAGE } from "@/lib/minor-flags";
 import { signInHref } from "@/lib/sign-in-href";
-import { lastAsked } from "@/lib/way-back";
+import { overLimit, visitorKey } from "@/lib/limits";
+import { lastAsked, linkAgainFrom } from "@/lib/way-back";
 
 const LinkInput = z.object({
   /** What came after the # of the link's address. Anything that isn't a link of ours gets the answer a used one does. */
   t: z.string().max(2000),
   /** The button was pressed. */
   go: z.literal(true).optional(),
+  /** "Send a new link", on the page of one that no longer works (lib/way-back.ts linkAgainFrom). */
+  again: z.literal(true).optional(),
 });
 
 /** A one-shot, readable cookie, so the next page loaded sends GA4's sign_up event (app/FunnelBeacon.tsx). */
@@ -48,14 +52,32 @@ export const POST = handle(async (req: Request) => {
   if (!sessionsSignable()) return json({ error: "accounts_unavailable", message: "Accounts are not enabled on this deployment yet." }, 503);
   const input = parseBody(LinkInput, await readJson(req), "invalid_request");
 
-  // A mail scanner that says what it is may open the page, but it never uses up somebody's link.
-  if (input.go && detectBot(req.headers.get("user-agent"), req.headers.get("signature-agent"))) {
+  // A mail scanner that says what it is may open the page, but it never uses up somebody's link, nor has one sent.
+  if ((input.go || input.again) && detectBot(req.headers.get("user-agent"), req.headers.get("signature-agent"))) {
     return json(LINK_PEOPLE_ONLY, 403);
   }
 
   const auth = authFromRequest(req);
   const db = await getDb();
   const t = await getMetaT();
+
+  // A new link for an old one. One answer whatever the old one was, and before anything is sent: whoever holds a link
+  // learns nothing from asking, of that link or of the address.
+  if (input.again) {
+    const visitor = visitorKey(req.headers);
+
+    if (visitor !== null && (await overLimit(db, LINK_BUCKET, visitor, LINK_CONNECTION_LIMITS))) {
+      return json({ error: "too_many_emails", message: t("That's enough emails for now. Try again later.") }, 429);
+    }
+
+    const locale = await getMetaLocale();
+
+    await afterAnswer("way back: a new link for an old one", async () => {
+      await linkAgainFrom(db, input.t, locale);
+    });
+
+    return json({ ok: true, message: t("If that link was to a chat of yours, a new one is on its way to the address it came to.") });
+  }
 
   if (!input.go) {
     const link = await describeLink(db, input.t, auth);

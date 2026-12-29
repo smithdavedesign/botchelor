@@ -158,6 +158,11 @@ export class Browser {
     return this.read(linkRoute(this.request("/api/auth/link", { t: secret, go: true })));
   }
 
+  /** "Send a new link", on the page of one that no longer works. */
+  again(secret: string): Promise<Answer> {
+    return this.read(linkRoute(this.request("/api/auth/link", { t: secret, again: true })));
+  }
+
   /** "Email me a link", on the sign-in card. */
   emailMeALink(email: string, next?: string): Promise<Answer> {
     return this.read(emailLinkRoute(this.request("/api/auth/email-link", { email, next })));

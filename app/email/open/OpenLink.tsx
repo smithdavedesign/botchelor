@@ -19,7 +19,7 @@ type State =
   | { at: "checking" }
   | { at: "no_link" }
   | { at: "ready"; token: string; link: LinkSeen }
-  | { at: "dead"; message: string; signedIn: boolean; again: Again | null }
+  | { at: "dead"; token: string; message: string; signedIn: boolean; again: Again | null }
   | { at: "stopped"; message: string; href: string | null }
   | { at: "going" };
 
@@ -39,7 +39,7 @@ function seen(r: ApiResult, token: string, fallback: string): State {
 
   if (r.ok && "kind" in d) return { at: "ready", token, link: d };
 
-  if ("error" in d && d.error === "invalid_link") return { at: "dead", message: d.message ?? fallback, signedIn: d.signed_in === true, again: d.again ?? null };
+  if ("error" in d && d.error === "invalid_link") return { at: "dead", token, message: d.message ?? fallback, signedIn: d.signed_in === true, again: d.again ?? null };
 
   return { at: "stopped", message: "error" in d ? (d.message ?? fallback) : fallback, href: null };
 }
@@ -123,6 +123,14 @@ export default function OpenLink() {
     setResent(r?.ok ? { text: t("A new link is on its way to {address}.", { address: again.sent_to }), error: false } : { text: r?.message ?? t("Network error. Try again."), error: true });
   }
 
+  /** A new link for this old one, to the address it came to (lib/way-back.ts linkAgainFrom): the same answer whatever it was. */
+  async function sendAgainFromLink(token: string) {
+    setBusy(true);
+    const r = await requestJson("/api/auth/link", { t: token, again: true }).catch(() => null);
+    setBusy(false);
+    setResent({ text: r?.message ?? t("Network error. Try again."), error: !r?.ok });
+  }
+
   const title = (words: string) => (
     <h1 ref={heading} tabIndex={-1}>
       {words}
@@ -184,6 +192,17 @@ export default function OpenLink() {
           </p>
         ) : (
           <>
+            {/* Whoever holds an old link to a chat may ask for a new one to the same address. */}
+            <p className="cta-row">
+              <button type="button" className="primary" onClick={() => void sendAgainFromLink(state.token)} disabled={busy || resent?.error === false} data-track="email-open-again-from-link">
+                {busy ? "…" : t("Send a new link")}
+              </button>
+            </p>
+            {resent && (
+              <p className={resent.error ? "error" : "notice"} role={resent.error ? "alert" : "status"}>
+                {resent.text}
+              </p>
+            )}
             <p>{t("Get a new one on the sign-in page, under Email me a link.")}</p>
             <p className="cta-row">
               <Link className="button" href="/account?signin=1">

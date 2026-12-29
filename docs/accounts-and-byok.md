@@ -268,6 +268,14 @@ it ends every session and the address hears of the new password.
 - **Once, for its time, and only the newest.** A new link replaces the one before it. A dead link gets one answer, 400
   `invalid_link`, whether it was used, ran out, was replaced or never existed. A program that says it's a bot can read
   what a link is and never press it.
+- **A new link for an old one** (`lib/way-back.ts linkAgainFrom`, `POST /api/auth/link {t, again: true}`, 2026-12-29).
+  The page of a dead link has "Send a new link" for a browser that isn't signed in and isn't the one that asked.
+  Holding the old link is the proof, since only the mailbox has it. A new one goes to the address the old one came to,
+  and only when the old one was a chat's, was never pressed, belongs to somebody still without an account, and that
+  address is still the one they gave last. A guest who put a typo right withdrew the first address, and its holder
+  gets nothing. The page is told the same sentence whatever the old link was, before anything is sent, and the
+  address's own limits hold it. Why: an email found after its three days, on a device that isn't the one the chat
+  began on, used to lead to the sign-in card, which has nothing for an address without an account.
 - **Shutting an account's doors ends its unopened links** (`retireLinks` in `lib/email-links.ts`, beside
   `bumpSessionVersion`): "Sign out everywhere", a changed or reset password and a first password end the account's own
   links and any sent to its address, so nothing left in an inbox still opens it. A sign-up ends the visitor's other

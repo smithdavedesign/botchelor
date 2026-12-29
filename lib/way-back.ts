@@ -24,7 +24,7 @@ import { knownThreadSql } from "./brought";
 import { wayBackOn } from "./companion-shared";
 import type { Db } from "./db";
 import { addressOffSql, emailConfig, emailRoom, emailStatus, looksLikeEmail, sendAccountEmail, sendsToday, startEmailOptIn } from "./email";
-import { LINK_BUCKET, LINK_CONNECTION_LIMITS, LINK_PEOPLE_ONLY, linkNotSent, makeLink, WAY_BACK_LINK_DAYS } from "./email-links";
+import { LINK_BUCKET, LINK_CONNECTION_LIMITS, LINK_PEOPLE_ONLY, linkNotSent, makeLink, readLink, WAY_BACK_LINK_DAYS } from "./email-links";
 import { followUpTextsOn } from "./follow-up-texts";
 import { DEFAULT_LOCALE, isLocale, type Locale } from "./i18n/locales";
 import { tFor } from "./i18n/t-for";
@@ -248,6 +248,38 @@ export async function textIsThere(db: Db, who: { userId: string; threadId: strin
   const made = await linkFor(db, { ...who, email: found.email, visitor: null, locale }, env, now);
 
   return made.ok ? made.send("texted", false) : false;
+}
+
+/**
+ * A new link to a chat, asked for with an old one that no longer works: somebody found the email after its three days,
+ * or after a newer one took its place, in a browser that isn't the one the chat began in. Holding the old link is the
+ * proof: only whoever reads that mailbox has it, so nobody can ask this way for an address they can't read, and the
+ * new link goes to that same address and nowhere else.
+ *
+ * Only for a link that was never pressed, whose visitor is still a visitor, and only while its address is the one that
+ * visitor gave last. A guest who typed an address wrong and put it right ("Change the address") withdrew the first: its
+ * holder gets nothing from here, or they could take the chat. Held by the address's and the visitor's limits like any
+ * link (lib/email-links.ts); the connection's own limit is the route's, which counts every ask, whatever it holds.
+ * Returns whether one went; the page is told the same either way.
+ */
+export async function linkAgainFrom(db: Db, secret: string, locale: Locale, env: Env = process.env, now: Date = new Date()): Promise<boolean> {
+  if (!wayBackOpen(env)) return false;
+  const old = await readLink(db, secret, now);
+
+  if (!old || old.live || old.kind !== "way_back" || old.thread_id === null) return false;
+
+  const { rows } = await db.query(
+    `select 1 from email_links l
+      where l.id = $1 and l.used_at is null
+        and not exists (select 1 from email_links n
+                         where n.user_id = l.user_id and n.kind = 'way_back' and n.created_at > l.created_at and (n.email <> l.email or n.used_at is not null))`,
+    [old.id],
+  );
+
+  if (!rows.length || (await hasAccount(db, old.user_id))) return false;
+  const made = await linkFor(db, { userId: old.user_id, threadId: old.thread_id, email: old.email, visitor: null, locale }, env, now);
+
+  return made.ok ? made.send("link", false) : false;
 }
 
 /** The address this visitor's newest link went to. */

@@ -295,6 +295,85 @@ describe("pressing it in a browser signed in to an account", () => {
   });
 });
 
+describe("a new link asked for with an old one", () => {
+  const SAME = { status: 200, body: { ok: true, message: "If that link was to a chat of yours, a new one is on its way to the address it came to." }, set: [] };
+  const later = (ms: number) => vi.useFakeTimers({ now: Date.now() + ms, toFake: ["Date"] });
+  const HOUR = 3_600_000;
+
+  afterEach(() => void vi.useRealTimers());
+
+  it("goes to the address the old one came to when that ran out unpressed, and opens the chat as the first would have", async () => {
+    // They found the email on their phone after its three days. The browser the chat began in is at home.
+    const who = await withLink();
+    later(4 * 24 * HOUR);
+    const phone = new Browser();
+    expect((await phone.look(who.secret)).body.error).toBe("invalid_link");
+    mail.length = 0;
+    expect(await phone.again(who.secret)).toEqual(SAME);
+    expect(mail.map((m) => [m.to, m.subject])).toEqual([[ADDRESS, `Your chat with ${CAST_NAME}`]]);
+    // Nobody was signed in by asking.
+    expect(phone.session).toBeNull();
+    expect((await phone.press(secretIn(mail[0]))).body).toMatchObject({ outcome: "account_made", href: `/companion/${who.thread}` });
+    expect(phone.session).toMatchObject({ uid: who.id, authenticated: true });
+  });
+
+  it("sends nothing to an address the visitor corrected away from: its holder would take the chat", async () => {
+    // A typo, put right with "Change the address". The first address is somebody else's, and they hold its dead link.
+    const who = await withLink();
+    const right = ["dana.right", "example.com"].join("@");
+    expect((await who.browser.wayBack(who.thread, { email: right })).status).toBe(200);
+    const theirs = secretIn(mail.at(-1)!);
+    mail.length = 0;
+    later(2 * HOUR);
+    expect(await new Browser().again(who.secret)).toEqual(SAME);
+    expect(mail).toEqual([]);
+    // The link to the right address is the one that still works.
+    expect(await live(theirs)).toBe(true);
+    expect(await ownerOf(who.thread)).toBe(who.id);
+  });
+
+  it("goes again when the old one was replaced by a newer one to the same address", async () => {
+    const who = await withLink();
+    later(2 * HOUR);
+    expect((await who.browser.wayBack(who.thread, { again: true })).status).toBe(200);
+    mail.length = 0;
+    later(2 * HOUR);
+    // The older email is the one they open.
+    expect(await new Browser().again(who.secret)).toEqual(SAME);
+    expect(mail.map((m) => m.to)).toEqual([ADDRESS]);
+  });
+
+  it("answers the same and sends nothing for a link that works, was pressed, never was, or signs in", async () => {
+    const working = await withLink();
+    expect(await new Browser().again(working.secret)).toEqual(SAME);
+
+    const pressed = await guestWithLink(t.db, mail, ["pressed", "example.com"].join("@"));
+    await new Browser().press(pressed.secret);
+
+    await member(t.db, "reads_maps", ["reads", "example.com"].join("@"));
+    await new Browser().emailMeALink(["reads", "example.com"].join("@"));
+    const signIn = secretIn(mail.at(-1)!);
+    mail.length = 0;
+    later(5 * 24 * HOUR);
+
+    for (const secret of [pressed.secret, "never-a-link", signIn]) expect(await new Browser().again(secret), secret.slice(0, 12)).toEqual(SAME);
+    expect(mail).toEqual([]);
+  });
+
+  it("is held by the address's own limit, and never asked for by a program that says it's a bot", async () => {
+    const who = await withLink();
+    later(4 * 24 * HOUR);
+    mail.length = 0;
+    expect(await new Browser().again(who.secret)).toEqual(SAME);
+    expect(mail).toHaveLength(1);
+    // The link that just went is the newest now: the old one asks again within the hour and nothing more goes.
+    expect(await new Browser().again(who.secret)).toEqual(SAME);
+    expect(mail).toHaveLength(1);
+
+    expect((await new Browser("192.0.2.7", "GPTBot/1.2 (+https://openai.com/gptbot)").again(who.secret)).status).toBe(403);
+  });
+});
+
 describe("a link whose visitor turns out to be an agent or an admin", () => {
   // What each leaves for whoever set it up, on an id that would then be somebody else's account.
   const marks: [string, string][] = [

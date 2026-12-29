@@ -3438,6 +3438,7 @@ const catalog: Catalog = {
     "Cancel a subscription": "Cancelar una suscripción",
     "Every character is a fictional adult (18+), and every episode is written by an AI model.": "Todos los personajes son adultos ficticios (18+), y cada episodio lo escribe un modelo de IA.",
     "If something here touches on something heavy, free help is a call or message away:": "Si algo de aquí toca un tema difícil, hay ayuda gratuita a una llamada o un mensaje:",
+    "If that link was to a chat of yours, a new one is on its way to the address it came to.": "Si ese enlace era de un chat tuyo, hay uno nuevo en camino a la dirección a la que llegó.",
     "988 Suicide & Crisis Lifeline (call or text 988, US)": "988 Suicide & Crisis Lifeline (llama o escribe al 988, EE. UU.)",
     "Find a free helpline in your country": "Encuentra una línea de ayuda gratuita en tu país",
     "Adults (18+) only": "Solo adultos (18+)",

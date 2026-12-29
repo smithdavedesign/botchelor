@@ -3438,6 +3438,7 @@ const catalog: Catalog = {
     "Cancel a subscription": "サブスクリプションを解約",
     "Every character is a fictional adult (18+), and every episode is written by an AI model.": "登場するキャラクターはすべて架空の成人（18歳以上）で、各エピソードはAIモデルが書いています。",
     "If something here touches on something heavy, free help is a call or message away:": "つらいことを思い出したときは、電話やメッセージで無料の支援が受けられます：",
+    "If that link was to a chat of yours, a new one is on its way to the address it came to.": "そのリンクがあなたのチャットのものなら、届いたのと同じアドレス宛てに新しいリンクを送りました。",
     "988 Suicide & Crisis Lifeline (call or text 988, US)": "988 Suicide & Crisis Lifeline（988に電話またはSMS、米国）",
     "Find a free helpline in your country": "お住まいの国の無料相談窓口を探す",
     "Adults (18+) only": "成人（18歳以上）限定",
