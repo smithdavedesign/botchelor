@@ -14,7 +14,7 @@ import { GET as viewRoute, POST as actRoute } from "@/app/api/companion/[id]/rou
 import { POST as openRoute } from "@/app/api/companion/route";
 import type { Character } from "@/lib/character";
 import { languageCue, languageRule } from "@/lib/chat-language";
-import { DEFLECTIONS, setCompanionModelForTests } from "@/lib/companion";
+import { DEFLECTIONS, postFromCharacter, setCompanionModelForTests } from "@/lib/companion";
 import { updateFacts, updateSummary } from "@/lib/companion-memory";
 import { companionMessages, repeatsEarlier, replyLanguage, tooCloseTo, type PromptTurn } from "@/lib/companion-prompt";
 import { updateRecaps } from "@/lib/companion-recaps";
@@ -40,11 +40,14 @@ const FIRST = CAST.name.split(" ")[0]!;
 /** What the companions' writer was asked for a reply, and what it answers next. */
 let prompts: ChatMessage[][] = [];
 let say: () => string[] = () => ["Tell me more."];
+/** What it answers when a text the app wrote is to be said again in another language. */
+let again: () => string = () => "{}";
 beforeEach(async () => {
   await t.reset();
   page.lang = null;
   prompts = [];
   say = () => ["Tell me more."];
+  again = () => "{}";
   vi.spyOn(console, "log").mockImplementation(() => {});
   vi.stubEnv("SESSION_SECRET", TEST_SESSION_SECRET);
   vi.stubEnv("COMPANION_OPEN", "1");
@@ -55,7 +58,7 @@ beforeEach(async () => {
       if (!system.startsWith("You are ")) return "{}";
       prompts.push(messages);
 
-      return JSON.stringify({ messages: say() });
+      return system.includes("You've written") ? again() : JSON.stringify({ messages: say() });
     },
   });
 });
@@ -66,7 +69,7 @@ afterEach(() => {
 });
 
 type Act = { status: number; error?: string; message?: string; view?: CompanionThreadView };
-const me = () => `${signedInCookie(crypto.randomUUID())}; bz_adult=1`;
+const me = (id: string = crypto.randomUUID()) => `${signedInCookie(id)}; bz_adult=1`;
 const req = (path: string, body: unknown, cookie: string) =>
   new Request(BASE_URL + path, { method: body === null ? "GET" : "POST", headers: { "content-type": "application/json", cookie }, ...(body === null ? {} : { body: JSON.stringify(body) }) });
 const ctx = (id: string) => ({ params: Promise.resolve({ id }) });
@@ -235,6 +238,72 @@ describe("a chat on the English page", () => {
     say = () => ["Hoy ha sido un día larguísimo en la tienda."];
     const said = (await send(cookie, id, "holaa qué tal tu día?")).view!.messages.at(-1)!;
     expect(await act(cookie, id, { action: "voice", message_id: said.id })).toMatchObject({ status: 422, error: "silent" });
+  });
+});
+
+describe("a text the app writes for it", () => {
+  const LINES = ["Back from the date with Nell.", "Come see how it went."];
+  const EN_ESPANOL = ["Ya he vuelto de la cita con Nell.", "Ven a ver qué tal fue."];
+  const tease = (userId: string, lines: readonly string[] = LINES) => postFromCharacter(t.db, { userId, characterId: CAST.id, lines, kind: "tease", dedupeKey: "tease:some-date" });
+  /** A chat of somebody's, after they've written `text` in it and been answered. */
+  async function chat(text: string, answer = "Tell me more."): Promise<{ userId: string; id: string; said: () => Promise<string[]> }> {
+    const userId = crypto.randomUUID();
+    const id = await open(me(userId));
+    say = () => [answer];
+    await send(me(userId), id, text);
+    const before = (await view(me(userId), id)).messages.length;
+    prompts = [];
+
+    return { userId, id, said: async () => (await view(me(userId), id)).messages.slice(before).map((m) => m.text) };
+  }
+
+  it("is said in the chat's language, the way the two have been talking", async () => {
+    const { userId, said } = await chat("holaa qué tal tu día?", "Hoy ha sido un día larguísimo en la tienda.");
+    again = () => JSON.stringify({ texts: EN_ESPANOL });
+    expect(await tease(userId)).not.toBeNull();
+    expect(await said()).toEqual(EN_ESPANOL);
+    expect(prompts).toHaveLength(1);
+    expect(asked()).toContain(languageRule("es", false));
+    expect(JSON.parse(lastWord())).toEqual({ before: ["Hoy ha sido un día larguísimo en la tienda."], texts: LINES });
+  });
+
+  it.each([
+    ["one text short", JSON.stringify({ texts: EN_ESPANOL.slice(1) })],
+    ["an empty one", JSON.stringify({ texts: [EN_ESPANOL[0], " "] })],
+    ["nothing that can be read", "Claro:"],
+    ["a line no chat keeps", JSON.stringify({ texts: [EN_ESPANOL[0], "Ven a la cama conmigo y quítate la ropa."] })],
+  ])("goes out in English when what comes back is %s", async (_, answer) => {
+    const { userId, said } = await chat("holaa qué tal tu día?");
+    again = () => answer;
+    expect(await tease(userId)).not.toBeNull();
+    expect(await said()).toEqual(LINES);
+  });
+
+  it("asks nobody when the chat is in English, or when a model wrote the text", async () => {
+    const english = await chat("hey, how was your day?");
+    await tease(english.userId);
+    expect(await english.said()).toEqual(LINES);
+    const spanish = await chat("holaa qué tal tu día?");
+    await postFromCharacter(t.db, { userId: spanish.userId, characterId: CAST.id, lines: ["¿Qué tal la entrevista?"], kind: "follow_up", dedupeKey: "follow_up:one", drawn: { model: "some-model", cost: 0 } });
+    expect(await spanish.said()).toEqual(["¿Qué tal la entrevista?"]);
+    expect(prompts).toHaveLength(0);
+  });
+
+  it("is sent once when two ask for it in the second that takes", async () => {
+    const { userId, said } = await chat("holaa qué tal tu día?");
+    again = () => JSON.stringify({ texts: EN_ESPANOL });
+    // The other one's text is in by the time this one's is ready.
+    let other: Promise<unknown> | null = null;
+    const first = again;
+    again = () => {
+      again = first;
+      other = tease(userId);
+
+      return first();
+    };
+    await tease(userId);
+    await other;
+    expect((await said()).filter((text) => text === EN_ESPANOL[0])).toHaveLength(1);
   });
 });
 

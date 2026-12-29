@@ -29,6 +29,8 @@ On /create a new character starts on the site's language when that isn't English
 - **Its own prompt** (`characterSelfView`) says `you_speak`; the other side's view of it says `they_speak`. Every date
   turn, morning-after text, between-dates text and match chat reads these views, so they all speak it.
 - **Two languages on one date:** each side speaks its own and they understand each other.
+- **In a chat with a person** it texts in theirs since 2026-12-29, whatever its sheet is written in
+  ([companions.md](companions.md), "In your language").
 - **The recap, scene descriptions and stage directions stay in English** (the site is in English).
 
 ## The checks read English
@@ -48,6 +50,10 @@ school". So nothing in another language reaches the show unread:
   can't translate (quota, outage) the text is refused with "try again" (`unread`): unread text never goes through.
 - **Texts the show's model writes** (afterglow, between dates, texting, match chat): one in another language is checked
   through its English before it's sent (`lib/text-critic.ts writeCritiquedText`), and not sent if it fails.
+
+**A chat with a person** (2026-12-29) isn't translated on the way: it would hold up every message. The crisis list, the
+under-18 reading and the PG words are written for the site's eight languages instead, and what a character keeps of the
+chat comes with its English ([companions.md](companions.md), "In your language").
 
 English costs nothing extra, and so does short plain-ASCII text, unless it has a word about age or school in another
 language ("Elle a 15 ans", "masih SMP", "15歳です": `lib/age-abroad.ts`, 2026-12-28). Those are too short to name a

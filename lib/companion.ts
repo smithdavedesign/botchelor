@@ -16,7 +16,7 @@ import { track } from "./analytics";
 import { portraitPathSql } from "./assets";
 import { loadCharacter, type Character } from "./character";
 import { lessonsForPrompt } from "./character-lessons";
-import { languagesIn } from "./chat-language";
+import { chatLanguage, languagesIn, textedIn } from "./chat-language";
 import { ClauseSplitter, spokenClause } from "./companion-live-shared";
 import { REDRAW_PRESET_IDS, redrawAsk, redrawWords, redrawWordsProblem, type RedrawDirection } from "./redraw";
 import { bibleFor, offCameraLines } from "./character-bible";
@@ -32,7 +32,9 @@ import { embedFacts, FACTS_EVERY, factsForPrompt, GUEST_FACTS_EVERY, leftOff, up
 import { embedRecaps, recapsForPrompt, updateRecaps } from "./companion-recaps";
 import { ledgerForPrompt } from "./companion-ledger";
 import { quietHoursOf, saveQuietHours, type FollowUpsInput } from "./follow-up-texts";
+import type { LanguageCode } from "./language";
 import { notePressure } from "./note-pressure";
+import { saidAbroad, SAID_ABROAD_MS } from "./said-abroad";
 import { forgetUnusedVoices, voiceUrl } from "./companion-voice";
 import { companionPictures } from "./companion-picture";
 import {
@@ -387,6 +389,33 @@ export function writtenLines(raw: readonly string[]): string[] | null {
   return lines.length && lines.every((l) => checkFamilyTalk(l).ok && !crisisIntent(l)) ? lines : null;
 }
 
+/** The language a chat is in, and the character's last texts in it. */
+type Talk = { lang: LanguageCode; before: string[] };
+/** From the person's own messages (lib/chat-language.ts); English while they practise another. */
+async function talkIn(db: Db, t: Pick<ThreadRow, "id" | "lang" | "practice">): Promise<Talk> {
+  if (t.practice) return { lang: DEFAULT_LOCALE, before: [] };
+  const { rows } = await db.query<{ role: string; text: string }>(
+    `select role, text from companion_messages where thread_id = $1 and role <> 'system' and via <> 'photo' and replaced_by is null order by created_at desc, id desc limit $2`,
+    [t.id, 2 * RECENT_TURNS],
+  );
+  const said = (role: string) => rows.flatMap((r) => (r.role === role ? [r.text] : [])).toReversed();
+  const lang = chatLanguage(said("user"), readsIn(t));
+
+  return { lang, before: said("character").filter((text) => textedIn(text)?.lang === lang).slice(-4) };
+}
+
+/** Written lines in a chat's language (lib/said-abroad.ts), or null when they couldn't be said in it. */
+async function saidIn(db: Db, talk: Talk, who: Pick<Character, "name" | "pronouns">, lines: string[]): Promise<string[] | null> {
+  if (talk.lang === DEFAULT_LOCALE) return lines;
+  const writer = await followUpWriter(db, SAID_ABROAD_MS);
+  const said = writer && (await saidAbroad(lines, talk.lang, who, writer, talk.before));
+
+  return said && writtenLines(said);
+}
+
+/** For the counts: the language of a text, left out when it's English. */
+const notEnglish = (lang: LanguageCode): LanguageCode | undefined => (lang === DEFAULT_LOCALE ? undefined : lang);
+
 /**
  * Puts a written text (no model) in a thread as the character's: its bubbles, all with `tag`, the offers on the first,
  * and its photo (lib/date-photo.ts) as a message of its own right after the first bubble, the way a person sends one:
@@ -539,8 +568,11 @@ export async function openThread(
     if (opts.lang && opts.lang !== existing.lang) await db.query(`update companion_threads set lang = $2 where id = $1`, [existing.id, opts.lang]);
     if (met) {
       // Someone back in town after a while is greeted where they stand, in written lines (no model call).
-      const lines = dueTownOpener(existing.met_at, now) ? writtenLines(met.opener) : null;
+      const written = dueTownOpener(existing.met_at, now) ? writtenLines(met.opener) : null;
       await recordTownMeeting(db, existing.id, userId, { ...met, as: opts.met?.as }, now);
+      const there = written && (await ownThread(db, userId, existing.id));
+      const who = there && (await loadCharacter(db, characterId));
+      const lines = written && there && who ? ((await saidIn(db, await talkIn(db, there), who, written)) ?? written) : null;
       if (lines) await writeText(db, existing.id, now, { lines, tag: `town:${now.toISOString().slice(0, 10)}-${met.place}` }).catch(soft("companion: town opener", [] as string[]));
     }
     return { ok: true, thread_id: existing.id, resumed: true };
@@ -562,7 +594,8 @@ export async function openThread(
   const t = (await ownThread(db, userId, id))!;
   await putNotice(db, t, character.name, now);
   // Met in town: they open with where they are and what they're doing, written (lib/town-now.ts townOpener).
-  const townLines = met ? writtenLines(met.opener) : null;
+  const greeting = met ? writtenLines(met.opener) : null;
+  const townLines = greeting && ((await saidIn(db, await talkIn(db, t), character, greeting)) ?? greeting);
   if (met) await recordTownMeeting(db, id, userId, { ...met, as: opts.met?.as }, now);
   if (townLines && opts.opener !== false) {
     await writeText(db, id, tick(now, 1), { lines: townLines, tag: `town:${now.toISOString().slice(0, 10)}-${met!.place}` });
@@ -598,7 +631,7 @@ async function castOpener(db: Db, t: ThreadRow, character: Character, now: Date)
   const lines = writtenLines(castOpenerLines(character.name, last, tFor(readsIn(t) ?? DEFAULT_LOCALE)));
   if (!lines) return false;
   await writeText(db, t.id, now, { lines, tag: castOpenerTag(last.episodeId), photo: textPhoto({ id: last.episodeId, names: last.names, venue: last.venueId, at: last.at }) });
-  track("companion_text", { kind: "opener", bubbles: lines.length });
+  track("companion_text", { kind: "opener", bubbles: lines.length, lang: readsIn(t) ?? undefined });
   return true;
 }
 
@@ -608,16 +641,19 @@ const seasonLinesFor = (db: Db, userId: string, characterId: string, now: Date):
 
 /**
  * The rebound's opener (lib/rebound.ts): a thread opened in the week after the character was sent home starts there,
- * written, no model call. False outside that week or when a line fails the PG check, and the usual opener follows.
+ * written. False outside that week, when a line fails the PG check or when it can't be said in the language they read the
+ * site in, and the usual opener follows.
  */
 async function reboundOpener(db: Db, t: ThreadRow, character: Character, now: Date): Promise<boolean> {
-  // Written in English: in another language it opens with its last date, and the model knows the week it's having.
-  const r = readsIn(t) ? null : await reboundOf(db, character.id, now);
+  const r = await reboundOf(db, character.id, now);
   if (!r) return false;
-  const lines = writtenLines(reboundOpenerLines(character.name, r));
+  const written = writtenLines(reboundOpenerLines(character.name, r));
+  if (!written) return false;
+  const talk = await talkIn(db, t);
+  const lines = await saidIn(db, talk, character, written);
   if (!lines) return false;
   await writeText(db, t.id, now, { lines, tag: reboundOpenerTag(r.heldOn) });
-  track("companion_text", { kind: "rebound", bubbles: lines.length });
+  track("companion_text", { kind: "rebound", bubbles: lines.length, lang: notEnglish(talk.lang) });
   return true;
 }
 
@@ -630,7 +666,7 @@ export async function threadIdFor(db: Db, userId: string, characterId: string): 
 export type PostFromCharacterArgs = {
   userId: string;
   characterId: string;
-  /** What the character says, in its own voice, already written (no model call here): one to MAX_BUBBLES bubbles. */
+  /** What the character says, in its own voice, already written: one to MAX_BUBBLES bubbles, in English or in the chat's language. */
   lines: readonly string[];
   now?: Date;
   /** What kind of text this is (`after_date`, …): analytics and the tag's prefix. */
@@ -663,8 +699,8 @@ export type PostFromCharacterArgs = {
 export async function postFromCharacter(db: Db, args: PostFromCharacterArgs): Promise<{ threadId: string; messageId: string } | null> {
   const now = args.now ?? new Date();
   if (!isTextTag(args.dedupeKey)) throw new Error(`postFromCharacter: dedupeKey must read <kind>:<ref>, got ${JSON.stringify(args.dedupeKey)}`);
-  const lines = writtenLines(args.lines);
-  if (!lines) return null;
+  const written = writtenLines(args.lines);
+  if (!written) return null;
   if (!(await companionEligible(db, args.userId, args.characterId))) return null;
   const character = await loadCharacter(db, args.characterId);
   if (!character) return null;
@@ -672,8 +708,14 @@ export async function postFromCharacter(db: Db, args: PostFromCharacterArgs): Pr
   if (!opened.ok) return null;
   const t = await ownThread(db, args.userId, opened.thread_id);
   if (!t || t.paused_at) return null;
-  const dup = await db.query(`select 1 from companion_messages where thread_id = $1 and action = $2 limit 1`, [t.id, args.dedupeKey]);
-  if (dup.rows.length) return null;
+  const sentAlready = async () => (await db.query(`select 1 from companion_messages where thread_id = $1 and action = $2 limit 1`, [t.id, args.dedupeKey])).rows.length > 0;
+  if (await sentAlready()) return null;
+  const talk = await talkIn(db, t);
+  // One a model wrote is in it already.
+  const said = args.drawn ? written : await saidIn(db, talk, character, written);
+  // That takes a second or more, in which another press of the same button may have sent it.
+  if (talk.lang !== DEFAULT_LOCALE && (await sentAlready())) return null;
+  const lines = said ?? written;
   const noticed = noticeDue(t, now);
   if (noticed) await putNotice(db, t, character.name, now);
   // Texting lines, whatever the thread is doing: a text arrives between scenes, never inside one. The offers ride the first.
@@ -692,7 +734,7 @@ export async function postFromCharacter(db: Db, args: PostFromCharacterArgs): Pr
     body: args.notice ?? lines[0],
     link: `/companion/${t.id}`,
   });
-  track("companion_text", { kind: args.kind, bubbles: lines.length, photo: args.photo ? true : undefined });
+  track("companion_text", { kind: args.kind, bubbles: lines.length, photo: args.photo ? true : undefined, lang: said ? notEnglish(talk.lang) : undefined });
   return { threadId: t.id, messageId: ids[0] };
 }
 
@@ -1496,7 +1538,7 @@ async function speak(
     );
   }
   await db.query(`update companion_threads set last_at = $2 where id = $1`, [t.id, tick(now, texts.length).toISOString()]);
-  track("companion_reply", { model: modelId ?? undefined, cost: cost || undefined, ms: Date.now() - started, bubbles: texts.length, deflected: bubbles || told ? undefined : true, wordless: wordless || undefined, refused: refused.length ? refused.join(",") : undefined, call: call || undefined, story: told ? true : undefined, world_rest: rest.reached.length ? true : undefined, world_redraw: worldRedrawn || undefined });
+  track("companion_reply", { model: modelId ?? undefined, cost: cost || undefined, ms: Date.now() - started, bubbles: texts.length, lang: notEnglish(lang), deflected: bubbles || told ? undefined : true, wordless: wordless || undefined, refused: refused.length ? refused.join(",") : undefined, call: call || undefined, story: told ? true : undefined, world_rest: rest.reached.length ? true : undefined, world_redraw: worldRedrawn || undefined });
   return { ok: true, ids, texts };
 }
 
