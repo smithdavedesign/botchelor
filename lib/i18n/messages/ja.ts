@@ -326,7 +326,7 @@ const catalog: Catalog = {
     "Next": "次へ",
     "Saving…": "保存中…",
     "Save changes": "変更を保存",
-    "Tick {box} above to create them.": "作成するには上の{box}にチェックしてください。",
+    "Tick {box} above to create them.": "上の{box}にチェックしてください。",
     "“I'm 18 or older”": "「私は18歳以上」",
     "“Let's make it weird.”": "「いっそ、変な夜にしよう」",
     "“Say less.”": "「皆まで言うな」",

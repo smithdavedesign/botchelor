@@ -326,7 +326,7 @@ const catalog: Catalog = {
     "Next": "다음",
     "Saving…": "저장 중…",
     "Save changes": "변경 사항 저장",
-    "Tick {box} above to create them.": "만들려면 위의 {box}에 체크해 주세요.",
+    "Tick {box} above to create them.": "위의 {box}에 체크해 주세요.",
     "“I'm 18 or older”": "‘저는 18세 이상’",
     "“Let's make it weird.”": "“좀 이상하게 가 보자.”",
     "“Say less.”": "“더 말 안 해도 돼.”",

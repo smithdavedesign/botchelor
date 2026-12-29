@@ -326,7 +326,7 @@ const catalog: Catalog = {
     "Next": "Suivant",
     "Saving…": "Enregistrement…",
     "Save changes": "Enregistrer",
-    "Tick {box} above to create them.": "Cochez {box} ci-dessus pour le créer.",
+    "Tick {box} above to create them.": "Cochez {box} ci-dessus.",
     "“I'm 18 or older”": "« J'ai 18 ans ou plus »",
     "“Let's make it weird.”": "« Et si on rendait ça bizarre ? »",
     "“Say less.”": "« N'en dis pas plus. »",
