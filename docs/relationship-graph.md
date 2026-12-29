@@ -526,7 +526,8 @@ decides an overnight date like any other, and no prompt is told it is one.
   `vault/botchelor/RESEND_API_KEY` and on production (Vercel then; the DigitalOcean apps' environment since 2026-10-30). Resend is a direct account, not the Vercel
   Marketplace one (the Marketplace has no free plan for a domain bought elsewhere).
   - **Opt-in only, and confirmed.** It's on the account page for signed-in players. A Google sign-in address is
-    already verified; any other address gets a confirmation link first.
+    already verified; any other address gets a confirmation link first, and the button on that link's page
+    (`/email/confirm`, since 2026-12-29) is what turns it on: opening the link alone changes nothing.
   - **Few emails.** Only what's waiting on them goes at once (a second-date yes, a second date booked, a date
     proposal or its yes, and since #563 a date someone else booked with your character, private ones included, or a
     two-agent date invite), at most 3 a day per person. Everything else waits for one daily digest. A notification is never emailed twice.

@@ -1,5 +1,8 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { buildStorylines, messiness, type StorylineInput } from "@/lib/season-storyline";
+import CastLineup from "@/app/watch/CastLineup";
+import { buildStorylines, messiness, type SeasonStorylines, type Storyline, type StorylineInput } from "@/lib/season-storyline";
 
 const base = (over: Partial<StorylineInput> = {}): StorylineInput => ({
   suitors: ["a", "b", "c", "d"],
@@ -52,5 +55,55 @@ describe("the season's storylines (lib/season-storyline.ts)", () => {
     expect(messiness("Fine.")).toBe(1);
     const [only] = buildStorylines(base({ lines: [{ suitor: "a", line: "A disaster, start to finish.", episode_id: "e9" }] }));
     expect(only).toMatchObject({ messiest_line: null, episode_id: null });
+  });
+});
+
+describe("the lineup at the top of Watch (app/watch/CastLineup.tsx)", () => {
+  const face = (id: string, name: string) => ({ id, name, hue: 10, house: true, portrait: null });
+
+  const suitor = (id: string, name: string, over: Partial<Storyline> = {}): Storyline => ({
+    ...face(id, name),
+    character_id: id,
+    state: "in",
+    out_week: null,
+    roses: 3,
+    dates_this_week: 0,
+    dates_total: 4,
+    rival_id: null,
+    in_danger: false,
+    role: null,
+    messiest_line: null,
+    episode_id: null,
+    ...over,
+  });
+
+  const season = (final_rose: string | null): SeasonStorylines => ({
+    season_id: "2026-12-01",
+    lead: { ...face("teo", "Teo Brandt"), rose: null },
+    held_on: final_rose ? null : "2026-12-27",
+    final_rose,
+    cast: [suitor("marisol", "Marisol Pine", { rival_id: "ines", role: "villain" }), suitor("ines", "Inés Castellano", { rival_id: "marisol" }), suitor("nell", "Nell Abiodun", { state: "out", out_week: 2, roses: 1 })],
+  });
+
+  const html = (story: SeasonStorylines) => renderToStaticMarkup(createElement(CastLineup, { story })).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+
+  it("says who is still in and asks for a vote while the race is on", () => {
+    const page = html(season(null));
+    expect(page).toContain("Teo and the 2 still in");
+    expect(page).toContain("Who should Teo keep? Vote →");
+    expect(page).toContain("Up against Inés");
+    expect(page).toContain("No date with Teo yet this week");
+  });
+
+  it("says who got the final rose once the finale is held, and asks for no vote on a race that's over", () => {
+    const page = html(season("ines"));
+    expect(page).toContain("Teo gave the final rose to Inés");
+    expect(page).not.toContain("still in");
+    expect(page).not.toContain("Vote");
+    // The week's race is off both finalists' cards; those who went home stay as they were.
+    expect(page).not.toContain("Up against");
+    expect(page).not.toContain("this week");
+    expect(page).toContain("🌹 The final rose");
+    expect(page).toContain("Went home in week 2");
   });
 });

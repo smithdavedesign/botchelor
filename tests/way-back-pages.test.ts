@@ -297,6 +297,8 @@ describe("the page an email's link opens, in use", () => {
     await stranger.until(() => expect(stranger.text()).toContain("This link doesn't work any more: each one works once."));
     expect(stranger.button("Sign in")?.props.href).toBe("/account?signin=1");
     expect(stranger.button("Send a new link")).toBeNull();
+    // The card signs accounts in. Somebody who never made one is told where their link can come from.
+    expect(stranger.text()).toContain("No account yet? Open the chat on the device you started it on: it can send you a new link.");
 
     // The browser that asked for one, with a link that was replaced: it can send another.
     const asker = await guestWithLink(t.db, mail, "eli@example.com");

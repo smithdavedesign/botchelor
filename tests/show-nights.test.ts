@@ -289,6 +289,14 @@ describe("the season's storylines, read from the season (lib/season-storyline.ts
     expect(next.cast.find((c) => c.character_id === stillIn[0])).toMatchObject({ dates_this_week: 1, dates_total: 2 });
     expect(next.cast.filter((c) => c.in_danger)).toHaveLength(1);
     expect(next.cast.find((c) => c.in_danger)!.character_id).not.toBe(stillIn[0]);
+
+    // Nobody has the final rose until the finale is held; from then on the storylines say who does.
+    expect(next.final_rose).toBeNull();
+    const finale = `insert into ceremonies (season_id, held_on, week, lead_id, choices, finale, held_at, final_rose, remaining) values ('2026-12-01', '2026-12-27', 4, $1, '[]'::jsonb, true, $2, $3, $4::jsonb)`;
+    await t.db.query(finale, [LEAD, null, stillIn[0], JSON.stringify([stillIn[0]])]);
+    expect((await seasonStorylines(t.db, DEC(26)))!.final_rose).toBeNull();
+    await t.db.query(`update ceremonies set held_at = $1 where held_on = '2026-12-27'`, [DEC(27, 23).toISOString()]);
+    expect((await seasonStorylines(t.db, DEC(28)))!.final_rose).toBe(stillIn[0]);
   });
 });
 

@@ -453,6 +453,35 @@ describe("forgot the PIN", () => {
     expect(refused.status).toBe(409);
   });
 
+  it("sends the code to a notification address only when it was confirmed before the PIN was set", async () => {
+    // Adding a notification address takes no password. One that was there before the PIN is the owner's.
+    const early = await owner("password");
+    await t.db.query(`insert into email_prefs (user_id, email, status, confirmed_at) values ($1, 'mine@example.com', 'on', now() - interval '1 day')`, [early.id]);
+    await withPin(early, "1212");
+    expect((await body(await resetGET(request("/api/admin/after-dark/pin-reset", { cookie: early.session })))).reset).toEqual({ email: "m•••@example.com", password: false });
+    expect((await resetPOST(request("/api/admin/after-dark/pin-reset", { cookie: early.session, body: {} }))).status).toBe(200);
+    expect(sent.map((m) => m.to)).toEqual(["mine@example.com"]);
+
+    // One put on after it may be whoever is holding the unlocked browser: no code goes there, and the password is asked for.
+    sent = [];
+    const late = await owner("password");
+    await withPin(late, "3434");
+    await t.db.query(`insert into email_prefs (user_id, email, status, confirmed_at) values ($1, 'somebody@example.com', 'on', now() + interval '1 minute')`, [late.id]);
+    expect((await body(await resetGET(request("/api/admin/after-dark/pin-reset", { cookie: late.session })))).reset).toEqual({ email: null, password: true });
+    const send = await resetPOST(request("/api/admin/after-dark/pin-reset", { cookie: late.session, body: {} }));
+    expect(send.status).toBe(409);
+    expect(await body(send)).toMatchObject({ error: "no_email" });
+    expect(sent).toHaveLength(0);
+    expect((await resetPOST(request("/api/admin/after-dark/pin-reset", { cookie: late.session, body: { password: WRONG_PASSWORD } }))).status).toBe(401);
+    expect((await resetPOST(request("/api/admin/after-dark/pin-reset", { cookie: late.session, body: { password: ACCOUNT_PASSWORD } }))).status).toBe(200);
+
+    // The count is from the PIN in force: an address confirmed before that one was set is taken.
+    await withPin(late, "5656");
+    expect((await body(await resetGET(request("/api/admin/after-dark/pin-reset", { cookie: late.session })))).reset).toEqual({ email: null, password: true });
+    await t.db.query(`update email_prefs set confirmed_at = now() - interval '1 hour' where user_id = $1`, [late.id]);
+    expect((await body(await resetGET(request("/api/admin/after-dark/pin-reset", { cookie: late.session })))).reset).toEqual({ email: "s•••@example.com", password: false });
+  });
+
   it("an account with neither has no way round it here", async () => {
     const o = await owner("bare");
     await withPin(o, "7777");
