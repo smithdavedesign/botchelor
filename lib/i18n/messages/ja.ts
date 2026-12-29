@@ -1639,7 +1639,7 @@ const catalog: Catalog = {
     "Use my public dates to help train the show": "公開デートを番組のトレーニングに使う",
     "On: your public dates can be used.": "オン：あなたの公開デートが使われることがあります。",
     "Off: nothing of yours is used.": "オフ：あなたのものは何も使われません。",
-    "Oh good, you're real. I had a small bet with myself.": "よかった、本当に来た。来るかどうか、自分とちょっと賭けてたんだ。",
+    "Oh good, you're real. I had a small bet with myself.": "よかった、本当に来た。来るかどうか、自分と賭けてたんだ。",
     "Oil painting": "油絵",
     "Okay, new plan: we pretend that didn't happen.": "よし、計画変更。いまのはなかったことにしよう。",
     "Old friends, and one of them finally says it.": "昔からの友だち。どちらかがついに打ち明けます。",

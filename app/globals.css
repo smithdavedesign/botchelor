@@ -5940,7 +5940,7 @@ details.recap-toggle[open] > summary {
 }
 .wizard-create-top .wizard-attest {
   margin-top: 0;
-  flex: 1 1 16rem;
+  flex: 1 1 100%;
 }
 
 /* The Pro (BYOK image) affordance: a tag, and the portrait hint on the looks step. */
@@ -6285,8 +6285,9 @@ button.dice:hover:not(:disabled) {
 }
 .temperament-row {
   display: grid;
-  /* The first column holds the longest name in any language: "Zurückhaltung". */
-  grid-template-columns: 7.25rem 8.5rem 1fr 8.5rem;
+  /* The first column holds the longest name in any language ("Zurückhaltung"), the ends' the longest end ("prend tout au
+     sérieux"); with less room the ends give way, not the slider. */
+  grid-template-columns: 7.25rem minmax(0, 10rem) minmax(8rem, 1fr) minmax(0, 10rem);
   align-items: center;
   gap: 0.5rem;
   margin: 0.35rem 0;

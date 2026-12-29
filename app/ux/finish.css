@@ -46,7 +46,7 @@ figcaption {
 :root:lang(ja) {
   line-break: strict;
 }
-:lang(ja) :is(h1, h2, h3, button, legend, summary, .button, .chip, .lede, .kicker) {
+:lang(ja) :is(h1, h2, h3, button, legend, summary, .button, .chip, .lede, .kicker, .wizard-review-label, .temperament-end) {
   word-break: auto-phrase;
 }
 /* Quotation marks hang into the margin where the browser can, so a quote's words line up with the text above. */

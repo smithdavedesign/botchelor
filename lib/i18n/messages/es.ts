@@ -1639,7 +1639,7 @@ const catalog: Catalog = {
     "Use my public dates to help train the show": "Usar mis citas públicas para ayudar a entrenar el show",
     "On: your public dates can be used.": "Activado: se pueden usar tus citas públicas.",
     "Off: nothing of yours is used.": "Desactivado: no se usa nada tuyo.",
-    "Oh good, you're real. I had a small bet with myself.": "Ah, qué bien, existes de verdad. Había hecho una pequeña apuesta conmigo.",
+    "Oh good, you're real. I had a small bet with myself.": "Qué bien, existes de verdad. Tenía una apuesta conmigo.",
     "Oil painting": "Óleo",
     "Okay, new plan: we pretend that didn't happen.": "Bien, nuevo plan: hacemos como que eso no pasó.",
     "Old friends, and one of them finally says it.": "Una amistad de años, y alguien por fin lo dice.",
