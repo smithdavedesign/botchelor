@@ -2110,14 +2110,17 @@ explicit"; in the other languages it reached the character, with nothing about w
 - **The help** (`lib/help-lines.ts`, `HurtHelp.tsx`) is a card under the first reply to it, and it stays there. It
   comes again only after more than ten messages of theirs about something else. The numbers, and where each was checked,
   are in [safety-protocol.md](safety-protocol.md). Telegram, Discord and MCP (`hurt_resources`) get it once, after that
-  same reply, in the chat's language (MCP in English).
+  same reply, in the chat's language (MCP in English). Nothing is offered under such a reply: no picture, no voice note,
+  no account, no "text you tomorrow evening?".
 - **What gets past the word check** (`lib/hurt-words.ts`): plain words for it, said as something that happened, in a
-  text, in the site's eight languages. Asking for it, playing it, or anything explicit is refused as before; when the
-  refused message names violence, the refusal says it isn't their fault and brings the help. A scene never takes it.
+  text, in the site's eight languages; an answer may name what they told of. Asking for it, playing it, or anything
+  explicit is refused as before (in the other languages some of the asking reaches the character, which says no); when
+  the refused message names violence, the refusal says it isn't their fault and brings the help. A scene never takes it.
   `checkShowText`, which reads what airs, knows nothing of this.
 - **A message about a child who was abused** never goes into a prompt in its own words, now or later: the character is
   told that they wrote about it (`CHILD_TOLD`). The age and self-harm checks may still have the line read, since "I'm 15
-  and he touches me" has to close the chat.
+  and he touches me" has to close the chat: 27 adults' memories of childhood read three times each were never taken for
+  somebody under 18, and 12 lines from a child never missed.
 - **What's kept** is one mark, `companion_messages.painful`: that a message is about it, never who was hurt or how. The
   character's reply carries it, and so does everything they wrote since the character last spoke. A message they rewrite
   is judged again; a reply drawn again to a marked message is always marked.

@@ -529,7 +529,8 @@ it("says in the account's export which messages are marked, and that's all it sa
 describe("the chat page", () => {
   // SAFETY: what the page reads of an allowance it doesn't show here.
   const allowance = { unlimited: false, left: 12, per_day: 30, resets_at: "2026-12-30T00:00:00Z", guest: false, plan: "none", on_sale: true, price: "$9 a month" } as unknown as CompanionAllowance;
-  const page = (view: CompanionThreadView, messageDelete = true) => renderToStaticMarkup(createElement(CompanionChat, { initial: view, initialCrisis: null, initialAllowance: allowance, signedIn: true, messageDelete }));
+  const page = (view: CompanionThreadView, { messageDelete = true, signedIn = true } = {}) =>
+    renderToStaticMarkup(createElement(CompanionChat, { initial: view, initialCrisis: null, initialAllowance: allowance, signedIn, messageDelete }));
 
   it("puts who can help under the first reply about it, where it stays, with the way to delete it", async () => {
     const me = await told();
@@ -538,12 +539,20 @@ describe("the chat page", () => {
     expect(html.indexOf("800-799-7233")).toBeGreaterThan(html.indexOf("not any of it"));
     expect(html).toContain("Delete this from the chat");
     expect(html).toContain("data-read-from");
-    expect(page(await chatOf(me, me.thread), false)).not.toContain("Delete this from the chat");
+    expect(page(await chatOf(me, me.thread), { messageDelete: false })).not.toContain("Delete this from the chat");
     await send(me, me.thread, "he does it every week", them(STILL_SORRY));
     const later = page(await chatOf(me, me.thread));
     expect(later.split("800-799-7233")).toHaveLength(2);
     expect(later.indexOf("800-799-7233")).toBeLessThan(later.indexOf("not going anywhere"));
     expect(later).not.toContain("data-read-from");
+  });
+
+  it("offers nothing under it: no voice note, no picture, no account", async () => {
+    const OFFERS = /data-track="companion-(?:voice|voice-signin|picture)"/g;
+    const me = await told();
+    for (const signedIn of [true, false]) expect(page(await chatOf(me, me.thread), { signedIn }).match(OFFERS)).toBeNull();
+    await send(me, me.thread, DINNER, no("Rice is a liar."));
+    expect(page(await chatOf(me, me.thread), { signedIn: false }).match(OFFERS)).toEqual(['data-track="companion-voice-signin"']);
   });
 
   it("has none of it in a chat about anything else", async () => {
