@@ -101,6 +101,23 @@ it("has one word for a character card in Portuguese, where a cartão alone is a 
   expect(cards.filter(([, words]) => /cartão/.test(words))).toEqual([]);
 });
 
+describe("one word for each thing (docs/i18n.md)", () => {
+  it.each([
+    // Most who read the site in Spanish are in Latin America: ustedes, and the words both sides of the ocean share.
+    ["es", /(?<!\p{L})(vosotr[oa]s|vuestr[oa]s?|os|sois|\p{L}+[áé]is|\p{L}+steis|en directo|vídeos?|móvil|reparto|acompañantes?(?! para la boda))(?!\p{L})/iu],
+    // In Brazil an "acompanhante" is an escort.
+    ["pt", /acompanhante|notas? de voz/i],
+    ["fr", /notes? vocales?/i],
+    ["ja", /ボイスメモ/],
+    ["ko", /음성 메모/],
+    ["id", /voice notes?/i],
+  ] as const)("%s keeps to the words it chose", (lang, givenUp) => {
+    const { client, server } = CATALOGS[lang];
+
+    expect(Object.values({ ...client, ...server }).filter((words) => givenUp.test(words))).toEqual([]);
+  });
+});
+
 describe("picking the language", () => {
   it("follows the browser's weights, ignoring regions", () => {
     expect(localeFromAcceptLanguage("pt-BR,pt;q=0.9,en;q=0.8")).toBe("pt");

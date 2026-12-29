@@ -2610,7 +2610,7 @@ const catalog: Catalog = {
     "Their note": "Ihre Notiz",
     "How they got here (one round before)": "Wie sie hierher kamen (eine Runde davor)",
     "How they got here ({length} rounds before)": "Wie sie hierher kamen ({length} Runden davor)",
-    "How they say hello": "Wie sie Hallo sagen",
+    "How they say hello": "Wie die Figur Hallo sagt",
     "{by}'s side suggested “{title}”{x}": "{by}s Seite schlug „{title}“ vor{x}",
     "They're playing it now. {link}": "Sie spielen es gerade. {link}",
     "Watch their date": "Ihr Date ansehen",
