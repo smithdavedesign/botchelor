@@ -23,8 +23,10 @@ import { GET as getViewer, POST as postFeedback } from "@/app/api/feedback/route
 import { deleteAccount, exportAccount } from "@/lib/account";
 import { claimAdmin } from "@/lib/admins";
 import { feedbackBoard } from "@/lib/feedback";
+import { CATALOGS } from "@/lib/i18n/catalogs";
 import { appVersion, csvCell, feedbackCsv, USER_FEEDBACK_LIMITS, type UserFeedbackRow } from "@/lib/user-feedback";
 import { betaPromptDue, cleanPage, cleanViewport, npsGroup, npsScore, promptPathBlocked, type BetaPromptState } from "@/lib/user-feedback-shared";
+import { drawnTexts, inBrackets, outsideBrackets } from "./brackets";
 import { BASE_URL, newUserCookie, signedInCookie, startTestDb, TEST_SESSION_SECRET, userIdOf } from "./helpers";
 
 type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -535,6 +537,14 @@ describe("the modal, the button and the footer link (markup)", () => {
     expect(honeypot).toMatch(/<input [^>]*tabindex="-1"/);
     expect(html).toMatch(/We keep what you send, the page you&#x27;re on, your screen size, the app version and your browser/);
     expect(html).toContain('href="/privacy"');
+  });
+
+  it("asks everything in the reader's language: its five subjects were in English until 2026-12-29", () => {
+    const html = inBrackets(createElement(FeedbackModal, { open: true, onClose: () => {}, page: "/" }));
+
+    expect(html).toContain("⟦Confusing⟧");
+    expect(outsideBrackets(html)).toEqual([]);
+    expect([...drawnTexts()].filter((text) => /\p{L}{2,}/u.test(text) && !(text in CATALOGS.es.client))).toEqual([]);
   });
 
   it(`shows the floating button (${FLOATING_FEEDBACK_BUTTON ? "on" : "off"} for now) and the modal on a page, and nothing on the 18+ gate`, () => {

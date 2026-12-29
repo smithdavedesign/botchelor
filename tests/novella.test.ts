@@ -1,11 +1,12 @@
 // The season as a novella (lib/novella.ts, scripts/novella/write-novella.mjs, 2026-12-11): which dates a book tells,
 // what each chapter's prompt holds, what a written chapter must pass, a book from draft to public, and the Mac
 // script's pure parts.
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
+const visitor = vi.hoisted(() => ({ locale: "en" }));
 vi.mock("next/headers", () => ({
-  cookies: async () => ({ get: () => undefined, has: () => false, getAll: () => [] }),
+  cookies: async () => ({ get: (name: string) => (name === "bz_lang" ? { name, value: visitor.locale } : undefined), has: () => false, getAll: () => [] }),
   headers: async () => new Headers(),
 }));
 vi.mock("next/navigation", async (original) => ({
@@ -23,6 +24,7 @@ import NovellaPage, { generateMetadata as bookMeta } from "@/app/novella/[season
 import NovellaShelfPage, { generateMetadata as shelfMeta } from "@/app/novella/page";
 import SeasonsPage from "@/app/shows/botchelor/page";
 import { HOUSE_CHARACTERS } from "@/lib/house";
+import { tFor } from "@/lib/i18n/server";
 import {
   chapterIssue,
   NOVELLA_CHAPTER_MAX_WORDS,
@@ -219,6 +221,16 @@ describe("a book from draft to public", () => {
     expect(urls).toContain(`${BASE_URL}${novellaPath(season)}`);
     // The season's round-up on the show's page links to its book (David 2026-12-11: "How do I find the novella?").
     expect(await seasons()).toMatch(new RegExp(`<a data-track="roundup-novella" href="${novellaPath(season)}">Read the season as a book \\(\\d+ min\\) →</a>`));
+
+    // The book itself is in English; who's in it is said in the reader's language.
+    visitor.locale = "es";
+    onTestFinished(() => void (visitor.locale = "en"));
+    const read = await page(season);
+    for (const { archetype } of HOUSE_CHARACTERS.filter((c) => [RAFE, JUNIPER, MARISOL, DEX].includes(c.id))) {
+      expect(read).toContain(`>${tFor("es")(archetype)}<`);
+      expect(read).not.toContain(archetype);
+    }
+    visitor.locale = "en";
 
     // Written again: a draft again, until someone has read the new one.
     expect((await saveNovella(t.db, season, { chapters })).ok).toBe(true);

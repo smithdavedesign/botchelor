@@ -97,6 +97,24 @@ describe("the companion tool", () => {
     expect(many.note).toBe(`cast is the first 40 of ${few.cast.length + 60}; search_characters finds more of them. open or send with a character_id to talk with one.`);
   });
 
+  it("lists the latest fifty conversations and says how many there are", async () => {
+    const ctx = await connect({ admin: true });
+    await t.db.query(
+      `insert into characters (id, owner_id, is_house, name, age, bio, traits, want, dealbreaker, created_via, companion_open)
+       select 'open-' || n, 'agent-owner', false, 'Open ' || n, 30, 'b', '[]'::jsonb, 'w', 'd', 'mcp', true from generate_series(1, 52) n`,
+    );
+    await t.db.query(
+      `insert into companion_threads (id, user_id, character_id, last_at)
+       select 'thread-' || n, (select agent_id from mcp_sessions where id = $1), 'open-' || n, now() - n * interval '1 hour' from generate_series(1, 52) n`,
+      [ctx.sessionId],
+    );
+    const { threads, note } = (await call({ action: "list" }, ctx)).structuredContent;
+
+    expect(threads).toHaveLength(50);
+    expect(threads[0].character_id).toBe("open-1");
+    expect(note).toBe("threads is the latest 50 of 52; open with a character_id goes on with an older one. open or send with a character_id to talk with one.");
+  });
+
   it("opens a thread with the AI notice and the first messages, talks, and reads back", async () => {
     const ctx = await connect({ admin: true });
     const opened = (await call({ action: "open", character_id: CAST.id }, ctx)).structuredContent;

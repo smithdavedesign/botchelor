@@ -77,6 +77,7 @@ import { shortName } from "@/lib/names";
 import { COMPANION_TRIAL_DAYS, companionGuestsOpen, companionOpen } from "@/lib/companion-shared";
 import { companionPreview } from "@/lib/companion-preview";
 import { getLocale, getT, urlMetaT } from "@/lib/i18n/server";
+import { castIn } from "@/lib/cast-words";
 import { NotInStoreApp } from "@/app/StoreApp";
 import { msg } from "@/lib/i18n/translate";
 import { fillNodes } from "@/app/fillNodes";
@@ -614,7 +615,7 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
               </IntentLink>
               {p.premium && <span className="badge">{t("Premium")}</span>}
               {p.fan && <span className="badge">{t("Fan pick")}</span>}
-              <span className="home-cast-traits">{p.traits.slice(0, 2).join(" · ")}</span>
+              <span className="home-cast-traits">{castIn(t, p).traits.slice(0, 2).join(" · ")}</span>
             </li>
           ))}
         </ul>

@@ -102,7 +102,7 @@ export default async function NovellaPage({ params }: Props) {
                 <Avatar seed={c.id} name={c.name} hue={null} house size={64} decorative />
                 <span>
                   <strong>{t("Text {name}", { name: shortName(c.name) || c.name })}</strong>
-                  <span className="muted small">{c.archetype}</span>
+                  <span className="muted small">{t(c.archetype)}</span>
                 </span>
               </Link>
             </li>

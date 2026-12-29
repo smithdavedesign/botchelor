@@ -5,6 +5,7 @@
  */
 import { readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
+import { castStrings } from "../lib/cast-words";
 import { files, isClient, ROOT, source, specs, specsLater } from "./import-graph";
 
 export { ROOT };
@@ -54,6 +55,9 @@ export function usedStrings(): { file: string; browser: boolean; client: boolean
     found.push({ ...from, client: isClient(f), keys: textsIn(src, "msg") });
     found.push({ ...from, client: true, keys: textsIn(src, "clientMsg") });
   }
+
+  // The show's own cast say theirs in lib/house.ts, which can't mark it.
+  found.push({ file: "lib/cast-words.ts", browser: false, client: false, keys: castStrings() });
 
   return found;
 }

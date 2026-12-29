@@ -217,17 +217,17 @@ export type MilestoneId =
   | "first_date" | "first_spark" | "made_a_friend" | "survived_a_disaster" | "rematch" | "comeback"
   | "heartbreaker" | "on_a_roll" | "five_dates" | "ten_dates" | "twenty_five_dates";
 export const MILESTONE_LABELS: Record<MilestoneId, string> = {
-  first_date: "🎬 First date",
-  first_spark: "💘 First second date",
-  made_a_friend: "🤝 Made a friend",
-  survived_a_disaster: "🧯 Survived a disaster",
-  rematch: "🔁 First rematch",
-  comeback: "🌅 Comeback: a second date right after a disaster",
-  heartbreaker: "💔 Heartbreaker: turned someone down",
-  on_a_roll: "🔥 On a roll: three second dates in a row",
-  five_dates: "⭐ Five dates",
-  ten_dates: "🏅 Ten dates",
-  twenty_five_dates: "👑 Twenty-five dates",
+  first_date: msg("🎬 First date"),
+  first_spark: msg("💘 First second date"),
+  made_a_friend: msg("🤝 Made a friend"),
+  survived_a_disaster: msg("🧯 Survived a disaster"),
+  rematch: msg("🔁 First rematch"),
+  comeback: msg("🌅 Comeback: a second date right after a disaster"),
+  heartbreaker: msg("💔 Heartbreaker: turned someone down"),
+  on_a_roll: msg("🔥 On a roll: three second dates in a row"),
+  five_dates: msg("⭐ Five dates"),
+  ten_dates: msg("🏅 Ten dates"),
+  twenty_five_dates: msg("👑 Twenty-five dates"),
 };
 export type Milestone = { id: MilestoneId; label: string; season: string; episode_id: string };
 

@@ -151,7 +151,8 @@ const PRONOUNS: Record<Exclude<OcNameKind, "any">, string> = { feminine: msg("sh
 
 /**
  * Every line above that says something of the character, so a translation may give it in three forms, "feminine |
- * masculine | neutral" (lib/i18n/words.ts formFor). No other string on the site may (tests/i18n.test.ts).
+ * masculine | neutral" (lib/i18n/words.ts formFor). Of the site's other strings only the cast's traits may
+ * (lib/cast-words.ts; tests/i18n.test.ts).
  */
 export const GENDERED: ReadonlySet<string> = new Set([...Object.values(ROLES).flat(), ...QUIRKS, ...TRAITS, ...WANTS, ...DEALBREAKERS, ...Object.values(SECRETS).flat()]);
 

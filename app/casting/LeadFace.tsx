@@ -24,7 +24,7 @@ export default function LeadFace({ lead, month, t = english }: { lead: Pick<Cast
         <Link className={styles.name} href={`/characters/${lead.id}`}>
           {lead.name}
         </Link>
-        <span className={styles.role}>{lead.archetype}</span>
+        <span className={styles.role}>{t(lead.archetype)}</span>
       </figcaption>
     </figure>
   );

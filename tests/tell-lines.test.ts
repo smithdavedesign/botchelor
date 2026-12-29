@@ -126,6 +126,12 @@ describe("text cut off at its field's limit", () => {
     expect(closeQuotes("“That cactus looks like pistachio.")).toBe("“That cactus looks like pistachio.”");
     expect(closeQuotes('a "quote" here')).toBe('a "quote" here');
   });
+
+  it("closes a German quote with its own mark, and leaves a whole one alone", () => {
+    expect(closeQuotes("Sagt „Notiert“, wenn sie verliert.")).toBe("Sagt „Notiert“, wenn sie verliert.");
+    expect(closeQuotes("Sagt „Notiert")).toBe("Sagt „Notiert“");
+    expect(closeQuotes("Mówi „Zapisane”.")).toBe("Mówi „Zapisane”.");
+  });
 });
 
 describe("an adopted character", () => {

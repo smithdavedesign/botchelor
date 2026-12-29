@@ -2,10 +2,11 @@
 // nobody takes it over, the same answers always name the same one), its links, the two pages and the result's card.
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 
+const visitor = vi.hoisted(() => ({ locale: "en" }));
 vi.mock("next/headers", () => ({
-  cookies: async () => ({ get: () => undefined, has: () => false, getAll: () => [] }),
+  cookies: async () => ({ get: (name: string) => (name === "bz_lang" ? { name, value: visitor.locale } : undefined), has: () => false, getAll: () => [] }),
   headers: async () => new Headers(),
 }));
 vi.mock("next/navigation", async (original) => ({
@@ -20,6 +21,7 @@ import { GET as cardRoute } from "@/app/api/og/quiz/[id]/route";
 import TypeQuizPage from "@/app/quiz/page";
 import TypeQuizResultPage, { generateMetadata as resultMetadata } from "@/app/quiz/result/page";
 import { HOUSE_CHARACTERS } from "@/lib/house";
+import { tFor } from "@/lib/i18n/server";
 import { PUBLIC_PATHS } from "@/lib/site";
 import { INTO, readTypeAnswers, TYPE_QUIZ, TYPE_QUIZ_PATH, typeQuizCast, typeQuizQuery, typeQuizResultHref, typeQuizTextHref, typeResult, type Into } from "@/lib/type-quiz";
 import { BASE_URL } from "./helpers";
@@ -105,6 +107,23 @@ describe("the quiz's pages", () => {
     const meta = await resultMetadata({ searchParams });
     expect(meta.robots).toEqual({ index: false, follow: true });
     expect(JSON.stringify(meta.openGraph)).toContain(`/api/og/quiz/${match.id}`);
+  });
+
+  it.each([
+    ["es", "Coqueteo sin miedo", ", adicción a la adrenalina."],
+    ["de", "Der Flirtprofi", ", Der Adrenalinjunkie."],
+  ] as const)("says in %s who came out, and who came close", async (locale, type, close) => {
+    visitor.locale = locale;
+    onTestFinished(() => void (visitor.locale = "en"));
+    const answers = { into: "anyone" as const, picks: [0, 0, 0, 0, 0, 0, 0, 0] };
+    const { match } = typeResult(answers);
+    const searchParams = Promise.resolve(Object.fromEntries(new URLSearchParams(typeQuizQuery(answers))));
+    const html = renderToStaticMarkup((await TypeQuizResultPage({ searchParams })) as ReactElement);
+
+    expect(html).toContain(`${type}, ${match.age}`);
+    expect(html).toContain(tFor(locale)(match.bio));
+    expect(html).toContain(close);
+    expect(html).not.toContain(match.archetype);
   });
 
   it("sends a link with no answers back to the quiz", async () => {

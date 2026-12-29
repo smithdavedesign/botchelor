@@ -72,7 +72,7 @@ const FORMS = " | ";
 
 /**
  * A translation as it's said of a woman, a man or neither: a string with three forms gives the one that fits, and one
- * without is the same for everyone. Only strings marked for it may have forms (lib/random-oc.ts GENDERED).
+ * without is the same for everyone. Only these may have forms: lib/random-oc.ts GENDERED, lib/cast-words.ts CAST_TRAITS.
  */
 export function formFor(gender: Gender, text: string): string {
   const forms = text.split(FORMS);

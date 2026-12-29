@@ -1089,11 +1089,12 @@ export async function listCompanions(
     return [...theirs, ...open.filter((c) => c.owner_id !== userId && !own.has(c.id))].filter((c) => !met.has(c.id));
   };
   const [threads, others, marks] = await Promise.all([
+    // All of them: `toMeet` leaves out everybody they've talked with, so one left out here would be nowhere on the page.
     db.query<Row>(
       `select ${cols}, t.id as thread_id, t.last_at,
               (select m.text from companion_messages m where m.thread_id = t.id and m.role <> 'system' and m.replaced_by is null and not m.painful order by m.created_at desc limit 1) as last
          from companion_threads t join characters c on c.id = t.character_id
-        where t.user_id = $1 and ${knownToSql("c", "$1")} order by t.last_at desc limit 50`,
+        where t.user_id = $1 and ${knownToSql("c", "$1")} order by t.last_at desc`,
       [userId],
     ),
     opts.others === false ? [] : toMeet(),

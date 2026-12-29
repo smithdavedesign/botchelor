@@ -34,6 +34,7 @@ import { CORE_RATING_IDS, datesCount, endingLabel, RATING_CATEGORIES, yesesTail 
 import { seasonCastIds } from "@/lib/season-cast";
 import { midSentence } from "@/lib/sentence-case";
 import { castDatePrize } from "@/lib/cast-date";
+import { castIn } from "@/lib/cast-words";
 import CastDatePrize from "@/app/CastDatePrize";
 import { listCandidates } from "@/lib/season-gen";
 import { seasonWords } from "@/lib/season-clock";
@@ -187,7 +188,7 @@ function Entry({ e, badge, origin = true, talk = false, eager = false, actions, 
             name, a line of what they do and three traits; the rest is on their page, and the filters still read the tags. */}
         {e.traits.length > 0 && (
           <ul className="chips" aria-label={t("Traits")}>
-            {e.traits.slice(0, 3).map((trait) => (
+            {castIn(t, e).traits.slice(0, 3).map((trait) => (
               <li className="chip" key={trait}>
                 {trait}
               </li>

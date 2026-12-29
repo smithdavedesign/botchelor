@@ -10,6 +10,7 @@ import { cookies } from "next/headers";
 import { getDb } from "@/lib/db";
 import { sessionsSignable } from "@/lib/auth";
 import { authFromCookieStore, signedIdentityFromCookieStore } from "@/lib/http";
+import { castIn } from "@/lib/cast-words";
 import { companionAllowed, listCompanions, type CompanionListItem } from "@/lib/companion";
 import { castToStartWith, companionFilters, companionsList, type CompanionFilters } from "@/lib/companion-list";
 import { companionAllowance, companionFreePerDay, type CompanionAllowance } from "@/lib/companion-plan";
@@ -150,13 +151,14 @@ type HomeProps = {
  */
 function CompanionsHome({ t, lang, threads, others, preview, action, lede, terms, band = true, signIn = false, filters }: HomeProps) {
   const back = threads.length > 0;
+  const read = (c: CompanionListItem) => castIn(t, c);
 
   return (
     <article className="companion-page page-wide">
       <CharactersTabs current="companions" companions />
       <CompanionsTabs current="companions" t={t} />
       {back ? (
-        <CompanionThreads threads={threads}>{terms}</CompanionThreads>
+        <CompanionThreads threads={threads.map(read)}>{terms}</CompanionThreads>
       ) : (
         <>
           <Hero t={t} preview={preview} lede={lede} action={action}>
@@ -171,7 +173,7 @@ function CompanionsHome({ t, lang, threads, others, preview, action, lede, terms
         {fillNodes(t("Not sure who to text? {quiz}."), { quiz: <Link href="/quiz" data-track="companion-type-quiz">{t("Find your type in eight questions")}</Link> })}
       </p>
       {/* Only who's shown goes to the browser, never everybody. */}
-      <CompanionBrowser list={companionsList(others, filters)} filters={filters} back={back} signIn={signIn} />
+      <CompanionBrowser list={companionsList(others, filters, read)} filters={filters} back={back} signIn={signIn} />
       {back && <p className="muted small">{lede}</p>}
       <p className="muted small">
         {fillNodes(t("PG, like the show. If you're having a hard time, {help}."), { help: <Link href="/safety">{t("help is here")}</Link> })}

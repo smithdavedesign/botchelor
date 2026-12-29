@@ -13,9 +13,9 @@ with AI coding agents, in public: [botchelor.com/making-of](https://botchelor.co
 by the audience's vote. Inés took the final rose on 27 December
 ([the season page](https://botchelor.com/shows/botchelor/december-2026)).
 
-<img src="docs/screenshots/home-film-desktop.png" width="420" alt="botchelor.com on a first visit at 1280 wide (2026-12-28), on the stage with the neon heart: the cast's faces, An AI blind-date show where nobody steers, a box to describe someone in a sentence with a Make them button, and beside it a phone playing a real date, Teo and Inés in a hot air balloon, over the question How does it end?"> <img src="docs/screenshots/home-film-phone.png" width="180" alt="The same page on a phone: the date playing first, with the line Never been up in a balloon and wobbly about the height, then the headline and the box to describe someone in a sentence">
+<img src="docs/screenshots/first-screen-home-desktop.png" width="420" alt="botchelor.com on a first visit at 1280 wide (2026-12-29), on the stage with the neon heart: the cast's faces, An AI blind-date show where nobody steers, a box to describe someone in a sentence with a Make them button, Or text Nell now under it, and beside it a phone playing a real date, Teo and Marisol in a kitchen, over the question How does it end?"> <img src="docs/screenshots/first-screen-home-phone.png" width="180" alt="The same page on an iPhone, as much of it as Safari shows: the headline beside the date playing, and under them the box to describe someone in a sentence with its Make them button">
 
-The home page on a first visit (2026-12-28). Everything since October, newest first, is under
+The home page on a first visit (2026-12-29). Everything since October, newest first, is under
 [Screenshots](#screenshots).
 
 **Stack:** Next.js 16 (App Router) on Node 24, Postgres on Neon, two DigitalOcean apps (the show, and After Dark at
@@ -64,7 +64,10 @@ Every pull request behind these is in [ROADMAP.md](ROADMAP.md) "Now". November i
 - **A companion can text you tomorrow evening:** say yes under a chat and give one email address. The email's button
   opens the chat on any device and makes the address your account, with no handle and no password
   ([docs/companions.md](docs/companions.md#the-way-back-built-2026-12-28-and-29)).
-- **The whole site in eight languages**, each with addresses of its own ([docs/i18n.md](docs/i18n.md)).
+- **The whole site in eight languages**, the show's cast included, each with addresses of its own
+  ([docs/i18n.md](docs/i18n.md)).
+- **Who feels what about whom:** a free [relationship chart maker](https://botchelor.com/tools/relationship-chart) for
+  people's own characters.
 - **A town to walk around:** [Heartsease-on-Sea](https://botchelor.com/town), in pixel art drawn by code
   ([docs/town-art.md](docs/town-art.md)).
 - **Dates narrated and read aloud**, and the day's date as a one-minute film.
@@ -74,6 +77,30 @@ Every pull request behind these is in [ROADMAP.md](ROADMAP.md) "Now". November i
   and a private date opens only for the people in it.
 
 ## Screenshots
+
+### Everybody can be texted, pages open on what they're for, and a relationship chart maker (2026-12-29)
+
+- **[Companions](https://botchelor.com/companion) lists everybody who can be texted** ([#3111](https://github.com/smithdavedesign/botchelor/pull/3111)): 861 people, and
+  two more once they have a picture. It had stopped at 500 without saying so, and its search said nobody matched the rest.
+- **A page opens on what it's for:** home on the box that makes somebody ([#3105](https://github.com/smithdavedesign/botchelor/pull/3105)), the free tools on the tool
+  ([#3107](https://github.com/smithdavedesign/botchelor/pull/3107)), Companions on "Talk to" and every character's page on "Text" ([#3111](https://github.com/smithdavedesign/botchelor/pull/3111)). On an iPhone, Safari and our own
+  tab bar leave 603 of 844 pixels, and those buttons were below that. The browser suite measures it now.
+- **[Relationship chart maker](https://botchelor.com/tools/relationship-chart)** ([#3106](https://github.com/smithdavedesign/botchelor/pull/3106)): who feels what about whom,
+  for up to 12 characters, as a picture to save or a link to send. Nothing on a chart is sent to us
+  ([docs/relationship-chart.md](docs/relationship-chart.md)).
+- **A character answers in the language you write in** ([#3086](https://github.com/smithdavedesign/botchelor/pull/3086)). The chat ([#3102](https://github.com/smithdavedesign/botchelor/pull/3102)) and the character builder
+  ([#3103](https://github.com/smithdavedesign/botchelor/pull/3103)) are in all eight languages too, and so is the show's cast: who they are, how they look, what they want and
+  how they talk ([docs/i18n.md](docs/i18n.md)).
+- **Replies come sooner** ([#3104](https://github.com/smithdavedesign/botchelor/pull/3104)): two answers on the live site took 1.7 and 1.3 seconds, and 2.4 and 2.8 before.
+- **Somebody who tells a character they were hurt is believed**, and shown who can help ([#3100](https://github.com/smithdavedesign/botchelor/pull/3100), in the town too:
+  [#3101](https://github.com/smithdavedesign/botchelor/pull/3101)).
+- Live on 2026-12-29, on a phone and a laptop at the size their browsers leave.
+
+<img src="docs/screenshots/first-screen-companions-phone.png" width="180" alt="Companions on an iPhone, as much of it as Safari shows: Talk with a character, one to one, then Nell's face with Talk to Nell right under it, Try it now, no account needed: 5 free replies, and her first text"> <img src="docs/screenshots/first-screen-character-phone.png" width="180" alt="Nell Abiodun's page on an iPhone: her portrait, her name, House, Off this season and Season 1 fan favourite, and Text Nell right under them"> <img src="docs/screenshots/companions-search-phone.png" width="180" alt="The companions search on a phone: melissa typed, Everyone 861, menus for pronouns, style, type and love life, 1 of 861, and Melissa Carnelian's card"> <img src="docs/screenshots/first-screen-tools-phone.png" width="180" alt="The free tools on a phone: Free, no sign-up, no AI, Free tools for original characters, and all nine of them as buttons in the first screen, from Random OC to Compatibility test">
+
+<img src="docs/screenshots/first-screen-companions-desktop.png" width="420" alt="Companions on a laptop: what a companion is and what it costs on the left, and on the right a phone with Nell's face, Talk to Nell and her first text"> <img src="docs/screenshots/relationship-chart-desktop.png" width="420" alt="The relationship chart maker on a laptop: a love triangle of Juno, Solenne and Ash with an arrow for each feeling, hopelessly in love one way and thinks they're friends the other, won't share a taxi, can't stop staring, knows but says nothing, and beside it the casts to start from, Save picture, and the saved picture">
+
+<img src="docs/screenshots/relationship-chart-phone.png" width="180" alt="The chart maker on a phone: the same love triangle with the hint Change any arrow, and Character, Feeling, Undo, Tidy up and Save under a thumb"> <img src="docs/screenshots/relationship-chart-japanese-phone.png" width="180" alt="The same page in Japanese, with a cast of its own: Mio, Kai and Ren, and what each feels in Japanese on the arrows"> <img src="docs/screenshots/chat-spanish-phone.png" width="180" alt="A chat in Spanish on a phone: Marisol offers to tell her aunt Rosa it's your birthday, who might well send a telegram, and everything around it is in Spanish, down to Do you want Marisol to text you tomorrow evening?"> <img src="docs/screenshots/create-german-phone.png" width="180" alt="Create in German on a phone: Erstelle deine Figur, step 1 of 4, with a name and an age to fill in and Überrasch mich to fill the gaps">
 
 ### They text you tomorrow evening, and one address keeps the chat (2026-12-29)
 

@@ -12,7 +12,7 @@ import { isInsider } from "@/lib/crowd-threshold";
 import { getDb, type Db } from "@/lib/db";
 import { HTML_LANG } from "@/lib/i18n/locales";
 import { getLocale, getMetaT, getT } from "@/lib/i18n/server";
-import type { T } from "@/lib/i18n/translate";
+import { msg, type T } from "@/lib/i18n/translate";
 import { authFromCookieStore, userIdFromCookieStore } from "@/lib/http";
 import { portraitPathSql } from "@/lib/portrait-sql";
 import { HOUSE_MIN, SURVIVORS, leadOverride, seasonCastCards, seasonCastSize, seasonMonth, suitorPicks, suitorQueue, type CastCard } from "@/lib/season-cast";
@@ -47,7 +47,7 @@ async function leadCard(db: Db, id: string): Promise<SlotCard | null> {
     [id],
   );
   const r = rows[0];
-  return r ? { id: r.id, name: r.name, hue: r.hue ?? 200, fan: false, portrait: r.portrait, archetype: "From the house" } : null;
+  return r ? { id: r.id, name: r.name, hue: r.hue ?? 200, fan: false, portrait: r.portrait, archetype: msg("From the house") } : null;
 }
 
 /**
@@ -95,7 +95,7 @@ function CastingSlots({ label, month, cast, lead, size, open, picks, def, picked
               <Link className="stretch" href={`/characters/${lead.id}`}>
                 <strong>{lead.name}</strong>
               </Link>
-              <span className="muted small">{t("{archetype} · {month}'s lead", { archetype: lead.archetype, month })}</span>
+              <span className="muted small">{t("{archetype} · {month}'s lead", { archetype: t(lead.archetype), month })}</span>
             </span>
           </Tilt>
         )}
@@ -108,7 +108,7 @@ function CastingSlots({ label, month, cast, lead, size, open, picks, def, picked
               <Link className="stretch" href={`/characters/${c.id}`}>
                 <strong>{c.name}</strong>
               </Link>
-              <span className="muted small">{fillNodes(t("{archetype} · on this month's cast"), { archetype: c.archetype })}</span>
+              <span className="muted small">{fillNodes(t("{archetype} · on this month's cast"), { archetype: t(c.archetype) })}</span>
             </span>
           </Tilt>
         ))}

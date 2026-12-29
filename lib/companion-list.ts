@@ -154,8 +154,15 @@ export type CompanionsList = {
   badges: { show: boolean; source: boolean };
 };
 
-/** The list for these filters, out of everybody somebody could talk with (lib/companion.ts listCompanions). */
-export function companionsList(everyone: readonly CompanionListItem[], filters: CompanionFilters): CompanionsList {
+/**
+ * The list for these filters, out of everybody somebody could talk with (lib/companion.ts listCompanions). `read` gives a
+ * person as the page shows them (lib/cast-words.ts, which only the server has); a search finds them by either wording.
+ */
+export function companionsList(
+  everyone: readonly CompanionListItem[],
+  filters: CompanionFilters,
+  read: (c: CompanionListItem) => CompanionListItem = (c) => c,
+): CompanionsList {
   const all = pictured(everyone);
   const found = sorted(
     all.filter(
@@ -165,14 +172,14 @@ export function companionsList(everyone: readonly CompanionListItem[], filters: 
         matchesStyle(c, filters.style) &&
         matchesType(c, filters.type) &&
         matchesLove(c, filters.love) &&
-        matchesQuery(c, filters.q),
+        (matchesQuery(c, filters.q) || matchesQuery(read(c), filters.q)),
     ),
     filters.sort,
   );
   const pages = clampPage(filters.page, pageCount(found.length, COMPANIONS_PAGE));
 
   return {
-    people: found.slice(0, pages * COMPANIONS_PAGE),
+    people: found.slice(0, pages * COMPANIONS_PAGE).map(read),
     found: found.length,
     total: all.length,
     who: WHO.flatMap(({ id, label }) => {

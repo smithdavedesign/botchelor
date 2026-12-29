@@ -9,6 +9,7 @@ import { ADULT_COOKIE, safeFrom } from "@/lib/age";
 import { episodeAllowance, freshAllowance } from "@/lib/allowance";
 import { offShowSql } from "@/lib/brought";
 import { formatPrice, PACK_5 } from "@/lib/catalog";
+import { castIn } from "@/lib/cast-words";
 import { castingLead, leadBilling } from "@/lib/casting";
 import { INVITE_COOKIE, inviteFromCookie, invitePath, isInvitePath } from "@/lib/casting-invite-shared";
 import { CEREMONY_RUNS_AT_MINUTE, ceremonyHourUtc } from "@/lib/ceremony";
@@ -84,7 +85,7 @@ export default async function CreatePage({ searchParams }: { searchParams: Searc
   }));
 
   // This season's house cast (a handful; lib/season-cast.ts), plus any premium one this viewer owns.
-  const partners: Partner[] = [
+  const cast: Partner[] = [
     // With the face from the portrait ledger (the audit of 2026-11-22: a newcomer to the house cast, whose face isn't a
     // committed file in lib/portraits.ts, showed as initials here).
     ...(await seasonCastCards(db ?? (await getDb()))).map(({ id, name, age, bio, traits, archetype, hue, portrait }) => ({
@@ -93,7 +94,7 @@ export default async function CreatePage({ searchParams }: { searchParams: Searc
       age,
       bio,
       traits: [...traits],
-      archetype,
+      archetype: t(archetype),
       hue,
       portrait,
     })),
@@ -103,11 +104,12 @@ export default async function CreatePage({ searchParams }: { searchParams: Searc
       age,
       bio,
       traits: [...traits],
-      archetype,
+      archetype: t(archetype),
       hue,
       premium: true,
     })),
   ];
+  const partners = cast.map((c) => castIn(t, c));
   // The past-PG door (lib/adult/past-pg.ts): asked beside the looks, so it adds no round trip; null for most visitors.
   const [looks, pastPgDoor] = await Promise.all([
     builderLooks(db ?? (await getDb()), auth),

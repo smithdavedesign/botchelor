@@ -391,7 +391,7 @@ export default async function SeasonPage({ params, searchParams }: Props) {
                       <Avatar seed={c.id} name={c.name} hue={c.hue} house portraitSrc={c.portrait} size={56} decorative />
                       <span>
                         <strong>{c.name}</strong>
-                        <span className="muted small">{stayedIds.has(c.id) ? t("Back again") : c.archetype}</span>
+                        <span className="muted small">{stayedIds.has(c.id) ? t("Back again") : t(c.archetype)}</span>
                       </span>
                     </Link>
                   </li>
