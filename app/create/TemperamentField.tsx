@@ -27,7 +27,7 @@ export default function TemperamentField({ extras, setExtras, who }: { extras: C
   const shown = temperamentOf({ id: "", extras: { dials: extras.dials as CreatorDials | undefined, temperament: own } });
   const set = (key: TemperamentKey, value: number | undefined) => {
     const next = { ...own, [key]: value };
-    const kept = Object.fromEntries(Object.entries(next).filter(([, v]) => typeof v === "number"));
+    const kept = Object.fromEntries(Object.entries(next).filter(([, v]) => v !== undefined));
     setExtras((p) => ({ ...p, temperament: Object.keys(kept).length ? kept : undefined }));
   };
 
@@ -51,7 +51,7 @@ export default function TemperamentField({ extras, setExtras, who }: { extras: C
       ))}
       {/* The button's place is always there: Chrome lets go of a slider being dragged when anything is added right under its fieldset. */}
       <div>
-        {TEMPERAMENT_KEYS.some((k) => typeof own[k] === "number") ? (
+        {TEMPERAMENT_KEYS.some((k) => own[k] !== undefined) ? (
           <button type="button" className="button-ghost small" onClick={() => setExtras((p) => ({ ...p, temperament: undefined }))}>
             {t("Back to the picks above")}
           </button>
