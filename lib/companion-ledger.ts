@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { Db } from "./db";
 import type { LanguageCode } from "./language";
 import { noteNearCrisis } from "./crisis-words";
+import { msg, told, type Told } from "./i18n/translate";
 import { checkFamilyTalk } from "./safety";
 import { SIGN, wordsIn } from "./text";
 
@@ -264,7 +265,7 @@ export async function listLedger(db: Db, threadId: string): Promise<LedgerView> 
 export type LedgerEdit = { op: "forget_sitting" | "forget_self" | "close_loop"; id: string };
 
 /** One edit from the memory page's other half. Null when it went in; else what was wrong with it. */
-export async function editLedger(db: Db, threadId: string, e: LedgerEdit, now: Date = new Date()): Promise<string | null> {
+export async function editLedger(db: Db, threadId: string, e: LedgerEdit, now: Date = new Date()): Promise<Told | null> {
   const r =
     e.op === "forget_sitting"
       ? await db.query(`delete from companion_recaps where id = $2 and thread_id = $1 returning id`, [threadId, e.id])
@@ -275,7 +276,7 @@ export async function editLedger(db: Db, threadId: string, e: LedgerEdit, now: D
             e.id,
             now.toISOString(),
           ]);
-  return r.rows.length ? null : "That's not one of theirs.";
+  return r.rows.length ? null : told({ of: msg("That's not one of theirs.") });
 }
 
 /** Forget everything: the ledger goes with the facts and the recaps. */

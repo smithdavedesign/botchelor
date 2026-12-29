@@ -52,6 +52,7 @@ import { pgTail } from "./studio/pg-catalog";
 import { resizedWebp } from "./thumbs";
 import { escapeRegExp } from "./text";
 import { faceFor, feelingsText, TEMPERAMENT_MID, temperamentOf, type Feelings, type Temperament } from "./feelings";
+import { msg, type Told } from "./i18n/translate";
 import { venuePhrase, type VenueId } from "./venues";
 
 /** One person's pictures an hour and a day (abuse only: each is paid for, or one of the plan's). */
@@ -61,7 +62,7 @@ export const COMPANION_PICTURE_ALL = { perHour: 60, perDay: 200 };
 /** The width a picture is kept at (a WebP): sharp on a phone and in the stage, a fraction of the drawn PNG. */
 export const COMPANION_PICTURE_WIDTH = 768;
 
-export type CompanionPictureFail = { ok: false; status: number; error: string; message: string; price?: ExtraRefusal["price"] };
+export type CompanionPictureFail = Told & { ok: false; status: number; error: string; price?: ExtraRefusal["price"] };
 /**
  * A try's cost added to the day's total (companion_picture_spend, UTC days): nobody's, so the spend outlives the thread
  * and the account it was made in. Never in the way of the picture: a failure to book is left.
@@ -79,7 +80,7 @@ export async function bookPictureSpend(db: Db, usd: number, kept: boolean, now: 
 export type CompanionPictureDrawn = { ok: true; id: string; message_id: string; url: string; paid_with: ExtraTicket["source"] };
 
 const fail = (status: number, error: string, message: string): CompanionPictureFail => ({ ok: false, status, error, message });
-const NOT_FOUND = fail(404, "not_found", "Pick one of their replies.");
+const NOT_FOUND = fail(404, "not_found", msg("Pick one of their replies."));
 
 /* ------------------------------------------------ the thread's pictures ------------------------------------------------ */
 
@@ -125,10 +126,10 @@ async function newestOn(db: Db, userId: string): Promise<boolean> {
  */
 export async function setPictureBeside(db: Db, userId: string, threadId: string, messageId: string | null): Promise<{ ok: true } | CompanionPictureFail> {
   const own = await db.query(`select 1 from companion_threads t where id = $1 and user_id = $2 and ${knownThreadSql("t")}`, [threadId, userId]);
-  if (!own.rows.length) return fail(404, "not_found", "Not found.");
+  if (!own.rows.length) return fail(404, "not_found", msg("Not found."));
   if (messageId !== null) {
     const kept = await db.query(`select 1 from companion_pictures where thread_id = $1 and message_id = $2 and status = 'ready' limit 1`, [threadId, messageId]);
-    if (!kept.rows.length) return fail(409, "no_picture", "There's no picture of that moment yet.");
+    if (!kept.rows.length) return fail(409, "no_picture", msg("There's no picture of that moment yet."));
   }
   await db.query(`update companion_threads set side_message = $2 where id = $1 and user_id = $3`, [threadId, messageId, userId]);
   return { ok: true };
@@ -142,7 +143,7 @@ export async function setPictureBeside(db: Db, userId: string, threadId: string,
  */
 export async function setPictureNewest(db: Db, userId: string, threadId: string, on: boolean): Promise<{ ok: true } | CompanionPictureFail> {
   const own = await db.query(`select 1 from companion_threads t where id = $1 and user_id = $2 and ${knownThreadSql("t")}`, [threadId, userId]);
-  if (!own.rows.length) return fail(404, "not_found", "Not found.");
+  if (!own.rows.length) return fail(404, "not_found", msg("Not found."));
   await db.query(`insert into companion_prefs (user_id, picture_newest) values ($1, $2) on conflict (user_id) do update set picture_newest = excluded.picture_newest, updated_at = now()`, [userId, on]);
   if (on) {
     const last = (await db.query<{ message_id: string }>(`select message_id from companion_pictures where thread_id = $1 and status = 'ready' order by created_at desc, id desc limit 1`, [threadId])).rows[0];
@@ -527,9 +528,9 @@ export async function drawCompanionPicture(db: Db, userId: string, threadId: str
   // A reply standing in the thread: never their own line, a draw set aside, a photo from a date, a line of the house's, or
   // an answer to somebody who was hurt (lib/hurt.ts).
   if (!m || m.role !== "character" || m.replaced_by || m.via === "photo" || m.painful) return NOT_FOUND;
-  if (m.paused_at) return fail(409, "paused", "This conversation is paused. Carry on when you're ready.");
+  if (m.paused_at) return fail(409, "paused", msg("This conversation is paused. Carry on when you're ready."));
   const setUp = await pgSetUp(db);
-  if (!setUp.ready) return fail(503, "not_set_up", "Pictures aren't available right now.");
+  if (!setUp.ready) return fail(503, "not_set_up", msg("Pictures aren't available right now."));
   const character = await loadCharacter(db, m.character_id);
   if (!character) return NOT_FOUND;
   // What the person goes by in scenes, only to keep it out of the picture's words: nothing else of theirs is read.
@@ -544,15 +545,15 @@ export async function drawCompanionPicture(db: Db, userId: string, threadId: str
   const shape = { hasFace: Boolean(face), hasPlace: Boolean(backdrop), viewerNames, temperament: temperamentOf(character) };
   let prompt = companionPicturePrompt(character, moment, shape);
   // The show's PG word check before anything is claimed, counted or spent.
-  if (!checkPgPictureText({ prompt }).ok) return fail(422, "refused", "That moment can't be pictured here: the show keeps its pictures for everyone.");
-  if (await overLimit(db, "companion_picture", userId, COMPANION_PICTURE_LIMITS, now)) return fail(429, "rate_limited", "That's a lot of pictures for now. Come back in a bit.");
-  if (await overLimit(db, "companion_picture_all", "all", COMPANION_PICTURE_ALL, now)) return fail(503, "busy", "Pictures are busy right now. Try again later: nothing was taken.");
+  if (!checkPgPictureText({ prompt }).ok) return fail(422, "refused", msg("That moment can't be pictured here: the show keeps its pictures for everyone."));
+  if (await overLimit(db, "companion_picture", userId, COMPANION_PICTURE_LIMITS, now)) return fail(429, "rate_limited", msg("That's a lot of pictures for now. Come back in a bit."));
+  if (await overLimit(db, "companion_picture_all", "all", COMPANION_PICTURE_ALL, now)) return fail(503, "busy", msg("Pictures are busy right now. Try again later: nothing was taken."));
   // One at a time for a reply: claimed in one statement, let go when the draw ends either way.
   const claimed = await db.query(
     `update companion_messages set picture_at = now() where id = $1 and thread_id = $2 and (picture_at is null or picture_at <= now() - interval '${MOMENT_PICTURE_CLAIM_MINUTES} minutes') returning id`,
     [messageId, threadId],
   );
-  if (!claimed.rows.length) return fail(409, "drawing", "That picture is already being taken. It shows here as soon as it's ready.");
+  if (!claimed.rows.length) return fail(409, "drawing", msg("That picture is already being taken. It shows here as soon as it's ready."));
   const started = Date.now();
   try {
     const ticket = await takeExtra(db, userId, "picture", { buy: opts.buy, now });

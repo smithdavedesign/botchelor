@@ -7,6 +7,7 @@ import { PERSONA_ABOUT_MAX, PERSONA_NAME_MAX, type StepInWho } from "@/lib/step-
 import { holdSeasonCeremony, leaveYourSeason, SEASON_INTO, SEASON_SUITORS, seasonAllowance, startSeasonDate, startYourSeason, yourSeason } from "@/lib/your-season";
 import { yourSeasonOpen } from "@/lib/your-season-switch";
 import { AGE_REFUSAL, passedAgeGate, stepInWho } from "../step-in/access";
+import { refusalBody } from "../refusal";
 
 export const dynamic = "force-dynamic";
 
@@ -62,22 +63,16 @@ export const POST = handle(async (req: Request) => {
   const { db, sess } = d;
   if (input.action === "date") {
     const r = await startSeasonDate(db, sess.userId, input.with, new Date(), d.who);
-    if (!r.ok) {
-      const { ok: _ok, status, ...body } = r;
-      return json(body, status, sess);
-    }
+    if (!r.ok) return json(await refusalBody(r), r.status, sess);
     return json({ episode_id: r.episode_id, path: `/step-in/${r.episode_id}` }, 200, sess);
   }
   if (input.action === "leave") {
     const r = await leaveYourSeason(db, sess.userId);
-    if (!r.ok) return json({ error: r.error, message: r.message }, r.status, sess);
+    if (!r.ok) return json(await refusalBody(r), r.status, sess);
     return json({ ok: true, season: null, allowance: await seasonAllowance(db, sess.userId) }, 200, sess);
   }
   const t = await getT();
   const r = input.action === "start" ? await startYourSeason(db, sess.userId, { into: input.into, persona: input.persona }, new Date(), t) : await holdSeasonCeremony(db, sess.userId, input.roses, new Date(), t);
-  if (!r.ok) {
-    const { ok: _ok, status, ...body } = r;
-    return json(body, status, sess);
-  }
+  if (!r.ok) return json(await refusalBody(r), r.status, sess);
   return json({ season: r.view, allowance: await seasonAllowance(db, sess.userId) }, input.action === "start" ? 201 : 200, sess);
 });

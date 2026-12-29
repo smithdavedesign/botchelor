@@ -79,7 +79,7 @@ import { LOCKED_PICTURE_KIND, lockedPictureEpisode, lockedPictureTextsOn } from 
 import { lockedPictureForPrompt } from "./locked-picture-texts";
 import { DEFAULT_LOCALE, isLocale, type Locale } from "./i18n/locales";
 import { tFor } from "./i18n/t-for";
-import { msg } from "./i18n/translate";
+import { msg, told, type Told, type Vars } from "./i18n/translate";
 import { fallbackModel, getModel, openAICompatibleModel, type Model, type Usage } from "./model";
 import { shortName } from "./names";
 import { houseForPrompt } from "./house-texts";
@@ -302,9 +302,9 @@ type ThreadRow = {
   hello_at?: string | Date | null;
 };
 
-export type CompanionFail = { ok: false; status: number; error: string; message: string; crisis_resources?: CrisisResources; /** Who can help somebody who was hurt (lib/hurt.ts), with a message about it that can't go in. */ hurt_resources?: CrisisResources };
-const fail = (status: number, error: string, message: string): CompanionFail => ({ ok: false, status, error, message });
-const NOT_FOUND = fail(404, "not_found", "Not found.");
+export type CompanionFail = Told & { ok: false; status: number; error: string; crisis_resources?: CrisisResources; /** Who can help somebody who was hurt (lib/hurt.ts), with a message about it that can't go in. */ hurt_resources?: CrisisResources };
+const fail = (status: number, error: string, of: string, slots?: Vars): CompanionFail => ({ ok: false, status, error, ...told({ of, with: slots }) });
+const NOT_FOUND = fail(404, "not_found", msg("Not found."));
 
 /** The language they read the site in, for the writer: null for English, or when no page has said. */
 const readsIn = (t: Pick<ThreadRow, "lang">): Locale | null => (isLocale(t.lang) && t.lang !== DEFAULT_LOCALE ? t.lang : null);
@@ -1423,7 +1423,7 @@ async function speak(
           onModel: (id) => (served = id),
         });
       } catch {
-        if (attempt === 0) return fail(503, "model_down", `${shortName(character.name)} can't answer right now. Try again in a moment.`);
+        if (attempt === 0) return fail(503, "model_down", msg("{name} can't answer right now. Try again in a moment."), { name: shortName(character.name) });
         break;
       }
       const drawn = parseStoryReply(raw);
@@ -1480,7 +1480,7 @@ async function speak(
     }
     // Never a canned line for a reply that didn't come: they can ask again.
     if (raw === null || !hasWords(raw)) {
-      if (attempt === 0) return fail(503, "model_down", `${shortName(character.name)} can't answer right now. Try again in a moment.`);
+      if (attempt === 0) return fail(503, "model_down", msg("{name} can't answer right now. Try again in a moment."), { name: shortName(character.name) });
       break;
     }
     // How it says it feels with this draw (lib/feelings.ts): the last draw's, kept with the reply.
@@ -1764,11 +1764,11 @@ async function takeIn(
   const { character } = l;
   // The language they read the site in now, a refusal of this very line included.
   const t = { ...l.t, lang: opts.lang ?? l.t.lang };
-  if (t.paused_at) return fail(409, "paused", "This conversation is paused. Carry on when you're ready.");
-  if (opts.noScene && t.scene) return fail(409, "scene", "Calls aren't for a scene. Go back to texting first.");
+  if (t.paused_at) return fail(409, "paused", msg("This conversation is paused. Carry on when you're ready."));
+  if (opts.noScene && t.scene) return fail(409, "scene", msg("Calls aren't for a scene. Go back to texting first."));
   const text = clean(input);
-  if (!text) return fail(400, "empty", "Say something first.");
-  if (text.length > COMPANION_MESSAGE_MAX) return fail(400, "too_long", `Keep it under ${COMPANION_MESSAGE_MAX} characters.`);
+  if (!text) return fail(400, "empty", msg("Say something first."));
+  if (text.length > COMPANION_MESSAGE_MAX) return fail(400, "too_long", msg("Keep it under {n} characters."), { n: COMPANION_MESSAGE_MAX });
   const refused = await screen(db, t, text, now, surface);
   if (refused) return refused;
   if (noticeDue(t, now)) await putNotice(db, t, character.name, now);
@@ -1937,15 +1937,15 @@ export async function regenerate(
   const l = await loaded(db, userId, threadId);
   if ("status" in l) return l;
   const { t, character } = l;
-  if (t.paused_at) return fail(409, "paused", "This conversation is paused. Carry on when you're ready.");
+  if (t.paused_at) return fail(409, "paused", msg("This conversation is paused. Carry on when you're ready."));
   // "↻ Again…" with a direction (lib/redraw.ts, the same choices as After Dark's Step in): one of ours, or a few words of
   // their own, which are read like a line of theirs before anything is drawn (screen: the self-harm protocol, then the
   // PG line) and never kept.
   const preset = opts.direction?.preset ?? null;
-  if (preset && !REDRAW_PRESET_IDS.includes(preset)) return fail(422, "invalid_direction", "Pick one of the choices offered, or write your own.");
+  if (preset && !REDRAW_PRESET_IDS.includes(preset)) return fail(422, "invalid_direction", msg("Pick one of the choices offered, or write your own."));
   const own = redrawWords(clean(opts.direction?.text ?? ""));
   const unusable = redrawWordsProblem(own);
-  if (unusable) return fail(422, "invalid_direction", unusable);
+  if (unusable) return { ok: false, status: 422, error: "invalid_direction", ...unusable };
   if (own) {
     const refused = await screen(db, t, own, now, "companion", "note");
     if (refused) return refused;
@@ -2062,13 +2062,13 @@ export async function swipeReply(db: Db, userId: string, threadId: string, to: "
   const l = await loaded(db, userId, threadId);
   if ("status" in l) return l;
   const { t } = l;
-  if (t.paused_at) return fail(409, "paused", "This conversation is paused. Carry on when you're ready.");
+  if (t.paused_at) return fail(409, "paused", msg("This conversation is paused. Carry on when you're ready."));
   const last = await lastReply(db, t.id);
   const current = last.rows[0]?.draw ?? null;
   const order = current ? drawsInOrder(last, await alternateDraws(db, t.id, current)) : [];
-  if (order.length < 2) return fail(409, "one_draw", "There's only this one so far. Ask for another first.");
+  if (order.length < 2) return fail(409, "one_draw", msg("There's only this one so far. Ask for another first."));
   const target = order[order.indexOf(current!) + (to === "next" ? 1 : -1)];
-  if (!target) return fail(409, "no_more", to === "next" ? "That's the newest one." : "That's the first one.");
+  if (!target) return fail(409, "no_more", to === "next" ? msg("That's the newest one.") : msg("That's the first one."));
   await db.query(`update companion_messages set replaced_by = case when draw = $3::text then null else $3::text end where thread_id = $1 and draw = any($2::text[])`, [t.id, order, target]);
   return getThread(db, userId, threadId);
 }
@@ -2083,7 +2083,7 @@ export async function continueReply(db: Db, userId: string, threadId: string, no
   const l = await loaded(db, userId, threadId);
   if ("status" in l) return l;
   const { t, character } = l;
-  if (t.paused_at) return fail(409, "paused", "This conversation is paused. Carry on when you're ready.");
+  if (t.paused_at) return fail(409, "paused", msg("This conversation is paused. Carry on when you're ready."));
   const last = await lastReply(db, t.id);
   // The person is here and asking for more: the notice is due on their time, as on a message.
   if (noticeDue(t, now)) await putNotice(db, t, character.name, now);
@@ -2097,14 +2097,14 @@ export async function editLast(db: Db, userId: string, threadId: string, input: 
   const l = await loaded(db, userId, threadId);
   if ("status" in l) return l;
   const { t, character } = l;
-  if (t.paused_at) return fail(409, "paused", "This conversation is paused. Carry on when you're ready.");
+  if (t.paused_at) return fail(409, "paused", msg("This conversation is paused. Carry on when you're ready."));
   const text = clean(input);
-  if (!text) return fail(400, "empty", "Say something first.");
-  if (text.length > COMPANION_MESSAGE_MAX) return fail(400, "too_long", `Keep it under ${COMPANION_MESSAGE_MAX} characters.`);
+  if (!text) return fail(400, "empty", msg("Say something first."));
+  if (text.length > COMPANION_MESSAGE_MAX) return fail(400, "too_long", msg("Keep it under {n} characters."), { n: COMPANION_MESSAGE_MAX });
   const mine = (await db.query<{ id: string }>(`select id from companion_messages where thread_id = $1 and role = 'user' and replaced_by is null order by created_at desc, id desc limit 1`, [t.id])).rows[0];
-  if (!mine) return fail(409, "nothing_to_edit", "You haven't said anything yet.");
+  if (!mine) return fail(409, "nothing_to_edit", msg("You haven't said anything yet."));
   const after = await sinceTheySpoke(db, t.id);
-  if (after.marker) return fail(409, "nothing_to_edit", t.scene ? "Your last message was before this scene: say something new instead." : "Your last message was in the scene: say something new instead.");
+  if (after.marker) return fail(409, "nothing_to_edit", t.scene ? msg("Your last message was before this scene: say something new instead.") : msg("Your last message was in the scene: say something new instead."));
   const refused = await screen(db, t, text, now, surface, "rewrite");
   if (refused) return refused;
   await db.query(`update companion_messages set text = $2, painful = $3 where id = $1`, [mine.id, text, !t.scene && hurtAsChild(text) !== null]);
@@ -2139,8 +2139,8 @@ export async function setReplyLength(db: Db, userId: string, threadId: string, l
 export async function setPractice(db: Db, userId: string, threadId: string, practice: Practice | null, plan: boolean): Promise<CompanionSend> {
   const t = await ownThread(db, userId, threadId);
   if (!t) return missing(db, userId);
-  if (practice && !plan) return fail(402, "needs_plan", "Practising a language is part of the Companion Plan.");
-  if (practice && !practiceOf(practice)) return fail(400, "same_language", "Pick a language other than the one you read the site in.");
+  if (practice && !plan) return fail(402, "needs_plan", msg("Practising a language is part of the Companion Plan."));
+  if (practice && !practiceOf(practice)) return fail(400, "same_language", msg("Pick a language other than the one you read the site in."));
   await db.query(`update companion_threads set practice = $2 where id = $1`, [t.id, practice ? JSON.stringify(practice) : null]);
   track(practice ? "companion_practice_on" : "companion_practice_off", { userId, characterId: t.character_id, ...(practice ? { lang: practice.lang, level: practice.level } : {}) });
   return getThread(db, userId, threadId);
@@ -2166,7 +2166,7 @@ export async function setTexts(db: Db, userId: string, threadId: string, on: boo
 export async function setFollowUps(db: Db, userId: string, threadId: string, input: FollowUpsInput): Promise<CompanionSend> {
   const t = await ownThread(db, userId, threadId);
   if (!t) return missing(db, userId);
-  if (input.on && t.muted_proactive) return fail(409, "texts_off", "Let them text you first, then turn this on.");
+  if (input.on && t.muted_proactive) return fail(409, "texts_off", msg("Let them text you first, then turn this on."));
   if (input.on) await saveQuietHours(db, userId, input);
   if (input.on !== (t.follow_up_texts === true)) {
     await switchFollowUps(db, t.id, input.on);
@@ -2242,8 +2242,8 @@ export async function setScene(
   const l = await loaded(db, userId, threadId);
   if ("status" in l) return l;
   const { t, character } = l;
-  if (t.paused_at) return fail(409, "paused", "This conversation is paused. Carry on when you're ready.");
-  if (place !== null && !isScenePlace(place)) return fail(400, "invalid_place", "Pick one of the show's places.");
+  if (t.paused_at) return fail(409, "paused", msg("This conversation is paused. Carry on when you're ready."));
+  if (place !== null && !isScenePlace(place)) return fail(400, "invalid_place", msg("Pick one of the show's places."));
 
   // Trimmed first: with \s* on both sides of the number, 60 KB of blank lines took 11 s (2026-12-27).
   if (place !== null && typeof opening === "string" && !/^[0-2]?$/.test(opening.trim())) {
@@ -2253,13 +2253,13 @@ export async function setScene(
   let terms: RoleplayTerms | null = null;
   let opens: string | null = null;
   if (roleplay) {
-    if (place === null) return fail(400, "roleplay_needs_scene", "A roleplay is played in a scene: pick a place too.");
+    if (place === null) return fail(400, "roleplay_needs_scene", msg("A roleplay is played in a scene: pick a place too."));
     const r = resolveTerms({ ...roleplay, opening }, ROLEPLAY_YOU, character.id);
-    if (!r.ok) return fail(r.status, r.error, r.message);
+    if (!r.ok) return r;
     terms = r.terms;
   } else if (place !== null) {
     const r = resolveOpening(opening, GENERIC_OPENINGS);
-    if (!r.ok) return fail(r.status, r.error, r.message);
+    if (!r.ok) return r;
     opens = r.opening;
   }
   if (t.scene === place && sameTerms(place ? t.roleplay : null, terms) && (!t.opening || !opens || t.opening === opens)) {
@@ -2299,8 +2299,8 @@ export async function closeScene(db: Db, userId: string, threadId: string, now: 
   const l = await loaded(db, userId, threadId);
   if ("status" in l) return l;
   const { t, character } = l;
-  if (t.paused_at) return fail(409, "paused", "This conversation is paused. Carry on when you're ready.");
-  if (!t.scene) return fail(409, "no_scene", "There's no scene to close: you're texting.");
+  if (t.paused_at) return fail(409, "paused", msg("This conversation is paused. Carry on when you're ready."));
+  if (!t.scene) return fail(409, "no_scene", msg("There's no scene to close: you're texting."));
   // The person is here and asking for a reply: the notice is due on their time, as on a message.
   if (noticeDue(t, now)) await putNotice(db, t, character.name, now);
   const r = await speak(db, t, character, tick(now, 1), { cue: SHOW_CLOSE_CUE });
@@ -2392,7 +2392,7 @@ export async function draftFirstText(
 export async function reportMessage(db: Db, userId: string, threadId: string, messageId: string, reason: CompanionReportReason, now: Date = new Date()): Promise<CompanionSend> {
   const t = await ownThread(db, userId, threadId);
   if (!t) return missing(db, userId);
-  if (!(COMPANION_REPORT_REASONS as readonly string[]).includes(reason)) return fail(400, "invalid_request", "Pick a reason.");
+  if (!(COMPANION_REPORT_REASONS as readonly string[]).includes(reason)) return fail(400, "invalid_request", msg("Pick a reason."));
   const { rows } = await db.query(
     `update companion_messages set reported = $3, reported_at = $4 where id = $2 and thread_id = $1 and role = 'character' returning id`,
     [t.id, messageId, reason, now.toISOString()],

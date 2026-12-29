@@ -15,6 +15,7 @@ import { wayBackOpen } from "./way-back";
 type Env = Record<string, string | undefined>;
 
 import { COMPANION_FAIR_USE_PER_MONTH, COMPANION_FREE_PER_DAY, COMPANION_WAY_BACK_REPLIES, companionGuestReplies } from "./companion-shared";
+import { msg, told, type Sentence, type Told } from "./i18n/translate";
 
 export { COMPANION_FAIR_USE_PER_MONTH, COMPANION_FREE_PER_DAY };
 /** Every free reply in a UTC day, across everyone: about $3 on DeepSeek at the most. */
@@ -138,7 +139,7 @@ export async function companionAllowance(
 
 export type ReplyTicket =
   | { ok: true; free: boolean; day: string; counted: boolean }
-  | { ok: false; status: number; error: "free_used_up" | "free_busy" | "fair_use" | "guest_used_up"; message: string; allowance: CompanionAllowance };
+  | ({ ok: false; status: number; error: "free_used_up" | "free_busy" | "fair_use" | "guest_used_up"; allowance: CompanionAllowance } & Told);
 
 const bump = (db: Db, userId: string, day: string, cap: number | null) =>
   db.query(
@@ -151,6 +152,8 @@ const bump = (db: Db, userId: string, day: string, cap: number | null) =>
   );
 const unbump = (db: Db, userId: string, day: string) =>
   db.query(`update companion_usage set replies = replies - 1 where user_id = $1 and day = $2 and replies > 0`, [userId, day]);
+
+const ALL_USED_UP: Sentence = { of: msg("Free replies are used up across Botchelor for today. They come back at midnight UTC.") };
 
 /**
  * Takes one reply before it's drawn: counted for the plan's fair use, or out of today's free ones (and the free tier's
@@ -168,13 +171,13 @@ export async function takeReply(db: Db, userId: string, now: Date = new Date(), 
         status: 402,
         error: "guest_used_up",
         allowance,
-        message: `That's the ${allowance.per_day} free replies without an account. A free account keeps the conversation going, and everything you said is kept.`,
+        ...told({ of: msg("That's the {n} free replies without an account. A free account keeps the conversation going, and everything you said is kept."), with: { n: allowance.per_day } }),
       };
     }
     await bump(db, userId, day, null);
     if (!(await bump(db, EVERYONE, day, companionFreeAllPerDay(env))).rows.length) {
       await unbump(db, userId, day);
-      return { ok: false, status: 429, error: "free_busy", allowance, message: "Free replies are used up across Botchelor for today. They come back at midnight UTC." };
+      return { ok: false, status: 429, error: "free_busy", allowance, ...told(ALL_USED_UP) };
     }
     return { ok: true, free: true, day, counted: true };
   }
@@ -182,20 +185,20 @@ export async function takeReply(db: Db, userId: string, now: Date = new Date(), 
   if (allowance.unlimited) {
     const month = (await db.query<{ n: number }>(`select coalesce(sum(replies), 0)::int as n from companion_usage where user_id = $1 and day >= date_trunc('month', $2::date)`, [userId, day])).rows[0]?.n ?? 0;
     if (month >= COMPANION_FAIR_USE_PER_MONTH) {
-      return { ok: false, status: 429, error: "fair_use", allowance, message: `That's ${COMPANION_FAIR_USE_PER_MONTH.toLocaleString("en-US")} messages this month, the plan's fair use. It starts again on the 1st.` };
+      return { ok: false, status: 429, error: "fair_use", allowance, ...told({ of: msg("That's {n} messages this month, the plan's fair use. It starts again on the 1st."), with: { n: COMPANION_FAIR_USE_PER_MONTH } }) };
     }
     await bump(db, userId, day, null);
     return { ok: true, free: false, day, counted: true };
   }
   const perDay = companionFreePerDay(env);
   const usedUp = { ok: false as const, status: 402, error: "free_used_up" as const, allowance: { ...allowance, left: 0 } };
-  const offer = allowance.on_sale && opts.offer !== false ? ` Or the Companion Plan (${allowance.price}) has no daily limit.` : "";
+  const offer: Sentence[] = allowance.on_sale && opts.offer !== false ? [{ of: msg("The Companion Plan ({price}) has no daily limit."), with: { price: allowance.price } }] : [];
   if (perDay === 0 || !(await bump(db, userId, day, perDay)).rows.length) {
-    return { ...usedUp, message: `That's today's ${perDay} free replies. They come back at midnight UTC.${offer}` };
+    return { ...usedUp, ...told({ of: msg("That's today's {n} free replies. They come back at midnight UTC."), with: { n: perDay } }, ...offer) };
   }
   if (!(await bump(db, EVERYONE, day, companionFreeAllPerDay(env))).rows.length) {
     await unbump(db, userId, day);
-    return { ok: false, status: 429, error: "free_busy", allowance, message: `Free replies are used up across Botchelor for today. They come back at midnight UTC.${offer}` };
+    return { ok: false, status: 429, error: "free_busy", allowance, ...told(ALL_USED_UP, ...offer) };
   }
   return { ok: true, free: true, day, counted: true };
 }

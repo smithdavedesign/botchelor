@@ -14,6 +14,7 @@ import type { Db } from "./db";
 import { helpDue, helpInFull, HURT_RESOURCES, UNDER_18_HELP } from "./help-lines";
 import { DEFAULT_LOCALE, isLocale, type Locale } from "./i18n/locales";
 import { tFor } from "./i18n/t-for";
+import { inTheirs } from "./i18n/translate";
 import type { T } from "./i18n/translate";
 import { overLimit } from "./limits";
 import { inBackground } from "./sets";
@@ -68,7 +69,11 @@ export async function relayLine(db: Db, a: RelayArgs): Promise<Relayed> {
   if (await overLimit(db, "companion", userId, COMPANION_LIMITS, now)) return turnedAway({ kind: "too_fast" });
   const ticket = await takeReply(db, userId, now, env, { offer: a.offer });
 
-  if (!ticket.ok) return turnedAway({ kind: "wall", why: ticket.error, message: ticket.message });
+  if (!ticket.ok) {
+    const [t] = await theirWords(db, threadId);
+
+    return turnedAway({ kind: "wall", why: ticket.error, message: inTheirs(ticket, t) });
+  }
   const giveBack = () => giveBackReply(db, userId, ticket).catch(soft("companion relay: give back a reply"));
 
   if (!ticket.free && a.cap && !(await a.cap())) {
@@ -96,7 +101,7 @@ async function refusalText(db: Db, threadId: string, r: CompanionFail): Promise<
 
   if (r.crisis_resources) return helpInFull(r.crisis_resources, t, locale);
   // To another app the site's own address is nothing without its name; to Telegram it's a command.
-  const said = t(r.message).replace(/\/safety ?/, `${siteUrl()}${UNDER_18_HELP} `);
+  const said = inTheirs(r, t).replace(/\/safety ?/, `${siteUrl()}${UNDER_18_HELP} `);
 
   return r.hurt_resources ? `${said}\n\n${helpInFull(r.hurt_resources, t, locale)}` : said;
 }

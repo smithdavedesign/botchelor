@@ -56,6 +56,7 @@ import { transcriptQuality } from "./quality";
 import { CONVERSATION_TURNS, DATE_ACTS, DEFAULT_AUTONOMY, DEFAULT_GAME_BUDGET, DEFAULT_STRATEGY, ENDING_DETAIL_LABELS, endingDetailOf, endingLabel, TURN_DIALOGUE_MAX } from "./rules";
 import { ageReaders, lineSaysMinor } from "./age-ask";
 import { saysMinor } from "./age-said";
+import { msg, told, type Told, type Vars } from "./i18n/translate";
 import { checkSheetText, checkStepInText, type RejectReason } from "./safety";
 import { logSceneRequests, trackMoves } from "./scenes";
 import { seasonCastIds } from "./season-cast";
@@ -210,16 +211,16 @@ export async function countCrisis(db: Db, surface: CrisisSurface, now: Date = ne
 
 /** The show's soft redirect for a line its PG filter won't take: in-world, never a scolding. */
 export const PG_REDIRECT: Record<RejectReason, string> = {
-  sexual: "The show is PG: keep it flirty, not explicit. Try saying it another way.",
-  innuendo: "The show is PG: keep it flirty, not explicit. Try saying it another way.",
-  minor: "Everyone on the show is an adult, and nothing on it is about anyone under 18. Try another line.",
-  real_person: "No real people on the show: leave famous names out of it and try again.",
-  unread: "The show couldn't check a line in that language just now. Try again in a moment, or in English.",
-  language: "Try that line in English.",
-  hate: "No hate on the show: trash talk is fine, attacking who people are isn't. Try another line.",
-  threat: "No threats or telling anyone to hurt themselves. Try another line.",
-  personal_info: "Keep personal info off the show: no phone numbers, emails or addresses. Try another line.",
-  injection: "Say it as yourself, not as instructions for an AI. Try another line.",
+  sexual: msg("The show is PG: keep it flirty, not explicit. Try saying it another way."),
+  innuendo: msg("The show is PG: keep it flirty, not explicit. Try saying it another way."),
+  minor: msg("Everyone on the show is an adult, and nothing on it is about anyone under 18. Try another line."),
+  real_person: msg("No real people on the show: leave famous names out of it and try again."),
+  unread: msg("The show couldn't check a line in that language just now. Try again in a moment, or in English."),
+  language: msg("Try that line in English."),
+  hate: msg("No hate on the show: trash talk is fine, attacking who people are isn't. Try another line."),
+  threat: msg("No threats or telling anyone to hurt themselves. Try another line."),
+  personal_info: msg("Keep personal info off the show: no phone numbers, emails or addresses. Try another line."),
+  injection: msg("Say it as yourself, not as instructions for an AI. Try another line."),
 };
 
 /* ------------------------------------------------ the persona ------------------------------------------------ */
@@ -227,16 +228,16 @@ export const PG_REDIRECT: Record<RejectReason, string> = {
 /** The owner of someone's "you" (never their own id, so it's on none of their character lists). */
 export const personaOwner = (userId: string) => `${PERSONA_OWNER_PREFIX}${userId}`;
 /** What's wrong with a "you", or null. A first name or a nickname; nothing the show's sheet filter refuses. */
-export function personaProblem(p: Partial<Persona>): string | null {
+export function personaProblem(p: Partial<Persona>): Told | null {
   const name = p.name?.trim() ?? "";
-  if (!name || name.length > PERSONA_NAME_MAX || !/^[\p{L}][\p{L}' .-]*$/u.test(name)) return `Your name on the date: a first name or a nickname, letters only, up to ${PERSONA_NAME_MAX} characters.`;
-  if (!Number.isInteger(p.age) || (p.age as number) < 18 || (p.age as number) > 120) return "You need to be 18 or over to step into a date.";
+  if (!name || name.length > PERSONA_NAME_MAX || !/^[\p{L}][\p{L}' .-]*$/u.test(name)) return told({ of: msg("Your name on the date: a first name or a nickname, letters only, up to {n} characters."), with: { n: PERSONA_NAME_MAX } });
+  if (!Number.isInteger(p.age) || (p.age as number) < 18 || (p.age as number) > 120) return told({ of: msg("You need to be 18 or over to step into a date.") });
   const pronouns = p.pronouns?.trim() ?? "";
-  if (!pronouns || pronouns.length > 20) return "Pick your pronouns.";
+  if (!pronouns || pronouns.length > 20) return told({ of: msg("Pick your pronouns.") });
   const about = p.about?.trim() ?? "";
-  if (!about || about.length > PERSONA_ABOUT_MAX) return `One line about you, up to ${PERSONA_ABOUT_MAX} characters.`;
+  if (!about || about.length > PERSONA_ABOUT_MAX) return told({ of: msg("One line about you, up to {n} characters."), with: { n: PERSONA_ABOUT_MAX } });
   const verdict = checkSheetText({ name, bio: about });
-  if (!verdict.ok) return verdict.reason === "real_person" ? "Come as yourself, not someone famous." : "Keep the line about you PG: the show is.";
+  if (!verdict.ok) return told({ of: verdict.reason === "real_person" ? msg("Come as yourself, not someone famous.") : msg("Keep the line about you PG: the show is.") });
   return null;
 }
 
@@ -367,14 +368,19 @@ async function giveBack(db: Db, userId: string, c: Charge, day: string): Promise
 
 export type StepInStart = { with: string; character_id?: string; persona?: Persona; format?: StepInFormat };
 /** `next`: where a refusal sends them (make a character, sign in): the page offers each as a link under the sentence. */
-export type StepInNext = { href: string; label: string; track: string };
-export type StepInFail = { ok: false; status: number; error: string; message: string; crisis_resources?: CrisisResources; episode_id?: string; next?: StepInNext[] };
+export type StepInNext = { href: string; label: string; track: string; /** What the label was made of, when it has a name in it. */ made?: Told["made"] };
+export type StepInFail = Told & { ok: false; status: number; error: string; crisis_resources?: CrisisResources; episode_id?: string; next?: StepInNext[] };
 
 /** The two ways on from a guest's refusal: an account (its own free date a day), or a character of their own to send on dates. */
-const signInNext = (castId: string): StepInNext => ({ href: `/account?next=${encodeURIComponent(`/step-in?with=${castId}`)}`, label: "Make a free account", track: "step-in-signup" });
-const makeNext = (castId: string, first: string): StepInNext => ({ href: `/create?meet=${encodeURIComponent(castId)}`, label: `Make a character to date ${first}`, track: "step-in-make" });
+const signInNext = (castId: string): StepInNext => ({ href: `/account?next=${encodeURIComponent(`/step-in?with=${castId}`)}`, label: msg("Make a free account"), track: "step-in-signup" });
+const makeNext = (castId: string, first: string): StepInNext => {
+  const { message: label, made } = told({ of: msg("Make a character to date {first}"), with: { first } });
+
+  return { href: `/create?meet=${encodeURIComponent(castId)}`, label, made, track: "step-in-make" };
+};
+
 const refusedStart = (why: string, guest: boolean) => track("step_in_refused", { why, guest });
-const fail = (status: number, error: string, message: string, extra: Partial<StepInFail> = {}): StepInFail => ({ ok: false, status, error, message, ...extra });
+const fail = (status: number, error: string, of: string, extra: Partial<StepInFail> = {}, slots?: Vars): StepInFail => ({ ok: false, status, error, ...told({ of, with: slots }), ...extra });
 
 type SheetRow = { id: string; name: string; age: number; bio: string; traits: string[]; want: string; dealbreaker: string; appearance: string | null; pronouns: string | null; voice: string | null; is_house: boolean; owner_id: string | null };
 const SHEET_COLUMNS = "id, name, age, bio, traits, want, dealbreaker, appearance, pronouns, voice, is_house, owner_id";
@@ -392,9 +398,9 @@ async function openStepIn(db: Db, userId: string): Promise<{ id: string; with: s
 export async function startStepIn(db: Db, userId: string, input: StepInStart, now: Date = new Date(), who: StepInWho = {}): Promise<{ ok: true; episode_id: string; resumed?: true } | StepInFail> {
   const guest = who.guest === true;
   const castIds = who.cast ?? seasonCastIds(now);
-  if (!castIds.includes(input.with)) return fail(404, "not_on_cast", "You can step into a date with this season's cast. Pick one of them.");
+  if (!castIds.includes(input.with)) return fail(404, "not_on_cast", msg("You can step into a date with this season's cast. Pick one of them."));
   const cast = (await db.query<SheetRow>(`select ${SHEET_COLUMNS} from characters where id = $1 and is_house and premium_sku is null`, [input.with])).rows[0];
-  if (!cast) return fail(404, "not_on_cast", "You can step into a date with this season's cast. Pick one of them.");
+  if (!cast) return fail(404, "not_on_cast", msg("You can step into a date with this season's cast. Pick one of them."));
   if (await declaredMinor(db, userId)) return fail(403, "adults_only", UNDER_18_MESSAGE);
 
   const formatId: StepInFormat = input.format && (STEP_IN_FORMATS as readonly string[]).includes(input.format) ? input.format : "speed_date";
@@ -403,7 +409,7 @@ export async function startStepIn(db: Db, userId: string, input: StepInStart, no
   const open = await openStepIn(db, userId);
   if (open) {
     if (open.with === cast.id) return { ok: true, episode_id: open.id, resumed: true };
-    return fail(409, "step_in_open", "You're already on a date. Finish or leave that one first.", { episode_id: open.id });
+    return fail(409, "step_in_open", msg("You're already on a date. Finish or leave that one first."), { episode_id: open.id });
   }
 
   // Who they come as: one of their own characters, or themselves.
@@ -413,18 +419,18 @@ export async function startStepIn(db: Db, userId: string, input: StepInStart, no
   if (input.character_id) {
     mode = "own";
     mine = (await db.query<SheetRow>(`select ${SHEET_COLUMNS} from characters where id = $1 and owner_id = $2 and not is_house`, [input.character_id, userId])).rows[0] ?? null;
-    if (!mine) return fail(404, "not_your_character", "Pick one of your own characters, or come as yourself.");
+    if (!mine) return fail(404, "not_your_character", msg("Pick one of your own characters, or come as yourself."));
     refuseIf(await unfinished(mine));
-    if (await areUnmatched(db, mine.id, cast.id)) return fail(409, "unmatched", `${shortName(mine.name)} and ${shortName(cast.name)} unmatched, so they don't date.`);
+    if (await areUnmatched(db, mine.id, cast.id)) return fail(409, "unmatched", msg("{name} and {other} unmatched, so they don't date."), {}, { name: shortName(mine.name), other: shortName(cast.name) });
     const busy = await ownDateInProgress(db, mine.id, cast.id);
-    if (busy) return fail(409, "date_in_progress", `${shortName(mine.name)} and ${shortName(cast.name)} already have a date being made. Try again once it's done.`);
+    if (busy) return fail(409, "date_in_progress", msg("{name} and {other} already have a date being made. Try again once it's done."), {}, { name: shortName(mine.name), other: shortName(cast.name) });
   } else if (input.persona) {
     mode = "you";
     problem = personaProblem(input.persona);
     // "I'm 15" isn't a line the sheet takes, and it's no slip to be reworded: it's heard below.
-    if (problem && !saysMinor(input.persona.about)) return fail(422, "persona_invalid", problem);
+    if (problem && !saysMinor(input.persona.about)) return { ok: false, status: 422, error: "persona_invalid", ...problem };
   } else {
-    return fail(422, "who_needed", "Come as one of your characters (character_id) or as yourself (persona).");
+    return fail(422, "who_needed", msg("Come as one of your characters (character_id) or as yourself (persona)."));
   }
 
   const first = shortName(cast.name);
@@ -432,7 +438,7 @@ export async function startStepIn(db: Db, userId: string, input: StepInStart, no
   // fresh cookies don't get a script past it. A refusal isn't counted, so it never eats the show-wide day below.
   if (guest && who.ip && (await overLimit(db, "step_in_start", who.ip, STEP_IN_IP_START_LIMITS, now))) {
     refusedStart("ip_starts", guest);
-    return fail(429, "busy_here", "A lot of dates have started from your connection lately, so step-in is resting for it. Try again in an hour, or make a free account and use your own free date.", { next: [signInNext(cast.id)] });
+    return fail(429, "busy_here", msg("A lot of dates have started from your connection lately, so step-in is resting for it. Try again in an hour, or make a free account and use your own free date."), { next: [signInNext(cast.id)] });
   }
   if (mode === "you") {
     // A guest's maybe about hurting themselves goes to the model only while the show-wide count allows
@@ -440,9 +446,9 @@ export async function startStepIn(db: Db, userId: string, input: StepInStart, no
     const words = input.persona!.about;
     const unchecked = guest && !crisisStated(words) && maybeCrisis(words) && (await overLimit(db, "step_in_about_check", "all", STEP_IN_GUEST_ABOUT_CHECKS, now));
     if (unchecked) track("crisis_notice_shown", { surface: "step_in_about" });
-    const stopped = await aboutThemselves(db, userId, words, { paused: "Before any date: are you okay?", atRisk: unchecked, ip: who.ip, now });
+    const stopped = await aboutThemselves(db, userId, words, { paused: msg("Before any date: are you okay?"), atRisk: unchecked, ip: who.ip, now });
     if (stopped) return stopped;
-    if (problem) return fail(422, "persona_invalid", problem);
+    if (problem) return { ok: false, status: 422, error: "persona_invalid", ...problem };
   }
 
   let paid: Charge;
@@ -450,16 +456,20 @@ export async function startStepIn(db: Db, userId: string, input: StepInStart, no
     const slot = await guestCharge(db, userId, now);
     if (!slot) {
       refusedStart("guest_dates", guest);
-      return fail(429, "guest_used_up", `That's the ${STEP_IN_GUEST_DATES} dates you can step into without an account. Make a free account for one a day, or make a character and send them on dates.`, {
-        next: [signInNext(cast.id), makeNext(cast.id, first)],
-      });
+      return fail(
+        429,
+        "guest_used_up",
+        msg("That's the {n} dates you can step into without an account. Make a free account for one a day, or make a character and send them on dates."),
+        { next: [signInNext(cast.id), makeNext(cast.id, first)] },
+        { n: STEP_IN_GUEST_DATES },
+      );
     }
     // The show-wide day, last: only a start that would otherwise happen counts toward it.
     const max = stepInGuestDailyMax();
     if (await overLimit(db, "step_in_guest_day", "all", { perHour: max, perDay: max }, now)) {
       await giveBack(db, userId, slot, dayOf(now)).catch(() => {});
       refusedStart("guest_day", guest);
-      return fail(429, "guests_full", "Today's dates for visitors without an account are all taken. Make a free account for your own free date, or come back tomorrow.", { next: [signInNext(cast.id)] });
+      return fail(429, "guests_full", msg("Today's dates for visitors without an account are all taken. Make a free account for your own free date, or come back tomorrow."), { next: [signInNext(cast.id)] });
     }
     paid = slot;
   } else {
@@ -467,9 +477,9 @@ export async function startStepIn(db: Db, userId: string, input: StepInStart, no
     if ("refused" in took) {
       refusedStart(took.refused, guest);
       return took.refused === "day_cap"
-        ? fail(429, "day_cap", "That's today's dates stepped into. Come back tomorrow.")
-        : fail(429, "no_dates", "Today's free one is used and you've no dates left this week. Free dates come back Monday 00:00 UTC, or get a pack in the shop.", {
-            next: [{ href: "/shop", label: "See the shop", track: "step-in-shop" }],
+        ? fail(429, "day_cap", msg("That's today's dates stepped into. Come back tomorrow."))
+        : fail(429, "no_dates", msg("Today's free one is used and you've no dates left this week. Free dates come back Monday 00:00 UTC, or get a pack in the shop."), {
+            next: [{ href: "/shop", label: msg("See the shop"), track: "step-in-shop" }],
           });
     }
     paid = took;
@@ -638,7 +648,7 @@ export type StepInResult = { ok: true; view: StepInView; refused?: string; crisi
 
 export async function getStepIn(db: Db, userId: string, episodeId: string): Promise<StepInResult> {
   const row = await loadStep(db, userId, episodeId);
-  if (!row) return fail(404, "not_found", "No date of yours here.");
+  if (!row) return fail(404, "not_found", msg("No date of yours here."));
   return withPause({ ok: true, view: await viewOf(db, row) });
 }
 
@@ -869,13 +879,13 @@ export async function advanceStepIn(db: Db, userId: string, episodeId: string, c
 async function advance(db: Db, userId: string, episodeId: string, counted: boolean, afterLine: boolean): Promise<StepInResult> {
   if (!counted) {
     const before = await loadStep(db, userId, episodeId);
-    if (!before) return fail(404, "not_found", "No date of yours here.");
+    if (!before) return fail(404, "not_found", msg("No date of yours here."));
     if (before.status === "generating" && !before.setup?.step_in?.paused && (await dateTries(db, episodeId))) {
       return { ok: true, view: await viewOf(db, before), refused: TOO_MANY_TRIES };
     }
   }
   const row = await catchUp(db, userId, episodeId, afterLine);
-  if (!row) return fail(404, "not_found", "No date of yours here.");
+  if (!row) return fail(404, "not_found", msg("No date of yours here."));
   return withPause({ ok: true, view: await viewOf(db, row) });
 }
 
@@ -894,7 +904,7 @@ export async function sayStepIn(db: Db, userId: string, episodeId: string, input
 }
 async function sayLine(db: Db, userId: string, episodeId: string, input: StepInSay, who: StepInWho): Promise<StepInResult> {
   const row = await loadStep(db, userId, episodeId);
-  if (!row) return fail(404, "not_found", "No date of yours here.");
+  if (!row) return fail(404, "not_found", msg("No date of yours here."));
   const view = () => loadStep(db, userId, episodeId).then(async (r) => viewOf(db, r ?? row));
   if (row.status !== "generating") return { ok: true, view: await view(), refused: "This date is over." };
   if (row.setup?.step_in?.paused) return { ok: true, view: await view(), crisis_resources: CRISIS_RESOURCES };
@@ -957,7 +967,7 @@ async function sayLine(db: Db, userId: string, episodeId: string, input: StepInS
   });
   if (!out.ok) return fail(out.status, out.error, out.message);
   if (out.rejected && out.rejected !== "raced") {
-    return { ok: true, view: await view(), refused: "The show couldn't use that line. Try saying it another way." };
+    return { ok: true, view: await view(), refused: msg("The show couldn't use that line. Try saying it another way.") };
   }
   return advance(db, userId, episodeId, true, true);
 }
@@ -970,14 +980,14 @@ async function sayLine(db: Db, userId: string, episodeId: string, input: StepInS
  */
 export async function coachStepIn(db: Db, userId: string, episodeId: string): Promise<StepInResult> {
   const row = await loadStep(db, userId, episodeId);
-  if (!row) return fail(404, "not_found", "No date of yours here.");
-  if (row.status !== "ready") return fail(409, "not_over", "The coach watches the whole date first. Finish it, then ask.");
+  if (!row) return fail(404, "not_found", msg("No date of yours here."));
+  if (row.status !== "ready") return fail(409, "not_over", msg("The coach watches the whole date first. Finish it, then ask."));
   if (row.setup?.step_in?.coach) return { ok: true, view: await viewOf(db, row) };
   const { ask, on } = await coachAsk(db, row);
-  if (ask === "out") return fail(409, "coach_out", "The coach has nothing more on this date. Play another and ask again.");
+  if (ask === "out") return fail(409, "coach_out", msg("The coach has nothing more on this date. Play another and ask again."));
   if (ask === "plan") {
     track("step_in_coach_refused", { episode_id: row.id, why: "plan" });
-    return fail(402, "needs_plan", "Your free coach's notes are used. They come with the Companion Plan, after every date.", {
+    return fail(402, "needs_plan", msg("Your free coach's notes are used. They come with the Companion Plan, after every date."), {
       next: [{ href: "/pricing", label: "See the Companion Plan", track: "step-in-coach-plan" }],
     });
   }
@@ -991,16 +1001,16 @@ export async function coachStepIn(db: Db, userId: string, episodeId: string): Pr
     play: row.setup?.step_in?.play ?? null,
   });
   await addCost(db, row.id, usageOf(counting.usage(), counting.calls())).catch(soft("step-in: the coach's cost", undefined));
-  if (!notes) return fail(409, "coach_busy", "The coach is still thinking this one over. Ask again in a minute.");
+  if (!notes) return fail(409, "coach_busy", msg("The coach is still thinking this one over. Ask again in a minute."));
   await db.query(`update episodes set setup = jsonb_set(setup, '{step_in,coach}', $2::jsonb) where id = $1 and setup #> '{step_in,coach}' is null`, [row.id, JSON.stringify(notes)]);
   track("step_in_coach", { episode_id: row.id, on, ending: row.ending });
   const after = await loadStep(db, userId, episodeId);
-  return after ? { ok: true, view: await viewOf(db, after) } : fail(404, "not_found", "No date of yours here.");
+  return after ? { ok: true, view: await viewOf(db, after) } : fail(404, "not_found", msg("No date of yours here."));
 }
 
 export async function continueStepIn(db: Db, userId: string, episodeId: string): Promise<StepInResult> {
   const row = await loadStep(db, userId, episodeId);
-  if (!row) return fail(404, "not_found", "No date of yours here.");
+  if (!row) return fail(404, "not_found", msg("No date of yours here."));
   await db.query(`update episodes set setup = jsonb_set(setup, '{step_in,paused}', 'false'::jsonb), last_move_at = now() where id = $1 and status = 'generating'`, [episodeId]);
   return advanceStepIn(db, userId, episodeId);
 }
@@ -1008,11 +1018,11 @@ export async function continueStepIn(db: Db, userId: string, episodeId: string):
 /** They leave before it's over: the date goes (nothing airs). Left before saying a word, it's given back. */
 export async function leaveStepIn(db: Db, userId: string, episodeId: string): Promise<{ ok: true; refunded: boolean } | StepInFail> {
   const row = await loadStep(db, userId, episodeId);
-  if (!row) return fail(404, "not_found", "No date of yours here.");
-  if (row.status === "ready") return fail(409, "already_done", "This date is over: it stays yours, private unless you air it.");
+  if (!row) return fail(404, "not_found", msg("No date of yours here."));
+  if (row.status === "ready") return fail(409, "already_done", msg("This date is over: it stays yours, private unless you air it."));
   const said = (row.transcript ?? []).some((t) => t.side === "a");
   const gone = await db.query(`delete from episodes where id = $1 and status = 'generating' and creator_id = $2 returning id`, [episodeId, userId]);
-  if (!gone.rows.length) return fail(409, "already_done", "This date is over.");
+  if (!gone.rows.length) return fail(409, "already_done", msg("This date is over."));
   await settleOwnDateNotices(db, episodeId).catch(() => {});
   const how = row.setup?.step_in?.charge;
   const refunded = !said && how !== undefined && how !== "admin";
@@ -1031,12 +1041,12 @@ export function stepInAirable(transcript: readonly Pick<Turn, "dialogue" | "acti
 /** They air it: it becomes a normal public episode (it airs on its own once its window closes, lib/air.ts). */
 export async function airStepIn(db: Db, userId: string, episodeId: string): Promise<StepInResult> {
   const row = await loadStep(db, userId, episodeId);
-  if (!row) return fail(404, "not_found", "No date of yours here.");
-  if (row.status !== "ready") return fail(409, "not_finished", "Finish the date first, then choose whether it airs.");
-  if (await inSeason(db, userId, episodeId)) return fail(409, "season_date", "A date from your own season stays private: nothing in your season airs.");
+  if (!row) return fail(404, "not_found", msg("No date of yours here."));
+  if (row.status !== "ready") return fail(409, "not_finished", msg("Finish the date first, then choose whether it airs."));
+  if (await inSeason(db, userId, episodeId)) return fail(409, "season_date", msg("A date from your own season stays private: nothing in your season airs."));
   if (row.visibility !== "public" && !stepInAirable(row.transcript ?? [])) {
     track("step_in_air_refused", { episode_id: episodeId });
-    return fail(409, "not_airable", "This date can't air: a line in it goes past what the show is (PG). It stays yours, private.");
+    return fail(409, "not_airable", msg("This date can't air: a line in it goes past what the show is (PG). It stays yours, private."));
   }
   // A date an admin took down after a report stays private (lib/moderation.ts).
   if (row.visibility !== "public" && (await takenDown(db, episodeId))) return fail(409, TAKEN_DOWN.error, TAKEN_DOWN.message);

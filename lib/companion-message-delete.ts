@@ -33,6 +33,7 @@ import type { CompanionFail } from "./companion";
 import { companionMessageDelete, isTextTag } from "./companion-shared";
 import { forgetUnusedVoices } from "./companion-voice";
 import type { Db } from "./db";
+import { msg } from "./i18n/translate";
 import { clipBody } from "./notifications";
 
 export type MessageDeleted = {
@@ -44,7 +45,7 @@ export type MessageDeleted = {
 };
 
 const fail = (status: number, error: string, message: string): CompanionFail => ({ ok: false, status, error, message });
-const NOT_FOUND = fail(404, "not_found", "Not found.");
+const NOT_FOUND = fail(404, "not_found", msg("Not found."));
 
 /** How far back through earlier draws a delete follows `replaced_by` (a reply is rarely drawn again more than a few times). */
 const DRAWS_FOLLOWED = 200;
@@ -95,7 +96,7 @@ async function remove(db: Db, userId: string, threadId: string, messageIds: read
   if (!targets.length) return NOT_FOUND;
 
   if (targets.some((m) => m.role === "system")) {
-    return fail(409, "kept", "The AI notice and a scene's line stay with the conversation. Deleting the whole conversation removes them.");
+    return fail(409, "kept", msg("The AI notice and a scene's line stay with the conversation. Deleting the whole conversation removes them."));
   }
   const ids = [...new Set(gone.map((m) => m.id))];
   const at = (m: Gone) => new Date(m.created_at).getTime();

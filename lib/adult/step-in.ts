@@ -1507,7 +1507,7 @@ export async function regenerateStepIn(db: Db, viewer: string, sceneId: string, 
   // Their own words, on one line (a direction, not a passage), held to the rule the show's companion holds them to.
   const own = redrawWords(clean(opts.direction?.text ?? ""));
   const unusable = redrawWordsProblem(own);
-  if (unusable) return fail(422, "invalid_direction", unusable);
+  if (unusable) return fail(422, "invalid_direction", unusable.message);
   if (own) {
     const stop = await heard(db, viewer, own, now, () => pauseForCrisis(db, s, now));
     if (stop) return stop;

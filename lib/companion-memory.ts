@@ -8,6 +8,7 @@ import { COMPANION_GUEST_REPLIES, type CompanionFactView } from "./companion-sha
 import { checkFamilyTalk, factSaysUnder18 } from "./safety";
 import { noteNearCrisis, noteSaysCrisis } from "./crisis-words";
 import { jsonOf, RECENT_TURNS, type PromptFact } from "./companion-prompt";
+import { msg, told, type Told } from "./i18n/translate";
 import { getPersona, type ScenePersona } from "./persona";
 import { escapeRegExp } from "./text";
 import { cosine, embed, embedModel } from "./originality-concept";
@@ -364,7 +365,7 @@ export async function listFacts(db: Db, threadId: string): Promise<CompanionFact
 export type FactEdit = { op: "edit"; id: string; text: string } | { op: "pin"; id: string; pinned: boolean } | { op: "delete"; id: string } | { op: "add"; text: string } | { op: "forget_all" };
 
 /** One edit from the memory page. Null when it went in; else what was wrong with it. */
-export async function editFacts(db: Db, threadId: string, e: FactEdit, now: Date = new Date()): Promise<string | null> {
+export async function editFacts(db: Db, threadId: string, e: FactEdit, now: Date = new Date()): Promise<Told | null> {
   if (e.op === "forget_all") {
     await db.query(`delete from companion_facts where thread_id = $1`, [threadId]);
     // A character they brought from another app (lib/brought.ts) forgets that too: from here on it's one they made.
@@ -378,16 +379,16 @@ export async function editFacts(db: Db, threadId: string, e: FactEdit, now: Date
   }
   if (e.op === "edit" || e.op === "add") {
     const text = e.text.replace(/\s+/g, " ").trim();
-    if (text.length < 2) return "Say what they should remember.";
-    if (text.length > FACT_MAX) return `Keep it under ${FACT_MAX} characters.`;
-    if (factSaysUnder18(text)) return "Botchelor is for adults (18+), so a companion never keeps an age under 18.";
-    if (!checkFamilyTalk(text).ok) return "That can't go in a companion's memory: the show is PG.";
+    if (text.length < 2) return told({ of: msg("Say what they should remember.") });
+    if (text.length > FACT_MAX) return told({ of: msg("Keep it under {n} characters."), with: { n: FACT_MAX } });
+    if (factSaysUnder18(text)) return told({ of: msg("Botchelor is for adults (18+), so a companion never keeps an age under 18.") });
+    if (!checkFamilyTalk(text).ok) return told({ of: msg("That can't go in a companion's memory: the show is PG.") });
     // Like the facts it draws, never a note on someone's mental health (the crisis check ran first: screenFact).
-    if (noteNearCrisis(text)) return "That's one a companion doesn't keep notes on. You can still talk with them about it.";
+    if (noteNearCrisis(text)) return told({ of: msg("That's one a companion doesn't keep notes on. You can still talk with them about it.") });
     if (e.op === "add") {
       // Theirs are never dropped to make room, so they stop at the thread's cap.
       const n = (await db.query<{ n: number }>(`select count(*)::int as n from companion_facts where thread_id = $1`, [threadId])).rows[0]?.n ?? 0;
-      if (n >= FACTS_PER_THREAD) return `That's ${FACTS_PER_THREAD} things already: forget one first.`;
+      if (n >= FACTS_PER_THREAD) return told({ of: msg("That's {n} things already: forget one first."), with: { n: FACTS_PER_THREAD } });
       await db.query(`insert into companion_facts (id, thread_id, kind, text, edited_by_user, pinned, created_at) values ($1, $2, 'other', $3, true, true, $4)`, [randomUUID(), threadId, text, now.toISOString()]);
       return null;
     }

@@ -35,6 +35,7 @@ import {
 import { companionStoryMessages, companionStoryOf, sceneKey, storedStory, storyRoleplay } from "./companion-story";
 import { crisisIntent } from "./crisis";
 import type { Db } from "./db";
+import { msg, told } from "./i18n/translate";
 import { getModel, type Model } from "./model";
 import { shortName } from "./names";
 import type { RoleplayTerms } from "./roleplays";
@@ -89,7 +90,7 @@ const sheetOk = (text: string) => checkFamilyTalk(text).ok && !crisisIntent(text
  */
 export async function readCompanionStory(db: Db, userId: string, threadId: string): Promise<{ ok: true; story: SceneStory | null } | CompanionFail> {
   const t = await thread(db, threadId, userId);
-  if (!t) return { ok: false, status: 404, error: "not_found", message: "Not found." };
+  if (!t) return { ok: false, status: 404, error: "not_found", message: msg("Not found.") };
   const [rows, name] = await Promise.all([standing(db, t.id), firstName(db, t.character_id)]);
   const before = companionStoryOf(t, rows, name, !t.paused_at);
   const rp = storyRoleplay(t.roleplay);
@@ -198,7 +199,7 @@ export async function companionAfterReply(db: Db, threadId: string, opts: { gues
 /** What the page is told of the sheet: the sheet that holds now, or null with nothing noted yet (or outside a scene). */
 export type CompanionTracked = { ok: true; tracker: ShowSheet | null } | CompanionFail;
 
-const NOT_FOUND: CompanionFail = { ok: false, status: 404, error: "not_found", message: "Not found." };
+const NOT_FOUND: CompanionFail = { ok: false, status: 404, error: "not_found", message: msg("Not found.") };
 
 /** The sheet that holds for the thread's scene as it stands. */
 const sheetNow = (t: Thread, rows: readonly Row[]): ShowSheet | null => {
@@ -233,15 +234,15 @@ export async function saveCompanionTracker(
 ): Promise<CompanionTracked | (CompanionFail & { view?: CompanionThreadView })> {
   const t = await thread(db, threadId, userId);
   if (!t) return NOT_FOUND;
-  if (t.paused_at) return { ok: false, status: 409, error: "paused", message: "This conversation is paused. Carry on when you're ready." };
-  if (!t.scene) return { ok: false, status: 409, error: "no_scene", message: "Where things stand is kept in a scene." };
+  if (t.paused_at) return { ok: false, status: 409, error: "paused", message: msg("This conversation is paused. Carry on when you're ready.") };
+  if (!t.scene) return { ok: false, status: 409, error: "no_scene", message: msg("Where things stand is kept in a scene.") };
   const asked = SHOW_SHEET_FIELDS.filter((f) => typeof input[f] === "string");
-  if (!asked.length) return { ok: false, status: 400, error: "empty", message: "Say which line to change." };
+  if (!asked.length) return { ok: false, status: 400, error: "empty", message: msg("Say which line to change.") };
   const lines: Partial<ShowSheet> = {};
   for (const f of asked) {
     const text = String(input[f]).replace(/\s+/g, " ").trim();
-    if (text.length > SHEET_FIELD_MAX) return { ok: false, status: 422, error: "invalid_tracker", message: `Keep each line under ${SHEET_FIELD_MAX} characters.` };
-    if (/[{}]/.test(text)) return { ok: false, status: 422, error: "invalid_tracker", message: "Write it in plain words, without braces." };
+    if (text.length > SHEET_FIELD_MAX) return { ok: false, status: 422, error: "invalid_tracker", ...told({ of: msg("Keep each line under {n} characters."), with: { n: SHEET_FIELD_MAX } }) };
+    if (/[{}]/.test(text)) return { ok: false, status: 422, error: "invalid_tracker", message: msg("Write it in plain words, without braces.") };
     if (text) {
       const over = await tooMuch();
       const refused = await screenLine(db, userId, t.id, text, over);
@@ -255,7 +256,7 @@ export async function saveCompanionTracker(
   }
   const rows = await standing(db, t.id);
   const key = sceneKey(rows);
-  if (!key) return { ok: false, status: 409, error: "no_scene", message: "Where things stand is kept in a scene." };
+  if (!key) return { ok: false, status: 409, error: "no_scene", message: msg("Where things stand is kept in a scene.") };
   const held = showSheetFor(t.tracker, key, new Set(rows.map((r) => r.id)));
   const kept = storedShowSheet(t.tracker, key);
   const sheet: ShowSheet = { ...(held?.sheet ?? NO_SHOW_SHEET), ...lines };

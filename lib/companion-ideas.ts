@@ -29,6 +29,7 @@ import { jsonOf } from "./companion-prompt";
 import { crisisIntent } from "./crisis";
 import type { Db } from "./db";
 import { isLocale } from "./i18n/locales";
+import { msg } from "./i18n/translate";
 import type { LanguageCode } from "./language";
 import type { Model, Usage } from "./model";
 import { shortName } from "./names";
@@ -53,7 +54,7 @@ export function companionIdeasOn(env: Record<string, string | undefined> = proce
 const NONE: CompanionIdeas = { for: null, ideas: [], more: false };
 
 const fail = (status: number, error: string, message: string): CompanionFail => ({ ok: false, status, error, message });
-const NOT_FOUND = fail(404, "not_found", "Not found.");
+const NOT_FOUND = fail(404, "not_found", msg("Not found."));
 
 /** Where the person's next line goes: a text, or something said or done in a scene (story mode's scenes too). */
 export type IdeasRegister = "text" | "scene";
@@ -200,7 +201,7 @@ export async function companionIdeas(
     await db.query<ThreadRow>(`select id, character_id, paused_at, scene, roleplay, lang from companion_threads where id = $1 and user_id = $2`, [threadId, userId])
   ).rows[0];
   if (!t || !(await companionEligible(db, userId, t.character_id))) return NOT_FOUND;
-  if (t.paused_at) return fail(409, "paused", "This conversation is paused. Carry on when you're ready.");
+  if (t.paused_at) return fail(409, "paused", msg("This conversation is paused. Carry on when you're ready."));
   if (!companionIdeasOn(env)) return { ok: true, ...NONE };
   // The newest shown lines (an earlier draw of a reply is hidden; the AI notice isn't anything anyone said).
   const { rows } = await db.query<LineRow>(
