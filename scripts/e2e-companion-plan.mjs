@@ -178,8 +178,8 @@ async function main() {
     await ctx.addCookies([{ name: "bz_adult", value: "1", url: base }]);
     return ctx;
   };
-  /** /companion answers: whoever is texting at the top has started to. A tap or a key before that can be lost. */
-  const typing = (page) => page.locator(".companion-phone .chat-typing").first().waitFor({ timeout: 15_000 });
+  /** Something on the page answers: React has it. A tap or a key before that is lost. */
+  const answers = (page, selector) => page.waitForFunction((s) => Object.keys(document.querySelector(s) ?? {}).some((key) => key.startsWith("__reactProps")), selector, { timeout: 15_000 });
   const shot = async (page, name) => {
     await page.waitForTimeout(400);
     await page.screenshot({ path: join(SHOTS_DIR, `${name}.png`) });
@@ -246,12 +246,13 @@ async function main() {
           const p = await ctx.newPage();
           const languages = await siteLanguages(p, base);
           assert(languages.length === 8, `expected home in eight languages, got ${languages.join(", ")}`);
+          const pages = [
+            { path: "/companion", button: ".companion-phone #companion-cta .button", around: ".companion-phone-screen" },
+            { path: "/characters/house-nell", button: "#character-actions > .button", around: "#character-actions" },
+          ];
           for (const language of languages) {
             await ctx.addCookies([{ name: "bz_lang", value: language, url: base }]);
-            for (const [path, button] of [
-              ["/companion", ".companion-phone #companion-cta .button"],
-              ["/characters/house-nell", "#character-actions > .button"],
-            ]) {
+            for (const { path, button } of pages) {
               await p.goto(`${base}${path}`);
               for (const size of sizes) {
                 await p.setViewportSize(size);
@@ -262,20 +263,27 @@ async function main() {
             }
           }
 
-          // The phone is a light card on a dark set, and twice its words took the set's white. All of them, with the 18+
-          // question open (it comes up here once a yes has run out), in both themes.
-          await ctx.addCookies([{ name: "bz_lang", value: "en", url: base }]);
-          await p.goto(`${base}/companion`);
-          await typing(p);
-          await ctx.clearCookies({ name: "bz_adult" });
-          await p.locator(".companion-phone #companion-cta .button").click();
-          await p.locator(".companion-phone").getByRole("button", { name: "Yes, I'm 18 or older" }).waitFor({ timeout: 10_000 });
+          // Somebody who hasn't said they're 18 is asked right under the button they pressed. That has to be on the screen (on
+          // a character's page it opened behind the phone's tab bar) and readable (in the phone, a light card on a dark
+          // set, words took the set's white twice). In German, the longest, on the smallest screen.
+          await ctx.addCookies([{ name: "bz_lang", value: "de", url: base }]);
+          await p.setViewportSize(sizes[1] ?? sizes[0]);
 
-          for (const colorScheme of ["light", "dark"]) {
-            await p.emulateMedia({ colorScheme });
-            await shot(p, `companion-phone-asks-${colorScheme}-${on.split(" ")[1]}`);
-            const faint = await faintWords(p, ".companion-phone-screen");
-            assert(!faint.length, `hard to read in the phone on ${on}, ${colorScheme}: ${faint.join(", ")}`);
+          for (const { path, button, around } of pages) {
+            await ctx.addCookies([{ name: "bz_adult", value: "1", url: base }]);
+            await p.goto(`${base}${path}`);
+            await answers(p, button);
+            await ctx.clearCookies({ name: "bz_adult" });
+            await p.locator(button).click();
+            const { ends, foot, fits } = await firstScreen(p, [`${around} .talk-note button`]);
+            assert(fits, `${path} on ${on}: the answer to "are you 18?" ends at ${ends}px and the screen at ${foot}px`);
+
+            for (const colorScheme of ["light", "dark"]) {
+              await p.emulateMedia({ colorScheme });
+              await shot(p, `asks-18${path.replaceAll("/", "-")}-${colorScheme}-${on.split(" ")[1]}`);
+              const faint = await faintWords(p, around);
+              assert(!faint.length, `hard to read on ${path} on ${on}, ${colorScheme}: ${faint.join(", ")}`);
+            }
           }
         } finally {
           await ctx.close();
@@ -295,7 +303,8 @@ async function main() {
         const shows = (n) => p.waitForFunction((count) => document.querySelectorAll(".companion-tile").length === count, n, { timeout: 10_000 });
         await p.goto(`${base}/companion`);
         await tiles.nth(1).waitFor({ timeout: 10_000 });
-        await typing(p);
+        // Whoever is texting at the top has started to, so the page answers: a key before that is lost.
+        await p.locator(".companion-phone .chat-typing").first().waitFor({ timeout: 15_000 });
         const everybody = await tiles.count();
 
         // The loading screen is for arriving, never for a pick: watched for from here on.

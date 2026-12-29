@@ -168,12 +168,15 @@ export const SETUPS_FOR_STAGE: Readonly<Partial<Record<Stage, readonly TagId[]>>
   bad_blood: ["rivals", "forbidden"],
 };
 
-/** Where a character stands, read from the relationship graph's PUBLIC layer only: never chosen, never a private date. */
+/**
+ * Where a character stands, read from the relationship graph's PUBLIC layer only: never chosen, never a private date.
+ * `whole`: "Taken" alone is a name somebody else has, in the catalogs.
+ */
 export const STATUSES = [
-  { id: "single", label: "Single", icon: "🌱" },
-  { id: "seeing", label: "Seeing someone", icon: "✨" },
-  { id: "taken", label: "Taken", icon: "💑" },
-  { id: "married", label: "Married", icon: "💒" },
+  { id: "single", label: clientMsg("Single"), icon: "🌱" },
+  { id: "seeing", label: clientMsg("Seeing someone"), icon: "✨" },
+  { id: "taken", label: "Taken", whole: clientMsg("In a relationship"), icon: "💑" },
+  { id: "married", label: clientMsg("Married"), icon: "💒" },
 ] as const;
 export type Status = (typeof STATUSES)[number]["id"];
 export const isStatus = (s: unknown): s is Status => typeof s === "string" && STATUSES.some((x) => x.id === s);

@@ -319,7 +319,7 @@ export default function CompanionBrowser({
             />
           )}
           {types.length > 1 && <Menu name="type" label={t("Type")} value={picked.type} options={types.map((tag) => ({ ...tag, label: labelIn(t, tag) }))} onPick={(id) => ask({ type: id })} />}
-          {loves.length > 2 && <Menu name="love" label={t("Love life")} value={picked.love} options={loves.map((l) => ({ ...l, label: t(l.label) }))} onPick={(id) => ask({ love: id })} />}
+          {loves.length > 2 && <Menu name="love" label={t("Love life")} value={picked.love} options={loves.map((l) => ({ ...l, label: labelIn(t, l) }))} onPick={(id) => ask({ love: id })} />}
           <Menu name="sort" label={t("Sort")} value={picked.sort} options={SORTS.map((s) => ({ id: s.id, label: t("Sort: {how}", { how: t(s.label) }) }))} onPick={(id) => ask({ sort: id })} />
           {isNarrowed(picked) && (
             <button type="button" className="button-ghost small" onClick={clear}>

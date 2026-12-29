@@ -99,7 +99,8 @@ const phonePreview = (db: Db, t: T): Promise<CompanionPreview | null> => compani
  * The page's header for somebody new, on the show's confessional set: one of the cast is texting, and the button that
  * answers sits in their phone, right under their face. So a phone's first screen holds who it is, what they said and the
  * way to answer (2026-12-29: the button was 535 px below it, and below a laptop's too), then the words, and the fine
- * print last (2026-12-06 designer's-eye audit, item 1). With nobody texting, the button stands with the words.
+ * print last (2026-12-06 designer's-eye audit, item 1), for a keyboard and a screen reader too. With nobody texting, the
+ * button stands with the words.
  */
 function Hero({ preview, t, lede, action, children }: { preview: CompanionPreview | null; t: T; lede: string; action: ReactNode; children: ReactNode }) {
   const start = action ? <div id="companion-cta">{action}</div> : null;
@@ -114,9 +115,9 @@ function Hero({ preview, t, lede, action, children }: { preview: CompanionPrevie
       title={t("Talk with a character, one to one")}
       lede={lede}
       media={preview ? <CompanionPhone preview={preview}>{start}</CompanionPhone> : undefined}
+      after={children}
     >
       {!preview && start}
-      {children}
     </SetHero>
   );
 }

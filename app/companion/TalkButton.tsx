@@ -50,12 +50,17 @@ export function OpenChat({
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [stop, setStop] = useState<Stop | null>(null);
+  const note = useRef<HTMLSpanElement>(null);
   const yes = useRef<HTMLButtonElement>(null);
-  const asking = stop?.kind === "age";
-  // The question takes the keyboard's place on the page: the button just pressed was switched off while it worked.
+  // What stopped the tap comes into view: it opens under the button, where a phone's tab bar may be (.talk-note keeps it
+  // clear of that). The question takes the keyboard's place too: the button just pressed was switched off while it worked.
   useEffect(() => {
-    if (asking) yes.current?.focus({ preventScroll: true });
-  }, [asking]);
+    if (!stop) return;
+
+    note.current?.scrollIntoView({ block: "nearest" });
+
+    if (stop.kind === "age") yes.current?.focus({ preventScroll: true });
+  }, [stop]);
 
   async function talk(saidYes = false) {
     setBusy(true);
@@ -92,7 +97,7 @@ export function OpenChat({
         {face ? <span className="talk-label">{busy ? t("Opening…") : label}</span> : busy ? t("Opening…") : label}
       </button>
       {stop?.kind === "age" && (
-        <span className="notice small talk-note" role="group" aria-label={t("Are you 18 or older?")}>
+        <span ref={note} className="notice small talk-note" role="group" aria-label={t("Are you 18 or older?")}>
           <span>{t("Before you text {name}: are you 18 or older?", { name })}</span>
           <button
             ref={yes}
@@ -110,7 +115,7 @@ export function OpenChat({
       )}
       {stop && stop.kind !== "age" && (
         // Out of guest replies is a next step, not a failure: said as a notice, with the account that keeps it going.
-        <span className={`${stop.kind === "sign_in" ? "notice" : "error"} small talk-note`} role="alert">
+        <span ref={note} className={`${stop.kind === "sign_in" ? "notice" : "error"} small talk-note`} role="alert">
           <span>{stop.message}</span>
           {stop.kind === "sign_in" && (
             <Link href={`/account?next=${encodeURIComponent(back)}`} data-track="companion-guest-signup">

@@ -22,8 +22,11 @@ import { listCompanions, openThread, type CompanionListItem } from "@/lib/compan
 import { castToStartWith, companionFilters, COMPANIONS_PAGE, companionsHref, companionsList, FEATURED_FACES, matchesQuery, matchesWho, pictured, sorted } from "@/lib/companion-list";
 import type { Db } from "@/lib/db";
 import { HOUSE_CHARACTERS } from "@/lib/house";
+import { CATALOGS } from "@/lib/i18n/catalogs";
 import { DELETED_OWNER } from "@/lib/rules";
 import { setSharedCacheForTests } from "@/lib/shared-cache";
+import { STATUSES, tagsIn } from "@/lib/tags";
+import { drawnTexts, inBrackets, outsideBrackets } from "./brackets";
 import { api, signedInCookie, startTestDb, TEST_SESSION_SECRET, validCharacter } from "./helpers";
 
 type Address = Parameters<typeof companionFilters>[0];
@@ -217,6 +220,18 @@ describe("the list on the page (app/companion/CompanionBrowser.tsx)", () => {
     const none = browser(real, { style: "anime" });
     expect(tiles(none)).toBe(0);
     expect(none).toContain('<span class="sr-only">Style</span>');
+  });
+
+  it("says every choice in the reader's language: until 2026-12-29 a love life was in English, or, taken, as a name is", () => {
+    const everyone = [...STATUSES.map(({ id }) => person({ id, status: id, style: "anime" })), ...tagsIn("type").map(({ id }) => person({ id, tags: [id] as CompanionListItem["tags"] }))];
+    const html = inBrackets(createElement(CompanionBrowser, { list: list(everyone), filters: companionFilters({}) }));
+    const choices = html.match(/<option.*?<\/option>/g) ?? [];
+
+    expect(choices.length).toBeGreaterThan(20);
+    expect(choices.flatMap((choice) => outsideBrackets(choice))).toEqual([]);
+    // Asked for isn't enough: the catalogs have to have it (2.5D and 3D are the same everywhere).
+    expect([...drawnTexts()].filter((text) => /\p{L}{2,}/u.test(text) && !(text in CATALOGS.es.client))).toEqual([]);
+    expect(html).not.toContain("⟦Taken⟧");
   });
 });
 

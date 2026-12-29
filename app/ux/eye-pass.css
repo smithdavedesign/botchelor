@@ -38,7 +38,16 @@
    line, and the words get what's left. */
 @media (min-width: 721px) {
   .companion-set.has-media .set-hero-inner {
+    grid-template-rows: auto 1fr;
+    row-gap: 0;
     align-items: start;
+  }
+  /* The terms come after the phone in the page and stand under the words, beside it. */
+  .companion-set .set-hero-media {
+    grid-area: 1 / 2 / span 2;
+  }
+  .companion-set .set-hero-after > :first-child {
+    margin-top: 0;
   }
   .companion-set .set-hero-media {
     width: 20rem;
@@ -124,9 +133,8 @@
   .companion-set .set-hero-words > .lede {
     order: 3;
   }
-  .companion-set .set-hero-words > .companion-plan-line {
+  .companion-set .set-hero-after {
     order: 4;
-    margin-bottom: 0;
   }
   .companion-set .companion-phone {
     justify-items: stretch;
