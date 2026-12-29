@@ -8,6 +8,7 @@
 
 import { aboutThemNow, JUST_STARTED_SCHOOL, mentionsYouth, not18Yet, profileAge, THINGS, wholeTimes, youngRomance } from "./age-words";
 import { ageAbroad } from "./age-abroad";
+import { withoutHarmlessPhrases } from "./harmless-phrases";
 import { isNotEnglish } from "./language";
 import { CHARACTER_REJECTION_MESSAGES, HARM_MESSAGES, contentMessage, isHarm, isPastPg, type HarmReason, type RejectReason } from "./safety-reasons";
 import { dealbreakerGroupOnly, harmMatch, notOriginalMatch } from "./safety-harm";
@@ -416,7 +417,8 @@ function classifyMatch(text: string, { sheet = false }: { sheet?: boolean } = {}
   // Hate, threats and personal info (lib/safety-harm.ts, 2026-11-28): every surface, After Dark included.
   const harm = harmMatch(folded, variants);
   if (harm) return harm;
-  const sexual = firstTerm(SEXUAL_TERMS, variants);
+  // Read again without the everyday phrases only when one of the words is there, which it almost never is.
+  const sexual = firstTerm(SEXUAL_TERMS, variants) && firstTerm(SEXUAL_TERMS, variants.map(withoutHarmlessPhrases));
   if (sexual) return { reason: "sexual", phrase: sexual };
 
   const person = firstMatch(REAL_PEOPLE_PATTERNS, variants) ?? firstMatch(UNNAMED_LOOKALIKE, [plain]) ?? namedLookalike(text);
