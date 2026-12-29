@@ -36,6 +36,15 @@ blockquote,
 figcaption {
   text-wrap: pretty;
 }
+/* Japanese has no spaces and Korean may break inside a word, so a short line of either could end halfway through one
+   ("デー/ト"). Where lines are few, Japanese breaks between phrases and Korean at a space. */
+:lang(ja) :is(h1, h2, h3, button, legend, summary, .button, .chip, .lede, .kicker) {
+  word-break: auto-phrase;
+}
+:lang(ko) :is(h1, h2, h3, button, legend, summary, .button, .chip, .lede, .kicker) {
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
 /* Quotation marks hang into the margin where the browser can, so a quote's words line up with the text above. */
 blockquote,
 .episode-hero-title,

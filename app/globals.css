@@ -6136,13 +6136,14 @@ button.dice:hover:not(:disabled) {
 .detail-group[open] > summary {
   margin-bottom: 0.2rem;
 }
+/* A menu is as wide as its longest option, another width in every language: here it's as wide as the boxes around it. */
+.detail-group select {
+  width: 100%;
+}
 .detail-pair {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 0.75rem;
-}
-.detail-pair select {
-  width: 100%;
 }
 .chip-removable {
   display: inline-flex;
@@ -6200,9 +6201,6 @@ button.dice:hover:not(:disabled) {
   border-radius: var(--radius-md);
   background: var(--card);
   border: 1px solid var(--line);
-}
-.prompt-edit select {
-  width: 100%;
 }
 .wizard-edit-actions {
   display: inline-flex;
@@ -15830,9 +15828,11 @@ button.thread-menu-item:hover:not(:disabled) {
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
 }
+/* From the foot: "First role (optional)" takes two lines in some languages, and the two boxes still stand in one row. */
 .rp-own-roles {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  align-items: end;
   gap: var(--space-2);
 }
 .rp-own-roles label {
