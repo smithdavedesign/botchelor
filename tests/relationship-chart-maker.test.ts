@@ -1,14 +1,19 @@
 /** The relationship chart's page without a page: everything a press, a letter or a link does, and what the browser keeps. */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { COACH, seatsFor } from "@/app/tools/relationship-chart/coach";
 import { firstCut, heldTo } from "@/app/tools/relationship-chart/crop";
 import { focusOf, Maker, personOf, TITLE, type Env } from "@/app/tools/relationship-chart/maker";
 import { strongestPair } from "@/app/tools/relationship-chart/NextCard";
 import { scrollFor } from "@/app/tools/relationship-chart/reveal";
 import { fileNameFor } from "@/app/tools/relationship-chart/save";
 import { Shelf } from "@/app/tools/relationship-chart/shelf";
+import { LOCALES } from "@/lib/i18n/locales";
 import { CASTS } from "@/lib/relationship-chart/casts";
-import { feelingOf, LIMIT } from "@/lib/relationship-chart/model";
-import { charted, handIn, IN_ENGLISH, told } from "./chart-hand";
+import { shared, type Box } from "@/lib/relationship-chart/geometry";
+import { feelingOf, LIMIT, WIDE } from "@/lib/relationship-chart/model";
+import { sceneOf } from "@/lib/relationship-chart/scene";
+import { linesOf } from "@/lib/relationship-chart/text";
+import { charted, handIn, IN_ENGLISH, readerIn, told } from "./chart-hand";
 
 const hand = handIn(IN_ENGLISH);
 const PICTURE = "data:image/jpeg;base64,AAAA";
@@ -416,6 +421,34 @@ describe("what's counted", () => {
       ["chart_started", { from: "triangle" }],
       ["chart_started", { from: "link" }],
     ]);
+  });
+});
+
+describe("the bubble that says what to try", () => {
+  it.each(LOCALES)("covers no name and no arrow's words of the first chart on a phone, in %s", (locale) => {
+    const reader = readerIn(locale);
+    const inTheirs = handIn(reader);
+    const { chart, M, ways } = opened({ reader, hand: inTheirs, shelf: new Shelf(null, reader) }).maker.desk.get();
+    const scene = sceneOf(chart, M, ways);
+    const unit = WIDE / 372;
+    const font = "600 14px Inter";
+
+    for (const coach of ["name", "arrow", "face"] as const) {
+      const words = reader.t(COACH[coach]);
+      const onTwo = linesOf(words, font, 2, inTheirs.width);
+
+      const [seat] = seatsFor(coach, scene, {}, [
+        { line: true, w: (inTheirs.width(words, font) + 28) * unit, h: 32 * unit },
+        { line: false, w: ((onTwo?.width ?? 0) + 28) * unit, h: 50 * unit },
+      ]);
+
+      const bubble = { x0: seat.x - seat.w / 2, y0: seat.y - seat.h / 2, x1: seat.x + seat.w / 2, y1: seat.y + seat.h / 2 };
+      // A hair over the edge of an arrow's pill hides none of its letters.
+      const under = ({ x0, y0, x1, y1 }: Box) => shared(bubble, x0, y0, x1, y1) > (x1 - x0) * (y1 - y0) * 0.04;
+
+      expect(scene.nodes.flatMap((n) => (under(n.at) ? [n.person.name] : [])), coach).toEqual([]);
+      expect(scene.ties.flatMap((t) => (under(t.label) ? [t.label.lines.join(" ")] : [])), coach).toEqual([]);
+    }
   });
 });
 

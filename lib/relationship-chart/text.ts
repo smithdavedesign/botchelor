@@ -94,6 +94,12 @@ const joined = (list: readonly Piece[], from: number, to: number): string => {
 
 export type Lines = { lines: string[]; width: number };
 
+/** A way to cut a text into lines: the pieces each line after the first starts with. */
+type Cut = { cost: number; width: number; cuts: number[] };
+
+/** A tie goes to the later one: its first line is the longer. */
+const cheaper = (best: Cut | null, next: Cut): Cut => (best && best.cost < next.cost ? best : next);
+
 /**
  * The text in exactly `count` lines (one to three), as even as its breaks allow, with no word torn unless that makes the
  * lines much wider. Null with too few places to break.
@@ -107,13 +113,8 @@ export function linesOf(text: string, font: string, count: number, ruler: Ruler)
   if (total < count) return null;
 
   const wide = (from: number, to: number) => ruler(joined(list, from, to), font);
-  let best: { cost: number; width: number; cuts: number[] } | null = null;
-
-  const consider = (width: number, cuts: number[]) => {
-    const cost = cuts.reduce((sum, cut) => sum + list[cut].torn * width, width);
-
-    if (!best || cost <= best.cost) best = { cost, width, cuts };
-  };
+  const cutAt = (width: number, cuts: number[]): Cut => ({ cost: cuts.reduce((sum, cut) => sum + list[cut].torn * width, width), width, cuts });
+  let best: Cut | null = null;
 
   for (let i = 1; i <= total - count + 1; i++) {
     const first = wide(0, i);
@@ -121,7 +122,7 @@ export function linesOf(text: string, font: string, count: number, ruler: Ruler)
     if (best && first > best.cost) break;
 
     if (count === 2) {
-      consider(Math.max(first, wide(i, total)), [i]);
+      best = cheaper(best, cutAt(Math.max(first, wide(i, total)), [i]));
 
       continue;
     }
@@ -131,7 +132,7 @@ export function linesOf(text: string, font: string, count: number, ruler: Ruler)
 
       if (best && second > best.cost) break;
 
-      consider(Math.max(first, second, wide(j, total)), [i, j]);
+      best = cheaper(best, cutAt(Math.max(first, second, wide(j, total)), [i, j]));
     }
   }
 

@@ -3,6 +3,7 @@
 const splitter = "Segmenter" in Intl ? new Intl.Segmenter("ja", { granularity: "word" }) : null;
 
 const PARTICLE = /^(?:[はがをにもへのとで]|から|まで)$/;
+
 /** The ends of verbs and other small words that lean on the one before. */
 const LEANS = /^(?:いる|いた|いてる|てい|てる|てた|ある|ない|なく|する|した|して|たい|って|だって|だけ|けど|だけど|のに|です|ます|よう|そう|みたい)$/;
 const POLITE = /^[おご]$/;

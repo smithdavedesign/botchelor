@@ -294,15 +294,22 @@
   font-size: var(--text-sm);
   font-weight: 600;
   line-height: 1.3;
-  white-space: nowrap;
+  text-align: center;
+  text-wrap: balance;
+  width: max-content;
+  max-width: 10.5rem;
   visibility: hidden;
   box-shadow: var(--shadow);
   animation: come 0.3s ease both;
 }
+.coach[data-line] {
+  max-width: none;
+  white-space: nowrap;
+}
 .coach::after {
   content: "";
   position: absolute;
-  top: 50%;
+  top: var(--at, 50%);
   left: 3px;
   width: 12px;
   height: 12px;

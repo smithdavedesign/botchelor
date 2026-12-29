@@ -23,8 +23,11 @@ export function coachFor({ guest, open, naming, carried, seen }: Room): Coach | 
 
 type Side = "below" | "above" | "right" | "left";
 
-/** Where the bubble's middle goes, on which side of what it points at, and how far along it its tail sits, in percent. */
-export type Seat = { side: Side; x: number; y: number; tail: number };
+/** The bubble's size in the picture's units, with its words on one line or on two. */
+export type BubbleSize = { line: boolean; w: number; h: number };
+
+/** Where the bubble's middle goes, on which side of what it points at, and how far along that edge its tail sits, in percent. */
+export type Seat = BubbleSize & { side: Side; x: number; y: number; tail: number };
 
 type Spot = { id: string; box: Box };
 
@@ -36,16 +39,20 @@ const spotsFor = (coach: Coach, { nodes, ties }: Scene, faces: Faces): Spot[] =>
   return nodes.flatMap((n) => (faces[n.id] ? [] : [{ id: n.id, box: { x0: n.x - n.r, y0: n.y - n.r, x1: n.x + n.r, y1: n.at.y1 } }]));
 };
 
-/** How much of the chart a bubble here would cover. The name of what it points at counts for less. */
+/** How near the chart's edge a bubble may come. */
+const EDGE = 24;
+
+/** How much of the chart a bubble here would cover: the corner of a name or of an arrow's words counts for more than a line does. */
 function costOf(bubble: Box, spot: Spot, { M, nodes, ties }: Scene): number {
   const over = ({ x0, y0, x1, y1 }: Box) => shared(bubble, x0, y0, x1, y1);
-  const off = bubble.x0 < 20 || bubble.x1 > WIDE - 20 || bubble.y0 < M.title.bottom - 10 || bubble.y1 > TALL - 20;
-  let cost = off ? 4e5 : 0;
+  const read = (box: Box) => (over(box) > 0 ? 3e4 + over(box) * 5 : 0);
+  const off = bubble.x0 < EDGE || bubble.x1 > WIDE - EDGE || bubble.y0 < M.title.bottom - 10 || bubble.y1 > TALL - EDGE;
+  let cost = off ? 6e5 : 0;
 
-  for (const n of nodes) cost += over({ x0: n.x - n.r, y0: n.y - n.r, x1: n.x + n.r, y1: n.y + n.r }) + over(n.at) * (n.id === spot.id ? 0.8 : 2);
+  for (const n of nodes) cost += over({ x0: n.x - n.r, y0: n.y - n.r, x1: n.x + n.r, y1: n.y + n.r }) * 2 + (n.id === spot.id ? over(n.at) * 0.8 : read(n.at));
 
   for (const { id, label, path } of ties) {
-    if (id !== spot.id) cost += over(label) * 2;
+    if (id !== spot.id) cost += read(label);
 
     for (let i = 0; i < path.count; i += 3) if (path.xs[i] > bubble.x0 && path.xs[i] < bubble.x1 && path.ys[i] > bubble.y0 && path.ys[i] < bubble.y1) cost += 260;
   }
@@ -53,27 +60,29 @@ function costOf(bubble: Box, spot: Spot, { M, nodes, ties }: Scene): number {
   return cost;
 }
 
-/**
- * Everything it could point at, from each side of it, those that cover least first. `w`, `h`: the bubble's size in the
- * picture's units.
- */
-export function seatsFor(coach: Coach, scene: Scene, faces: Faces, w: number, h: number): Seat[] {
+const within = (value: number, half: number, end: number) => Math.max(EDGE + half, Math.min(end - EDGE - half, value));
+
+/** Everything it could point at, from each side of it, those that cover least first. */
+export function seatsFor(coach: Coach, scene: Scene, faces: Faces, sizes: readonly BubbleSize[]): Seat[] {
   const seats = spotsFor(coach, scene, faces).flatMap((spot) => {
     const { x0, y0, x1, y1 } = spot.box;
     const [cx, cy] = [(x0 + x1) / 2, (y0 + y1) / 2];
 
-    const sides: readonly (readonly [Side, number, number])[] = [
-      ["below", cx, y1 + 34 + h / 2],
-      ["above", cx, y0 - 34 - h / 2],
-      ["right", x1 + 40 + w / 2, cy],
-      ["left", x0 - 40 - w / 2, cy],
-    ];
+    return sizes.flatMap(({ line, w, h }) => {
+      // Its tail points at the same place from the bubble's middle or from nearer one of its ends.
+      const sides = [0, 0.28, -0.28].flatMap((aside): [Side, number, number][] => [
+        ["below", within(cx + aside * w, w / 2, WIDE), y1 + 34 + h / 2],
+        ["above", within(cx + aside * w, w / 2, WIDE), y0 - 34 - h / 2],
+        ["right", x1 + 40 + w / 2, within(cy + aside * h, h / 2, TALL)],
+        ["left", x0 - 40 - w / 2, within(cy + aside * h, h / 2, TALL)],
+      ]);
 
-    return sides.map(([side, x, y]) => {
-      const at = side === "below" || side === "above" ? Math.max(w / 2 + 26, Math.min(WIDE - w / 2 - 26, x)) : x;
-      const cost = costOf({ x0: at - w / 2, x1: at + w / 2, y0: y - h / 2, y1: y + h / 2 }, spot, scene);
+      return sides.map(([side, x, y]) => {
+        const cost = costOf({ x0: x - w / 2, x1: x + w / 2, y0: y - h / 2, y1: y + h / 2 }, spot, scene);
+        const along = side === "below" || side === "above" ? (cx - x) / w : (cy - y) / h;
 
-      return { cost: Math.round(cost), seat: { side, x: at, y, tail: Math.max(12, Math.min(88, 50 + ((cx - at) / w) * 100)) } };
+        return { cost: Math.round(cost), seat: { side, line, w, h, x, y, tail: Math.max(12, Math.min(88, 50 + along * 100)) } };
+      });
     });
   });
 

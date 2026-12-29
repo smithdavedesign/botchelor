@@ -10,7 +10,7 @@ import { TALL, WIDE, type Chart, type Hand, type Point, type Ways } from "@/lib/
 import { clearSpot, heldIn } from "@/lib/relationship-chart/places";
 import { sceneOf, type Moment, type Scene, type SceneNode } from "@/lib/relationship-chart/scene";
 import { FONT, type Measures } from "@/lib/relationship-chart/sizes";
-import { seatsFor, type Coach } from "./coach";
+import { seatsFor, type BubbleSize, type Coach } from "./coach";
 import { KEYS, TITLE, type Naming, type Touched } from "./maker";
 import type { Span } from "./reveal";
 
@@ -396,16 +396,31 @@ export class StageView {
 
   #seatBubble(bubble: HTMLElement, coach: Coach, scene: Scene) {
     const k = this.#scale;
-    const [w, h] = [bubble.offsetWidth / k, bubble.offsetHeight / k];
-    const seats = seatsFor(coach, scene, this.#now?.faces ?? {}, w, h);
-    const seat = seats.find(({ x, y }) => this.#inSight({ x, y: y - h / 2 }) && this.#inSight({ x, y: y + h / 2 })) ?? seats[0];
+
+    const seats = seatsFor(coach, scene, this.#now?.faces ?? {}, [this.#bubbleSize(bubble, true), this.#bubbleSize(bubble, false)]);
+    const seat = seats.find(({ x, y, h }) => this.#inSight({ x, y: y - h / 2 }) && this.#inSight({ x, y: y + h / 2 })) ?? seats[0];
     bubble.style.visibility = seat ? "visible" : "hidden";
 
     if (!seat) return;
 
     bubble.dataset.side = seat.side;
+    bubble.toggleAttribute("data-line", seat.line);
+    bubble.style.width = seat.line ? "" : `${seat.w * k}px`;
     bubble.style.setProperty("--at", `${seat.tail}%`);
-    bubble.style.transform = `translate(${(seat.x - w / 2) * k}px, ${(seat.y - h / 2) * k}px)`;
+    bubble.style.transform = `translate(${(seat.x - seat.w / 2) * k}px, ${(seat.y - seat.h / 2) * k}px)`;
+  }
+
+  /** The bubble with its words on one line, or on two and no wider than the longer of them: a box that wraps stays as wide as it may be. */
+  #bubbleSize(bubble: HTMLElement, line: boolean): BubbleSize {
+    const k = this.#scale;
+    bubble.style.width = "";
+    bubble.toggleAttribute("data-line", line);
+    const words = document.createRange();
+    words.selectNodeContents(bubble);
+    const { paddingLeft, paddingRight } = getComputedStyle(bubble);
+    const wide = Math.ceil(words.getBoundingClientRect().width + parseFloat(paddingLeft) + parseFloat(paddingRight)) + 1;
+
+    return { line, w: wide / k, h: bubble.offsetHeight / k };
   }
 
   /** Whether this point of the chart is in the window with nothing of the page over it: not its header, not the tools. */
