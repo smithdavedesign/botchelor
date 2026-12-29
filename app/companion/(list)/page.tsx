@@ -11,13 +11,14 @@ import { getDb } from "@/lib/db";
 import { sessionsSignable } from "@/lib/auth";
 import { authFromCookieStore, signedIdentityFromCookieStore } from "@/lib/http";
 import { companionAllowed, listCompanions, type CompanionListItem } from "@/lib/companion";
+import { castToStartWith, companionFilters, companionsList, type CompanionFilters } from "@/lib/companion-list";
 import { companionAllowance, companionFreePerDay, type CompanionAllowance } from "@/lib/companion-plan";
 import { COMPANION_GUEST_THREADS, COMPANION_TRIAL_DAYS, companionGuestReplies, companionGuestsOpen, companionOpen } from "@/lib/companion-shared";
 import { shortName } from "@/lib/names";
 import { planLink, planPrice } from "@/lib/paid-plans";
 import { companionPreview, type CompanionPreview } from "@/lib/companion-preview";
 import type { Db } from "@/lib/db";
-import CompanionBrowser, { CompanionThreads, StartWithCast, type CompanionFilters } from "@/app/companion/CompanionBrowser";
+import CompanionBrowser, { CompanionThreads, StartWithCast } from "@/app/companion/CompanionBrowser";
 import CompanionPhone from "@/app/companion/CompanionPhone";
 import TalkButton from "@/app/companion/TalkButton";
 import PlanBand from "@/app/companion/PlanBand";
@@ -137,7 +138,8 @@ type HomeProps = {
   band?: boolean;
   /** Talking to somebody else takes an account now. */
   signIn?: boolean;
-  initial: CompanionFilters;
+  /** What the address asks the list for. */
+  filters: CompanionFilters;
 };
 
 /**
@@ -145,7 +147,7 @@ type HomeProps = {
  * with conversations finds those first: they came back for them, and they used to start two phone screens down, under
  * the page's introduction and the plan's band (2026-12-29).
  */
-function CompanionsHome({ t, lang, threads, others, preview, action, lede, terms, band = true, signIn = false, initial }: HomeProps) {
+function CompanionsHome({ t, lang, threads, others, preview, action, lede, terms, band = true, signIn = false, filters }: HomeProps) {
   const back = threads.length > 0;
 
   return (
@@ -159,7 +161,7 @@ function CompanionsHome({ t, lang, threads, others, preview, action, lede, terms
           <Hero t={t} preview={preview} lede={lede} action={action}>
             {terms}
           </Hero>
-          <StartWithCast others={others} signIn={signIn} />
+          <StartWithCast faces={castToStartWith(others)} signIn={signIn} />
         </>
       )}
       {band && <PlanBand t={t} lang={lang} />}
@@ -167,7 +169,8 @@ function CompanionsHome({ t, lang, threads, others, preview, action, lede, terms
       <p className="muted small companion-quiz-line">
         {fillNodes(t("Not sure who to text? {quiz}."), { quiz: <Link href="/quiz" data-track="companion-type-quiz">{t("Find your type in eight questions")}</Link> })}
       </p>
-      <CompanionBrowser others={others} back={back} signIn={signIn} initial={initial} />
+      {/* Only who's shown goes to the browser, never everybody. */}
+      <CompanionBrowser list={companionsList(others, filters)} filters={filters} back={back} signIn={signIn} />
       {back && <p className="muted small">{lede}</p>}
       <p className="muted small">
         {fillNodes(t("PG, like the show. If you're having a hard time, {help}."), { help: <Link href="/safety">{t("help is here")}</Link> })}
@@ -183,8 +186,7 @@ function CompanionsHome({ t, lang, threads, others, preview, action, lede, terms
 export default async function CompanionsPage({ searchParams }: { searchParams?: Promise<Record<string, string | string[] | undefined>> } = {}) {
   const sp = (await searchParams) ?? {};
   const [t, locale] = await Promise.all([getT(), getLocale()]);
-  const pick = (k: string) => (Array.isArray(sp[k]) ? sp[k]?.[0] : (sp[k] as string | undefined));
-  const initial: CompanionFilters = { q: pick("q")?.slice(0, 80), who: pick("who"), pronouns: pick("pronouns"), style: pick("style"), type: pick("type"), love: pick("love"), sort: pick("sort") };
+  const filters = companionFilters(sp);
   const store = await cookies();
   const auth = authFromCookieStore(store);
   const db = await getDb();
@@ -229,7 +231,7 @@ export default async function CompanionsPage({ searchParams }: { searchParams?: 
           </p>
         }
         signIn={left <= 0 || threads.length >= COMPANION_GUEST_THREADS}
-        initial={initial}
+        filters={filters}
       />
     );
   }
@@ -257,7 +259,7 @@ export default async function CompanionsPage({ searchParams }: { searchParams?: 
           </p>
         }
         signIn
-        initial={initial}
+        filters={filters}
       />
     );
   }
@@ -319,7 +321,7 @@ export default async function CompanionsPage({ searchParams }: { searchParams?: 
         </>
       }
       band={!free}
-      initial={initial}
+      filters={filters}
     />
   );
 }

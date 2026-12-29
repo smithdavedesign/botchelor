@@ -850,6 +850,11 @@ body:has(.companion-fullscreen) .site-footer {
   grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
   gap: var(--space-3);
 }
+/* While the server works out who a pick leaves, the people on screen step back: only if it takes long enough to see. */
+.companion-cast[aria-busy="true"] .companion-grid {
+  opacity: 0.55;
+  transition: opacity 0.2s ease 0.15s;
+}
 .companion-tile {
   display: flex;
   flex-direction: column;

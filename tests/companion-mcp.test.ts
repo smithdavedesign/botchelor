@@ -84,6 +84,19 @@ describe("the companion tool", () => {
     expect((await call({ action: "list" }, stranger)).isError).toBeUndefined();
   });
 
+  it("lists forty of the cast and says how many there are, so nobody is left out without a word", async () => {
+    const ctx = await connect({ admin: true });
+    const few = (await call({ action: "list" }, ctx)).structuredContent;
+    expect(few.note).toBe("open or send with a character_id to talk with one.");
+    await t.db.query(
+      `insert into characters (id, owner_id, is_house, name, age, bio, traits, want, dealbreaker, created_via, companion_open)
+       select 'open-' || n, 'agent-owner', false, 'Open ' || n, 30, 'b', '[]'::jsonb, 'w', 'd', 'mcp', true from generate_series(1, 60) n`,
+    );
+    const many = (await call({ action: "list" }, ctx)).structuredContent;
+    expect(many.cast).toHaveLength(40);
+    expect(many.note).toBe(`cast is the first 40 of ${few.cast.length + 60}; search_characters finds more of them. open or send with a character_id to talk with one.`);
+  });
+
   it("opens a thread with the AI notice and the first messages, talks, and reads back", async () => {
     const ctx = await connect({ admin: true });
     const opened = (await call({ action: "open", character_id: CAST.id }, ctx)).structuredContent;

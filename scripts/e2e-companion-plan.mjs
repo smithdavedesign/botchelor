@@ -4,9 +4,10 @@
  * lib/paid-plans.ts; docs/companions.md) in a real browser, against the production build with a local stub for the model:
  *
  *   a signed-out visitor sees the cast, the free counts and the price, and may try it before making an account, with the
- *   button for it in the first screen of a phone and of a laptop, there and on a character's page, in every language → a
- *   first visitor's tap on Text asks their age right there and opens the conversation → somebody from another app says
- *   who their character is and where the two left off, and the character texts first → a guest says yes to a text
+ *   button for it in the first screen of a phone and of a laptop, there and on a character's page, in every language, and
+ *   finds somebody by typing their name → a first visitor's tap on Text asks their age right there and opens the
+ *   conversation → somebody from another app says who their character is and where the two left off, and the character
+ *   texts first → a guest says yes to a text
  *   tomorrow evening, gives an address at the wall and talks on, and the link in the email opens the chat on another
  *   device, signed in, while the first one is told where it went and gets back in with "Email me a link" → a
  *   signed-in person opens a companion and talks; the free replies left show under the box → when they're gone the box gives way to the plan →
@@ -260,6 +261,75 @@ async function main() {
         } finally {
           await ctx.close();
         }
+      }
+    });
+
+    // What narrows the list lives in the address and the server answers it (app/companion/CompanionBrowser.tsx), so the
+    // page has everybody to look through and the browser only who it shows.
+    await step("the list answers a search as it's typed, keeps every pick in the address, and gives everybody back", async () => {
+      const ctx = await adultContext({ viewport: LAPTOP, userAgent: LAPTOP_AGENT });
+
+      try {
+        const p = await ctx.newPage();
+        const box = p.getByRole("searchbox", { name: "Search companions" });
+        const tiles = p.locator(".companion-tile");
+        const shows = (n) => p.waitForFunction((count) => document.querySelectorAll(".companion-tile").length === count, n, { timeout: 10_000 });
+        await p.goto(`${base}/companion`);
+        await tiles.nth(1).waitFor({ timeout: 10_000 });
+        const everybody = await tiles.count();
+
+        // The loading screen is for arriving, never for a pick: watched for from here on.
+        await p.evaluate(() => {
+          const look = () => {
+            if (document.querySelector(".page-skeleton")) document.documentElement.dataset.blinked = "1";
+          };
+
+          new MutationObserver(look).observe(document.body, { childList: true, subtree: true });
+        });
+
+        await box.pressSequentially("juniper", { delay: 50 });
+        await p.waitForURL(`${base}/companion?q=juniper`, { timeout: 10_000 });
+        await shows(1);
+        await shot(p, "companion-search");
+        assert((await tiles.innerText()).includes("Juniper"), "the one found is the one named");
+        assert(await box.evaluate((el) => el === document.activeElement && el.value === "juniper"), "the box keeps its words and the keyboard while the list answers");
+
+        await box.pressSequentially(" on the moon", { delay: 50 });
+        await p.getByText("Nobody matches that").waitFor({ timeout: 10_000 });
+        await p.locator(".empty-state").getByRole("button", { name: "Clear filters" }).click();
+        await p.waitForURL(`${base}/companion`, { timeout: 10_000 });
+        await shows(everybody);
+        assert((await box.inputValue()) === "", "Clear empties the box too");
+
+        const pill = p.getByRole("button", { name: /^On the show now/ });
+        const onShow = Number(await pill.locator(".filter-n").innerText());
+        await pill.scrollIntoViewIfNeeded();
+        const before = await p.evaluate(() => scrollY);
+        await pill.click();
+        await p.waitForURL(`${base}/companion?who=on_show`, { timeout: 10_000 });
+        await shows(onShow);
+        assert((await pill.getAttribute("aria-pressed")) === "true", "the pill stays pressed once the list has answered");
+        assert((await p.evaluate(() => scrollY)) <= before, "a pick doesn't move the page");
+        await p.getByRole("combobox", { name: "Pronouns" }).selectOption({ label: "She/her" });
+        await p.waitForURL(`${base}/companion?who=on_show&pronouns=she%2Fher`, { timeout: 10_000 });
+        await p.waitForFunction((n) => document.querySelectorAll(".companion-tile").length < n, onShow, { timeout: 10_000 });
+        const women = await tiles.count();
+        assert(!(await p.evaluate(() => document.documentElement.dataset.blinked)), "no pick puts the loading screen up");
+
+        // A reload and Back come back to the same people; the page's own link starts over.
+        await p.reload();
+        await shows(women);
+        await p.locator('a[href="/companion/plan"]').first().click();
+        await p.waitForURL(`${base}/companion/plan`, { timeout: 15_000 });
+        await p.goBack();
+        await p.waitForURL(`${base}/companion?who=on_show&pronouns=she%2Fher`, { timeout: 10_000 });
+        await shows(women);
+        await p.locator('.segmented-tab[href="/companion"]').click();
+        await p.waitForURL(`${base}/companion`, { timeout: 10_000 });
+        await shows(everybody);
+        assert((await p.getByRole("combobox", { name: "Pronouns" }).inputValue()) === "any", "the menus start over too");
+      } finally {
+        await ctx.close();
       }
     });
 

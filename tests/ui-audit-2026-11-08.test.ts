@@ -6,21 +6,19 @@ import { readdirSync, readFileSync } from "node:fs";
 import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-// The companions browser and the feedback dock are client components that use the router.
+// The feedback dock is a client component that uses the router.
 vi.mock("next/navigation", async (original) => ({
   ...(await original<typeof import("next/navigation")>()),
   useRouter: () => ({ refresh() {}, push() {}, replace() {}, back() {}, prefetch() {} }),
   usePathname: () => "/",
   useSearchParams: () => new URLSearchParams(),
 }));
-import CompanionBrowser, { COMPANIONS_PAGE } from "@/app/companion/CompanionBrowser";
 import DateExcerpt, { EXCERPT_LINES_AT_ONCE } from "@/app/DateExcerpt";
 import EpisodeShelf from "@/app/EpisodeShelf";
 import { FeedEntry } from "@/app/EpisodeItem";
 import Icon, { ICON_NAMES } from "@/app/Icon";
 import ShowcaseGrid from "@/app/showcase/ShowcaseGrid";
 import StripPager from "@/app/watch/StripPager";
-import type { CompanionListItem } from "@/lib/companion";
 import type { FeaturedDate } from "@/lib/featured-date";
 import { feedEpisodes, nightFaces, nightPairs, withoutEpisode } from "@/lib/feed-items";
 import { listAiredFeed, type EpisodeView, type FeedItem } from "@/lib/game";
@@ -243,43 +241,6 @@ describe("the real date's opening lines (app/DateExcerpt.tsx)", () => {
     expect(card).toContain('class="date-excerpt is-wide"');
     expect(card).toContain("url(/cast/venue-rooftop_bar-v2.webp)");
     expect(card).toMatch(/<a class="button"[^>]*href="\/episodes\/e9\?play=1"[^>]*><svg class="icon"[^>]*>.*?<\/svg> Watch how it ends<\/a>/);
-  });
-});
-
-// ---------------------------------------------------------------------------------------------------------------------
-// Item 4: Companions shows a page of 24, not all 173.
-
-const companion = (i: number): CompanionListItem => ({
-  id: `c${i}`,
-  name: `Person ${String(i).padStart(2, "0")}`,
-  bio: "Restores old radios.",
-  portrait: "/p/face.webp", // only people with a face are offered (2026-12-06)
-  hue: null,
-  house: false,
-  yours: false,
-  pronouns: null,
-  thread_id: null,
-  last: null,
-  last_at: null,
-  age: 30,
-  traits: ["dry"],
-  source: "community",
-  on_show: false,
-  created_at: "2026-11-01T00:00:00.000Z",
-  tags: [],
-  status: "single",
-  style: "realistic",
-});
-
-describe("the companions browser's pages (app/companion/CompanionBrowser.tsx)", () => {
-  it(`shows ${COMPANIONS_PAGE} and a way to the next ones, and says how many are shown of how many`, () => {
-    expect(COMPANIONS_PAGE).toBe(24);
-    const many = html(createElement(CompanionBrowser, { others: Array.from({ length: 30 }, (_, i) => companion(i)) }));
-    expect(many.match(/<li class="companion-tile tilt"/g)).toHaveLength(24);
-    expect(many).toContain('<p class="companion-more"><button type="button" class="button secondary">Show 6 more</button> <span class="muted small">24 of 30 shown</span></p>');
-    const few = html(createElement(CompanionBrowser, { others: Array.from({ length: 24 }, (_, i) => companion(i)) }));
-    expect(few.match(/<li class="companion-tile tilt"/g)).toHaveLength(24);
-    expect(few).not.toContain("companion-more");
   });
 });
 

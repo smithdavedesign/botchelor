@@ -3,23 +3,13 @@
  * character whose looks say anime in anime, a grown adult said outright; their full-body view stays anime; After Dark's
  * agent cast leaves them out; and Companions can be filtered by how people are drawn.
  */
-import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-// The companions browser is a client component that uses the router.
-vi.mock("next/navigation", async (original) => ({
-  ...(await original<typeof import("next/navigation")>()),
-  useRouter: () => ({ refresh() {}, push() {}, replace() {}, back() {}, prefetch() {} }),
-  usePathname: () => "/",
-  useSearchParams: () => new URLSearchParams(),
-}));
 import { POST } from "@/app/api/admin/recast/route";
-import CompanionBrowser, { matchesStyle } from "@/app/companion/CompanionBrowser";
 import { agentCastStatus, checkSheets, setAgentCastModelForTests } from "@/lib/adult/agent-cast";
 import { NEGATIVE_PROMPT, setMediaFetchForTests } from "@/lib/adult/media";
 import { setModerationFetchForTests } from "@/lib/adult/moderation";
 import { saveAdultSettings } from "@/lib/adult/settings";
-import { COMPANIONS_LISTED, listCompanions, type CompanionListItem } from "@/lib/companion";
+import { listCompanions } from "@/lib/companion";
 import { HOUSE_CHARACTERS } from "@/lib/house";
 import { artStyleOf } from "@/lib/art-style";
 import type { Model } from "@/lib/model";
@@ -221,7 +211,7 @@ describe("After Dark's agent cast (lib/adult/agent-cast.ts)", () => {
 });
 
 // ---------------------------------------------------------------------------------------------------------------------
-// Companions: how each one is drawn, a Style filter once anyone's anime, and room for everyone.
+// Companions: how each one is drawn (the Style filter and room for everyone: tests/companion-list.test.ts).
 
 describe("the companions list (lib/companion.ts listCompanions)", () => {
   it("says how each one is drawn", async () => {
@@ -238,64 +228,4 @@ describe("the companions list (lib/companion.ts listCompanions)", () => {
     expect(cast.filter((c) => c.house).every((c) => c.style === "realistic")).toBe(true);
   });
 
-  it(`lists up to ${COMPANIONS_LISTED}, past the old 200`, async () => {
-    expect(COMPANIONS_LISTED).toBeGreaterThanOrEqual(400);
-    const owner = crypto.randomUUID();
-    await t.db.query(
-      `insert into characters (id, owner_id, is_house, name, age, bio, traits, want, dealbreaker, created_via, visibility, companion_open)
-       select 'many-' || g, $1, false, 'Person ' || lpad(g::text, 3, '0'), 30, 'Restores old radios.', '["dry"]'::jsonb, 'Someone kind', 'Cruelty', 'mcp', 'public', true
-         from generate_series(1, 210) g`,
-      [owner],
-    );
-    const { cast } = await listCompanions(t.db, "a-viewer");
-    expect(cast.filter((c) => c.id.startsWith("many-"))).toHaveLength(210);
-  });
-});
-
-const companion = (i: number, style: CompanionListItem["style"] = "realistic"): CompanionListItem => ({
-  id: `c${i}`,
-  name: `Person ${String(i).padStart(2, "0")}`,
-  bio: "Restores old radios.",
-  portrait: "/p/face.webp",
-  hue: null,
-  house: false,
-  yours: false,
-  pronouns: null,
-  thread_id: null,
-  last: null,
-  last_at: null,
-  age: 30,
-  traits: ["dry"],
-  source: "agent",
-  on_show: false,
-  created_at: "2026-11-01T00:00:00.000Z",
-  tags: [],
-  status: "single",
-  style,
-});
-const html = (props: Parameters<typeof CompanionBrowser>[0]) => renderToStaticMarkup(createElement(CompanionBrowser, props));
-const tiles = (markup: string) => markup.match(/<li class="companion-tile tilt"/g)?.length ?? 0;
-
-describe("the companions browser's Style filter (app/companion/CompanionBrowser.tsx)", () => {
-  it("shows only once someone listed is drawn in anime", () => {
-    const realOnly = html({ others: [companion(1), companion(2)] });
-    expect(realOnly).not.toContain('<span class="sr-only">Style</span>');
-    const mixed = html({ others: [companion(1), companion(2, "anime")] });
-    expect(mixed).toContain('<span class="sr-only">Style</span>');
-    expect(mixed).toContain('<option value="any" selected="">Any style</option><option value="realistic">Realistic</option><option value="anime">Anime</option>');
-  });
-
-  it("filters by ?style=, and keeps the filter showing when nobody matches", () => {
-    const others = [companion(1), companion(2, "anime"), companion(3, "anime")];
-    expect(tiles(html({ others }))).toBe(3);
-    expect(tiles(html({ others, initial: { style: "anime" } }))).toBe(2);
-    expect(tiles(html({ others, initial: { style: "realistic" } }))).toBe(1);
-    // An unknown style is no filter at all.
-    expect(tiles(html({ others, initial: { style: "watercolour" } }))).toBe(3);
-    const none = html({ others: [companion(1)], initial: { style: "anime" } });
-    expect(tiles(none)).toBe(0);
-    expect(none).toContain('<span class="sr-only">Style</span>');
-    expect(matchesStyle(companion(1), "any")).toBe(true);
-    expect(matchesStyle(companion(1), "anime")).toBe(false);
-  });
 });

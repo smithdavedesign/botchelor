@@ -96,6 +96,7 @@ import { showPersona } from "./persona";
 import { GENERIC_OPENINGS, openedTerms } from "./scene-cards";
 import { openingHasSides, resolveOpening } from "./scene-opening";
 import { showCastIds } from "./season-cast";
+import { forViewer } from "./shared-cache";
 import { companionStory } from "./story-state";
 import { companionStoryOf, sceneKey } from "./companion-story";
 import { showSheetFor } from "./companion-sheet";
@@ -995,16 +996,10 @@ export type CompanionListItem = CompanionCharacterRef & {
 export type CompanionStyle = ArtStyle;
 
 /**
- * How many people the companions page may list besides your own threads: every one of them, with room (the page shows
- * COMPANIONS_PAGE at a time). It was 200 with 173 listed; the anime cast (2026-11-08) took it to ~197, and past the limit
- * the alphabetical order quietly dropped whoever came last.
- */
-export const COMPANIONS_LISTED = 500;
-
-/**
- * The companions page: your threads (most recent first), then who else you could talk with: yours, then the house
- * cast, then the rest. (Until 2026-11-07 the order was `(owner_id = $1) desc nulls last`, which sorts a house
- * character's NULL owner LAST, so behind 177 agent-made characters the 120 limit cut the house cast out entirely.)
+ * Your threads (most recent first), then everybody else you could talk with: yours, then the house cast, then the rest by
+ * name. All of them, whoever shows them cuts it to what fits and says how many there are (lib/companion-list.ts for the
+ * companions page). A limit here has hidden people three times: 120 left out the whole house cast (2026-11-07), 200 was
+ * three short of the anime cast (2026-11-08), and 500 hid 363 of 863, everyone from "Melissa" on (2026-12-29).
  */
 export async function listCompanions(
   db: Db,
@@ -1071,17 +1066,20 @@ export async function listCompanions(
       [userId],
     ),
     opts.others === false
-      ? { rows: [] as Row[] }
-      : db.query<Row>(
-      `select ${cols}, null as thread_id, null as last, null as last_at
-         from characters c
-        where c.owner_id is distinct from $2
-          and ((c.is_house and c.premium_sku is null and c.visibility <> 'private') or (c.companion_open and c.visibility <> 'private') or c.owner_id = $1)
-          and not exists (select 1 from companion_threads t where t.user_id = $1 and t.character_id = c.id)
-        order by (c.owner_id is not distinct from $1) desc, c.is_house desc, c.name asc
-        limit ${COMPANIONS_LISTED}`,
-      [userId, DELETED_OWNER],
-    ),
+      ? []
+      : // The same for every visitor who hasn't talked with anyone, so a crowd of them shares one read.
+        forViewer(userId, "companions", async () => {
+          const { rows } = await db.query<Row>(
+            `select ${cols}, null as thread_id, null as last, null as last_at
+               from characters c
+              where ${companionEligibleSql("c", "$1", "$2")}
+                and not exists (select 1 from companion_threads t where t.user_id = $1 and t.character_id = c.id)
+              order by (c.owner_id is not distinct from $1) desc, c.is_house desc, c.name asc`,
+            [userId, DELETED_OWNER],
+          );
+
+          return rows;
+        }),
     // A failed read costs the marks, never the page.
     opts.bonds && userId ? companionBondMarks(db, userId).catch(() => null) : null,
   ]);
@@ -1089,7 +1087,8 @@ export async function listCompanions(
     const bond = marks?.get(c.id);
     return bond ? { ...c, bond } : c;
   };
-  const rest = others.rows.map(item).map(marked);
+  const rest = others.map(item).map(marked);
+
   return { threads: threads.rows.map(item).map(marked), yours: rest.filter((r) => r.yours), cast: rest.filter((r) => !r.yours) };
 }
 

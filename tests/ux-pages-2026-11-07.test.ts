@@ -15,7 +15,7 @@ vi.mock("next/navigation", async (original) => ({
 }));
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import CompanionBrowser, { CompanionThreads, matchesQuery, matchesWho, sorted, pictured } from "@/app/companion/CompanionBrowser";
+import { CompanionThreads } from "@/app/companion/CompanionBrowser";
 import { deleteAccount, exportAccount } from "@/lib/account";
 import type { CompanionListItem } from "@/lib/companion";
 import { HOUSE_CHARACTERS } from "@/lib/house";
@@ -111,35 +111,7 @@ const item = (over: Partial<CompanionListItem>): CompanionListItem => ({
   ...over,
 });
 
-describe("the companions browser (app/companion/CompanionBrowser.tsx)", () => {
-  const nell = item({ id: "nell", name: "Nell Hart", source: "house", house: true, on_show: true, pronouns: "she/her", age: 27, traits: ["witty"] });
-  const dex = item({ id: "dex", name: "Dex Arlo", source: "agent", pronouns: "he/him", age: 34, bio: "Bakes at 4am.", created_at: "2026-11-05T00:00:00.000Z" });
-  const sam = item({ id: "sam", name: "Sam Reyes", source: "yours", yours: true, pronouns: "they/them", age: 22 });
-
-  it("filters by who, searches name, bio and traits word by word, and sorts", () => {
-    expect([nell, dex, sam].filter((c) => matchesWho(c, "on_show")).map((c) => c.id)).toEqual(["nell"]);
-    expect([nell, dex, sam].filter((c) => matchesWho(c, "agent")).map((c) => c.id)).toEqual(["dex"]);
-    expect([nell, dex, sam].filter((c) => matchesWho(c, "all"))).toHaveLength(3);
-    expect(matchesQuery(dex, "bakes 4am")).toBe(true);
-    expect(matchesQuery(nell, "WITTY")).toBe(true);
-    expect(matchesQuery(nell, "witty bakes")).toBe(false);
-    expect(sorted([nell, dex, sam], "az").map((c) => c.id)).toEqual(["dex", "nell", "sam"]);
-    expect(sorted([nell, dex, sam], "newest")[0].id).toBe("dex");
-    expect(sorted([nell, dex, sam], "suggested").map((c) => c.id)).toEqual(["nell", "dex", "sam"]);
-  });
-
-  it("renders from the URL's filters, with counts on the pills and tiles with badges", () => {
-    const html = renderToStaticMarkup(createElement(CompanionBrowser, { others: [nell, dex, sam], initial: { who: "house", sort: "az" } }));
-    expect(html).toMatch(/<button type="button" aria-pressed="true">House cast <span class="filter-n">1<\/span><\/button>/);
-    expect(html).not.toContain(">Creators&#x27;");
-    expect(html).toContain("1 of 3");
-    expect(html).toContain("Nell Hart");
-    expect(html).not.toContain("Dex Arlo");
-    expect(html).toMatch(/<span class="chip"><svg class="icon"[^>]*aria-hidden="true">.*?<\/svg> On the show<\/span>/); // an icon, not 📺 (2026-11-08 UI audit)
-    expect(html).toContain("27 · she/her");
-    expect(html).toContain("Clear filters");
-  });
-
+describe("/companion (the list's own rules: tests/companion-list.test.ts)", () => {
   it("lists your conversations with the last line of each", () => {
     const thread = item({ id: "t1", name: "Ira Vale", thread_id: "th1", last: "See you Tuesday?", last_at: "2026-11-07T00:00:00.000Z" });
     const html = renderToStaticMarkup(createElement(CompanionThreads, { threads: [thread] }));
@@ -149,19 +121,6 @@ describe("the companions browser (app/companion/CompanionBrowser.tsx)", () => {
     // class and wiped the padding: the face and the day sat on the card's edge (2026-11-08).
     expect(html).toContain('<li class="companion-card companion-thread-row tap-card">');
     expect(html).not.toMatch(/class="[^"]*\bcompanion-thread\b(?!-)[^"]*"/);
-  });
-
-  it("offers only people with a face; yours always stay (2026-12-06)", () => {
-    const faceless = item({ id: "f1", portrait: null });
-    const mine = item({ id: "m1", portrait: null, source: "yours" });
-    expect(pictured([faceless, mine, item({ id: "p1" })]).map((c) => c.id)).toEqual(["m1", "p1"]);
-  });
-
-  it("signed out, every tile asks to sign in; a filter nobody matches offers to clear it", () => {
-    const out = renderToStaticMarkup(createElement(CompanionBrowser, { others: [dex], signIn: true }));
-    expect(out).toContain("Sign in to talk");
-    const none = renderToStaticMarkup(createElement(CompanionBrowser, { others: [dex], initial: { q: "zzz" } }));
-    expect(none).toContain("Nobody matches that");
   });
 
   it("/companion signed out (guests off) lists the cast, with the way in at the top", async () => {
