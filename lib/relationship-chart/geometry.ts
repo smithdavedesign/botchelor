@@ -22,6 +22,13 @@ export type Node = {
 /** An arrow's line as points, from the edge of one face to the edge of the other. `run`: how far along each point is. */
 export type Path = Box & { count: number; xs: Float32Array; ys: Float32Array; run: Float32Array; length: number; /** The two faces touch, so there's only a stub. */ tight?: true };
 
+/** A level line this long, for an arrow that isn't on a chart. */
+export function levelPath(length: number): Path {
+  const xs = Float32Array.of(0, length / 2, length);
+
+  return { x0: 0, y0: 0, x1: length, y1: 0, count: xs.length, xs, ys: new Float32Array(xs.length), run: xs, length };
+}
+
 /** How much of the segment from a to b lies in the box, as [from, to] along it from 0 to 1. Null when none does. */
 export function inBox(ax: number, ay: number, bx: number, by: number, x0: number, y0: number, x1: number, y1: number): [number, number] | null {
   const dx = bx - ax;
