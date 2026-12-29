@@ -68,7 +68,7 @@ const catalog: Catalog = {
     "{name} goes home.": "{name}, 집으로 돌아가요.",
     "The lead": "주인공",
     "Make them yours": "내 캐릭터로 만들기",
-    "This picture is their face. Give them a name and a story, and they're yours.": "이 그림이 그들의 얼굴이 됩니다. 이름과 이야기를 주면 당신의 캐릭터가 됩니다.",
+    "This picture is their face. Give them a name and a story, and they're yours.": "이 그림이 캐릭터의 얼굴이 돼요. 이름과 이야기를 붙이면 내 캐릭터가 돼요.",
     "This reads as somebody under 18. Every character here is an adult, so we can't bring them in.": "18세 미만으로 읽혀요. 여기의 모든 캐릭터는 성인이라 데려올 수 없어요.",
     "with the Companion Plan": "Companion Plan으로",
     "Pictures of {name} come with the Companion Plan.": "{name}의 사진은 Companion Plan에 포함돼요.",
