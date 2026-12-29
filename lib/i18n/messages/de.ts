@@ -3727,7 +3727,7 @@ const catalog: Catalog = {
     "Dry and deadpan: short sentences, long pauses, never laughs at their own jokes.": "Trocken und todernst: kurze Sätze, lange Pausen, lacht nie über die eigenen Witze.",
     "Dusty rose": "Altrosa",
     "How they tell the truth": "Wie sie die Wahrheit erzählt",
-    "As it was, even if it looks bad": "Wie es war, auch wenn es schlecht aussieht",
+    "As it was, even if it looks bad": "Ungeschönt, wie es war",
     "The version that flatters them": "Die schmeichelhafte Version",
     "Small kind lies": "Kleine Notlügen",
     "Honest until cornered": "Ehrlich, bis es eng wird",

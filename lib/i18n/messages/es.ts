@@ -3730,7 +3730,7 @@ const catalog: Catalog = {
     "As it was, even if it looks bad": "Tal como fue, aunque quede mal",
     "The version that flatters them": "La versión que le favorece",
     "Small kind lies": "Pequeñas mentiras piadosas",
-    "Honest until cornered": "Dice la verdad hasta que no tiene salida",
+    "Honest until cornered": "No miente, salvo en apuros",
     "When it gets tense": "Cuando hay tensión",
     "When something annoys them, they…": "Cuando algo le molesta…",
     "When something goes wrong": "Cuando algo sale mal",
