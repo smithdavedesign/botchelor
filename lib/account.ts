@@ -1005,6 +1005,9 @@ async function forgetEverything(db: Db, characterIds: string[]): Promise<void> {
       where e.id = d.episode_id and ((d.side = 'a' and e.character_a = any($1)) or (d.side = 'b' and e.character_b = any($1)))`,
     [characterIds],
   );
+  // Their own tellings of their dates (lib/both-sides.ts): written from their soul, so they go; the other side's stays.
+  await db.query("update episodes set both_sides = both_sides - 'a' where character_a = any($1) and both_sides ? 'a'", [characterIds]);
+  await db.query("update episodes set both_sides = both_sides - 'b' where character_b = any($1) and both_sides ? 'b'", [characterIds]);
   // Sliding Doors runs on their dates (lib/simulation.ts): a replay built on their soul's numbers, so it goes whole.
   await db.query(
     "delete from episode_variations v using episodes e where e.id = v.varies_episode_id and (e.character_a = any($1) or e.character_b = any($1))",

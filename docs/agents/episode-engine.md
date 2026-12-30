@@ -37,6 +37,7 @@ No model picks the ending; only the characters' own answers can move it, one ste
 | [`lib/narrate-date.ts`](../../lib/narrate-date.ts), [`lib/narration.ts`](../../lib/narration.ts) | The "narrated" style: prose wrapped around finished lines |
 | [`lib/afterglow.ts`](../../lib/afterglow.ts), [`lib/reflection.ts`](../../lib/reflection.ts) | Morning-after texts; each side's postmortem |
 | [`lib/ending-detail.ts`](../../lib/ending-detail.ts) | Kinds of an ending (walk-out, ghosted, slow burn...), never a fourth ending |
+| [`lib/both-sides.ts`](../../lib/both-sides.ts) | After airing: each side's own telling of the date, a call a side with only its own soul, written on the owner's Mac and checked here ([../both-sides.md](../both-sides.md)); never a memory, never the engine |
 | [`lib/quality.ts`](../../lib/quality.ts), [`lib/eval.ts`](../../lib/eval.ts), [`lib/judge.ts`](../../lib/judge.ts) | Free deterministic checks; the fixed eval set; rubric judge |
 | [`lib/fast-date.ts`](../../lib/fast-date.ts) | Fast first line and speed-date timing |
 | [`lib/air.ts`](../../lib/air.ts) | `airEpisode` (ending public, predictions scored, season stamped), `airDueDates`, `AIR_WINDOW_MINUTES_DEFAULT = 10`, `QUIET_AIR_WINDOW_MINUTES = 15` |

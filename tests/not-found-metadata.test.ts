@@ -59,6 +59,7 @@ import * as wrapped from "@/app/characters/[id]/wrapped/page";
 import * as couple from "@/app/couples/[a]/[b]/page";
 import * as creator from "@/app/creators/[handle]/page";
 import * as double from "@/app/doubles/[id]/page";
+import * as bothSides from "@/app/episodes/[id]/both-sides/page";
 import * as episode from "@/app/episodes/[id]/page";
 import * as reportCard from "@/app/episodes/[id]/report-card/page";
 import * as thread from "@/app/messages/[a]/[b]/page";
@@ -110,6 +111,7 @@ describe("every page under a layout with an early check", () => {
     ["characters/[id]/wrapped", wrapped.generateMetadata as Meta, { id: "c1" }, "character:c1"],
     ["episodes/[id]", episode.generateMetadata as Meta, { id: "e1" }, "episode:e1"],
     ["episodes/[id]/report-card", reportCard.generateMetadata as Meta, { id: "e1" }, "episode:e1"],
+    ["episodes/[id]/both-sides", bothSides.generateMetadata as Meta, { id: "e1" }, "episode:e1"],
     ["couples/[a]/[b]", couple.generateMetadata as Meta, { a: "a1", b: "b1" }, "couple:a1/b1"],
     ["agents/[handle]", agent.generateMetadata as Meta, { handle: "nobody-here" }, "agent:nobody-here"],
     ["creators/[handle]", creator.generateMetadata as Meta, { handle: "wren" }, "creator:wren"],

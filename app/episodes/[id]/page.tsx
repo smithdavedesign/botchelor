@@ -16,6 +16,8 @@ import { ENDING_CARD, endingCardAllowed, episodeCardPath, pageTitle, SHARE_QUEST
 import EpisodeNotices from "@/app/Notices";
 import { siteUrl } from "@/lib/site";
 import { reportCardPath } from "@/lib/report-card";
+import { bothSidesOf } from "@/lib/both-sides";
+import { bothSidesPath } from "@/lib/both-sides-shared";
 import { shareNextCard } from "@/lib/share-next";
 import { dateFilm } from "@/lib/date-film-read";
 import { getDb, type Db } from "@/lib/db";
@@ -391,6 +393,7 @@ async function episodeReads(db: Db, episode: EpisodeView, viewerId: string | nul
     figures,
     gallery,
     crowd,
+    sides,
   ] = await Promise.all([
     // When an unaired date airs on its own (its booking plus the prediction window), for the host's controls.
     !episode.revealed && episode.is_host
@@ -480,10 +483,13 @@ async function episodeReads(db: Db, episode: EpisodeView, viewerId: string | nul
     // The crowd's call (lib/crowd-call.ts): how everyone's picks split. Before airing only once the viewer's own pick is
     // in; after it, for anyone. Null (and no read) otherwise.
     crowdCall(db, id, { revealed: episode.revealed, hasPick: Boolean(episode.my_pick), viewerId }).catch(soft("episode crowd call", null)),
+    // Both sides of the date (lib/both-sides.ts): each of them telling it their own way, once it has aired for everyone.
+    // Only whether there is anything to open: the tellings themselves are on their own page.
+    ready && episode.revealed ? bothSidesOf(db, episode).catch(soft("episode both sides", null)) : null,
   ]);
   const story = await storyState.catch(() => ({ open: false, kept: null, price: undefined }));
   const talkable = await talkP;
-  return { episode, airsAt, lately, points, profileName, quiz, surprise, secondDate, datePhotos, partyId, dare, myShare, performer: performerRows.rows[0], sibling, mixerTable, prev, creatorSide, overnight, textedAbout, cut, upNext, film, figures, story, talkable, gallery, crowd };
+  return { episode, airsAt, lately, points, profileName, quiz, surprise, secondDate, datePhotos, partyId, dare, myShare, performer: performerRows.rows[0], sibling, mixerTable, prev, creatorSide, overnight, textedAbout, cut, upNext, film, figures, story, talkable, gallery, crowd, sides };
 }
 type EpisodeReads = Awaited<ReturnType<typeof episodeReads>>;
 
@@ -557,7 +563,7 @@ export default async function EpisodePage({
     own = await ownReads(reads.episode);
   }
   const [afterDarkLink, adBridge, continueNight] = own;
-  const { episode, airsAt, lately, points, profileName, quiz, surprise, secondDate, datePhotos, partyId, dare, myShare, performer, sibling, mixerTable, prev, creatorSide, overnight, textedAbout, cut, upNext, film, figures, talkable, gallery, crowd } = reads;
+  const { episode, airsAt, lately, points, profileName, quiz, surprise, secondDate, datePhotos, partyId, dare, myShare, performer, sibling, mixerTable, prev, creatorSide, overnight, textedAbout, cut, upNext, film, figures, talkable, gallery, crowd, sides } = reads;
   // The receipts (lib/receipt.ts): only a public date that has aired has a picture to post, and only when it has the lines for one.
   const receipt = !episode.hidden && episode.revealed && episode.visibility === "public" && episode.transcript && receiptOf(episode.transcript, { bestLine: episode.best_line ?? null }) ? receiptPath(episode.id) : null;
   const { open: storyOpen, kept: keptStory, price: storyPrice } = reads.story;
@@ -689,6 +695,9 @@ export default async function EpisodePage({
       : null;
   // The date's report card (lib/report-card.ts): only once it has aired, and never for a date only its creator sees.
   const reportCard = episode.revealed && episode.box_score && episode.visibility !== "private" && !episode.hidden ? reportCardPath(episode.id) : null;
+  // Both sides of the date (lib/both-sides.ts): linked once a side is told; to an owner also while theirs is kept back,
+  // so they can bring it back.
+  const bothSides = sides && (sides.sides.some(Boolean) || (episode.is_creator && sides.kept_back.some(Boolean))) ? bothSidesPath(episode.id) : null;
   // "Whose character should go next?" (lib/share-next.ts): the owner's card once the date aired publicly between two
   // public characters, on the page and at the theater's end. SHARE_NEXT=0: never.
   const shareNext = shareNextCard(episode, creatorSide?.both_public === true, reportCard);
@@ -1141,6 +1150,17 @@ export default async function EpisodePage({
           clips={film?.confessionals ?? []}
           t={t}
         />
+      )}
+
+      {bothSides && (
+        <section className="card both-sides-link">
+          <p>
+            <strong>{t("Both sides of the date")}</strong> <span className="muted">{t("They each tell it their own way, and they don't agree.")}</span>
+          </p>
+          <Link className="button-ghost" href={bothSides} data-track="both-sides-open">
+            {t("Hear both sides")}
+          </Link>
+        </section>
       )}
 
       {episode.afterglow && (

@@ -17453,6 +17453,66 @@ button.confessional-clip:hover:not(:disabled) {
   }
 }
 
+/* Both sides of the date (app/episodes/[id]/both-sides, lib/both-sides.ts): two tellings side by side, and the date's
+   real lines under them, one press away. */
+.both-sides .both-sides-head {
+  text-align: center;
+}
+.both-sides-lede {
+  color: var(--muted);
+}
+.both-sides-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+  margin: var(--space-4) 0;
+}
+.both-sides-side {
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+.both-sides-side h2 {
+  margin-top: 0;
+}
+.both-sides-side blockquote {
+  margin: 0;
+  padding-left: var(--space-3);
+  border-left: 3px solid var(--accent);
+}
+.both-sides-truth {
+  margin: var(--space-4) 0;
+}
+.both-sides-truth > summary {
+  display: inline-block;
+  cursor: pointer;
+  list-style: none;
+}
+.both-sides-truth > summary::-webkit-details-marker {
+  display: none;
+}
+.both-sides-truth[open] > summary {
+  margin-bottom: var(--space-3);
+}
+.both-sides-ending {
+  margin-top: var(--space-3);
+}
+.both-sides-link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.both-sides-link p {
+  margin: 0;
+}
+@media (max-width: 640px) {
+  .both-sides-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /* ---------------- "Might know" (app/characters/[id]/MightKnow.tsx) ----------------
    The owner's own character page: who their character might know, a face, a name and why, and "Not now". */
 .might-know-list {

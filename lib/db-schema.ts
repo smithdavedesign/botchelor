@@ -6190,4 +6190,8 @@ alter table companion_messages add column if not exists painful boolean not null
 -- 2026-12-29: the language somebody read the site in when they linked Telegram, for the bot's own notices, as discord_links
 -- has it. Null: English.
 alter table telegram_links add column if not exists locale text;
+-- 2026-12-30: both sides of the date (lib/both-sides.ts): each character's own telling of an aired date, written apart
+-- from the other's, and whether its owner keeps it back: { v, a: { text, line, by, at, hidden }, b: { … }, refused: { a, b } }.
+-- Null until a side is written or kept back. Colour only: nothing reads it but its page and its share picture.
+alter table episodes add column if not exists both_sides jsonb;
 `;

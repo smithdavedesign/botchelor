@@ -539,6 +539,12 @@ services:
       # - key: CROWD_CALL
       #   value: "0"
       #   scope: RUN_AND_BUILD_TIME
+      # Both sides of the date (docs/both-sides.md): each character's own telling of an aired date, written on the Mac's
+      # local model, on a page of its own with a share picture. On by default; "0" hides the page, the picture and the
+      # link, and hands the Mac nothing.
+      # - key: BOTH_SIDES
+      #   value: "0"
+      #   scope: RUN_AND_BUILD_TIME
       # A second show's own cast chat (docs/shows-plan.md): one a day on its page, for each show on air beside
       # Botchelor, held against that show's own day. On by default; "0" writes and shows none.
       # - key: SHOW_CHATS
