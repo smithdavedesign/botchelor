@@ -7,13 +7,21 @@ import Icon from "@/app/Icon";
 import { useT } from "@/app/I18nProvider";
 import type { NightFace } from "@/lib/ceremony-night";
 import type { Beat } from "@/lib/season-episode";
-import { showSetBackground } from "@/lib/show-sets";
+import { showSetBackground, washedBackground } from "@/lib/show-sets";
+import { markWatched } from "../../watched-store";
 
-/** How long a beat with no clip stays up: long enough to read, never a blink. */
-const readMs = (b: Beat) => Math.min(9000, Math.max(3200, 1400 + b.lines.join(" ").length * 55));
+/** How long a beat with no clip stays up: long enough to read (a date's own line runs to 280 characters), never a blink. */
+const readMs = (b: Beat) => Math.min(12_000, Math.max(3200, 1400 + b.lines.join(" ").length * 55));
 
-/** The week's episode, one beat at a time: a clip runs to its end, a picture long enough to read. Plays on by itself until paused. */
-export default function EpisodePlayer({ beats, lead, after }: { beats: Beat[]; lead: NightFace; after: { href: string; label: string } }) {
+/** What stands behind a beat's faces: the place's own photo when the beat has one, else the show's stage. */
+const behind = (b?: Beat) => (b?.backdrop ? washedBackground(b.backdrop, 0.35) : showSetBackground("stage", 0.45));
+
+/**
+ * An episode, one beat at a time: a clip runs to its end, a picture long enough to read. Plays on by itself until paused.
+ * The week's episode of a lead season (lib/season-episode.ts) and a closed season's (lib/season-guide.ts): `faces` are on
+ * its cover, and on a beat that names none; `watched` ticks it off on this browser once its last beat is up.
+ */
+export default function EpisodePlayer({ beats, faces, after, watched }: { beats: Beat[]; faces: NightFace[]; after: { href: string; label: string }; watched?: { season: string; n: number } }) {
   const t = useT();
   const [at, setAt] = useState(-1);
   const [playing, setPlaying] = useState(false);
@@ -34,11 +42,20 @@ export default function EpisodePlayer({ beats, lead, after }: { beats: Beat[]; l
     const id = window.setTimeout(() => setAt((n) => n + 1), readMs(b));
     return () => window.clearTimeout(id);
   }, [playing, b, last, clip]);
+  const season = watched?.season;
+  const n = watched?.n;
+  useEffect(() => {
+    if (last && b && season && n) markWatched(season, n);
+  }, [last, b, season, n]);
 
   if (!b)
     return (
-      <div className="week-screen is-cover" style={{ backgroundImage: showSetBackground("stage", 0.45) }}>
-        <Avatar seed={lead.id} name={lead.name} hue={lead.hue} house={lead.house} portraitSrc={lead.portrait} size={96} decorative />
+      <div className="week-screen is-cover" style={{ backgroundImage: behind(beats[0]) }}>
+        <span className="week-faces">
+          {faces.map((f) => (
+            <Avatar key={f.id} seed={f.id} name={f.name} hue={f.hue} house={f.house} portraitSrc={f.portrait} size={96} decorative />
+          ))}
+        </span>
         <button
           type="button"
           className="primary"
@@ -54,7 +71,7 @@ export default function EpisodePlayer({ beats, lead, after }: { beats: Beat[]; l
     );
   return (
     <section aria-label={t("The episode")}>
-      <div className="week-screen" style={image || clip ? undefined : { backgroundImage: showSetBackground("stage", 0.45) }}>
+      <div className="week-screen" style={image || clip ? undefined : { backgroundImage: behind(b) }}>
         {clip ? (
           // The words said are the caption under it.
           <video
@@ -76,7 +93,7 @@ export default function EpisodePlayer({ beats, lead, after }: { beats: Beat[]; l
           <img key={image} src={image} alt="" onError={() => drop(image)} />
         ) : (
           <span className="week-faces">
-            {(b.faces ?? [lead]).map((f) => (
+            {(b.faces ?? faces).map((f) => (
               <Avatar key={f.id} seed={f.id} name={f.name} hue={f.hue} house={f.house} portraitSrc={f.portrait} size={96} decorative />
             ))}
           </span>

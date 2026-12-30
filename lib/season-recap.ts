@@ -167,7 +167,7 @@ const BROKEN: readonly Stage[] = [...APART_STAGES, "bad_blood"];
 
 const dayOf = (at: Date | string, start: Date) => Math.floor((new Date(at).getTime() - start.getTime()) / DAY_MS) + 1;
 /** A confessional sometimes starts with its speaker's name ("Rafe: He asked..."): the goodbye drops it. */
-const unlabelled = (line: string, name: string) => line.replace(new RegExp(`^\\s*${escapeRegExp(shortName(name))}\\s*:\\s*`, "i"), "").trim();
+export const unlabelled = (line: string, name: string) => line.replace(new RegExp(`^\\s*${escapeRegExp(shortName(name))}\\s*:\\s*`, "i"), "").trim();
 
 /** The season's cast (season_casts), whether each is on the next season's, and each leaver's last confessional. */
 async function castOf(db: Db, seasonId: string, nextId: string, start: Date, end: Date): Promise<RecapCastMember[]> {

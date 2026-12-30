@@ -20,7 +20,7 @@ ballot, as /casting reads it). Every other case is as before:
 | Lead format, next month | the live page, **preseason** |
 | Lead format, this month | the live page, **in season** |
 | Classic, not closed yet | `/reunion` (redirect), as before |
-| Closed (any format) | the finale's recap, as before |
+| Closed (any format) | its episodes first, the finale folded under them ([seasons.md](seasons.md#a-closed-seasons-episode-guide-2026-12-30)); the finale's recap alone at `?finale=1`, or when there is nothing to play |
 | Not a season | not found |
 
 `SEASON_PAGE_LIVE=0` (on by default) turns the live page off without a deploy: the running lead season goes back to

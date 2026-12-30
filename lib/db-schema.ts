@@ -6190,4 +6190,7 @@ alter table companion_messages add column if not exists painful boolean not null
 -- 2026-12-29: the language somebody read the site in when they linked Telegram, for the bot's own notices, as discord_links
 -- has it. Null: English.
 alter table telegram_links add column if not exists locale text;
+-- 2026-12-30: a closed season's episode guide (lib/season-guide.ts): its dates cut into numbered episodes, kept beside the
+-- frozen finale so an episode's number means the same dates for good. {v, episodes: [{lead, dates}]}; null until first read.
+alter table season_recaps add column if not exists guide jsonb;
 `;

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import Avatar from "@/app/Avatar";
@@ -23,8 +24,11 @@ import { freezeSeasonPool, poolBoard } from "@/lib/season-pool";
 import { posterCard } from "@/app/seasons/season-poster";
 import { heroVenue, venueIdForPlace } from "@/app/seasons/season-visuals";
 import SeasonEpisodes from "./SeasonEpisodes";
+import SeasonGuide from "./SeasonGuide";
 import SeasonLive from "./SeasonLive";
+import { PlayNext } from "./Watched";
 import { episodeWeeks } from "@/lib/season-episode";
+import { seasonGuide } from "@/lib/season-guide";
 import { hasTellAll } from "@/lib/tell-all";
 import { characterCredits, characterCreditsOn } from "@/lib/profile/credits";
 import { flairById, type Flair } from "@/lib/show-flair";
@@ -70,10 +74,27 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 const pairKey = (p: RecapPair) => (p.a.id < p.b.id ? `${p.a.id}/${p.b.id}` : `${p.b.id}/${p.a.id}`);
 
+/** The finale's parts as they are when the page is the finale, else behind one tap (the round-up folds its ending the same way). */
+function Folded({ open, label, hint, children }: { open: boolean; label: string; hint: string; children: ReactNode }) {
+  if (open) return <>{children}</>;
+  return (
+    <details className="season-finale-fold" id="finale">
+      <summary>
+        {label} <span className="muted small">{hint}</span>
+      </summary>
+      {children}
+    </details>
+  );
+}
+
 /**
- * A closed season's finale (lib/season-recap.ts): frozen on its first read after the season ends, so this page reads
- * the same forever, apart from "Season N starts now" at the bottom, which is live (the season after it, and tonight's
- * vote). A season still running is the Reunion's (/reunion); a month that was never a season is not found.
+ * A closed season's page. It leads with what there is to watch: its episodes (lib/season-guide.ts, a classic season cut
+ * into numbered ones; a lead season's held weeks), and nothing above the fold says how the season ended (Dave,
+ * 2026-12-30: seasons to play through, "netflix like"). The finale (lib/season-recap.ts) is folded under them, and is
+ * the whole page, as it always was, at ?finale=1 or for a season with nothing to play. The finale is frozen on its first
+ * read after the season ends, so it reads the same forever, apart from "Season N starts now" at the bottom, which is
+ * live (the season after it, and tonight's vote). A season still running is the Reunion's (/reunion); a month that was
+ * never a season is not found.
  *
  * Except a lead season (The Botchelor), this month's or the next: its own watch-first page (SeasonLive.tsx,
  * docs/season-page.md) until it closes. SEASON_PAGE_LIVE=0 puts it back as above, but for the next month's, which then
@@ -105,6 +126,11 @@ export default async function SeasonPage({ params, searchParams }: Props) {
   if (result.status === "running") redirect("/reunion");
   if (result.status !== "closed") notFound();
   const { data: d, narrative } = result.recap;
+  // What there is to play: a lead season has its weeks; any other is cut into episodes once its finale is frozen.
+  const guide = weeks.length ? [] : await seasonGuide(db, id, t).catch(soft("season-page:guide", []));
+  const asked = (await searchParams)?.finale;
+  const finale = !(guide.length || weeks.length) || (Array.isArray(asked) ? asked[0] : asked) === "1";
+  const toWatch = guide.length ? <SeasonGuide t={t} season={id} path={seasonRef(id).path} episodes={guide} /> : episodes;
 
   // A character who went private since keeps their name here, unlinked (lib/directory.ts privateAmong).
   const everyone = [
@@ -135,21 +161,23 @@ export default async function SeasonPage({ params, searchParams }: Props) {
 
   const n = d.numbers;
   // The hero's picture: the golden couple's best date's venue, else the season's most-called date's (season-visuals.ts).
-  const golden = d.golden;
-  const venueId = heroVenue(d);
+  // With something to watch it names no couple: the first episode's place, which gives nothing away.
+  const golden = finale ? d.golden : null;
+  const venueId = finale ? heroVenue(d) : (guide[0]?.venue ?? heroVenue(d));
   return (
     <article className="season-page page-wide">
       <p className="muted season-back">
         <Link href="/reunion">{t("← This season")}</Link>
       </p>
 
-      {/* The title card: the golden couple large over the place of their best date; a season with no golden couple opens
-          on its cast instead. The words sit on the photo's grade (--on-photo). */}
+      {/* The title card. As the finale: the golden couple large over the place of their best date; a season with no golden
+          couple opens on its cast instead. With something to watch: the cast over the first episode's place, and Play.
+          The words sit on the photo's grade (--on-photo). */}
       <header className={`season-hero${venueId ? "" : " no-venue"}`}>
         <VenuePhoto venue={venueId} className="season-hero-photo" eager>
           <div className="season-hero-inner">
             <p className="season-hero-kicker">
-              <span>{fillNodes(t("Season {number} · the finale"), { number: d.season.number })}</span>
+              <span>{finale ? fillNodes(t("Season {number} · the finale"), { number: d.season.number }) : t("Season {number}", { number: d.season.number })}</span>
               {venueId && <span>{t(venueName(venueId))}</span>}
             </p>
             <h1>{d.season.label}</h1>
@@ -176,7 +204,7 @@ export default async function SeasonPage({ params, searchParams }: Props) {
                 </div>
               </div>
             ) : (
-              d.cast.length > 0 && (
+              (d.cast.length > 0 || !finale) && (
                 <div className="season-hero-golden">
                   <span className="season-faces season-hero-cast" aria-hidden="true">
                     {d.cast.slice(0, 10).map((c) => (
@@ -184,8 +212,15 @@ export default async function SeasonPage({ params, searchParams }: Props) {
                     ))}
                   </span>
                   <p className="season-hero-line">
-                    {fillNodes(t("{length} on the cast, {aired} {x} aired, and no couple made it to a second yes."), { length: d.cast.length, aired: n.aired, x: n.aired === 1 ? t("date") : t("dates") })}
+                    {finale
+                      ? fillNodes(t("{length} on the cast, {aired} {x} aired, and no couple made it to a second yes."), { length: d.cast.length, aired: n.aired, x: n.aired === 1 ? t("date") : t("dates") })
+                      : fillNodes(t("{aired} {x} aired between {couples} pairings. How it ended stays folded until you open it."), { aired: n.aired, x: n.aired === 1 ? t("date") : t("dates"), couples: n.couples })}
                   </p>
+                  {guide.length > 0 && !finale && (
+                    <p className="season-hero-play">
+                      <PlayNext season={id} path={seasonRef(id).path} episodes={guide.map((e) => e.n)} />
+                    </p>
+                  )}
                 </div>
               )
             )}
@@ -193,6 +228,10 @@ export default async function SeasonPage({ params, searchParams }: Props) {
         </VenuePhoto>
       </header>
 
+      {!finale && toWatch}
+
+      {/* The finale's own parts: the page itself at ?finale=1, else folded under what there is to watch. */}
+      <Folded open={finale} label={t("The finale: how the season ended")} hint={t("Spoilers inside: the couples, the awards, and who stayed and who left.")}>
       <section className="card season-previously" aria-labelledby="previously">
         <div className="season-previously-column">
           <h2 id="previously">{t("Previously on Botchelor")}</h2>
@@ -364,7 +403,9 @@ export default async function SeasonPage({ params, searchParams }: Props) {
         </section>
       )}
 
-      {episodes}
+      </Folded>
+
+      {finale && toWatch}
 
       {pool && (
         <section aria-labelledby="pool" className="season-pool">

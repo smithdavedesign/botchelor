@@ -210,7 +210,7 @@ describe("the week's episode", () => {
     expect(said).toContain("A table for d4");
     expect(said).not.toContain("A table for late");
     expect(ep.beats.some((b) => b.kicker.startsWith("In the limo"))).toBe(true);
-    const html = renderToStaticMarkup(createElement(EpisodePlayer, { beats: ep.beats, lead: ep.lead, after: { href: "/x", label: "x" } }));
+    const html = renderToStaticMarkup(createElement(EpisodePlayer, { beats: ep.beats, faces: [ep.lead], after: { href: "/x", label: "x" } }));
     expect(html).toContain("Play the episode");
     expect(html).not.toContain(n.reveal.lead_out!.name);
     // A date taken down leaves it.
