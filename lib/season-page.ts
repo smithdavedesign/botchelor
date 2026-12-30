@@ -14,7 +14,9 @@ import { showReadiness, type ShowField, type ShowMoveId } from "./show-ready";
 import { castingBoard, type AuditionCard } from "./auditions";
 import { ceremonyRunsAt, ceremonyVoteOpensAt, ceremonyWeek, houseOf, leadVerdicts, verdictsSince } from "./ceremony";
 import { twoOnOne } from "./date-cards";
+import { castIn } from "./cast-words";
 import { homeVisitOf, type HomeVisit } from "./hometowns";
+import { english, type T } from "./i18n/translate";
 import type { Db } from "./db";
 import { STANDOUT_SCORE_SQL } from "./game";
 import { shortName } from "./names";
@@ -97,7 +99,7 @@ export type SeasonLead = { id: string; name: string; short: string; bio: string;
 export function bioLine(bio: string, max = 180): string {
   const text = bio.trim().replace(/\s+/g, " ");
   if (text.length <= max) return text;
-  const first = /^.+?[.!?](?=\s|$)/.exec(text)?.[0] ?? text;
+  const first = /^.+?(?:[.!?](?=\s|$)|[。！？])/.exec(text)?.[0] ?? text;
   return first.length <= max ? first : `${first.slice(0, max - 1).trimEnd()}…`;
 }
 
@@ -105,12 +107,12 @@ export function bioLine(bio: string, max = 180): string {
 const COMMON_OPENERS = new Set(["someone", "somebody", "anyone", "a", "an", "the", "to", "one", "more", "being", "people", "company", "time", "something"]);
 /** "Wants: someone who asks a follow-up question", from the character's want. */
 export function wantsLine(want: string): string {
-  const text = want.trim().replace(/\s+/g, " ").replace(/[.!]+$/, "");
+  const text = want.trim().replace(/\s+/g, " ").replace(/[.!。！]+$/, "");
   const first = text.split(" ")[0]?.toLowerCase().replace(/[^a-z]/g, "") ?? "";
   return COMMON_OPENERS.has(first) ? text.charAt(0).toLowerCase() + text.slice(1) : text;
 }
 
-async function seasonLead(db: Db, seasonId: string): Promise<SeasonLead | null> {
+async function seasonLead(db: Db, seasonId: string, t: T = english): Promise<SeasonLead | null> {
   const { rows } = await db.query<{ id: string; name: string; bio: string; want: string | null; hue: number | null; portrait: string | null; house: boolean }>(
     `select c.id, c.name, c.bio, c.want, c.avatar_hue as hue, ${portraitPathSql("c")} as portrait, c.is_house as house
        from characters c
@@ -119,7 +121,9 @@ async function seasonLead(db: Db, seasonId: string): Promise<SeasonLead | null> 
   );
   const r = rows[0];
   if (!r) return null;
-  return { id: r.id, name: r.name, short: shortName(r.name) || r.name, bio: bioLine(r.bio), wants: r.want?.trim() ? wantsLine(r.want) : null, hue: r.hue, portrait: r.portrait, house: r.house };
+  // Said before they're cut to a line: the catalogs have the whole ones (lib/cast-words.ts).
+  const { bio, want } = castIn(t, r);
+  return { id: r.id, name: r.name, short: shortName(r.name) || r.name, bio: bioLine(bio), wants: want?.trim() ? wantsLine(want) : null, hue: r.hue, portrait: r.portrait, house: r.house };
 }
 
 export type StarterFace = { id: string; name: string; hue: number | null; portrait: string | null; house: boolean };
@@ -489,8 +493,14 @@ export type SeasonLiveData = {
  * starters' pool, and the suitors (preseason: the casting board for this season, lib/auditions.ts; in season: the
  * stored cast). A part that fails to load is left out, never the page.
  */
-export async function loadSeasonLive(db: Db, seasonId: string, phase: SeasonPagePhase, def: SeasonFormatDef, now: Date = new Date(), env: Env = process.env): Promise<SeasonLiveData> {
-  const leadRead = seasonLead(db, seasonId).catch(() => null);
+export async function loadSeasonLive(
+  db: Db,
+  seasonId: string,
+  phase: SeasonPagePhase,
+  def: SeasonFormatDef,
+  { now = new Date(), env = process.env, t = english }: { now?: Date; env?: Env; t?: T } = {},
+): Promise<SeasonLiveData> {
+  const leadRead = seasonLead(db, seasonId, t).catch(() => null);
   // Preseason with the producers' picks in: the suitors as the 1st will cast them, read once the lead is known.
   const castRead =
     phase === "preseason"

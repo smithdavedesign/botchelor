@@ -18,6 +18,7 @@ import CastFlair from "@/app/CastFlair";
 import type { Flair } from "@/lib/show-flair";
 import { fillNodes } from "@/app/fillNodes";
 import { english, type T } from "@/lib/i18n/translate";
+import { castIn } from "@/lib/cast-words";
 import { fromPlace } from "@/lib/hometowns";
 
 /** A returning character's flair, in the viewer's language (app/CastFlair.tsx). */
@@ -126,7 +127,8 @@ function hometownLine(id: string, week: SeasonWeek | null, t: T): string | null 
   if (!v) return null;
   const who = v.guest ? t("{name} ({relation})", { name: v.guest.name, relation: t(v.guest.relation) }) : v.family;
   if (!who) return null;
-  return v.hometown ? t("Brings home {who}, from {place}", { who, place: fromPlace(v.hometown) }) : t("Brings home {who}", { who });
+  const { hometown } = castIn(t, { id, hometown: v.hometown });
+  return hometown ? t("Brings home {who}, from {place}", { who, place: fromPlace(hometown) }) : t("Brings home {who}", { who });
 }
 
 function SuitorWeek({ line }: { line: string | null }) {

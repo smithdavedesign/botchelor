@@ -12,9 +12,23 @@ vi.mock("next/navigation", async (original) => ({
 }));
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { GET } from "@/app/api/swipes/route";
+import I18nProvider from "@/app/I18nProvider";
 import MatchesPage from "@/app/matches/page";
 import SwipePage from "@/app/swipe/page";
+import { CAST, castIn } from "@/lib/cast-words";
+import { deckFiltersSaid } from "@/lib/deck-filters";
+import { promptLabel } from "@/lib/extras";
+import { LOCALE_COOKIE, LOCALES, type Locale } from "@/lib/i18n/locales";
+import { LOCALE_HEADER } from "@/lib/i18n/paths";
+import { tFor } from "@/lib/i18n/server";
+import type { Words } from "@/lib/i18n/words";
+import { wordsFile } from "@/lib/i18n/words-file";
+import { deckFor, type DeckCard } from "@/lib/swipes";
+import { tagById } from "@/lib/tags";
+import { escapeHtml } from "@/lib/text";
 import { twinsLast } from "@/lib/twins";
 import { setSeasonCastForTests } from "@/lib/season-cast";
 import { api, HOUSE_PARTNER_ID, newUserCookie, startTestDb, userIdOf, validCharacter } from "./helpers";
@@ -279,5 +293,88 @@ describe("the swipe page without a character: a demo card", () => {
     expect(code).not.toMatch(/\/api\//);
     expect(code).not.toMatch(/sendBeacon|XMLHttpRequest|useRouter|"use server"/);
     expect(code).toContain("Make a character to swipe for real — {name} likes back.");
+  });
+});
+
+// The cards you swipe were in English in every language until 2026-12-30 (docs/i18n.md).
+describe("the swipe page in another language", () => {
+  const OTHERS = LOCALES.filter((lang) => lang !== "en");
+  const house = CAST.find((c) => c.id === HOUSE_PARTNER_ID)!;
+  /** A text as the page's HTML holds it. */
+  const shown = (text: string): string => escapeHtml(text).replace(/'/g, "&#x27;");
+  const inWords = (locale: Locale): Words => ({ t: tFor(locale), locale });
+
+  const pageIn = async (locale: Locale, character?: string): Promise<string> => {
+    jar.cookies.set(LOCALE_COOKIE, locale);
+
+    const children = await SwipePage({ searchParams: Promise.resolve(character ? { character } : {}) });
+
+    return renderToStaticMarkup(createElement(I18nProvider, { locale, words: wordsFile(locale)?.path ?? null, children }));
+  };
+
+  it.each(OTHERS)("deals a visitor one of the show's own in %s: what they do, their answers, what they're into and looking for", async (lang) => {
+    const html = await pageIn(lang);
+    const said = castIn(tFor(lang), house);
+    const { occupation, hobbies = [], prompts = [] } = said.extras;
+
+    for (const words of [said.bio, said.want, occupation!, ...hobbies, ...prompts.flatMap(({ id, answer }) => [tFor(lang)(promptLabel(id)), answer])]) expect(html, words).toContain(shown(words));
+
+    for (const words of [house.bio, house.want, house.extras.occupation!]) expect(html, words).not.toContain(shown(words));
+  });
+
+  it("says why a card is there and whether a like will be answered, on the page and in the cards it asks for next", async () => {
+    const owner = newUserCookie();
+    const both = { ...PROFILE, hobbies: ["Baking", "Old maps"], facts: [{ label: "Collects", value: "Tide tables" }] };
+    const wren = await make("Wren Kestrel", owner, { extras: { ...both, drawn_to: ["werewolf"] } });
+    const lon = await make("Lon Howl", newUserCookie(), { extras: { ...both, kind: "werewolf" } });
+
+    const dealt = async (words?: Words) => {
+      const deck = await deckFor(t.db, userIdOf(owner), wren, undefined, { words });
+
+      if (!deck.ok) throw new Error(deck.message);
+
+      return deck.cards.find((c) => c.id === lon)!;
+    };
+
+    const card = await dealt(inWords("de"));
+
+    expect(card).toMatchObject({ kind: "🐺 Werwolf", replies_note: "Der Creator war vor Kurzem hier.", facts: ["Sammelt: Tide tables"] });
+    expect(card.interests).toEqual(["Backen", "Old maps"]);
+    expect(card.why).toEqual(expect.arrayContaining(["beide mögen Backen und old maps", "etwas gemeinsam (Sammelt: Tide tables)", "Wren hat eine Schwäche für Werwölfe"]));
+    // The score is the same whoever reads it, and an agent's deck is in English.
+    expect(await dealt()).toMatchObject({ kind: "🐺 Werewolf", replies_note: "Its creator was here recently.", facts: ["Collects: Tide tables"] });
+    expect((await dealt()).why).toEqual(expect.arrayContaining(["you both love baking and old maps", "you both: collects Tide tables", "Wren is drawn to werewolves"]));
+
+    const next = async (headers: Record<string, string>) => {
+      const res = await GET(new Request(`http://localhost/api/swipes?character_id=${wren}`, { headers: { cookie: owner, ...headers } }));
+
+      return ((await res.json()) as { cards: DeckCard[] }).cards.find((c) => c.id === lon)!;
+    };
+
+    expect((await next({ [LOCALE_HEADER]: "de" })).why).toEqual(card.why);
+    expect((await next({ "accept-language": "de" })).kind).toBe("🐺 Werewolf");
+  });
+
+  it("marks no human as one, in any language", async () => {
+    const owner = newUserCookie();
+    const wren = await make("Wren Kestrel", owner);
+    await make("Pim Alder", newUserCookie(), { extras: { ...PROFILE, kind: "human" } });
+    jar.cookies.set(owner.split("=")[0], owner.split("=")[1]);
+
+    for (const lang of LOCALES) expect(await pageIn(lang, wren), lang).not.toContain('<span class="badge">🧑');
+  });
+
+  it("says why one can't swipe, what a profile still needs, and what an empty deck was asked for", async () => {
+    const { lexi, owner } = await ownerWithATakenOne();
+    expect(await pageIn("es", lexi)).toContain("Lexi está con alguien y quiere una sola pareja");
+
+    const bare = await make("Bare Fenn", owner, { extras: {} });
+    const html = await pageIn("es", bare);
+    expect(html).toContain("<li>2 preguntas respondidas más</li>");
+    expect(html).not.toContain("more answered");
+
+    const asked = { made_by: "human", style: "anime", kind: "fae", type: "sweet" } as const;
+    expect(deckFiltersSaid(asked, tagById, inWords("es"))).toBe("hechos por personas, anime, hada, un amor");
+    expect(deckFiltersSaid(asked, tagById)).toBe("made by people, anime, fae, sweetheart");
   });
 });

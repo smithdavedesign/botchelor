@@ -93,7 +93,7 @@ export default async function SeasonPage({ params, searchParams }: Props) {
   const episodes = <SeasonEpisodes path={seasonRef(id).path} weeks={weeks} tellAll={tellAll} />;
   if (live) {
     if (seasonPageLiveOn()) {
-      const data = await loadSeasonLive(db, id, live.phase, live.def);
+      const data = await loadSeasonLive(db, id, live.phase, live.def, { t });
       // Who's back from an earlier season, and what they won there (lib/show-flair.ts): closed seasons only, never this one.
       const ids = [data.lead?.id, ...(data.suitors ?? []).map((s) => s.id), ...(data.casting?.cast ?? []).map((s) => s.id)].filter((x): x is string => !!x);
       const flair = ids.length && characterCreditsOn() ? flairById(await characterCredits(db, ids).catch(soft("season-page:flair", new Map()))) : new Map<string, Flair[]>();

@@ -30,7 +30,7 @@ import { shortName } from "@/lib/names";
 import { listCast, listMyProposals, listRelationshipEdges } from "@/lib/mechanics";
 import { isAgentMade, parseTab, TAB_LABEL, tabHref, type Tab } from "@/lib/origin";
 import { topRatedCharacters } from "@/lib/ratings";
-import { CORE_RATING_IDS, datesCount, endingLabel, RATING_CATEGORIES, yesesTail } from "@/lib/rules";
+import { CORE_RATING_IDS, datesCount, endingLabel, pronounsIn, RATING_CATEGORIES, yesesTail } from "@/lib/rules";
 import { seasonCastIds } from "@/lib/season-cast";
 import { midSentence } from "@/lib/sentence-case";
 import { castDatePrize } from "@/lib/cast-date";
@@ -132,7 +132,8 @@ function Entry({ e, badge, origin = true, talk = false, eager = false, actions, 
       </li>
     );
   }
-  const basics = [e.age, e.pronouns].filter(Boolean).join(" · ");
+  const said = castIn(t, e);
+  const basics = [e.age, e.pronouns && pronounsIn(t, e.pronouns)].filter(Boolean).join(" · ");
   const verb = actions?.verb;
   // Text (lib/character-verb.ts): read with the verb where the card has its facts (your own character included); a
   // card without them (off-season house, next season's candidates) goes by what anyone may text.
@@ -170,25 +171,25 @@ function Entry({ e, badge, origin = true, talk = false, eager = false, actions, 
             )}
           </p>
         )}
-        {(e.occupation || e.hometown) && (
+        {(said.occupation || said.hometown) && (
           <p className="small dir-job">
-            {e.occupation && (
+            {said.occupation && (
               <span className="dir-fact">
-                <Icon name="briefcase" /> {e.occupation}
+                <Icon name="briefcase" /> {said.occupation}
               </span>
             )}
-            {e.hometown && (
+            {said.hometown && (
               <span className="dir-fact">
-                <Icon name="pin" /> {e.hometown}
+                <Icon name="pin" /> {said.hometown}
               </span>
             )}
           </p>
         )}
         {/* The type tags' emoji line is gone (2026-12-06 designer's-eye audit, items 6 and 7): a card is the face, the
             name, a line of what they do and three traits; the rest is on their page, and the filters still read the tags. */}
-        {e.traits.length > 0 && (
+        {said.traits.length > 0 && (
           <ul className="chips" aria-label={t("Traits")}>
-            {castIn(t, e).traits.slice(0, 3).map((trait) => (
+            {said.traits.slice(0, 3).map((trait) => (
               <li className="chip" key={trait}>
                 {trait}
               </li>

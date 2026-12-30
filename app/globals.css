@@ -15069,6 +15069,12 @@ details > summary.small {
 .char-basics div {
   padding: 0.4rem 0.6rem;
 }
+/* One long word ("Nachtspaziergänge") breaks where its language does instead of running to the box's edge. */
+.char-basics dd {
+  overflow-wrap: break-word;
+  hyphens: auto;
+  hyphenate-limit-chars: 14 6 5;
+}
 
 /* The basics on a directory card (app/characters/(list)/page.tsx Entry). */
 .dir-basics,

@@ -315,7 +315,7 @@ describe("the page (app/shows/botchelor/[slug])", () => {
     for (const [i, id] of ["p-ana", "p-bo", "p-cy", "p-di"].entries())
       await t.db.query(`insert into season_casts (season_id, character_id, slot, source) values ($1, $2, $3, 'suitor')`, [SEASON, id, i + 1]);
     await dated("e-dec-di", "p-di", { ending: "second_date", aired: DEC(3) });
-    const data = await loadSeasonLive(t.db, SEASON, "season", seasonFormat("botchelor"), DEC(10), ON);
+    const data = await loadSeasonLive(t.db, SEASON, "season", seasonFormat("botchelor"), { now: DEC(10), env: ON });
     expect(data.starters[0].id).toBe("e-dec-di");
     expect(data.suitors?.map((s) => s.state)).toEqual(["in", "in", "in", "in"]);
     const html = htmlOf(await page("december-2026", DEC(10)));
@@ -364,7 +364,7 @@ describe("the page (app/shows/botchelor/[slug])", () => {
     await t.db.query(`insert into ceremonies (season_id, held_on, week, lead_id, choices, held_at) values ($1, '2026-12-20', 3, $2, '[]'::jsonb, $3)`, [SEASON, LEAD, DEC(20, 23).toISOString()]);
     await dated("e-dec-bo-early", "p-bo", { ending: "friends", aired: DEC(15) });
     await dated("e-dec-bo-last", "p-bo", { ending: "second_date", aired: DEC(22) });
-    const data = await loadSeasonLive(t.db, SEASON, "season", seasonFormat("botchelor"), DEC(24), ON);
+    const data = await loadSeasonLive(t.db, SEASON, "season", seasonFormat("botchelor"), { now: DEC(24), env: ON });
     expect(data.week?.ceremony).toMatchObject({ held_on: "2026-12-27", finale: true, vote: "none" });
     expect(data.week?.dates).toEqual({ "p-ana": 0, "p-bo": 1 });
     expect(data.week?.two_on_one).toEqual([]);
@@ -382,14 +382,14 @@ describe("the page (app/shows/botchelor/[slug])", () => {
     for (const [i, id] of ["p-ana", "p-bo", "p-cy"].entries())
       await t.db.query(`insert into season_casts (season_id, character_id, slot, source) values ($1, $2, $3, 'suitor')`, [SEASON, id, i + 1]);
     await t.db.query(`update characters set extras = $2::jsonb where id = $1`, ["p-ana", JSON.stringify({ family: "Two older brothers who run the family diner", hometown: "A town with one bakery" })]);
-    const data = await loadSeasonLive(t.db, SEASON, "season", seasonFormat("botchelor"), DEC(16), ON);
+    const data = await loadSeasonLive(t.db, SEASON, "season", seasonFormat("botchelor"), { now: DEC(16), env: ON });
     expect(data.week?.twist?.label).toBe("Hometowns");
     expect(data.week?.hometowns).toEqual({ "p-ana": { guest: null, family: "Two older brothers who run the family diner", hometown: "A town with one bakery" } });
     const html = htmlOf(await page("december-2026", DEC(16)));
     expect(html).toContain("Brings home Two older brothers who run the family diner, from a town with one bakery");
     expect(html).toContain("Each suitor brings family home to meet");
     // Any other week: nothing about hometowns.
-    const before = await loadSeasonLive(t.db, SEASON, "season", seasonFormat("botchelor"), DEC(10), ON);
+    const before = await loadSeasonLive(t.db, SEASON, "season", seasonFormat("botchelor"), { now: DEC(10), env: ON });
     expect(before.week?.hometowns).toEqual({});
   });
 

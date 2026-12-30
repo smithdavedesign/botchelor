@@ -80,7 +80,7 @@ describe("deck filters in the address (lib/deck-filters.ts)", () => {
     const f = parseDeckFilters((k) => q.get(k));
     expect(f).toEqual({ made_by: "human", style: "anime", kind: "vampire", type: "sweet" });
     expect(deckFilterQuery(f)).toBe("&made_by=human&style=anime&kind=vampire&type=sweet");
-    expect(deckFiltersSaid(f, () => "Sweet")).toBe("made by people, anime, vampire, sweet");
+    expect(deckFiltersSaid(f, () => ({ label: "Sweet" }))).toBe("made by people, anime, vampire, sweet");
     const junk = parseDeckFilters((k) => ({ made_by: "robots", style: "crayon", kind: "", type: "nope" })[k]);
     expect(junk).toEqual(NO_DECK_FILTERS);
     expect(hasDeckFilters(junk)).toBe(false);

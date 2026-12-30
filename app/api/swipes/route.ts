@@ -2,6 +2,7 @@ import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { parseDeckFilters } from "@/lib/deck-filters";
 import { handle, json, parseBody, readJson, session } from "@/lib/http";
+import { askedWords } from "@/lib/i18n/server";
 import { withOrigins } from "@/lib/origin";
 import { DECK_PAGE, deckFor, scheduleMatchChat, swipe, type Refusal } from "@/lib/swipes";
 
@@ -20,7 +21,7 @@ export const GET = handle(async (req: Request) => {
   const db = await getDb();
   // ?made_by=&style=&kind=&type= (lib/deck-filters.ts): the swipe page's filters, carried by its deck's next fetch.
   const filters = parseDeckFilters((k) => params.get(k));
-  const r = await deckFor(db, sess.userId, params.get("character_id")?.slice(0, 64) ?? "", Number.isFinite(limit) ? limit : DECK_PAGE, { filters });
+  const r = await deckFor(db, sess.userId, params.get("character_id")?.slice(0, 64) ?? "", Number.isFinite(limit) ? limit : DECK_PAGE, { filters, words: askedWords(req) });
   if (!r.ok) return refused(r, sess);
   return json({ for: r.for, cards: await withOrigins(db, r.cards) }, 200, sess);
 });

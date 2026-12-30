@@ -6,6 +6,7 @@
 import { readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { castStrings } from "../lib/cast-words";
+import { offTheShowStrings } from "../lib/off-the-show";
 import { files, isClient, ROOT, source, specs, specsLater } from "./import-graph";
 
 export { ROOT };
@@ -56,8 +57,9 @@ export function usedStrings(): { file: string; browser: boolean; client: boolean
     found.push({ ...from, client: true, keys: textsIn(src, "clientMsg") });
   }
 
-  // The show's own cast say theirs in lib/house.ts, which can't mark it.
+  // The show's own cast say theirs in lib/house.ts, which can't mark it, and in files the prompts read.
   found.push({ file: "lib/cast-words.ts", browser: false, client: false, keys: castStrings() });
+  found.push({ file: "lib/off-the-show.ts", browser: false, client: false, keys: offTheShowStrings() });
 
   return found;
 }

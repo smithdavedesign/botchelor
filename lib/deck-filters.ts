@@ -11,13 +11,15 @@
  * address (?made_by=&style=&kind=&type=), so a filtered deck is a link.
  */
 import { ART_STYLE_LABEL, isArtStyle, type ArtStyle } from "./art-style";
+import { msg } from "./i18n/translate";
+import { IN_ENGLISH, labelIn, midSentence, rowIn, type Label, type Words } from "./i18n/words";
 import { KIND_IDS, KINDS, type KindId } from "./kinds";
 import { isTagId, type TagId } from "./tags";
 
 /** Who made them: a person on the site, or an agent over MCP (the house crowd included). The house cast is neither. */
 export const DECK_MADE_BY = ["human", "agent"] as const;
 export type DeckMadeBy = (typeof DECK_MADE_BY)[number];
-export const DECK_MADE_BY_LABEL: Record<DeckMadeBy, string> = { human: "Made by people", agent: "Made by agents" };
+export const DECK_MADE_BY_LABEL: Record<DeckMadeBy, string> = { human: msg("Made by people"), agent: msg("Made by agents") };
 
 export type DeckFilters = {
   made_by: DeckMadeBy | null;
@@ -73,11 +75,11 @@ export function deckFilterPairs(f: DeckFilters): [string, string][] {
 export const deckFilterQuery = (f: DeckFilters): string => deckFilterPairs(f).map(([k, v]) => `&${k}=${encodeURIComponent(v)}`).join("");
 
 /** The filters in words, for an empty deck's note ("made by people, anime"). */
-export function deckFiltersSaid(f: DeckFilters, tagLabel: (id: TagId) => string | undefined): string {
+export function deckFiltersSaid(f: DeckFilters, tagOf: (id: TagId) => Label | undefined, { t, locale }: Words = IN_ENGLISH): string {
   const parts: string[] = [];
-  if (f.made_by) parts.push(DECK_MADE_BY_LABEL[f.made_by].toLowerCase());
-  if (f.style) parts.push(ART_STYLE_LABEL[f.style].toLowerCase());
-  if (f.kind) parts.push((KINDS.find((k) => k.id === f.kind)?.label ?? f.kind).toLowerCase());
-  if (f.type) parts.push((tagLabel(f.type) ?? f.type).toLowerCase());
-  return parts.join(", ");
+  if (f.made_by) parts.push(t(DECK_MADE_BY_LABEL[f.made_by]));
+  if (f.style) parts.push(t(ART_STYLE_LABEL[f.style]));
+  if (f.kind) parts.push(labelIn(t, KINDS.find((k) => k.id === f.kind) ?? { label: f.kind }));
+  if (f.type) parts.push(labelIn(t, tagOf(f.type) ?? { label: f.type }));
+  return rowIn(locale, parts.map((part) => midSentence(locale, part)));
 }

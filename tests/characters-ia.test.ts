@@ -59,7 +59,7 @@ describe("the basics on a contestant card", () => {
     expect(card).toMatch(/<dl class="profile-facts char-basics">/);
     for (const text of ["🎯 Here for", "Figuring it out", "🎭 Type", "The mysterious loner", "✨ Sign", "Pisces", "💬 Love language", "Quality time", "🎨 Into", "Ghost stories, Podcasting, Talking to gulls"]) expect(card).toContain(text);
     expect(html.split("The mysterious loner")).toHaveLength(2);
-    expect(top(html)).toContain("from A rock off the Cornish coast");
+    expect(top(html)).toContain("from a rock off the Cornish coast");
   });
 });
 

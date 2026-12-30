@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useOptimistic, useRef, useTransition, type ReactNode } from "react";
+import { useEffect, useOptimistic, useRef, useState, useTransition, type ReactNode } from "react";
 import Avatar from "@/app/Avatar";
 import FaceLoop from "@/app/FaceLoop";
 import Tilt from "@/app/motion/Tilt";
@@ -12,6 +12,7 @@ import When from "@/app/When";
 import type { CompanionListItem, CompanionSource } from "@/lib/companion";
 import { companionFilters, COMPANIONS_PAGE, companionsHref, isNarrowed, LOVE, PRONOUNS, searchWords, SORTS, STYLES, TYPES, type CompanionFilters, type CompanionsList } from "@/lib/companion-list";
 import { shortName } from "@/lib/names";
+import { pronounsIn } from "@/lib/rules";
 import { byDemand, tagById, tagsIn } from "@/lib/tags";
 import { useTagDemand } from "@/app/useTagDemand";
 import { queueEvent } from "@/app/engagement";
@@ -100,7 +101,7 @@ function Tile({ c, signIn, badges }: { c: CompanionListItem; signIn: boolean; ba
         </FaceLoop>
         <div className="companion-tile-who">
           <strong>{c.name}</strong>
-          <span className="muted small">{[c.age, c.pronouns].filter(Boolean).join(" · ")}</span>
+          <span className="muted small">{[c.age, c.pronouns && pronounsIn(t, c.pronouns)].filter(Boolean).join(" · ")}</span>
           <span className="companion-tile-badges">
             {c.on_show && badges.show && (
               <span className="chip">
@@ -218,14 +219,22 @@ export default function CompanionBrowser({
   // A pick shows at once, while the server works out who that leaves.
   const [picked, pick] = useOptimistic(filters);
   const box = useRef<HTMLInputElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   const pause = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const [offline, setOffline] = useState(false);
 
-  const show = (next: CompanionFilters) => {
+  /** Asks for the list `next` says. Not without a connection: the router would leave for the browser's own error page. */
+  const show = (next: CompanionFilters): boolean => {
     clearTimeout(pause.current);
+    setOffline(!navigator.onLine);
+
+    if (!navigator.onLine) return false;
     startAsking(() => {
       pick(next);
       router.replace(companionsHref(next), { scroll: false });
     });
+
+    return true;
   };
 
   const typed = () => searchWords(box.current?.value ?? "");
@@ -239,9 +248,11 @@ export default function CompanionBrowser({
     if (typed() !== picked.q) ask({});
   };
 
+  /** Everybody again. The button goes with the filters, so whoever pressed it is handed on to the list. */
   const clear = () => {
+    if (!show(companionFilters({ sort: picked.sort }))) return;
     if (box.current) box.current.value = "";
-    show(companionFilters({ sort: picked.sort }));
+    heading.current?.focus({ preventScroll: true });
   };
 
   // The address can lose its words without the box (the header's own link here): the box follows each answer (a new
@@ -327,10 +338,17 @@ export default function CompanionBrowser({
             </button>
           )}
         </div>
+        {offline && (
+          <p className="error" role="alert">
+            {t("That didn't load. Check your connection.")}
+          </p>
+        )}
       </form>
 
       <section className="companion-cast" aria-labelledby="companion-cast" data-track-area="companion-cast" aria-busy={busy}>
-        <h2 id="companion-cast">{back ? t("Someone new") : t("Who you could talk with")}</h2>
+        <h2 id="companion-cast" ref={heading} tabIndex={-1}>
+          {back ? t("Someone new") : t("Who you could talk with")}
+        </h2>
         <p className="muted small" aria-live="polite">
           {isNarrowed(filters) ? t("{n} of {total}", { n: list.found, total: list.total }) : t("{n} to choose from", { n: list.total })}
         </p>

@@ -5,6 +5,7 @@ import { DECK_MADE_BY, DECK_MADE_BY_LABEL, deckFilterPairs, type DeckFilters } f
 import { KINDS } from "@/lib/kinds";
 import { byDemand, tagsIn } from "@/lib/tags";
 import { english, type T } from "@/lib/i18n/translate";
+import { labelIn } from "@/lib/i18n/words";
 
 /**
  * The deck's filters (lib/deck-filters.ts, David 2026-11-19): who made them, the art style, what they are and their type,
@@ -37,7 +38,7 @@ export default function DeckFilterForm({ characterId, filters, variant, t = engl
           <option value="">{t("Made by anyone")}</option>
           {DECK_MADE_BY.map((m) => (
             <option key={m} value={m}>
-              {DECK_MADE_BY_LABEL[m]}
+              {t(DECK_MADE_BY_LABEL[m])}
             </option>
           ))}
         </select>
@@ -48,7 +49,7 @@ export default function DeckFilterForm({ characterId, filters, variant, t = engl
           <option value="">{t("Any style")}</option>
           {ART_STYLES.map((s) => (
             <option key={s} value={s}>
-              {ART_STYLE_LABEL[s]}
+              {t(ART_STYLE_LABEL[s])}
             </option>
           ))}
         </select>
@@ -59,7 +60,7 @@ export default function DeckFilterForm({ characterId, filters, variant, t = engl
           <option value="">{t("Any kind")}</option>
           {KINDS.map((k) => (
             <option key={k.id} value={k.id}>
-              {k.emoji} {k.label}
+              {k.emoji} {labelIn(t, k)}
             </option>
           ))}
         </select>
@@ -70,7 +71,7 @@ export default function DeckFilterForm({ characterId, filters, variant, t = engl
           <option value="">{t("Any type")}</option>
           {types.map((tag) => (
             <option key={tag.id} value={tag.id}>
-              {tag.icon} {tag.label}
+              {tag.icon} {labelIn(t, tag)}
             </option>
           ))}
         </select>

@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import Avatar from "@/app/Avatar";
 import { shortName } from "@/lib/names";
-import { useT } from "@/app/I18nProvider";
+import { useT, useWords } from "@/app/I18nProvider";
+import { DEFAULT_LOCALE } from "@/lib/i18n/locales";
+import { LOCALE_HEADER } from "@/lib/i18n/paths";
 import type { DeckCard as BaseCard, MatchView } from "@/lib/swipes";
 import type { Origin } from "@/lib/origin";
 import OriginBadge from "@/app/OriginBadge";
@@ -34,8 +36,6 @@ const THRESHOLD = 110;
 const REFILL_AT = 3;
 /** How long a swipe waits for its card's impression to land first (it's almost always in by then). */
 const SEEN_WAIT_MS = 1500;
-/** The kind badge is for anything but human (most of the cast): the label to skip. */
-const HUMAN = kindLabel({ kind: "human" });
 
 /**
  * The swipe deck (lib/swipes.ts): one card at a time, the next peeking behind it. Drag it right to like, left to pass,
@@ -49,7 +49,7 @@ const HUMAN = kindLabel({ kind: "human" });
  * comes on top, with its place in what this person has seen this visit. The hand that was dealt is never logged.
  */
 export default function SwipeDeck({ character, initial, serveId, pushKey = null, filters = NO_DECK_FILTERS, filtersSaid = "" }: Props) {
-  const t = useT();
+  const { t, locale } = useWords();
   const [cards, setCards] = useState(initial);
   const [dragX, setDragX] = useState(0);
   const [dragging, setDragging] = useState(false);
@@ -77,7 +77,7 @@ export default function SwipeDeck({ character, initial, serveId, pushKey = null,
     if (refilling.current) return;
     refilling.current = true;
     try {
-      const res = await fetch(`/api/swipes?character_id=${encodeURIComponent(character.id)}${filterQuery}`, { headers: { accept: "application/json" } });
+      const res = await fetch(`/api/swipes?character_id=${encodeURIComponent(character.id)}${filterQuery}`, { headers: { accept: "application/json", [LOCALE_HEADER]: locale } });
       if (!res.ok) return;
       const data = (await res.json()) as { cards: DeckCard[] };
       if (!data.cards.length) setExhausted(true);
@@ -90,7 +90,7 @@ export default function SwipeDeck({ character, initial, serveId, pushKey = null,
     } finally {
       refilling.current = false;
     }
-  }, [character.id, filterQuery]);
+  }, [character.id, filterQuery, locale]);
 
   useEffect(() => {
     if (!exhausted && cards.length <= REFILL_AT) void refill();
@@ -146,7 +146,8 @@ export default function SwipeDeck({ character, initial, serveId, pushKey = null,
           const data = (await res.json().catch(() => ({}))) as { message?: string; match?: MatchView | null };
           if (!res.ok) {
             gone.current.delete(card.id); // the server says what's dealt again
-            setError(data.message ?? t("The swipe on {name} didn't go through.", { name: card.name }));
+            // Why it was refused is written in English (lib/swipes.ts).
+            setError((locale === DEFAULT_LOCALE && data.message) || t("The swipe on {name} didn't go through.", { name: card.name }));
           } else if (data.match) {
             const m = data.match;
             setMatched(card);
@@ -161,7 +162,7 @@ export default function SwipeDeck({ character, initial, serveId, pushKey = null,
       sending.current = sending.current.then(send);
       await sending.current;
     },
-    [cards, character.id, first, t],
+    [cards, character.id, first, locale, t],
   );
 
   // "It's a match!": the way out is focused, and Esc closes it.
@@ -386,8 +387,9 @@ export function Card({ card, className, behind, style, children, ...pointer }: C
         <p className="swipe-badges">
           <OriginBadge t={t} origin={card.origin ?? (card.house ? "cast" : card.made_by === "agent" ? "agent" : "person")} />
           {card.house && <span className="badge">{t("On the show this season")}</span>}
-          {/* What they are (lib/kinds.ts), when it's something other than human: the cross-kind deck reads at a glance. */}
-          {card.kind && card.kind !== HUMAN && <span className="badge">{card.kind}</span>}
+          {/* What they are (lib/kinds.ts), when it's something other than human, as most of the cast is: the cross-kind
+              deck reads at a glance. */}
+          {card.kind && card.kind !== kindLabel({ kind: "human" }, t) && <span className="badge">{card.kind}</span>}
           {/* #443: they already liked yours, so a like back is a match. A flag on this card only, never a list. */}
           {card.liked_you && <span className="badge">{t("Liked you")}</span>}
         </p>

@@ -393,6 +393,12 @@ export function normaliseExtras(input: ExtrasInputType | null | undefined): Char
 /** A fact as one line: "Allergic to: coriander". */
 export const factLine = (f: Pick<CharacterFact, "label" | "value">): string => `${f.label}: ${f.value}`;
 
+/** A fact's label: one of the builder's ideas in the reader's language, words of its maker's own as they wrote them. */
+export const factLabel = (t: T, label: string): string => (FACT_IDEAS.some((idea) => idea === label) ? t(label) : label);
+
+/** The same line as a card shows it to whoever reads it. */
+export const factIn = (t: T, f: Pick<CharacterFact, "label" | "value">): string => t("{name}: {words}", { name: factLabel(t, f.label), words: f.value });
+
 /**
  * The details anyone but the owner may see: everything except private facts. Every view of a character that
  * isn't its owner's (the card, search, the swipe deck, MCP get_character, the other side of a date) goes

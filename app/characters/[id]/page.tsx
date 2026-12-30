@@ -51,6 +51,7 @@ import { loadCharacter } from "@/lib/character";
 import { thisWeek } from "@/lib/life";
 import { castSecrets, ownSecretsCard } from "@/lib/cast-secrets";
 import { castIn } from "@/lib/cast-words";
+import { fromPlace } from "@/lib/hometowns";
 import { Secrets } from "./Secrets";
 import PageTabs from "./PageTabs";
 import { describeTemperament } from "@/lib/temperament";
@@ -566,7 +567,8 @@ export default async function CharacterPage({ params, searchParams }: Props) {
   );
   // Their own pronouns, for the page's running text ("How he talks"; lib/pronoun-forms.ts).
   const own = pronounForms(c.pronouns);
-  const profile = castIn(t, c);
+  // What their page shows of them; anything it decides goes by `c`, as it was written.
+  const profile = castIn(t, { ...c, extras: shownExtras });
   // Text, the small second action in the header (lib/character-verb.ts): anyone they may text, their own included.
   const text = textVerb(companion === "talk" ? "open" : companion === "signin" ? "sign_in" : "closed", { id: c.id, name: c.name, textable: Boolean(companion) }, t);
   // Follow (lib/character-follows.ts): anyone but its owner, on a public character whose creator is still here. An
@@ -978,11 +980,11 @@ export default async function CharacterPage({ params, searchParams }: Props) {
               <BuyTemplate listingId={listing.id} price={`$${(listing.price_cents / 100).toFixed(listing.price_cents % 100 ? 2 : 0)}`} back={`/characters/${c.id}`} />
             </div></NotInStoreApp>
           )}
-          {(c.extras.occupation || c.extras.hometown) && (
+          {(profile.extras.occupation || profile.extras.hometown) && (
             <p className="contestant-job">
-              {c.extras.occupation}
-              {c.extras.occupation && c.extras.hometown && " · "}
-              {c.extras.hometown && t("from {place}", { place: c.extras.hometown })}
+              {profile.extras.occupation}
+              {profile.extras.occupation && profile.extras.hometown && " · "}
+              {profile.extras.hometown && t("from {place}", { place: fromPlace(profile.extras.hometown) })}
             </p>
           )}
           {/* Their numbers as chips, from what the page already read (the date record's tally, the reviews, the follows). */}
@@ -1146,7 +1148,7 @@ export default async function CharacterPage({ params, searchParams }: Props) {
         {profile.bio && <p>{wholeSentences(profile.bio, BIO_MAX)}</p>}
         {/* The basics at a glance (David, 2026-10-25): from the profile, only what's filled in. */}
         {(() => {
-          const e = c.extras;
+          const e = profile.extras;
           const said = (label: string | null | undefined) => (label ? t(label) : undefined);
           const rows = (
             [
@@ -1209,7 +1211,7 @@ export default async function CharacterPage({ params, searchParams }: Props) {
       <ProfileDetails
         t={t}
         locale={locale}
-        extras={shownExtras}
+        extras={profile.extras}
         owner={ratings.is_owner}
         name={c.name}
         pronouns={c.pronouns}

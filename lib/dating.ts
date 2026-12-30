@@ -17,7 +17,10 @@ import { takenSql } from "./partners";
 import { knownToSql, offShowSql } from "./brought";
 import type { Db } from "./db";
 import { HOUSE_BOT_CLIENT_PREFIX, isHouseBotSql } from "./house-bots";
-import { extrasText, publicExtras, type CharacterExtras, type CharacterFact } from "./extras";
+import { castIn } from "./cast-words";
+import { extrasText, factIn, factLabel, hobbyIn, publicExtras, type CharacterExtras, type CharacterFact } from "./extras";
+import { english, msg, type T } from "./i18n/translate";
+import { IN_ENGLISH, listIn, midSentence, type Words } from "./i18n/words";
 import { sharedInterests } from "./interests";
 import { isOnSeasonCast, seasonCastIds } from "./season-cast";
 import { swipeGateOn } from "./swipe-gate";
@@ -140,16 +143,16 @@ export function keywords(text: string): Set<string> {
  * label with a value that shares a real word ("Allergic to: cats" and "Allergic to: cats and dust"). Private facts
  * never reach here (both profiles came through toProfile's public view).
  */
-export function sharedFact(mine: readonly CharacterFact[], theirs: readonly CharacterFact[]): string | null {
-  const norm = (t: string) => t.toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
-  const words = (t: string) => new Set(contentWords(t, 4).filter(strongWord));
+export function sharedFact(mine: readonly CharacterFact[], theirs: readonly CharacterFact[], t: T = english): string | null {
+  const norm = (text: string) => text.toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
+  const words = (text: string) => new Set(contentWords(text, 4).filter(strongWord));
   for (const a of mine) {
     if (a.private) continue;
     for (const b of theirs) {
       if (b.private) continue;
       const sameValue = norm(a.value) === norm(b.value);
       const sameLabel = norm(a.label) === norm(b.label);
-      if (sameValue || (sameLabel && [...words(a.value)].some((w) => words(b.value).has(w)))) return `${b.label.toLowerCase()} ${b.value}`;
+      if (sameValue || (sameLabel && [...words(a.value)].some((w) => words(b.value).has(w)))) return factLabel(t, b.label) === b.label ? `${b.label.toLowerCase()} ${b.value}` : factIn(t, b);
     }
   }
   return null;
@@ -400,14 +403,23 @@ export async function findMatches(
   return { for: { id: me.id, name: me.name }, matches: matches.slice(0, Math.max(1, Math.min(max, limit))) };
 }
 
+const WANTED = msg("what {a} wants is in {b}'s profile");
+
+/**
+ * That what one of them wants is in the other's profile. English quotes the words both have; another language says only
+ * that it's there, as the show's own cast are read in it and the words themselves are English.
+ */
+const wantedLine = (t: T, a: string, words: string[], b: string): string =>
+  t(WANTED) === WANTED ? `${a} wants ${words.map((word) => `"${word}"`).join(", ")} — that's in ${b}'s profile` : t(WANTED, { a, b });
+
 /**
  * What one of your characters makes of a pool of others, best first, each with a score and its reasons: shared traits
  * and interests, what each wants, what the show has learned about these traits (lib/compatibility.ts), where they
  * already stand, and a popularity damper. Exes and bad blood never come back. Used by find_matches and the swipe deck
- * (lib/swipes.ts).
+ * (lib/swipes.ts), whose reader's language the reasons are in; the score never depends on it.
  */
-export async function rankFor(db: Db, viewerId: string, me: DatingProfile, pool: DatingProfile[]): Promise<Match[]> {
-  const myTraits = new Set(me.traits.map((t) => t.toLowerCase()));
+export async function rankFor(db: Db, viewerId: string, me: DatingProfile, pool: DatingProfile[], { t, locale }: Words = IN_ENGLISH): Promise<Match[]> {
+  const myTraits = new Set(me.traits.map((trait) => trait.toLowerCase()));
   const myWant = wantTerms(me.want);
   const myWords = keywords(haystack({ ...me, want: "" }));
   const myText = asWords(haystack({ ...me, want: "" }));
@@ -424,56 +436,62 @@ export async function rankFor(db: Db, viewerId: string, me: DatingProfile, pool:
   const matches: Match[] = pool.filter((p) => !NO_REPEAT.has(baseWith.get(p.id) as BaseStage)).map((p) => {
     const why: string[] = [];
     let score = 0;
-    const shared = p.traits.filter((t) => myTraits.has(t.toLowerCase()));
-    for (const t of shared) {
+    // What the card says of them, in the same words: one of the show's own is read in the reader's language.
+    const card = castIn(t, p);
+    const inside = (written: string, said: string | undefined) => (said && said !== written ? midSentence(locale, said) : written.toLowerCase());
+    const shared = p.traits.filter((trait) => myTraits.has(trait.toLowerCase()));
+    for (const trait of shared) {
       score += 3;
-      why.push(`you're both ${t.toLowerCase()}`);
+      why.push(t("you're both {trait}", { trait: inside(trait, card.traits[p.traits.indexOf(trait)]) }));
     }
     // One spelling per pastime (lib/interests.ts): "Bouldering" and "rock climbing" are the same shared hobby, and it
     // counts once, under their first spelling of it, even when they list both ("Bouldering" and "Rock climbing").
     const sharedHobbies = sharedInterests(me.extras.hobbies ?? [], p.extras.hobbies ?? []);
     if (sharedHobbies.length) {
       score += 2 * sharedHobbies.length;
-      why.push(`you both love ${sharedHobbies.map((h) => h.toLowerCase()).join(" and ")}`);
+      const said = sharedHobbies.map((hobby) => inside(hobby, hobbyIn(t, card.extras.hobbies?.[p.extras.hobbies!.indexOf(hobby)] ?? hobby)));
+      why.push(t("you both love {things}", { things: listIn(locale, said) }));
     }
     // Public facts in common (lib/extras.ts): a light hint, never the decider. People date off the messages and the
     // look (David, 2026-10-18), so a shared fact is worth one point at most, a third of one shared trait.
-    const together = sharedFact(me.extras.facts ?? [], p.extras.facts ?? []);
+    const together = sharedFact(me.extras.facts ?? [], p.extras.facts ?? [], t);
     if (together) {
       score += 1;
-      why.push(`you both: ${together}`);
+      why.push(t("you both: {fact}", { fact: together }));
     }
     const theirWords = keywords(haystack({ ...p, want: "" }));
     const theirText = asWords(haystack({ ...p, want: "" }));
-    const theyFit = myWant.filter((t) => inProfile(t, theirWords, theirText)).slice(0, 3).map(shown);
+    const theyFit = myWant.filter((term) => inProfile(term, theirWords, theirText)).slice(0, 3).map(shown);
     if (theyFit.length) score += theyFit.length;
     // A reason needs two shared words, or one with some length to it (run 4: "wants “keep”" isn't a reason); a short
     // single word still scores.
     if (theyFit.length >= 2 || theyFit.some((w) => w.length >= 5)) {
-      why.push(`${me.name} wants ${theyFit.map((w) => `"${w}"`).join(", ")} — that's in ${p.name}'s profile`);
+      why.push(wantedLine(t, me.name, theyFit, p.name));
     }
-    const youFit = wantTerms(p.want).filter((t) => inProfile(t, myWords, myText)).slice(0, 3).map(shown);
+    const youFit = wantTerms(p.want).filter((term) => inProfile(term, myWords, myText)).slice(0, 3).map(shown);
     if (youFit.length) score += youFit.length;
     if (youFit.length >= 2 || youFit.some((w) => w.length >= 5)) {
-      why.push(`${p.name} wants ${youFit.map((w) => `"${w}"`).join(", ")} — that's in ${me.name}'s profile`);
+      why.push(wantedLine(t, p.name, youFit, me.name));
     }
     // What the show has learned about these traits together, once enough dates back it.
     const compat = compatibility(stats, me.traits, p.traits);
     if (compat.evidence >= MIN_EVIDENCE) score += Math.max(-2, Math.min(3, Math.round((compat.lift - 1) * 4)));
     if (compat.reason) {
       const [x, y] = compat.reason.traits;
-      why.push(`${x} × ${y}: ${compat.reason.hits} of ${compat.reason.n} dates on the show became second dates`);
+      const { hits, n } = compat.reason;
+      why.push(t("{x} × {y}: {hits} of {n} dates on the show became second dates", { x, y: card.traits[p.traits.indexOf(y)] ?? y, hits, n }));
     }
     // Already sparking: worth another look. (Exes and bad blood were filtered out above.)
     const met = metWith.get(p.id);
     if (met) {
       const base = baseWith.get(p.id);
       if (base === "sparks" || base === "dating" || base === "going_steady") score += 1;
-      why.unshift(`you've met: ${met.stage_label.replace(/^\S+\s/, "").toLowerCase()} (${met.dates === 1 ? "1 date" : `${met.dates} dates`})`);
+      const stage = midSentence(locale, t(met.stage_label).replace(/^\S+\s/, ""));
+      why.unshift(t("you've met: {stage} ({dates})", { stage, dates: met.dates === 1 ? t("1 date") : t("{n} dates", { n: met.dates }) }));
     }
     // Popularity damper: a little less for characters many others are already dating.
     score -= 0.5 * Math.log2(1 + (degrees.get(p.id) ?? 0));
-    if (!why.length) why.push(p.dates === 0 ? "a fresh face, no dates yet" : "an open invitation");
+    if (!why.length) why.push(p.dates === 0 ? t("a fresh face, no dates yet") : t("an open invitation"));
     return { ...p, score: Math.round(score * 100) / 100, why, ...(met ? { relationship: met } : {}) };
   });
   matches.sort((a, b) => b.score - a.score || Number(a.made_by === "house") - Number(b.made_by === "house") || a.dates - b.dates);
