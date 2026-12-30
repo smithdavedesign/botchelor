@@ -183,6 +183,8 @@ export const POST = handle(async (req) => {
   scheduleDealbreakerRead(db, id);
   // Original art made theirs (lib/showcase-art.ts claimArt) is their headshot; else, or if someone got there first, one is drawn.
   const art = input.art_id ? await claimArt(db, input.art_id, id) : null;
+  // An agent's is held out of everything adult until the age check on that portrait, as lib/catalog-import.ts does.
+  if (art === "claimed" && isMcpCall(req)) await db.query(`update characters set age_hold = true where id = $1`, [id]);
   const face = art !== "claimed" && input.face_id && (await adoptDraftFace(db, id, input.face_id)) ? input.face_id : null;
   // Every character has a headshot (lib/default-portraits.ts), drawn after the response whoever made it.
   await schedulePortrait(db, id);

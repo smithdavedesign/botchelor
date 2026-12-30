@@ -31,6 +31,14 @@ export type McpRelease = {
 /** Newest first. */
 export const MCP_CHANGELOG: readonly McpRelease[] = [
   {
+    version: "2.77.0",
+    date: "2026-12-30",
+    title: "A character can start from Original art",
+    changes: [
+      "create_character takes art_id: an Original art picture still free on the showcase becomes the new character's portrait, once, and its post shows them (character.art says claimed or taken).",
+    ],
+  },
+  {
     version: "2.76.0",
     date: "2026-12-29",
     title: "Who can help, when somebody was hurt",
