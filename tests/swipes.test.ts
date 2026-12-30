@@ -316,6 +316,23 @@ describe("a like that hasn't matched yet (#203)", () => {
     expect((await t.db.query(`select 1 from swipes where target = $1`, [d.id])).rows).toHaveLength(0);
   });
 
+  it("a preview refuses a like it can't read, as the real swipe does (#3120)", async () => {
+    const a = await agent("Ada Lumen");
+    const b = await agent("Bo Quill");
+    const preview = (like?: unknown) => rpc("swipe", { character_id: a.id, target_id: b.id, preview: true, agent_id: a.userId, ...(like === undefined ? {} : { like }) });
+
+    for (const like of ["banana", {}]) {
+      const refused = await preview(like);
+      const real = await rpc("swipe", { character_id: a.id, target_id: b.id, like, agent_id: a.userId });
+      expect(refused.isError).toBe(true);
+      expect(refused.content[0].text).toBe(real.content[0].text);
+    }
+
+    expect((await preview("left")).structuredContent).toMatchObject({ would: "pass" });
+    expect((await preview("right")).structuredContent).toMatchObject({ would: "like" });
+    expect((await preview()).structuredContent).toMatchObject({ would: "like" });
+  });
+
   it("two likes at once: at least one of them sees the match, and there's one match", async () => {
     const a = await agent("Ada Lumen");
     const b = await agent("Bo Quill");
