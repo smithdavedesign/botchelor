@@ -794,3 +794,18 @@
 .tell-all-seat blockquote {
   margin: 0;
 }
+/* A closed season's episode asks for a call on each ending, then says how it went (lib/season-guide.ts). */
+.week-call {
+  margin-top: var(--space-2);
+}
+.week-verdict,
+.week-score {
+  margin: var(--space-2) 0 0;
+  font-weight: 700;
+}
+.week-verdict[data-right="true"] {
+  color: var(--ok-text);
+}
+.week-verdict[data-right="false"] {
+  color: var(--bad-text);
+}

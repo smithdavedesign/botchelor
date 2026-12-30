@@ -4,11 +4,11 @@ import VenuePhoto from "@/app/VenuePhoto";
 import type { T } from "@/lib/i18n/translate";
 import { shortName } from "@/lib/names";
 import type { GuideEpisode } from "@/lib/season-guide";
-import { WatchedChip } from "./Watched";
+import { SeasonScore, WatchedChip } from "./Watched";
 
 /**
  * A closed season's episodes (lib/season-guide.ts), in order: each one's number, name, days and who is in it, over the
- * place its lead date was. Says nothing of how any date ended.
+ * place its lead date was, and how the viewer's own calls on the endings have gone. Says nothing of how any date ended.
  */
 export default function SeasonGuide({ t, season, path, episodes }: { t: T; season: string; path: string; episodes: GuideEpisode[] }) {
   if (!episodes.length) return null;
@@ -17,6 +17,8 @@ export default function SeasonGuide({ t, season, path, episodes }: { t: T; seaso
       <h2 id="episodes" className="section">
         {t("Episodes")}
       </h2>
+      <p className="muted small season-guide-game">{t("Each episode asks you to call a date's ending before it tells. Your calls stay on this device and score no points.")}</p>
+      <SeasonScore season={season} />
       <ol className="list season-rewatch season-guide">
         {episodes.map((e) => (
           <li key={e.n} className="card tap-card season-episode">

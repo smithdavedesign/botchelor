@@ -1657,3 +1657,11 @@ main:has(> .week-recap) {
 .season-finale-fold[open] > summary {
   margin-bottom: var(--space-3);
 }
+/* The viewer's own calls on the endings (EpisodePlayer.tsx asks; app/shows/botchelor/[slug]/watched-store.ts keeps them). */
+.season-guide-game {
+  margin: calc(-1 * var(--space-1)) 0 var(--space-2);
+}
+.season-guide-score {
+  margin: 0 0 var(--space-3);
+  font-weight: 700;
+}
