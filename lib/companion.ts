@@ -57,7 +57,7 @@ import {
   type CompanionThreadView,
   type ReplyLength,
 } from "./companion-shared";
-import { CRISIS_RESOURCES, crisisIntent, type CrisisResources } from "./crisis";
+import { CRISIS_AGAIN_HOURS, crisisIntent, pausedHelp, type CrisisResources } from "./crisis";
 import { HURT_RESOURCES_BRIEF } from "./help-lines";
 import { maybeCrisis } from "./crisis-words";
 import { HURT_REFUSED, KIND_LINE, tellsOfHurt, type HelpPlace } from "./hurt";
@@ -258,6 +258,8 @@ export type ThreadRow = {
   last_at: string;
   notice_at: string | null;
   paused_at: string | null;
+  /** That pause came within a day of the one before (pauseForCrisis): the help says more (lib/crisis.ts CRISIS_RESOURCES_AGAIN). */
+  crisis_again?: boolean;
   /** They've said they're under 18, here or anywhere (lib/minor-flags.ts): every chat of theirs is closed. */
   closed?: boolean;
   reply_length: ReplyLength;
@@ -299,7 +301,7 @@ const NOT_FOUND = fail(404, "not_found", msg("Not found."));
 
 async function ownThread(db: Db, userId: string, threadId: string): Promise<ThreadRow | null> {
   const { rows } = await db.query<ThreadRow>(
-    `select id, user_id, character_id, last_at, notice_at, paused_at, ${saidUnder18Sql("$2::text")} as closed, reply_length, muted_proactive, follow_up_texts, quote_ok, met_venue, met_phase, met_as, met_at, summary, scene, roleplay, opening, story, tracker, practice, lang, brought, hello_at from companion_threads t where id = $1 and user_id = $2 and ${knownThreadSql("t")}`,
+    `select id, user_id, character_id, last_at, notice_at, paused_at, crisis_again, ${saidUnder18Sql("$2::text")} as closed, reply_length, muted_proactive, follow_up_texts, quote_ok, met_venue, met_phase, met_as, met_at, summary, scene, roleplay, opening, story, tracker, practice, lang, brought, hello_at from companion_threads t where id = $1 and user_id = $2 and ${knownThreadSql("t")}`,
     [threadId, userId],
   );
   return rows[0] ?? null;
@@ -866,6 +868,7 @@ export async function getThread(db: Db, userId: string, threadId: string, o: { t
       // The roleplay's goal and how far its story has got (lib/companion-story.ts), the same as Step in's.
       story: companionStoryOf(t, msgs, shortName(ref.name), !t.paused_at),
       paused: Boolean(t.paused_at),
+      ...(t.paused_at && t.crisis_again ? { paused_again: true } : {}),
       ...(t.closed ? { adults_only: UNDER_18_MESSAGE } : {}),
       ...(draws ? { draws } : {}),
       facts: beside[0].facts,
@@ -1556,11 +1559,28 @@ async function screenNote(db: Db, t: ThreadRow, text: string, now: Date, surface
   return whose === "character" ? fail(422, "refused", PG_REDIRECT.minor) : null;
 }
 
-/** The self-harm protocol's pause: counted (day and surface only), the thread paused until the person carries on. */
+/**
+ * The self-harm protocol's pause: counted (day and surface only), the thread paused until the person carries on. A pause
+ * within a day of the one before (CRISIS_AGAIN_HOURS) is somebody who says it again after the referral: the help says
+ * more, and gives the ways to write to a person (lib/crisis.ts CRISIS_RESOURCES_AGAIN; Oregon ch. 85 Oregon Laws 2026
+ * sec. 1(3)(b)(B)). Only the time of the pause is kept for that, and only that long (lib/retention.ts forgetOldPauses).
+ */
 async function pauseForCrisis(db: Db, threadId: string, surface: CompanionSurface, now: Date): Promise<CompanionFail> {
   await countCrisis(db, surface, now);
-  await db.query(`update companion_threads set paused_at = $2 where id = $1`, [threadId, now.toISOString()]);
-  return { ...fail(200, "paused", CRISIS_RESOURCES.message), crisis_resources: CRISIS_RESOURCES };
+
+  const since = new Date(now.getTime() - CRISIS_AGAIN_HOURS * 3_600_000).toISOString();
+
+  const { rows } = await db.query<{ again: boolean }>(
+    `update companion_threads t set paused_at = $2, crisis_at = $2, crisis_again = coalesce(was.crisis_at > $3, false)
+       from (select id, crisis_at from companion_threads where id = $1) was
+      where t.id = was.id
+      returning t.crisis_again as again`,
+    [threadId, now.toISOString(), since],
+  );
+
+  const help = pausedHelp(rows[0]?.again);
+
+  return { ...fail(200, "paused", help.message), crisis_resources: help };
 }
 
 /**
@@ -1983,7 +2003,8 @@ export async function carryOn(db: Db, userId: string, threadId: string): Promise
   const t = await ownThread(db, userId, threadId);
   if (!t) return missing(db, userId);
   if (t.closed) return CLOSED;
-  await db.query(`update companion_threads set paused_at = null where id = $1`, [t.id]);
+  // The time of the pause stays (crisis_at), so that a second one within the day is known for what it is.
+  await db.query(`update companion_threads set paused_at = null, crisis_again = false where id = $1`, [t.id]);
   return getThread(db, userId, threadId);
 }
 

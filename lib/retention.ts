@@ -12,6 +12,7 @@
  */
 import { track } from "./analytics";
 import { CASTING_PRIZES } from "./casting-prize";
+import { CRISIS_AGAIN_HOURS } from "./crisis";
 import type { Db } from "./db";
 import { HOUSE_BOT_CLIENT_PREFIX, isHouseBotSql } from "./house-bots";
 import { DELETED_OWNER } from "./rules";
@@ -164,6 +165,24 @@ export async function pruneAddressHashes(db: Db, now: Date = new Date()): Promis
   const pruned = { mcp_sessions, bans, audition_votes };
   track("address_hashes_pruned", pruned);
   return pruned;
+}
+
+/**
+ * When a companion chat was last paused for the self-harm protocol (companion_threads.crisis_at; lib/companion.ts
+ * pauseForCrisis) is kept only so that a second pause within CRISIS_AGAIN_HOURS can say more. Past that it tells nobody
+ * anything, so the daily job clears it: a chat that isn't paused now keeps the time of its last pause for a day, and for
+ * at most a day more until this runs. /safety says "two days". Returns how many chats lost it.
+ */
+export async function forgetOldPauses(db: Db, now: Date = new Date()): Promise<number> {
+  const cutoff = new Date(now.getTime() - CRISIS_AGAIN_HOURS * 3_600_000).toISOString();
+
+  const { rows } = await db.query<{ n: number }>(
+    `with cleared as (update companion_threads set crisis_at = null, crisis_again = false where paused_at is null and crisis_at < $1 returning 1)
+     select count(*)::int as n from cleared`,
+    [cutoff],
+  );
+
+  return Number(rows[0]?.n ?? 0);
 }
 
 /**

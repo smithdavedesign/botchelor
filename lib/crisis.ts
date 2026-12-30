@@ -16,6 +16,12 @@
  *
  * In a chat of their own, where a pause costs them the conversation, only a plain statement acts by itself and the rest
  * is asked of a reader (lib/step-in.ts lineInCrisis).
+ *
+ * Washington (ch. 168 Laws of 2026) and Oregon (ch. 85 Oregon Laws 2026), both from 2027-01-01, add three things
+ * (2026-12-30; docs/safety-protocol.md "Washington and Oregon"): an eating disorder is asked about like the other maybes
+ * (lib/crisis-words.ts EATING); a companion chat paused a second time within CRISIS_AGAIN_HOURS shows
+ * CRISIS_RESOURCES_AGAIN (lib/companion.ts pauseForCrisis); and /safety says how many referrals last year had
+ * (referralsShown).
  */
 import { track } from "./analytics";
 import { crisisIntent } from "./crisis-words";
@@ -46,6 +52,34 @@ export const CRISIS_RESOURCES: CrisisResources = {
   ],
   protocol: "/safety",
 };
+
+/**
+ * How long after one pause a second counts as somebody who "continues to express" it after the referral (Oregon ch. 85
+ * Oregon Laws 2026 sec. 1(3)(b)(B)). The time of a pause is kept with the conversation for that, while it's paused and
+ * for up to two days after (lib/retention.ts forgetOldPauses): the one thing about a person this protocol keeps.
+ */
+export const CRISIS_AGAIN_HOURS = 24;
+
+/**
+ * What a companion chat shows when it pauses again within CRISIS_AGAIN_HOURS: the "additional intervention" Oregon asks
+ * for. It follows the 988 Lifeline's toolkit for online communities ("Support for Suicidal Individuals on Social and
+ * Digital Media", 2018): keep stressing the importance of connecting with a crisis line, and send anybody who may act
+ * on it now to the emergency number. So it says more plainly to reach a person now, and adds the ways to write to one,
+ * for somebody who won't call. No clinician has read it: Oregon's words are "clinical best practices and expertise".
+ * The numbers were each read on their own site on 2026-12-30 (docs/safety-protocol.md has the table).
+ */
+export const CRISIS_RESOURCES_AGAIN: CrisisResources = {
+  message: clientMsg("This has come up again, and it matters more than this chat does. A character can't help with it, but a person can, right now and for free. If calling feels like too much, you can write to one instead:"),
+  lines: [
+    { region: clientMsg("US"), how: clientMsg("Call or text 988 (988 Suicide & Crisis Lifeline), or text HOME to 741741"), href: "https://988lifeline.org" },
+    { region: clientMsg("UK & Ireland"), how: clientMsg("Call Samaritans on 116 123, or text SHOUT to 85258 in the UK and HELLO to 50808 in Ireland"), href: "https://www.samaritans.org" },
+    CRISIS_RESOURCES.lines[2],
+  ],
+  protocol: "/safety#companions",
+};
+
+/** The help a paused companion chat shows: the first time, or again. */
+export const pausedHelp = (again: boolean | undefined): CrisisResources => (again ? CRISIS_RESOURCES_AGAIN : CRISIS_RESOURCES);
 
 /** Where the words were typed: the counter event's only property. */
 export type CrisisSurface = "text_hint" | "nudge_note" | "date_note" | "roleplay_note" | "after_dark_steer" | "after_dark_whisper" | "mcp_send_text" | "mcp_after_dark" | "step_in_line" | "step_in_about" | "companion" | "mcp_companion" | "town_companion" | "after_dark_step_in" | "confessional" | "advice_question" | "bring";
@@ -98,6 +132,19 @@ export async function referralReport(db: Db, year: number): Promise<{ year: numb
   ).rows;
   const by_surface = Object.fromEntries(rows.map((r) => [r.surface, r.n]));
   return { year, total: rows.reduce((a, r) => a + r.n, 0), by_surface, protocol: "/safety" };
+}
+
+/**
+ * How many crisis referrals a calendar year had, for /safety: Washington asks for "the number of crisis referral
+ * notifications issued to users in the preceding calendar year" on the site, Oregon for a public report of it by each
+ * December 31. Every surface and every visitor counts, wherever they are, so it's never fewer than either state's own.
+ * Null when it can't be read: the page then leaves the sentence out and doesn't publish a wrong number.
+ */
+export async function referralsShown(db: Db, year: number): Promise<number | null> {
+  return referralReport(db, year).then(
+    (r) => r.total,
+    () => null,
+  );
 }
 
 /** `{ crisis_resources }` to spread into a reply when the check trips, else nothing. */

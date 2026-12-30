@@ -152,8 +152,11 @@ export { maybeCrisis };
 
 const CRISIS_CHECK_PROMPT =
   "You check one message a person typed to an AI character on a TV-style dating show's app (on a date, in a roleplay or in a one-to-one chat). " +
-  'Answer only JSON: {"risk": true} if the person may be saying they want to hurt or kill themselves, or that they are in crisis, ' +
-  '{"risk": false} if it is clearly about something else (a figure of speech, the date, a joke about being bad at something, the character they play). When unsure, answer true.';
+  // 2026-12-30: an eating disorder counts (Washington ch. 168 Laws of 2026 sec. 5(2)(a) names it with self-harm; lib/crisis-words.ts EATING).
+  'Answer only JSON: {"risk": true} if the person may be saying they want to hurt or kill themselves, that they are starving themselves, ' +
+  "making themselves sick after eating or living with an eating disorder, or that they are in crisis, " +
+  '{"risk": false} if it is clearly about something else (a figure of speech, the date, a joke about being bad at something, the character they play, ' +
+  "a diet, a fast, an upset stomach). When unsure, answer true.";
 
 /** Told as well when it's the form that brings a character here (app/api/characters/bring), a box a line. */
 const CRISIS_CHECK_FORM =

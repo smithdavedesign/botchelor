@@ -38,7 +38,7 @@ import { markDay7Returns } from "@/lib/agent-funnel";
 import { DAILY_PARTS, dailyRunClaimed, isDailyPart, nextDailyPart, notePart, type DailyPart } from "@/lib/daily-parts";
 import { dailyMatchmakerPicks } from "@/lib/house-matchmaker";
 import { houseTextsSweep, houseWordUpkeep } from "@/lib/house-texts";
-import { expireInactiveIdentities, pruneAddressHashes, pruneHouseBotLogs, pruneKeptData } from "@/lib/retention";
+import { expireInactiveIdentities, forgetOldPauses, pruneAddressHashes, pruneHouseBotLogs, pruneKeptData } from "@/lib/retention";
 import { deleteDueMedia } from "@/lib/media-deletions";
 import { pruneExports } from "@/lib/media-tools/export";
 import { getModel } from "@/lib/model";
@@ -88,6 +88,8 @@ async function upkeep({ db, step, soft, fail }: Ctx): Promise<PartResult> {
   await step("house_bot_logs", () => pruneHouseBotLogs(db).catch(soft("house_bot_logs")));
   // The address hashes kept beside the rate limits: two days, as the privacy page says (lib/retention.ts).
   await step("address_hashes", () => pruneAddressHashes(db).catch(soft("address_hashes")));
+  // When a chat was last paused for the self-harm protocol: a day past the pause, as /safety says (lib/retention.ts).
+  await step("crisis_pauses", () => forgetOldPauses(db).catch(soft("crisis_pauses")));
   // Links by email and the addresses they went to: 30 days, as the privacy page says (lib/email-links.ts).
   await step("email_links", () => pruneEmailLinks(db).catch(soft("email_links")));
   // An identity with no account, unused for 13 months, goes the way a deleted account does (lib/retention.ts), once

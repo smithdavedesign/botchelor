@@ -547,6 +547,8 @@ export type CompanionThreadView = {
   story?: SceneStory | null;
   /** The crisis resources are up: nothing more in character until the person carries on. */
   paused: boolean;
+  /** That pause came within a day of the one before: the help says more (lib/crisis.ts CRISIS_RESOURCES_AGAIN). */
+  paused_again?: boolean;
   /** Closed because the person said they're under 18 (lib/companion.ts screen): what to tell them, in place of the help. */
   adults_only?: string;
   /**

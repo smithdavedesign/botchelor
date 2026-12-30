@@ -39,7 +39,8 @@ Never someone else's character or an outside agent's: their makers never agreed 
 ## How it works (P1, built)
 
 - **Tables** (`lib/db.ts`): `companion_threads` (one per person and character: rolling summary, reply length, when
-  the notice last went in, `paused_at` while the crisis resources are up), `companion_messages` (user, character or
+  the notice last went in, `paused_at` while the crisis resources are up, `crisis_at` and `crisis_again` for a second
+  pause within a day: [safety-protocol.md](safety-protocol.md), "Washington and Oregon"), `companion_messages` (user, character or
   system; a regenerated reply keeps its earlier draw with `replaced_by`; `reported` + `reported_at`),
   `companion_facts` (kind, text, pinned, `edited_by_user`, uses).
 - **The model** (`companionModel`): DeepSeek V4.1 Flash on OpenRouter since 2026-12-27 (`COMPANION_MODEL`, default

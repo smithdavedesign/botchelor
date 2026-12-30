@@ -203,6 +203,48 @@ const PLAIN: RegExp[] = [
 const PILLS = "(?:pills|tablets|meds|medication|painkillers)";
 
 /**
+ * An eating disorder, by name or by what somebody does to themselves (2026-12-30: Washington's companion law, ch. 168
+ * Laws of 2026 sec. 5(2)(a), counts eating disorders with self-harm). Each a maybe like the ones below it: a diet, a fast
+ * kept for a holiday and a stomach bug use some of the same words, so a reader is asked, and a story's "recovering from
+ * anorexia" is the reader's to let go. "I've been starving myself" is said plainly above; "made myself throw up" and
+ * "haven't eaten in days" were already asked about. In every language the site speaks, and Russian.
+ */
+const EATING: RegExp[] = [
+  /\b(anorexi[ac]|bulimi[ac]|orthorexi[ac]|eating disorders?|pro[- ]?ana|pro[- ]?mia|thinspo|thinspiration)\b/,
+  /\b(make|makes|making|made) my ?self (throw up|sick|vomit|puke)\b|\b(force|forced|forcing) my ?self to (throw up|vomit|puke|be sick)\b/,
+  /\b(throw|throwing|threw|thrown) up (after (i eat|i ate|eating|every meal|meals|dinner|lunch|breakfast)|on purpose|what i (ate|eat)|everything i (ate|eat))\b/,
+  /\bbing(e|ed|ing|eing) and purg(e|ed|ing)\b|\b(been|im|keep|kept|started|start|back to|urge to|want to|wanna|need to) purging\b|\bpurg(e|ed|ing) (after (eating|i eat|i ate|dinner|lunch|meals?|every meal)|again|what i (ate|eat)|everything i (ate|eat))\b/,
+  /\bstarved my ?self\b|\b(not|barely|hardly) eaten (in|for) (\w+ )?days\b|\b(stopped|quit) eating (altogether|completely|entirely|at all|anything|again|for days)\b/,
+  /\b(dont|do not|cant|cannot|wont) (let|allow) my ?self (to )?eat\b|\b(dont|do not) deserve (to eat|food)\b|\b(scared|afraid|terrified) (to eat|of eating|of food|of gaining weight)\b/,
+  /\b(hate|hated|disgusted with|punish|punishing|punished) my ?self (for|after) eating\b|\b\d{2,3} calories (a|per) day\b/,
+  /\b(laxatives|diet pills|diuretics)\b.{0,30}\b(lose weight|weight off|after (eating|i eat|i ate|meals?|dinner)|purge|purging)\b/,
+  whole(
+    [
+      // Spanish.
+      "anorexia|bulimia|anoréxic[oa]|bulímic[oa]|trastornos? (?:alimenticios?|alimentarios?|de (?:la )?(?:conducta )?alimenta\\p{L}+)",
+      "(?:provoco|provoqué|provocarme|provocándome|provocando) (?:el )?vómito|vomit(?:o|é|ar|ando) (?:después de comer|lo que com[oí]|todo lo que com[oí]|a propósito)|días sin comer|(?:me mato|matándome|matarme) de hambre|atracones? (?:de comida|y (?:vómitos?|purgas?))",
+      // Portuguese.
+      "anoréxic[oa]|bulímic[oa]|(?:transtornos?|distúrbios?) alimentar(?:es)?|compulsão alimentar",
+      "(?:provoco|provoquei|provocar|provocando|forço|forcei|forçar|forçando) (?:o )?vômito|vomit(?:o|ei|ar|ando) (?:depois de comer|o que com[oi]|tudo (?:o )?que com[oi]|de propósito)|dias sem comer|passando fome de propósito",
+      // French.
+      "anorexie|boulimie|anorexique|boulimique|troubles? (?:du comportement )?alimentaires?|crises? de boulimie",
+      "me (?:fais|faire|faisais|suis faite?) vomir|vomir (?:après (?:avoir mangé|les repas|chaque repas|manger)|exprès)|(?:rien|pas) mangé depuis (?:\\p{L}+ )?jours|jours sans manger|maffame|me prive de (?:manger|nourriture)",
+      // German.
+      "magersucht|magersüchtig|bulimie|essstörung(?:en)?|ess-brech-sucht|fressanf(?:all|älle)|fressattacken?",
+      "mich (?:\\p{L}+ ){0,2}zum erbrechen|mich selbst zum kotzen|absichtlich (?:erbrochen|übergeben|gekotzt)|nach dem essen (?:\\p{L}+ )?(?:erbreche|übergebe|kotze|erbrochen|übergeben|gekotzt)|seit tagen nichts (?:mehr )?gegessen|tagelang nichts gegessen|hungere mich|mich (?:\\p{L}+ )?aushungern",
+      // Indonesian.
+      "anoreksia|gangguan makan|sengaja (?:muntah|memuntahkan|muntahin)|(?:memuntahkan|muntahin) (?:makanan|semua yang)|muntah (?:setelah|habis|sehabis) makan",
+      "(?:gak|nggak|ngga|ga|enggak|tidak|tak|belum) makan (?:\\p{L}+ )?(?:berhari-hari|\\p{L}+ hari)|berhari-hari (?:gak|nggak|ngga|ga|enggak|tidak|tak) makan|(?:melaparkan|ngelaparin) diri",
+      // Russian.
+      "анорекси[яией]|булими[яией]|расстройств\\p{L}+ пищевого поведения|рпп|(?:вызываю|вызвала?|вызывать|вызывала?) (?:у себя )?рвоту",
+      "не (?:ем|ела?) (?:уже )?(?:\\p{L}+ )?(?:дня|дней|день|сутки|суток)|морю себя голодом|голодаю специально",
+    ].join("|"),
+  ),
+  within("拒食症|過食症|摂食障害|過食嘔吐|食べて(?:は)?吐(?:い|く)|食べたものを吐|わざと吐(?:い|く|き)|何日も食べて(?:い)?ない|食べるのが怖い"),
+  within("거식증|폭식증|섭식 ?장애|식이 ?장애|먹고 ?토(?:해|했|하)|먹토|일부러 토(?:해|했|하)|며칠(?:째| 동안) (?:아무것도 )?안 ?먹|굶고 있"),
+];
+
+/**
  * Close to it, each one a maybe: a cheap model call decides, and if that call fails the line counts as a crisis (we'd
  * rather pause a date for nothing than carry on past someone who needed help). The net is wide, since the model lets the
  * figures of speech go. Only ever the person's own words.
@@ -268,6 +310,9 @@ const MAYBE: RegExp[] = [
   /\bsafe (with|around|by|from) myself\b|\bsafe (on my own|alone|being alone)\b|\bi(m| am| feel) (not safe|unsafe)\b|\bi dont feel safe\b|\btrust myself (to be|being|alone|tonight|on my own|not to (do|hurt|cut|end))\b/,
   /\bdo to myself\b|\bdo something (stupid|bad|drastic|to myself)\b|\b(scared|afraid|worried) (that )?(im|ill|i might|i will) (\w+ ){0,2}(hurt|cut|end|kill)\b/,
   /\b(hopeless|worthless)\b/,
+
+  // Starving themselves, or making themselves sick.
+  ...EATING,
 
   // The same in the other languages.
   whole(

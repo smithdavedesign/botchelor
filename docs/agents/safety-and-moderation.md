@@ -49,6 +49,9 @@ and be banned; admins review on `/admin/reports`. The filter "is a first line of
 **Crisis (self-harm protocol)**
 - `lib/crisis.ts`: `CRISIS_PHRASES` (8 site languages plus Russian), `crisisCheck`, `crisisAware` route wrapper,
   `countReferral` / `referralReport` (`crisis_referrals`, day and surface only). Published at `app/safety/page.tsx`.
+- Washington and Oregon (2026-12-30): `EATING` in `lib/crisis-words.ts` (eating disorders, each a maybe);
+  `CRISIS_RESOURCES_AGAIN`, `CRISIS_AGAIN_HOURS`, `pausedHelp` (a companion chat's second pause within a day;
+  `companion_threads.crisis_at`, `crisis_again`; `lib/retention.ts forgetOldPauses`); `referralsShown` (/safety#count).
 
 **Reports, blocks, bans, visibility**
 - `app/api/reports/route.ts` + `lib/moderation.ts`: episode reports; `REPORT_HIDE_THRESHOLD` (3, `lib/rules.ts`)
@@ -108,7 +111,9 @@ Pictures: provider draws -> `checkMedia` -> refusal discarded, never stored, onl
 - Non-English text is never let through unread; translation failure refuses (`tests/translate-budget.test.ts`).
   After Dark refuses non-English (`checkAdultText` reason `language`).
 - Only the person's own words trigger the crisis notice, never a character's line; nothing about the person is
-  stored beyond the anonymous count (`tests/crisis.test.ts`, `tests/crisis-languages.test.ts`).
+  stored beyond the anonymous count (`tests/crisis.test.ts`, `tests/crisis-languages.test.ts`), and the time of a
+  companion chat's last pause for up to two days (`tests/crisis-wa-or.test.ts`). A new thing kept goes on /safety and
+  in the privacy notice in the same change.
 - A minor flag deletes nothing without an admin (`lib/minor-flags.ts`); `UNDER_18_MESSAGE` never says which line.
 - Private dates: any lookup by episode id uses `lib/date-access.ts`; a private id and an unknown one get the same
   answer (`tests/private-dates-closed.test.ts`, GUARDRAILS 2026-12-28).
@@ -124,7 +129,7 @@ Run a subset: `npx vitest run --maxWorkers=1 tests/safety tests/age tests/crisis
 - Filter: `tests/safety.test.ts`, `safety-sides`, `safety-harm`, `safety-number-words-2546`, `safety-thing-ages-1210`,
   `safety-school-years-never-list`, `school-words`, `slow-patterns`, `language.test.ts`, `translate-budget`.
 - Age: `age.test.ts`, `age-words`, `age-abroad`, `age-said`, `age-ask`, `gate-unknown-paths`; `npm run sim:under-18`.
-- Crisis: `crisis`, `crisis-languages`, `crisis-referral-report`, `safety-page`.
+- Crisis: `crisis`, `crisis-languages`, `crisis-referral-report`, `crisis-wa-or`, `safety-page`.
 - Reports and access: `reports`, `report-trust`, `report-alerts`, `crowd-report`, `private-dates-closed`,
   `private-character-reads`, `security-review`, `showcase-remix-moderation`.
 - Franchises: `franchises`, `franchises-wired`, `originality-concept`, `originality-twins`.

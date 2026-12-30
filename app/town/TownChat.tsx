@@ -70,6 +70,7 @@ export default function TownChat({
   fromStory,
   focusBox = false,
   help,
+  helpAgain,
   onFirstReply,
 }: {
   figure: TownFigure;
@@ -88,6 +89,8 @@ export default function TownChat({
   focusBox?: boolean;
   /** Who to call or text (lib/crisis.ts), for a thread that was already paused when it opened here. */
   help: CrisisResources;
+  /** And for one paused a second time within a day, which says more (lib/crisis.ts CRISIS_RESOURCES_AGAIN). */
+  helpAgain: CrisisResources;
   onFirstReply: () => void;
 }) {
   const t = useT();
@@ -257,7 +260,7 @@ export default function TownChat({
   const shown = view ? view.messages.slice(-SHOWN) : [];
   // Who to call or text: from the reply that paused the thread, and again each time a paused one is opened, as on the
   // thread's own page. There is no box then, and this is why.
-  const shownHelp = crisis ?? (view?.paused && !view.adults_only ? help : null);
+  const shownHelp = crisis ?? (view?.paused && !view.adults_only ? (view.paused_again ? helpAgain : help) : null);
   const paused = Boolean(view?.paused) || crisis !== null;
   const canSay = Boolean(view) && !wall && !paused;
   // The box arrives with the thread, a moment after the panel. Focus moves to it only from inside the panel (or from

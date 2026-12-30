@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CRISIS_RESOURCES, type CrisisLine } from "@/lib/crisis";
+import { CRISIS_RESOURCES, referralsShown, type CrisisLine } from "@/lib/crisis";
+import { getDb } from "@/lib/db";
 import { pageMetadata } from "@/lib/seo";
 import { stepInOpen } from "@/lib/step-in";
 import { bringOn } from "@/lib/bring";
@@ -23,14 +24,22 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /**
- * The published self-harm protocol (New York's AI companion law; California SB 243), and the AI disclosure it rests on.
- * The same text as docs/safety-protocol.md; lib/crisis.ts does what it says. The legal pages link here.
+ * The published self-harm protocol (New York's AI companion law; California SB 243; from 2027-01-01 Washington ch. 168
+ * Laws of 2026 and Oregon ch. 85 Oregon Laws 2026), and the AI disclosure it rests on. The same text as
+ * docs/safety-protocol.md; lib/crisis.ts does what it says. The legal pages link here. Washington and Oregon also ask
+ * for last calendar year's number of crisis referrals in public: it's read from crisis_referrals as the page is served.
  */
 export default async function SafetyPage() {
   const t = await getT();
   const locale = await getLocale();
   const liveDates = stepInOpen();
   const companions = companionOpen();
+  // Last calendar year's referrals (UTC, as they're counted). Left out when it can't be read: no number beats a wrong one.
+  const year = new Date().getUTCFullYear() - 1;
+
+  const shown = await getDb()
+    .then((db) => referralsShown(db, year))
+    .catch(() => null);
 
   const lines = (help: readonly Pick<CrisisLine, "region" | "how">[]) => (
     <ul className="safety-help-lines">
@@ -101,9 +110,30 @@ export default async function SafetyPage() {
         </p>
       )}
 
+      {companions && (
+        <p id="again">
+          {helpLinks(t("If a conversation with a companion pauses a second time within a day, the help says more: it asks you to reach a person now, and adds lines you can write to if calling is too much (in the US, text HOME to 741741; in the UK, text SHOUT to 85258; in Ireland, text HELLO to 50808). To know that it's the second time, we keep the time of the pause with that conversation while it's paused and for up to two days after: a time, never what you wrote."))}
+        </p>
+      )}
+
+      {(liveDates || companions) && (
+        <p id="eating">
+          {t("Eating disorders are part of this protocol. On a live date or with a companion, words about starving yourself, making yourself sick after eating or an eating disorder are read like the lines above, and the same help is shown.")}
+        </p>
+      )}
+
       {bringOn() && (
         <p id="bringing">
           {t("When you bring a character here from another app, what you write about them and the two of you is checked the same way. If a check matches, the crisis resources appear and those words aren't kept. If what's left is enough to make the character, they're kept, and your conversation with them opens paused.")}
+        </p>
+      )}
+
+      {shown !== null && (
+        <p id="count">
+          {shown === 1
+            ? t("In {year}, crisis resources were shown once across Botchelor. That is every time the help above appeared for anybody, anywhere, in that calendar year, counted with nothing about who.", { year })
+            : t("In {year}, crisis resources were shown {n} times across Botchelor. That is every time the help above appeared for anybody, anywhere, in that calendar year, counted with nothing about who.", { year, n: shown })}
+          {year === 2026 && <> {t("Some parts of the site began counting on November 8, 2026.")}</>}
         </p>
       )}
 

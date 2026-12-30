@@ -63,7 +63,7 @@ function chat(replies: Response[]) {
     createElement(I18nProvider, {
       locale: "en",
       words: null,
-      children: createElement(TownChat, { figure: FIGURE, place: "pier", phase: "evening", slug: "pier-street", walkingAs: null, fromStory: false, help: HELP, onFirstReply: () => {} }),
+      children: createElement(TownChat, { figure: FIGURE, place: "pier", phase: "evening", slug: "pier-street", walkingAs: null, fromStory: false, help: HELP, helpAgain: HELP, onFirstReply: () => {} }),
     }),
   );
 

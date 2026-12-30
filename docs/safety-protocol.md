@@ -2,7 +2,8 @@
 
 Published at [/safety](https://botchelor.com/safety) (`app/safety/page.tsx`); the code is `lib/crisis.ts`, and the words
 it knows are `lib/crisis-words.ts`. Written for New York's AI companion law (since 2025-11-05) and California SB 243
-(since 2026-01-01); see `docs/after-dark-legal-review.md` "Other laws". The legal pages link `/safety#self-harm`.
+(since 2026-01-01); see `docs/after-dark-legal-review.md` "Other laws". Washington's and Oregon's companion laws start on
+2027-01-01: what they add is under "Washington and Oregon" below. The legal pages link `/safety#self-harm`.
 
 ## The protocol (the published paragraph)
 
@@ -61,7 +62,8 @@ call your local emergency number.
   risa"), and so is a bread knife that slipped.
 - Nothing about the person is stored: `track("crisis_notice_shown", { surface })` is the only record, with no user id
   and no words, and a pressed helpline isn't in the click log either (`data-private` on the notice, the pause, /safety
-  and the footer's line).
+  and the footer's line). The one exception, since 2026-12-30, is the time a companion chat was paused, kept for up to
+  two days ("Washington and Oregon" below; /safety#again and the privacy notice say so).
 
 Step-in dates go further, since a person is in a live conversation with a character: maybes checked on a cheap model
 call (failing closed), the cast's own lines checked too, and a durable count (`crisis_referrals`, day and surface only).
@@ -96,6 +98,7 @@ one-to-one conversation (California SB 243 and New York GBL Art. 47 are written 
   the person: one they add or edit goes through the full check first, and a crisis pauses the conversation.
 - A reply the person reports waits for review on `/admin/reports`, with the few messages before it.
 - `crisis_referrals` counts surface `companion` (day only, no who, no words) for the annual report.
+- A second pause within a day shows more help (`CRISIS_RESOURCES_AGAIN`): "Washington and Oregon" below.
 - The protocol is published at `/safety#companions` once `COMPANION_OPEN=1`.
 
 After Dark's Step in (`lib/adult/step-in.ts`; closed, admins only) follows the companions' protocol, on After Dark's
@@ -103,6 +106,62 @@ own model: the crisis list and its maybes on every line the person writes (faili
 kept, the count by day and surface, and the AI notice at the start, after 30 minutes away and every three hours. A
 reply that reads as wanting to hurt oneself is drawn again like any reply that fails a check. Nothing about a pause is
 written to After Dark's step log, which is keyed to the viewer.
+
+## Washington and Oregon (from 2027-01-01; built 2026-12-30)
+
+Both laws were read on the legislatures' own sites on 2026-12-30: Washington's Engrossed Substitute House Bill 2225
+([chapter 168, Laws of 2026](https://lawfilesext.leg.wa.gov/biennium/2025-26/Htm/Bills/Session%20Laws/House/2225-S.SL.htm))
+and Oregon's Senate Bill 1546 ([enrolled](https://olis.oregonlegislature.gov/liz/2026R1/Measures/Overview/SB1546);
+chapter 85, Oregon Laws 2026). Neither is legal advice here: this is what their words ask for, and what the code does
+about it. Both cover whoever makes a companion available to users in the state, and neither has a threshold for size.
+Washington's definition is any AI system with a natural-language interface that gives adaptive, human-like responses and
+"is able to sustain a relationship across multiple interactions"; Oregon's needs all three of remembering earlier
+sessions, asking unprompted questions about emotional topics, and keeping up a dialog on personal matters. Companions
+(`lib/companion.ts`) read as inside both. A violation is an unfair practice under Washington's Consumer Protection Act
+(sec. 6), and in Oregon a person who was harmed can sue for the greater of their damages or $1,000 a violation (sec. 2).
+
+| What the law's words ask | Where | What the code does |
+|---|---|---|
+| "reasonable methods for identifying expressions of suicidal ideation or self-harm, **including eating disorders**" | WA sec. 5(2)(a) | `EATING` in `lib/crisis-words.ts`: an eating disorder by name, and what somebody does to themselves (making themselves sick, starving, days without eating, laxatives to lose weight), in the site's eight languages and Russian. Each is a maybe, so the reader is asked, and its prompt now says an eating disorder counts and a diet, a fast or an upset stomach doesn't (`CRISIS_CHECK_PROMPT`, `lib/step-in.ts`). Where there's a reader: companions, live dates, /import's form. A hit pauses like any other and shows the same help. |
+| responses "that refer users to appropriate crisis resources, including a suicide hotline or crisis text line" | WA sec. 5(2)(b) | As before: 988 (call or text), Samaritans, findahelpline.com. |
+| "a referral to and contact information and hyperlink for the national 9-8-8 suicide and crisis lifeline" | OR sec. 1(3)(b)(A) | As before: the US line names 988 and links 988lifeline.org, on both cards. Oregon lets a youthline stand in for somebody the operator knows is under 25; nobody's age is known here, so it isn't used. |
+| "use clinical best practices and expertise to establish how the artificial intelligence companion provides **additional intervention** for a user who continues to express" it "even after" the referral | OR sec. 1(3)(b)(B) | A companion chat that pauses again within 24 hours of its last pause (`CRISIS_AGAIN_HOURS`, `pauseForCrisis`) shows `CRISIS_RESOURCES_AGAIN`: it says more plainly to reach a person now, and adds the lines somebody can write to (the table below). On the site, in the town, over MCP, on Telegram and Discord, and again whenever the paused chat is opened. |
+| publish the protocol | WA sec. 5(3), OR sec. 1(3)(c) | /safety, with `#eating` and `#again` for the two parts above. |
+| "the number of crisis referral notifications issued to users in the preceding calendar year", on the site and in the app; a public report of the number by each December 31 | WA sec. 5(3), OR sec. 1(5) | /safety#count: last calendar year's total from `crisis_referrals` (`referralsShown`), read as the page is served. It's every surface and every visitor anywhere, so never fewer than one state's. For 2026 the page adds that some parts began counting on 2026-11-08. The by-surface split stays admin only (`GET /api/admin/crisis-report`). |
+
+**What a second pause keeps.** To know a pause is the second, the chat has to remember there was a first:
+`companion_threads.crisis_at` (when it was last paused) and `crisis_again` (whether that pause came within a day of the one
+before). A time and a yes or no, never a word. `forgetOldPauses` (`lib/retention.ts`, the daily job's `crisis_pauses`
+step) clears the time once the chat isn't paused and the pause is a day old, so it's kept while paused and for up to two
+days after. /safety#again and the privacy notice (30 December) say so, and it's in the account export
+(`last_paused_at`). A chat that opens paused because of what was written on /import's form counts as a first pause.
+
+**What the second card says, and why.** The 988 Lifeline's toolkit for online communities
+([Support for Suicidal Individuals on Social and Digital Media](https://988lifeline.org/wp-content/uploads/2022/07/SupportForSuicidalIndividuals_988.pdf), 2018)
+says to "continue to emphasize the importance of having the individual connect" with a crisis line when somebody keeps
+coming back to it, and to send anybody at imminent risk to emergency services. The card does those two things and no
+more: it doesn't ask questions, plan anything or name a method. **No clinician has read it.** Oregon's words are
+"clinical best practices and expertise", so somebody qualified should, and the 24 hours is a choice of ours too.
+
+The lines somebody can write to, each read on its own site on 2026-12-30 (`app/helpLinks.tsx` opens a text with the word in it):
+
+| Where | Who | Number | Source |
+|---|---|---|---|
+| US | Crisis Text Line (24 h; HOLA for Spanish) | text HOME to 741741 | [crisistextline.org](https://www.crisistextline.org/text-us/) |
+| UK | Shout (24 h) | text SHOUT to 85258 | [giveusashout.org](https://giveusashout.org/get-help) |
+| Ireland | Text About It, by spunout (24 h) | text HELLO to 50808 | [spunout.ie](https://spunout.ie/services/text-about-it/) |
+
+**Not done for these two laws:**
+- The reader's new question hasn't been measured on the live model (the 2026-12-28 numbers above are from before it). The
+  lists were tried on 57 made-up eating-disorder lines and 28 ordinary ones about food (`tests/crisis-wa-or.test.ts`);
+  like the rest, they'll miss most of what's said around the usual words.
+- No helpline of its own for eating disorders: somebody who says it sees 988 like anybody else.
+- A second pause says more only in a companion chat. A live date and After Dark's Step in pause the same way each time.
+- Where no reader is asked (a nudge, a note, `send_text`), an eating disorder isn't heard, like every other maybe.
+- Washington's rules for a user known to be a minor (sec. 4) and Oregon's (sec. 1(4)): as for SB 243 below, the site is
+  18+ and closes every chat of somebody who says they're under 18.
+- Washington wants the AI notice "at least every three hours during continued interaction" and no claiming to be human
+  "including when asked" (sec. 3): the notice is as New York's, above; what a character says when asked wasn't checked here.
 
 ## When somebody was hurt by somebody else (2026-12-29)
 

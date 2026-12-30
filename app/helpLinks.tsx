@@ -10,8 +10,12 @@ const SITES = new Map([
 /** Those names, and phone numbers: "988", "116 123", "0120-279-338", "#8891". Fewer than three digits are an hour, or a key to press. */
 const LINKED = /(988 Suicide & Crisis Lifeline|Samaritans|findahelpline\.com|#?\d(?:[ -]?\d){2,})/;
 
-/** Numbers to write to (lib/help-lines.ts): two are texted a word, one is on WhatsApp, and Korea's takes a call from a mobile only behind an area code. */
+/** Numbers to write to (lib/help-lines.ts, lib/crisis.ts): five are texted a word, one is on WhatsApp, and Korea's takes a call from a mobile only behind an area code. */
 const WRITTEN_TO = new Map([
+  // The crisis text lines a second pause names (lib/crisis.ts CRISIS_RESOURCES_AGAIN): each is texted a word.
+  ["741741", "sms:741741?&body=HOME"],
+  ["85258", "sms:85258?&body=SHOUT"],
+  ["50808", "sms:50808?&body=HELLO"],
   ["88788", "sms:88788?&body=START"],
   ["64673", "sms:64673?&body=HOPE"],
   ["08111-129-129", "https://wa.me/628111129129"],
