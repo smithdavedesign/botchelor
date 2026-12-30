@@ -678,15 +678,20 @@ opened on the golden couple. A closed season now has numbered episodes to play i
 
 `cutSeason` is pure: the season's public dates, its cast and its first day in, episodes out.
 
-1. **The storylines** are the couples who met twice or more, ranked by how many of the two are on the season's cast,
-   then by dates, then by viewers' calls, then by who met first. The first eight are followed (`GUIDE_THREADS`). An
-   ending is never read: a couple who kept ending in disaster is a storyline too.
-2. **The episodes** are runs of whole days. The runs each hold about the same share of the storylines' dates, four an
-   episode (`GUIDE_STORY`), ten episodes at most (`GUIDE_EPISODES`). A day is never split. A season nobody met twice in
-   is paced by all its dates, six an episode.
-3. **Each episode** takes one date from every storyline with a date in its days, then a second (their last of those
-   days) while it has fewer than four; then one-off dates of the same days up to six (`GUIDE_DATES`): the most called,
-   then the cast's, then the earliest. It plays them in the order they aired.
+1. **The storylines** are the couples who met twice or more, ranked by how many dates they had, then by how many of
+   the two are on the season's cast, then by viewers' calls, then by who met first. The first eight are followed
+   (`GUIDE_THREADS`). An ending is never read: a couple who kept ending in disaster is a storyline too.
+2. **The episodes** are runs of the season in air order. The runs each hold about the same share of the storylines'
+   dates, four an episode (`GUIDE_STORY`), ten episodes at most (`GUIDE_EPISODES`).
+   - A **small season**, one whose episodes have room for every storyline date (40 or fewer), shows them all: a run
+     closes once it holds four, at the start of a new day when one comes, in the middle of a day when it doesn't.
+   - A **big season** shows a share of them whatever the cut, so its days stay whole: a run closes at the next new day
+     once its share is in, and mid-day only when one day holds two runs' worth.
+   - A season nobody met twice in is paced by all its dates, six an episode.
+3. **Each episode** takes its storyline dates one a couple, the busiest couple first, before any gets another: a
+   couple's first date of the run, then their last, then the ones between. Up to four; then one-off dates of the same
+   stretch up to six (`GUIDE_DATES`): the most called, then the cast's, then the earliest. It plays them in the order
+   they aired.
 4. **Its name and picture** are its lead date's: the highest-ranked storyline's date in it, by that date's own title
    (written without the ending, `lib/episode-title.ts`), else the place.
 
@@ -694,6 +699,12 @@ The cut is made once, on the first read after the finale is frozen, and kept in 
 (`{v, episodes: [{lead, dates}]}`), so "episode 4" is the same dates for good. Bumping `GUIDE_VERSION` cuts every
 season again. Dates left out of the stored cut: After Dark's, another show's, and any the story check found
 contradicting itself.
+
+**Recut, 2026-12-30 (`GUIDE_VERSION` 2).** The first cut ranked the cast's couples first and never split a day. On the
+live site October came out as 5 episodes and 27 of its 138 dates, and its golden couple, eleven dates mostly inside
+three days, got three of them. Dave: "Recut" (to "so each follows its busiest couple first"). The rules above are the
+recut's. A viewer's calls are kept by date, so they carry over; a tick on a watched episode is kept by number, so one
+made in the hour the first cut was live now sits on a different episode.
 
 ### What a viewer sees
 
