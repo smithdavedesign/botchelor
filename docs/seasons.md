@@ -731,6 +731,11 @@ prediction the day they aired, so a rewatch had nothing to play for. Now it does
   not a prediction (`app/api/predictions` takes a pick only before a date airs), scores no points and feeds no
   leaderboard, and it shows no crowd split: there would be nobody in the room to count.
 - **Not in a lead season's week episode:** those beats carry no `ask`, and the player asks only when it has one.
+- **Seen live, 2026-12-30:** the first cut is October in 5 episodes (27 of its 138 dates) and November in 10 (60 of
+  529). Two fixes followed the first look in a browser. The buttons are scrolled into the window when the question comes
+  up (the words sit under a tall picture, and on a laptop they came up at its bottom edge), and the verdict sits right
+  under the ending, above how the date went. The season's title card is also graded from the left, where its words are:
+  over October's climbing wall, a bright photo, the kicker read at under 2:1.
 
 ## Flair and the round-up (2026-11-29)
 

@@ -45,14 +45,35 @@
   color: var(--on-photo);
   box-shadow: var(--shadow);
 }
-/* A deeper grade than a tile's: the title card carries a heading, two faces and a line, down to the bottom edge. */
+/* A deeper grade than a tile's: the title card carries a kicker, a heading, faces and a line from its top edge to its
+   bottom one. Graded from the left as well, where the words are (2026-12-30: over October's climbing wall, a bright
+   photo, the kicker read at under 2:1 and the heading under 3:1). Now the words are at 4.5:1 or better over white, and
+   the right of the picture stays the picture. */
 .season-hero-photo::after {
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--photo-bg) 18%, transparent) 0%,
-    color-mix(in srgb, var(--photo-bg) 55%, transparent) 45%,
-    color-mix(in srgb, var(--photo-bg) 92%, transparent) 100%
-  );
+  background:
+    linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--photo-bg) 72%, transparent) 0%,
+      color-mix(in srgb, var(--photo-bg) 50%, transparent) 50%,
+      transparent 90%
+    ),
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--photo-bg) 34%, transparent) 0%,
+      color-mix(in srgb, var(--photo-bg) 58%, transparent) 45%,
+      color-mix(in srgb, var(--photo-bg) 92%, transparent) 100%
+    );
+}
+/* A phone: the words run the card's whole width, so the grade does too. */
+@media (max-width: 760px) {
+  .season-hero-photo::after {
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--photo-bg) 70%, transparent) 0%,
+      color-mix(in srgb, var(--photo-bg) 80%, transparent) 45%,
+      color-mix(in srgb, var(--photo-bg) 94%, transparent) 100%
+    );
+  }
 }
 .season-hero-inner {
   position: relative;

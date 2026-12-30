@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import Avatar from "@/app/Avatar";
 import Icon from "@/app/Icon";
 import { useT } from "@/app/I18nProvider";
@@ -47,6 +47,12 @@ export default function EpisodePlayer({ beats, faces, after, watched }: { beats:
   const ask = season && b?.ask ? b.ask : null;
   const asking = Boolean(ask && !calls[ask]);
   const made = ask ? calls[ask]?.pick : null;
+  // The buttons are the one thing in an episode that has to be seen to be used, and the words sit under a tall picture:
+  // on a laptop they came up at the window's bottom edge (2026-12-30). Brought into the window, no further than needed.
+  const callRow = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (asking) callRow.current?.scrollIntoView({ block: "nearest" });
+  }, [asking]);
   useEffect(() => {
     if (!playing || !b) return;
     if (last) {
@@ -158,11 +164,19 @@ export default function EpisodePlayer({ beats, faces, after, watched }: { beats:
       <div className="week-words" aria-live="polite">
         <p className="kicker">{b.kicker}</p>
         {b.lines.map((l, i) => (
-          <p key={i}>{l}</p>
+          <Fragment key={i}>
+            <p>{l}</p>
+            {/* Under the ending itself, above how it went: the first thing read after it (2026-12-30, it sat last). */}
+            {i === 0 && reveal && mine?.pick && (
+              <p className="week-verdict" data-right={mine.pick === reveal.ending}>
+                {mine.pick === reveal.ending ? t("You called it.") : t("Not this time. Your call: {pick}", { pick: t(ENDING_LABELS[mine.pick]) })}
+              </p>
+            )}
+          </Fragment>
         ))}
         {ask &&
           (asking ? (
-            <p className="cta-row week-call" role="group" aria-label={b.kicker}>
+            <p className="cta-row week-call" role="group" aria-label={b.kicker} ref={callRow}>
               {ENDINGS.map((ending) => (
                 <button key={ending} type="button" className="button-ghost small" data-track="season-episode-call" onClick={() => call(ending)}>
                   {t(ENDING_LABELS[ending])}
@@ -172,11 +186,6 @@ export default function EpisodePlayer({ beats, faces, after, watched }: { beats:
           ) : (
             <p className="week-verdict">{made ? t("Your call: {pick}", { pick: t(ENDING_LABELS[made]) }) : t("You've seen how this one ends.")}</p>
           ))}
-        {reveal && mine?.pick && (
-          <p className="week-verdict" data-right={mine.pick === reveal.ending}>
-            {mine.pick === reveal.ending ? t("You called it.") : t("Not this time. Your call: {pick}", { pick: t(ENDING_LABELS[mine.pick]) })}
-          </p>
-        )}
         {last && told.length > 0 && <p className="week-score">{t("You called {right} of {n} in this episode.", { right: told.filter(Boolean).length, n: told.length })}</p>}
         {b.href && (
           <p className="small">
