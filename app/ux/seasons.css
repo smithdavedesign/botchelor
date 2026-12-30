@@ -1617,3 +1617,43 @@ main:has(> .week-recap) {
   display: block;
   color: var(--accent-text);
 }
+
+/* ---------------- A closed season's episodes (app/shows/botchelor/[slug]/SeasonGuide.tsx, lib/season-guide.ts) ---------------- */
+/* The rewatch rows' card, with a picture wide enough to read as an episode's still. */
+.season-guide .season-episode-photo {
+  width: 6.5rem;
+  height: 4.5rem;
+}
+.season-guide .kicker {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+}
+.season-guide-watched {
+  font-size: var(--text-xs);
+}
+.season-guide-pairs {
+  overflow-wrap: anywhere;
+}
+.season-hero-play {
+  margin: var(--space-3) 0 0;
+}
+/* The finale under them, behind one tap: nothing above it says how the season ended. */
+.season-finale-fold {
+  margin-top: var(--space-5);
+  border-top: 1px solid var(--line);
+  padding-top: var(--space-3);
+}
+.season-finale-fold > summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: var(--accent-text);
+}
+.season-finale-fold > summary .muted {
+  display: block;
+  font-weight: 400;
+}
+.season-finale-fold[open] > summary {
+  margin-bottom: var(--space-3);
+}

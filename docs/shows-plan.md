@@ -69,7 +69,9 @@ has none).
 
 Step 3: the seasons index is `/shows/botchelor` and each season `/shows/botchelor/<month-year>`, with its weeks, Tell All
 and poster; `/seasons…` redirects for good. `/house`, `/reunion`, `/confessionals`, `/week`, `/letters` and `/calendar`
-keep their addresses (they're linked and indexed) and are gathered on the show's page.
+keep their addresses (they're linked and indexed) and are gathered on the show's page. A closed season leads with its
+episodes (2026-12-30, docs/seasons.md "A closed season's episode guide"): a classic season cut into numbered ones, a lead
+season's weeks, the finale folded under them.
 
 Step 4: `/watch` has a "More shows" row (app/watch/ShowRows.tsx, lib/show-rows.ts): a card for each second show on now or
 coming up, with its cast, its story so far and its latest date. `/shows/<id>` is that show's own page. Both are empty

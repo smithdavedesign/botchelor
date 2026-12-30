@@ -20,8 +20,8 @@ import { seasonFormatNow } from "./season-format-store";
 import { heldNights, type HeldNight } from "./season-nights";
 import { ceremonyRecapLine } from "./season-story";
 
-/** One thing on screen: a picture or a clip (or the faces), and the words. */
-export type Beat = { kicker: string; lines: string[]; image?: string | null; clip?: string | null; faces?: NightFace[]; href?: string };
+/** One thing on screen: a picture or a clip (or the faces, over the place's photo when it has one), and the words. */
+export type Beat = { kicker: string; lines: string[]; image?: string | null; clip?: string | null; faces?: NightFace[]; backdrop?: string | null; href?: string };
 export type SeasonEpisode = { show: string; week: number; finale: boolean; lead: NightFace; beats: Beat[]; weeks: number[] };
 
 const DATES_MAX = 7;
@@ -40,13 +40,14 @@ function previously(n: HeldNight): string {
   );
 }
 
-const face = (x: "a" | "b") => `json_build_object('id', ${x}.id, 'name', ${x}.name, 'hue', ${x}.avatar_hue, 'portrait', ${portraitPathSql(x)}, 'house', ${x}.is_house)`;
+/** SQL: one side of a date as a NightFace, for a query that joins its characters as `a` and `b`. */
+export const faceSql = (x: "a" | "b") => `json_build_object('id', ${x}.id, 'name', ${x}.name, 'hue', ${x}.avatar_hue, 'portrait', ${portraitPathSql(x)}, 'house', ${x}.is_house)`;
 
 /** The lead's public dates that aired between two ceremonies, in order, each opened by its pictures. */
 async function dateBeats(db: Db, leadId: string, from: string, to: string, t: T): Promise<Beat[]> {
   const { rows } = await db.query<{ id: string; title: string | null; setting: string; a: string; b: string; faces: NightFace[] }>(
     `select e.id, e.title, e.setting, a.name as a, b.name as b,
-            json_build_array(${face("a")}, ${face("b")}) as faces
+            json_build_array(${faceSql("a")}, ${faceSql("b")}) as faces
        from episodes e join characters a on a.id = e.character_a join characters b on b.id = e.character_b
       where $2 in (e.character_a, e.character_b) and e.revealed_at > $3 and e.revealed_at <= $4
         and not coalesce((e.setup ->> 'after_dark')::boolean, false) and ${STILL_PUBLIC}

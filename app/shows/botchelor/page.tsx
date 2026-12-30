@@ -306,7 +306,7 @@ function RoundUp({ season, recap, book, face, t }: { season: SeasonRef; recap: S
         </details>
       )}
       <p className="season-roundup-cta small">
-        <Link href={season.path} data-track="roundup-finale">
+        <Link href={`${season.path}?finale=1`} data-track="roundup-finale">
           {t("The full finale →")}
         </Link>
         {book && (

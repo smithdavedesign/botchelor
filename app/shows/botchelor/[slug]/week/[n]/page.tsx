@@ -43,7 +43,7 @@ export default async function WeekEpisodePage({ params }: Props) {
         {ep.show} · {s.label}
       </p>
       <h1>{ep.finale ? t("The finale") : t("Week {n}", { n: ep.week })}</h1>
-      <EpisodePlayer beats={ep.beats} lead={ep.lead} after={next ? { href: `${s.path}/week/${next}`, label: t("Next: week {n} →", { n: next }) } : { href: s.path, label: t("Back to the season →") }} />
+      <EpisodePlayer beats={ep.beats} faces={[ep.lead]} after={next ? { href: `${s.path}/week/${next}`, label: t("Next: week {n} →", { n: next }) } : { href: s.path, label: t("Back to the season →") }} />
     </article>
   );
 }

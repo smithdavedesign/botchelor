@@ -579,7 +579,7 @@ export async function handleCreateCharacter(args: Record<string, unknown>, sessi
     }
   }
 
-  const body = { ...pick(args, [...SHEET_KEYS, "open_to_dates", "open_audience", "while_away"]), attest: args.attest === true, keep_name: true }; // the name was checked above (keep_name is the agent's call)
+  const body = { ...pick(args, [...SHEET_KEYS, "open_to_dates", "open_audience", "while_away", "art_id"]), attest: args.attest === true, keep_name: true }; // the name was checked above (keep_name is the agent's call)
 
   // #1154 (option 2, 2026-11-01): a sheet that reads a lot like someone else's character on the show isn't saved unless
   // the agent insists, as keep_name works for a taken name. The check is check_only's, against the show as it is now.
