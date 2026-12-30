@@ -521,7 +521,7 @@ it("reads a sign-in link's address once more when it's pressed: off the account,
 it.each(["email", "google"])("counts an account made with %s on the next page it opens, once", (method) => {
   const jar = new Map([["bz_signup", method]]);
   const gtag = vi.fn();
-  vi.stubGlobal("window", { gtag });
+  vi.stubGlobal("window", { gtag, addEventListener: () => {}, removeEventListener: () => {} });
   vi.stubGlobal("location", { pathname: "/companion/1", search: "", href: `${SITE}/companion/1` });
   vi.stubGlobal("document", {
     get cookie() {
