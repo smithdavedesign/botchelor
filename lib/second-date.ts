@@ -132,8 +132,10 @@ export type SecondDateState = {
   partner_name: string;
   /** The plan from their morning-after texts (both sides' last plan-like text). */
   plan: string[];
-  /** #2527: where plan[0] was said (texts after the date, the morning after, or the date's closing lines). */
+  /** #2527: where the plan was said (texts after the date, the morning after, or the date's closing lines), when all of it was said there. */
   plan_from?: PlanSource;
+  /** #3121: where each of plan's lines was said, in plan's order, when they weren't all said in the same place (no plan_from then). */
+  plan_sources?: PlanSource[];
   /** Which date the next one would be for the couple (2 after a first date, 3 after a second...). */
   next_date_number: number;
   /** Booking it would cost this owner no date (once it can be booked): their free second date (FREE_WEEKLY_SECOND_DATE, lib/allowance.ts). */
@@ -144,6 +146,16 @@ export type SecondDateState = {
    */
   plan_place_note?: string;
 };
+
+/** A date's plans as the state says them: their words, and where they were said. */
+function planFields(plans: readonly Plan[]): Pick<SecondDateState, "plan" | "plan_from" | "plan_sources"> {
+  const plan = plans.map((p) => p.text);
+  const sources = plans.flatMap((p) => p.from ?? []);
+  // A plan stored before #2527 has no source: then none is claimed for the lot.
+  if (!sources.length || sources.length < plans.length) return { plan };
+
+  return new Set(sources).size === 1 ? { plan, plan_from: sources[0] } : { plan, plan_sources: sources };
+}
 
 /** The second-date state of a date, as one of its owners sees it. */
 export async function secondDateState(db: Db, episodeId: string, userId: string, asCharacter?: string | null): Promise<SecondDateState | null> {
@@ -192,11 +204,7 @@ export async function secondDateState(db: Db, episodeId: string, userId: string,
     my_character_name: d[`${mine}_name`],
     partner_character_id: d[`${theirs}_id`],
     partner_name: d[`${theirs}_name`],
-    plan: (rel?.plans ?? []).filter((p) => p.episode_id === episodeId).map((p) => p.text),
-    ...(() => {
-      const from = (rel?.plans ?? []).find((p) => p.episode_id === episodeId)?.from;
-      return from ? { plan_from: from } : {};
-    })(),
+    ...planFields((rel?.plans ?? []).filter((p) => p.episode_id === episodeId)),
     // Only while there's a second date to plan: it reads their chain, as the booking does.
     ...(mutual && !d.planned && d.status === "ready" ? await planPlaceNote(db, userId, rel, episodeId, d.a_id, d.a_name, d.b_id, d.b_name).catch(soft("second date plan note", {})) : {}),
     next_date_number: d.next_number,

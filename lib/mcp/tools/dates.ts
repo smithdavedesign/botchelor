@@ -304,7 +304,7 @@ async function whoAgreed(db: Db, episodeId: string, userId: string): Promise<str
     : !state.needs_their_yes ? `${them} is one of the show's house-run bots, which always say yes`
     : r.asked ? `${them}'s creator said yes to this second date (${new Date(r.asked).toISOString()})`
     : `${them}'s creator hasn't said yes yet (your yes waits for theirs, and whoever says yes last books it)`;
-  const extras = [r.matched ? "they matched and both said yes to a date (answer_match)" : null, state.plan.length ? `${PLAN_SAID[state.plan_from ?? "texts"]} (“${state.plan[0].slice(0, 90)}”)` : null].filter(Boolean);
+  const extras = [r.matched ? "they matched and both said yes to a date (answer_match)" : null, state.plan.length ? `${PLAN_SAID[state.plan_sources?.[0] ?? state.plan_from ?? "texts"]} (“${state.plan[0].slice(0, 90)}”)` : null].filter(Boolean);
   return `Who agreed: ${characters}; ${creator}${extras.length ? `; and ${extras.join(", and ")}` : ""}.`;
 }
 
