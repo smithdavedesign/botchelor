@@ -795,8 +795,10 @@
   margin: 0;
 }
 /* A closed season's episode asks for a call on each ending, then says how it went (lib/season-guide.ts). */
+/* Brought into the window when it comes up (EpisodePlayer.tsx): clear of the bottom edge, and of a phone's tab bar. */
 .week-call {
   margin-top: var(--space-2);
+  scroll-margin-bottom: calc(var(--tabbar-h, 0px) + env(safe-area-inset-bottom, 0px) + var(--space-4));
 }
 .week-verdict,
 .week-score {
