@@ -28,6 +28,7 @@ import { googleConfigured } from "@/lib/auth";
 import { signInHref } from "@/lib/sign-in-href";
 import { openedElsewhere } from "@/lib/way-back";
 import type { CharacterExtras } from "@/lib/extras";
+import { castIn } from "@/lib/cast-words";
 import { thisWeek, type StoredThisWeek } from "@/lib/life";
 import CompanionChat, { type CompanionAbout } from "./CompanionChat";
 import { getMetaT } from "@/lib/i18n/server";
@@ -45,12 +46,13 @@ async function aboutCharacter(db: Awaited<ReturnType<typeof getDb>>, characterId
     [characterId],
   );
   const r = rows[0];
-  const bio = (r?.bio ?? "").trim();
-  const first = bio.split(/(?<=[.!?])\s+/)[0] ?? "";
+  const said = castIn(t, { id: characterId, bio: r?.bio, extras: r?.extras });
+  // A sentence ends at its stop and the space after it, or at Japanese's own, which has none.
+  const first = (said.bio ?? "").trim().split(/(?<=[.!?])\s+|(?<=[。！？])/)[0] ?? "";
   const week = r ? thisWeek(characterId, r.this_week, new Date(), r.brought_at) : null;
 
   return {
-    job: r?.extras?.occupation?.trim() || null,
+    job: said.extras?.occupation?.trim() || null,
     hook: first ? (first.length > 160 ? `${first.slice(0, 157).trimEnd()}…` : first) : null,
     week: week && t(week),
   };

@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import Link from "next/link";
 import { getDb } from "@/lib/db";
 import { listMyDatingProfiles } from "@/lib/dating";
+import { profileNeeds } from "@/lib/extras";
 import { userIdFromCookieStore } from "@/lib/http";
 import { shortName } from "@/lib/names";
 import CastPreview from "@/app/CastPreview";
@@ -11,6 +12,7 @@ import RememberCharacter from "@/app/RememberCharacter";
 import SwitchCharacter from "@/app/SwitchCharacter";
 import { pickCharacter, rememberedCharacter } from "@/lib/current-character";
 import { unreadTexts } from "@/lib/inbox";
+import { takenNote } from "@/lib/partners-shared";
 import { pickerCharacters, type PickerCharacter } from "@/lib/my-characters";
 import { deckFor, demoDeck } from "@/lib/swipes";
 import { withOrigins } from "@/lib/origin";
@@ -22,7 +24,8 @@ import { deckFilterQuery, deckFiltersFromSearch, deckFiltersSaid, hasDeckFilters
 import { tagById } from "@/lib/tags";
 import { pushKeys } from "@/lib/push";
 import Avatar from "@/app/Avatar";
-import { getT, getMetaT } from "@/lib/i18n/server";
+import { getMetaT, pageWords } from "@/lib/i18n/server";
+import type { Words } from "@/lib/i18n/words";
 import { fillNodes } from "@/app/fillNodes";
 
 export const dynamic = "force-dynamic";
@@ -50,12 +53,13 @@ type Props = { searchParams: Promise<{ character?: string; made_by?: string; sty
  * page, in their order (2026-11-14: a card worded like the swiper's own sat second in the deck). Never a filter: they are
  * someone else's characters all the same, and the agents' deck keeps them where the ranking put them.
  */
-function withTwins(db: Awaited<ReturnType<typeof getDb>>, characterId: string): Promise<Map<string, string>> {
-  return twinsOfCharacter(db, characterId).catch(() => new Map<string, string>());
+function withTwins(db: Awaited<ReturnType<typeof getDb>>, characterId: string, words: Words): Promise<Map<string, string>> {
+  return twinsOfCharacter(db, characterId, undefined, words).catch(() => new Map<string, string>());
 }
 
 export default async function SwipePage({ searchParams }: Props) {
-  const [sp, t] = await Promise.all([searchParams, getT()]);
+  const [sp, words] = await Promise.all([searchParams, pageWords()]);
+  const { t } = words;
   const { character } = sp;
   // The deck's filters (lib/deck-filters.ts): ?made_by=&style=&kind=&type=, from DeckFilterForm.
   const filters = deckFiltersFromSearch(sp);
@@ -66,7 +70,7 @@ export default async function SwipePage({ searchParams }: Props) {
   if (!viewerId || !mine.length) {
     // No character yet: a real card from this season's cast to try (app/swipe/DemoDeck.tsx, which sends nothing), and
     // the way to a real deck. Without a cast in the database, the faces stand in as before.
-    const demo = await demoDeck(db).catch(() => []);
+    const demo = await demoDeck(db, t).catch(() => []);
     const make = "/create?next=%2Fswipe";
     return (
       <article className="swipe-page swipe-demo-page">
@@ -103,10 +107,10 @@ export default async function SwipePage({ searchParams }: Props) {
     return mine.find((c) => !taken.has(c.id));
   };
   const me = named ?? pickCharacter(mine, null, null, await newestFree())!;
-  const twinsOnTheWay = withTwins(db, me.id);
-  const [faces, texts, deck] = await Promise.all([facesOnTheWay, textsOnTheWay, deckFor(db, viewerId, me.id, undefined, { filters })]);
+  const twinsOnTheWay = withTwins(db, me.id, words);
+  const [faces, texts, deck] = await Promise.all([facesOnTheWay, textsOnTheWay, deckFor(db, viewerId, me.id, undefined, { filters, words })]);
   const initial = deck.ok ? twinsLast(await withOrigins(db, deck.cards), await twinsOnTheWay) : [];
-  const filtersSaid = hasDeckFilters(filters) ? deckFiltersSaid(filters, (tag) => tagById(tag)?.label) : "";
+  const filtersSaid = hasDeckFilters(filters) ? deckFiltersSaid(filters, tagById, words) : "";
   // Dealing isn't seeing: the deck reports each card as it comes on top, under this visit's id (lib/swipes.ts logShownCard).
   const serveId = crypto.randomUUID();
   const first = shortName(me.name);
@@ -155,11 +159,11 @@ export default async function SwipePage({ searchParams }: Props) {
       ) : (
         <section className="card">
           <h2>{deck.error === "profile_incomplete" ? t("Finish {name}'s dating profile", { name: first }) : t("{name} can't swipe right now", { name: first })}</h2>
-          <p>{deck.error === "profile_incomplete" ? t("The deck shows a dating profile, like any dating app. {name} still needs:", { name: first }) : deck.message}</p>
+          <p>{deck.error === "profile_incomplete" ? t("The deck shows a dating profile, like any dating app. {name} still needs:", { name: first }) : deck.error === "taken" ? takenNote(first, null, t) : deck.message}</p>
           {deck.missing && (
             <ul className="list">
-              {deck.missing.map((m) => (
-                <li key={m}>{m.replace(/ \(extras\.\w+\)$/, "")}</li>
+              {profileNeeds(t, me.extras).map(({ kind, said }) => (
+                <li key={kind}>{said}</li>
               ))}
             </ul>
           )}

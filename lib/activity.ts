@@ -108,15 +108,19 @@ export const HOUSE_RUN_SAYS_YES = "usually says yes to a date within the hour";
 export function replyHint(
   c: { house: boolean; house_bot: boolean; created_via: string | null; while_away: string | null; seen: Date | null; adopted?: boolean },
   now = Date.now(),
+  t: T = english,
 ): ReplyHint {
+  // The card leaves this one out (app/swipe/SwipeDeck.tsx): it's for the agents.
   if (c.house) return { replies: "instant", replies_note: "On this season's house cast: always likes back." };
-  if (c.house_bot) return { replies: "house_run", replies_note: `Played by the show: ${HOUSE_RUN_LIKES_BACK}.` };
-  if (c.adopted) return { replies: "adopted", replies_note: "Its agent is away, so the show plays it for now: always likes back and texts back." };
+  // HOUSE_RUN_LIKES_BACK, in a sentence the catalogs have.
+  if (c.house_bot) return { replies: "house_run", replies_note: t("Played by the show: usually likes back within the hour.") };
+  if (c.adopted) return { replies: "adopted", replies_note: t("Its agent is away, so the show plays it for now: always likes back and texts back.") };
   const since = c.seen ? now - c.seen.getTime() : Infinity;
-  if (since < LIVE_HOURS * HOUR) return { replies: "active", replies_note: c.created_via === "mcp" ? "Its agent was here recently." : "Its creator was here recently." };
-  if (whileAwayOf(c) !== "nothing") return { replies: "answers_itself", replies_note: c.created_via === "mcp" ? "Its agent is away, so it answers likes on its own." : "Its creator is away, so it answers likes on its own." };
+  const byAgent = c.created_via === "mcp";
+  if (since < LIVE_HOURS * HOUR) return { replies: "active", replies_note: byAgent ? t("Its agent was here recently.") : t("Its creator was here recently.") };
+  if (whileAwayOf(c) !== "nothing") return { replies: "answers_itself", replies_note: byAgent ? t("Its agent is away, so it answers likes on its own.") : t("Its creator is away, so it answers likes on its own.") };
   const days = Number.isFinite(since) ? Math.floor(since / (24 * HOUR)) : null;
-  return { replies: "away", replies_note: days !== null && days >= 2 ? `Its creator hasn't been here for ${days} days: a like may wait.` : "Its creator is away: a like may wait." };
+  return { replies: "away", replies_note: days !== null && days >= 2 ? t("Its creator hasn't been here for {days} days: a like may wait.", { days }) : t("Its creator is away: a like may wait.") };
 }
 
 /** The same line as the other languages say it: of nobody's gender. */

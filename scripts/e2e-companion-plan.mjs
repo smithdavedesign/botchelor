@@ -329,6 +329,15 @@ async function main() {
         await p.waitForURL(`${base}/companion`, { timeout: 10_000 });
         await shows(everybody);
         assert((await box.inputValue()) === "", "Clear empties the box too");
+        assert((await p.evaluate(() => document.activeElement?.id)) === "companion-cast", "Clear goes with the filters, and the keyboard goes on to the list");
+
+        // Without a connection a pick says so and leaves the page as it is, never the browser's own error page.
+        await ctx.setOffline(true);
+        await p.getByRole("combobox", { name: "Sort" }).selectOption({ label: "Sort: A to Z" });
+        await p.locator(".companion-filters").getByRole("alert").getByText("Check your connection").waitFor({ timeout: 5_000 });
+        assert(p.url() === `${base}/companion` && (await tiles.count()) === everybody, "a pick that can't load changes nothing");
+        assert((await p.getByRole("combobox", { name: "Sort" }).inputValue()) !== "az", "and its menu goes back");
+        await ctx.setOffline(false);
 
         // Two picks, one on top of the other. (No "who" pills here: a new database has only the cast, all on the show.)
         const pronouns = p.getByRole("combobox", { name: "Pronouns" });
@@ -713,6 +722,8 @@ async function main() {
         await p.locator("#companion-cta").getByRole("button", { name: /^Talk to / }).waitFor({ timeout: 10_000 });
         const wide = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
         assert(wide <= 1, `the visitor page scrolls sideways by ${wide}px`);
+        const menu = await p.locator(".companion-selects select").first().evaluate((el) => el.getBoundingClientRect().height);
+        assert(menu >= 44, `the list's first menu is ${menu}px tall, too low for a finger`);
         await shot(p, "companion-signed-out-phone");
       } finally {
         await phone.close();

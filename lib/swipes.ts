@@ -23,7 +23,10 @@ import { getDatingProfile, PUBLIC_COLUMNS, rankFor, toProfile, type DatingProfil
 import type { Db } from "./db";
 import { loadCharacterMemory } from "./memory";
 import { seedFrom } from "./engine";
-import { factLine, PROFILE_PROMPTS, profileComplete, profileMissing } from "./extras";
+import { castIn } from "./cast-words";
+import { factIn, hobbyIn, profileComplete, profileMissing, promptLabel } from "./extras";
+import { english, type T } from "./i18n/translate";
+import { IN_ENGLISH, midSentence, type Words } from "./i18n/words";
 import { inlineGenerationEnabled } from "./jobs";
 import { hasDeckFilters, NO_DECK_FILTERS, type DeckFilters } from "./deck-filters";
 import { capHouseBots, houseBotCharacterIds, houseBotSoon, isHouseBotAgent, isOriginalAgent } from "./house-bots";
@@ -121,25 +124,27 @@ export type MatchView = {
 
 export type SwipeResult = { ok: true; liked: boolean; match: MatchView | null } | Refusal;
 
-const promptLabel = new Map<string, string>(PROFILE_PROMPTS.map((p) => [p.id, p.label]));
+/** A card as its reader reads it: one of the show's own cast in their language (lib/cast-words.ts), anybody else's words as written. */
+function toCard(t: T, p: DatingProfile, why: string[], likedYou: boolean, hint: ReplyHint): DeckCard {
+  const said = castIn(t, p);
+  const label = (words: string | null) => words && t(words);
 
-function toCard(p: DatingProfile, why: string[], likedYou: boolean, hint: ReplyHint): DeckCard {
   return {
     id: p.id,
     name: p.name,
     age: p.age,
     pronouns: p.pronouns,
-    bio: p.bio,
-    traits: p.traits,
-    looking_for: p.want,
-    occupation: p.extras.occupation ?? null,
-    hometown: p.extras.hometown ?? null,
-    prompts: (p.extras.prompts ?? []).map((q) => ({ prompt: promptLabel.get(q.id) ?? q.id, answer: q.answer })),
-    interests: p.extras.hobbies ?? [],
-    kind: kindLabel(p.extras),
-    archetype: archetypeLabel(p.extras.archetype),
-    here_for: goalLabel(p.extras.here_for),
-    facts: (p.extras.facts ?? []).map(factLine), // public only: the profile came through toProfile
+    bio: said.bio,
+    traits: said.traits,
+    looking_for: said.want,
+    occupation: said.extras.occupation ?? null,
+    hometown: said.extras.hometown ?? null,
+    prompts: (said.extras.prompts ?? []).map((q) => ({ prompt: t(promptLabel(q.id)), answer: q.answer })),
+    interests: (said.extras.hobbies ?? []).map((hobby) => hobbyIn(t, hobby)),
+    kind: kindLabel(p.extras, t),
+    archetype: label(archetypeLabel(p.extras.archetype)),
+    here_for: label(goalLabel(p.extras.here_for)),
+    facts: (p.extras.facts ?? []).map((fact) => factIn(t, fact)), // public only: the profile came through toProfile
     portrait: p.portrait,
     hue: p.hue,
     house: p.made_by === "house",
@@ -154,7 +159,7 @@ function toCard(p: DatingProfile, why: string[], likedYou: boolean, hint: ReplyH
  * What replyHint needs for each card: how it was made, its while-away mode and when its owner was last here. `bots` may
  * still be on its way: the read starts beside it.
  */
-async function replyHints(db: Db, cards: readonly DatingProfile[], botsOnTheWay: ReadonlySet<string> | Promise<ReadonlySet<string>>): Promise<Map<string, ReplyHint>> {
+async function replyHints(db: Db, cards: readonly DatingProfile[], botsOnTheWay: ReadonlySet<string> | Promise<ReadonlySet<string>>, t: T): Promise<Map<string, ReplyHint>> {
   const [{ rows }, bots] = await Promise.all([
     db.query<{ id: string; created_via: string | null; while_away: string | null; seen: string | Date | null; adopted: boolean }>(
       `select c.id, c.created_via, c.while_away, ${characterSeenSql("c")} as seen, c.adopted_at is not null as adopted from characters c where c.id = any($1)`,
@@ -166,7 +171,7 @@ async function replyHints(db: Db, cards: readonly DatingProfile[], botsOnTheWay:
   return new Map(
     cards.map((p) => {
       const m = meta.get(p.id);
-      const hint = replyHint({ house: p.made_by === "house", house_bot: bots.has(p.id), created_via: m?.created_via ?? null, while_away: m?.while_away ?? null, seen: m?.seen ? new Date(m.seen) : null, adopted: m?.adopted ?? false });
+      const hint = replyHint({ house: p.made_by === "house", house_bot: bots.has(p.id), created_via: m?.created_via ?? null, while_away: m?.while_away ?? null, seen: m?.seen ? new Date(m.seen) : null, adopted: m?.adopted ?? false }, undefined, t);
       return [p.id, hint];
     }),
   );
@@ -280,14 +285,16 @@ export async function deckPoolIds(db: Db, userId: string, characterId: string, f
  * own card, as a flag: there's no list of who liked you anywhere.
  *
  * `only`: just that one card, scored as the deck scores it, even once it's been swiped (what logShownCard records).
+ * `words`: the reader's language, for a person's deck; an agent's is in English.
  */
 export async function deckFor(
   db: Db,
   userId: string,
   characterId: string,
   limit = DECK_PAGE,
-  opts: { only?: string; theme?: DeckTheme; filters?: DeckFilters } = {},
+  opts: { only?: string; theme?: DeckTheme; filters?: DeckFilters; words?: Words } = {},
 ): Promise<DeckResult> {
+  const { t, locale } = opts.words ?? IN_ENGLISH;
   const mine = await loadMine(db, userId, characterId);
   const no = await cantSwipe(mine);
   if (no || !mine) return no!;
@@ -304,7 +311,7 @@ export async function deckFor(
   // it already liked yours.
   const botsOnTheWay = houseBotCharacterIds(db, [...pool.map((p) => p.id), mine.id]);
   const [ranked, likers, liked, bots, hints, memory] = await Promise.all([
-    rankFor(db, userId, toProfile(mine), pool),
+    rankFor(db, userId, toProfile(mine), pool, { t, locale }),
     db.query<{ swiper: string }>(`select swiper from swipes where target = $1 and liked`, [mine.id]),
     opts.theme === "popular"
       ? db.query<{ target: string; n: number }>(
@@ -314,7 +321,7 @@ export async function deckFor(
         )
       : Promise.resolve({ rows: [] as { target: string; n: number }[] }),
     botsOnTheWay,
-    replyHints(db, pool, botsOnTheWay),
+    replyHints(db, pool, botsOnTheWay, t),
     loadCharacterMemory(db, mine.id).catch(() => null),
   ]);
   const popular = new Map(liked.rows.map((r) => [r.target, r.n]));
@@ -336,10 +343,10 @@ export async function deckFor(
     (likedMine.has(id) ? likedBoost : 0) + drawnToBoost(drawnTo, kindOf.get(id)) + likedLately(id) + (metAtNight.has(id) ? MET_BOOST : 0) - (away(id) ? AWAY_PENALTY : 0);
   for (const m of ranked) {
     const kind = kindOf.get(m.id);
-    if (drawnToBoost(drawnTo, kind)) m.why.push(`${shortName(mine.name)} is drawn to ${kindName(kind!, "many").toLowerCase()}`);
+    if (drawnToBoost(drawnTo, kind)) m.why.push(t("{name} is drawn to {kinds}", { name: shortName(mine.name), kinds: midSentence(locale, t(kindName(kind!, "many"))) }));
     // Likes are secret, counts included: the card says it's been getting attention, never how much or from whom.
-    if (popular.get(m.id)) m.why.push("a favorite in the deck lately");
-    if (metAtNight.has(m.id)) m.why.unshift(`${shortName(mine.name)} has met them, at a group night`);
+    if (popular.get(m.id)) m.why.push(t("a favorite in the deck lately"));
+    if (metAtNight.has(m.id)) m.why.unshift(t("{name} has met them, at a group night", { name: shortName(mine.name) }));
   }
   ranked.sort((a, b) => b.score + boost(b.id) - (a.score + boost(a.id)));
   // The house crowd fills in around everyone else: at most a third of a page.
@@ -352,7 +359,7 @@ export async function deckFor(
   return {
     ok: true,
     for: { id: mine.id, name: mine.name },
-    cards: dealt.map((m) => toCard(m, m.why, likedMine.has(m.id), hints.get(m.id)!)),
+    cards: dealt.map((m) => toCard(t, m, m.why, likedMine.has(m.id), hints.get(m.id)!)),
     scores: Object.fromEntries(dealt.map((m) => [m.id, m.score + boost(m.id)])),
   };
 }
@@ -362,7 +369,7 @@ export async function deckFor(
  * small faces). This season's house cast, dealt as the real deck deals them, starting from a different one each day;
  * the first two, so the next card peeks behind the top one. Read-only: swiping it writes nothing (app/swipe/DemoDeck.tsx).
  */
-export async function demoDeck(db: Db, now: Date = new Date(), max = 2): Promise<DeckCard[]> {
+export async function demoDeck(db: Db, t: T = english, now: Date = new Date(), max = 2): Promise<DeckCard[]> {
   const ids = seasonCastIds(now);
   if (!ids.length) return [];
   const start = Math.floor(now.getTime() / 86_400_000) % ids.length;
@@ -372,7 +379,7 @@ export async function demoDeck(db: Db, now: Date = new Date(), max = 2): Promise
   for (const id of order) {
     if (cards.length >= max) break;
     const p = await getDatingProfile(db, id).catch(() => null);
-    if (p) cards.push(toCard(p, [], false, house));
+    if (p) cards.push(toCard(t, p, [], false, house));
   }
   return cards;
 }

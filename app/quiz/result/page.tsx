@@ -5,7 +5,7 @@ import Avatar from "@/app/Avatar";
 import ShareButton from "@/app/ShareButton";
 import { castIn } from "@/lib/cast-words";
 import { getLocale, getMetaLocale, getMetaT, getT } from "@/lib/i18n/server";
-import { midSentence } from "@/lib/i18n/words";
+import { midSentence, rowIn } from "@/lib/i18n/words";
 import { shortName } from "@/lib/names";
 import { pageMetadata } from "@/lib/seo";
 import { readTypeAnswers, TYPE_QUIZ_PATH, typeQuizCardPath, typeQuizResultHref, typeQuizTextHref, typeResult } from "@/lib/type-quiz";
@@ -37,7 +37,7 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
 export default async function TypeQuizResultPage({ searchParams }: Props) {
   const answers = readTypeAnswers(await searchParams);
   if (!answers) redirect(TYPE_QUIZ_PATH);
-  const t = await getT();
+  const [t, locale] = await Promise.all([getT(), getLocale()]);
   const { match, score, runnerUp, because } = typeResult(answers);
   const first = shortName(match.name) || match.name;
   const here = typeQuizResultHref(answers);
@@ -53,7 +53,7 @@ export default async function TypeQuizResultPage({ searchParams }: Props) {
           <div>
             <p className="muted small type-quiz-is">{t("Your type is")}</p>
             <h1>{match.name}</h1>
-            <p className="type-quiz-archetype">{`${t(match.archetype)}, ${match.age}`}</p>
+            <p className="type-quiz-archetype">{rowIn(locale, [t(match.archetype), String(match.age)])}</p>
           </div>
         </div>
         <div className="chem-score chem-second_date" data-score={score}>

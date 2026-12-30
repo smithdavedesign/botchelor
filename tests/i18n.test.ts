@@ -40,7 +40,7 @@ describe("the catalogs", () => {
 
   it("knows who says each list a library marks with msg() while the browser runs it: a page or a route, never a component", () => {
     // A component that shows one needs clientMsg("…"), or it says it in English. Add a file here only when none does.
-    const saidByThePage = ["lib/activity.ts", "lib/life.ts", "lib/origin.ts", "lib/redraw.ts", "lib/roleplay-check.ts", "lib/show-shots-shared.ts"];
+    const saidByThePage = ["lib/activity.ts", "lib/deck-filters.ts", "lib/life.ts", "lib/origin.ts", "lib/redraw.ts", "lib/roleplay-check.ts", "lib/show-shots-shared.ts"];
 
     expect(used.filter((u) => u.browser && !u.client && u.keys.some((key) => !clientKeys.has(key))).map((u) => u.file).sort()).toEqual(saidByThePage);
   });

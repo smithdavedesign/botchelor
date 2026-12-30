@@ -67,6 +67,7 @@ import type { Db } from "./db";
 import type { BondMark } from "./bond";
 import { nextTimeFor, openOffers, type StoredOffers } from "./companion-offers";
 import { castOpenerLines, castOpenerTag } from "./cast-opener";
+import { castIn } from "./cast-words";
 import { threadDates } from "./chat-date-links";
 import { openQuestion, type StoredQuestion } from "./character-question-fields";
 import { textPhoto, type TextPhoto } from "./date-photo";
@@ -617,8 +618,9 @@ export async function openThread(
       const said = await speak(db, t, character, tick(now, 1), { cue: OPENER_CUE }).catch(() => null);
       // The 2026-11-28 simulation: with the model down the companion said nothing, so a first visit was a blank thread.
       // Its creator's own hello (extras.lines.hello, a card's first_mes on import) opens instead, written, no model call.
-      const hello = !said?.ok && typeof character.extras?.lines?.hello === "string"
-        ? writtenLines([character.extras.lines.hello.replace(/\{\{\s*user\s*\}\}/gi, "you").replace(/\{\{\s*char\s*\}\}/gi, shortName(character.name))])
+      const greets = castIn(tFor(readsIn(t) ?? DEFAULT_LOCALE), character).extras?.lines?.hello;
+      const hello = !said?.ok && typeof greets === "string"
+        ? writtenLines([greets.replace(/\{\{\s*user\s*\}\}/gi, "you").replace(/\{\{\s*char\s*\}\}/gi, shortName(character.name))])
         : null;
       if (hello) await writeText(db, t.id, tick(now, 1), { lines: hello, tag: `hello:${character.id}` }).catch(() => null);
     }

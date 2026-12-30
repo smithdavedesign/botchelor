@@ -65,8 +65,8 @@ export default async function StepInPage({ searchParams }: { searchParams: Promi
   const asked = typeof sp.with === "string" ? sp.with : null;
   const castIds = seasonCastIds();
   const [{ rows: cast }, under18] = await Promise.all([
-    db.query<{ id: string; name: string; bio: string; job: string | null; hue: number | null; portrait: string | null }>(
-      `select c.id, c.name, c.bio, nullif(c.extras->>'occupation', '') as job, c.avatar_hue as hue, ${portraitPathSql("c")} as portrait
+    db.query<{ id: string; name: string; bio: string; occupation: string | null; hue: number | null; portrait: string | null }>(
+      `select c.id, c.name, c.bio, nullif(c.extras->>'occupation', '') as occupation, c.avatar_hue as hue, ${portraitPathSql("c")} as portrait
          from characters c where c.id = any($1) and c.is_house and c.premium_sku is null`,
       [castIds],
     ),
@@ -104,7 +104,7 @@ export default async function StepInPage({ searchParams }: { searchParams: Promi
                   </FaceLoop>
                   <strong>{shortName(c.name)}</strong>
                   {/* What they do, in a few words (their bio is on the next screen): a face, a name and a hook. */}
-                  {c.job && <span className="muted small stepin-cast-job">{c.job}</span>}
+                  {c.occupation && <span className="muted small stepin-cast-job">{castIn(t, c).occupation}</span>}
                 </Link>
               </li>
             ))}

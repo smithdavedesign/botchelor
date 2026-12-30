@@ -12,7 +12,7 @@ import { DEFAULT_LOCALE, isLocale, LOCALE_COOKIE, pickLocale, type Locale } from
 import { addressIn, LOCALE_HEADER } from "./paths";
 import { everyLanguage, tFor } from "./t-for";
 import { english, type T } from "./translate";
-import type { PageWords } from "./words";
+import { IN_ENGLISH, type PageWords, type Words } from "./words";
 
 /**
  * After Dark stays in English (docs/languages.md: its checks read English until they're proven in other languages), so
@@ -65,11 +65,13 @@ export const getT = cache(async (): Promise<T> => tFor(await getLocale()));
  * English for anyone who sends none. An agent's call over MCP never does (lib/http.ts internalRequest), so it's told in
  * English, where getMetaT would go by whatever its client accepts.
  */
-export function askedT(req: Request): T {
+export function askedWords(req: Request): Words {
   const asked = req.headers.get(LOCALE_HEADER);
 
-  return isLocale(asked) ? tFor(asked) : english;
+  return isLocale(asked) ? { t: tFor(asked), locale: asked } : IN_ENGLISH;
 }
+
+export const askedT = (req: Request): T => askedWords(req).t;
 
 // A language's translator, for a page that knows which it wants. Library code takes it from ./t-for itself.
 export { everyLanguage, tFor };

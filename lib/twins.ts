@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import type { Db } from "./db";
 import type { CharacterExtras } from "./extras";
+import { IN_ENGLISH, type Words } from "./i18n/words";
 import { findLookalikes } from "./originality";
 
 /**
@@ -28,8 +29,9 @@ export function setTwinsCacheForTests(enabled: boolean | null): void {
  * made from the same sample, and nothing on the card said so). Kept for TWINS_TTL_MS per character and sheet, one
  * comparison at a time for everyone asking; a failed one isn't kept (it reads as no twins, as before), and each caller
  * gets its own copy. Off outside production (tests and scripts compare every time), unless a test turns it on.
+ * The why is in the reader's language, so another language is another comparison.
  */
-export async function twinsOfCharacter(db: Db, characterId: string, now = Date.now()): Promise<Map<string, string>> {
+export async function twinsOfCharacter(db: Db, characterId: string, now = Date.now(), { t, locale }: Words = IN_ENGLISH): Promise<Map<string, string>> {
   // The sheet's own fields, in one read (2026-11-22: loadCharacter's soul, memory and history reads were a round trip
   // and three queries on every deck view, for nothing the comparison uses).
   const { rows } = await db.query<{ name: string; bio: string; traits: string[]; want: string; dealbreaker: string; voice: string | null; extras: CharacterExtras | null }>(
@@ -39,12 +41,12 @@ export async function twinsOfCharacter(db: Db, characterId: string, now = Date.n
   const c = rows[0];
   if (!c) return new Map();
   const sheet = { name: c.name, bio: c.bio, traits: c.traits, want: c.want, dealbreaker: c.dealbreaker, voice: c.voice ?? null, extras: c.extras ?? {} };
-  const compare = async () => new Map((await findLookalikes(db, sheet, characterId, 10)).filter((x) => x.kind === "concept").map((x) => [x.id, x.why]));
+  const compare = async () => new Map((await findLookalikes(db, sheet, characterId, 10, t)).filter((x) => x.kind === "concept").map((x) => [x.id, x.why]));
   const none = () => new Map<string, string>();
   if (!twinsCacheOn()) return compare().catch(none);
   let kept = keptTwins.get(db);
   if (!kept) keptTwins.set(db, (kept = new Map()));
-  const key = createHash("sha256").update(JSON.stringify(sheet)).digest("base64url");
+  const key = createHash("sha256").update(JSON.stringify([locale, sheet])).digest("base64url");
   const hit = kept.get(characterId);
   if (hit && hit.sheet === key && now - hit.at < TWINS_TTL_MS) return new Map(await hit.twins.catch(none));
   const twins = compare();

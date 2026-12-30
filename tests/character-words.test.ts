@@ -34,6 +34,7 @@ import { english } from "@/lib/i18n/translate";
 import { wordsFile } from "@/lib/i18n/words-file";
 import { MILESTONE_LABELS } from "@/lib/memory";
 import { escapeHtml } from "@/lib/text";
+import { detailsOf, SAME_IN_SOME } from "./cast-details";
 import { api, newUserCookie, startTestDb, validCharacter } from "./helpers";
 
 let t: Awaited<ReturnType<typeof startTestDb>>;
@@ -135,12 +136,24 @@ describe("the page of one of the show's cast", () => {
       expect(html, line).not.toContain(`>${shown(line)}<`);
     }
 
-    for (const trait of castIn(said, nell).traits) expect(html, trait).toContain(`<li class="chip">${shown(trait)}</li>`);
+    const { traits, extras } = castIn(said, nell);
+
+    for (const trait of traits) expect(html, trait).toContain(`<li class="chip">${shown(trait)}</li>`);
+
+    for (const detail of detailsOf(extras)) expect(html, detail).toContain(shown(detail));
+
+    for (const detail of detailsOf(nell.extras)) if (!SAME_IN_SOME.has(detail)) expect(html, detail).not.toContain(`>${shown(detail)}<`);
   });
 
   it("is as it was in English", async () => {
     const html = await page("en", newUserCookie(), nell.id);
 
     for (const line of [...lines, ...nell.traits]) expect(html, line).toContain(shown(line));
+    expect(html).toContain('<p class="contestant-job">Museum night guard · from Manchester</p>');
+  });
+
+  it("is from a place as a sentence says it", async () => {
+    expect(await page("en", newUserCookie(), "house-juniper")).toContain(" · from a rock off the Cornish coast</p>");
+    expect(await page("de", newUserCookie(), "house-juniper")).toMatch(/<p class="contestant-job">[^<]+ · Heimat: [^<]+<\/p>/);
   });
 });

@@ -778,6 +778,13 @@ body:has(.companion-fullscreen) .site-footer {
   padding-bottom: 0.3rem;
   font-size: var(--text-sm);
 }
+/* A menu is as tall as a finger needs where there's no mouse. */
+@media (pointer: coarse) {
+  .companion-selects select,
+  .companion-selects button {
+    --control-h: 2.75rem;
+  }
+}
 @media (max-width: 720px) {
   /* The chat is the whole screen (the swipe deck's and a message thread's rule, app/globals.css): no site header or
      footer, the thread's own ← goes back. */

@@ -1135,8 +1135,8 @@ export function twinWhy(sheet: SheetDraft, other: Compared, terms: Set<string>, 
 type Row = { id: string; name: string; bio: string; traits: string[]; want: string; voice: string | null; extras: CharacterExtras | null; recent: boolean; agent: boolean; made_at: string; private_dealbreaker?: string | null };
 
 /** Characters already on the show that read almost the same (or share the name). Excludes `excludeId` (the one being edited). */
-export async function findLookalikes(db: Db, sheet: SheetDraft, excludeId: string | null = null, limit = 3): Promise<Lookalike[]> {
-  return (await lookalikesWithRecent(db, sheet, excludeId, limit)).found;
+export async function findLookalikes(db: Db, sheet: SheetDraft, excludeId: string | null = null, limit = 3, tr: Translate = english): Promise<Lookalike[]> {
+  return (await lookalikesWithRecent(db, sheet, excludeId, limit, tr)).found;
 }
 
 type Found = Lookalike & { score: number; shared: string[]; row: Row };
