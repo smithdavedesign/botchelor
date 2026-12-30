@@ -307,6 +307,7 @@ export default function TownStreet({
   findFromStory = false,
   back = false,
   help,
+  helpAgain,
   about,
 }: {
   initial: TownWorldView;
@@ -320,6 +321,8 @@ export default function TownStreet({
   /** Back out of a room onto its doorstep (the page's ?at=): you start there, not where you last stood. */
   back?: boolean;
   help: CrisisResources;
+  /** What a chat paused a second time within a day shows (lib/crisis.ts CRISIS_RESOURCES_AGAIN). */
+  helpAgain: CrisisResources;
   about: ReactNode;
 }) {
   const t = useT();
@@ -1739,6 +1742,7 @@ export default function TownStreet({
             // Not on a touch screen: focus in the box would bring its keyboard up over the conversation.
             focusBox={beside && !window.matchMedia("(pointer: coarse)").matches}
             help={help}
+            helpAgain={helpAgain}
             onFirstReply={() => setTalked((ids) => (ids.includes(chat.figure.id) ? ids : [...ids, chat.figure.id]))}
           />
         )}

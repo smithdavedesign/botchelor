@@ -98,8 +98,8 @@ export async function saveBrought(db: Db, b: Bringing, now: Date = new Date()): 
          on conflict (id) do update set id = excluded.id where characters.owner_id = excluded.owner_id
          returning id
        ), chat as (
-         insert into companion_threads (id, user_id, character_id, created_at, last_at, notice_at, brought, paused_at, lang)
-         select $8, $2, them.id, $7, $7, $7, $9::jsonb, $13, $19 from them
+         insert into companion_threads (id, user_id, character_id, created_at, last_at, notice_at, brought, paused_at, crisis_at, lang)
+         select $8, $2, them.id, $7, $7, $7, $9::jsonb, $13, $13, $19 from them
          on conflict (user_id, character_id) do nothing
          returning id
        ), notice as (

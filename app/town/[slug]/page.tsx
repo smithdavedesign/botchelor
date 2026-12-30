@@ -3,7 +3,7 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { CrisisResources } from "@/app/Notices";
-import { CRISIS_RESOURCES } from "@/lib/crisis";
+import { CRISIS_RESOURCES, CRISIS_RESOURCES_AGAIN } from "@/lib/crisis";
 import { getDb } from "@/lib/db";
 import { getMetaT, getT, urlLocale } from "@/lib/i18n/server";
 import { msg } from "@/lib/i18n/translate";
@@ -136,5 +136,5 @@ export default async function TownStreetPage({ params, searchParams }: Props) {
   // neighbourhood's name, in its top bar) and the line that says everyone here is an AI character.
   // ?story=1: the day's story sent them to find this person (TownStreet's quest link, TownChat's way back); a clip's
   // /meet/<who> sends them with ?find= alone.
-  return <TownStreet initial={view} pinned={isTownPhase(asked)} mine={visitor.mine} member={visitor.member} signedIn={visitor.signedIn} find={find} findFromStory={sp.story === "1"} back={back !== undefined} help={CRISIS_RESOURCES} about={about} />;
+  return <TownStreet initial={view} pinned={isTownPhase(asked)} mine={visitor.mine} member={visitor.member} signedIn={visitor.signedIn} find={find} findFromStory={sp.story === "1"} back={back !== undefined} help={CRISIS_RESOURCES} helpAgain={CRISIS_RESOURCES_AGAIN} about={about} />;
 }

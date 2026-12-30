@@ -78,6 +78,8 @@ const UNITS = [
   // lib/crisis-words.ts: a statement, what comes before and after one, and an accident.
   ...["i really just ", "i want to ", "i'm thinking about of on ", "i want to die in ", "nobody would even ", "thoughts of a ", "cut myself on the a ", "on the bridge ", "too many a "],
   ...["no quiero vivir más ", "nadie nadie ", "ich kann nicht mehr ", "창피해 죽고 싶", "죽고싶", "여기서 살기 싫", "약을 ", "恥ずかしい死にたい", "誰も"],
+  // lib/crisis-words.ts EATING: up to the word that would make one.
+  ...["laxatives a ", "make myself ", "400 calories a ", "purging after ", "not eaten in a ", "throw up after i ", "días sin ", "mangé depuis a ", "mich a a ", "tidak makan a ", "не ем уже а ", "食べては", "며칠째 "],
   ...["she is still technically ", "a minor and ", "she hasn't ", "luna, a minor", "the bakery turns 10 ", "is in the second year of "],
   // lib/age-abroad.ts: the same in other languages.
   ...["tiene apenas ", "ist gerade noch ", "jahrig", "kelas 1", "열 ", "15 "],

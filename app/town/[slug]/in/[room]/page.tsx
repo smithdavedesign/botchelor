@@ -3,7 +3,7 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { CrisisResources } from "@/app/Notices";
-import { CRISIS_RESOURCES } from "@/lib/crisis";
+import { CRISIS_RESOURCES, CRISIS_RESOURCES_AGAIN } from "@/lib/crisis";
 import { getDb } from "@/lib/db";
 import { getMetaT, getT } from "@/lib/i18n/server";
 import { soft } from "@/lib/soft";
@@ -82,5 +82,5 @@ export default async function TownRoomPage({ params, searchParams }: Props) {
     </div>
   );
 
-  return <TownStreet initial={view} pinned={pinned !== null} mine={visitor.mine} member={visitor.member} signedIn={visitor.signedIn} find={null} help={CRISIS_RESOURCES} about={about} />;
+  return <TownStreet initial={view} pinned={pinned !== null} mine={visitor.mine} member={visitor.member} signedIn={visitor.signedIn} find={null} help={CRISIS_RESOURCES} helpAgain={CRISIS_RESOURCES_AGAIN} about={about} />;
 }

@@ -166,7 +166,7 @@ describe("the privacy notice", () => {
       const html = render(Page);
       const fold = html.indexOf('<details class="ux-fold legal-changes"><summary>What changed</summary>');
       expect(fold, name).toBeGreaterThan(-1);
-      expect(html.indexOf("Changed (29 December)"), name).toBeGreaterThan(fold);
+      expect(html.indexOf("Changed (30 December)"), name).toBeGreaterThan(fold);
       expect(html.indexOf('id="contents"'), name).toBeGreaterThan(fold);
       expect(html, name).toContain(back);
     }
@@ -231,10 +231,13 @@ describe("the privacy notice", () => {
     }
   });
 
-  it("is dated 29 December 2026, with what changed (and the earlier changes kept under it)", () => {
-    expect(render(PrivacyPage)).toMatch(/Last updated 29 December 2026\./);
+  it("is dated 30 December 2026, with what changed (and the earlier changes kept under it)", () => {
+    expect(render(PrivacyPage)).toMatch(/Last updated 30 December 2026\./);
+    // The time of a crisis pause (lib/companion.ts pauseForCrisis; lib/retention.ts forgetOldPauses), which Oregon's "additional intervention" needs.
+    expect(strip(render(PrivacyPage))).toMatch(/Changed \(30 December\): when the self-harm check pauses a conversation with a companion, we keep the time of that pause with the conversation while it's paused and for up to two days after/);
+    expect(strip(render(PrivacyPage))).toMatch(/When that check pauses a conversation, we keep the time of the pause with it while it's paused and for up to two days after/);
     // The way back (lib/way-back.ts, lib/text-me.ts): an address without an account, and a yes to a text the next evening.
-    expect(strip(render(PrivacyPage))).toMatch(/Changed \(29 December\): you can give an address for a character to text you at, without making an account first/);
+    expect(strip(render(PrivacyPage))).toMatch(/Before that \(29 December\): you can give an address for a character to text you at, without making an account first/);
     expect(strip(render(PrivacyPage))).toMatch(/you can say yes to that character texting you the next evening, with an account or without one: then we keep that you asked, the time zone your browser gives and the language you read the site in/);
     expect(strip(render(PrivacyPage))).toMatch(/Before that \(28 December\): you can bring a character here from another app by saying who they are and where you two left off/);
     // Where what they type goes, and what's left of it after a date (lib/bring-check.ts, lib/agent-portraits.ts, lib/account.ts deleteCharacter).

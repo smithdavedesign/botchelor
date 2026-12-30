@@ -19,7 +19,7 @@ import { callVoiceOn } from "@/lib/companion-call-voice";
 import { faceKitOf } from "@/lib/face-kit";
 import { leadAndSuitors } from "@/lib/season-cast";
 import { isAdmin } from "@/lib/admins";
-import { CRISIS_RESOURCES } from "@/lib/crisis";
+import { pausedHelp } from "@/lib/crisis";
 import { discordAppOn, discordLinkEnd } from "@/lib/discord-app";
 import { telegramOn } from "@/lib/telegram";
 import { getLocale, getT } from "@/lib/i18n/server";
@@ -128,7 +128,7 @@ export default async function CompanionThreadPage({ params, searchParams }: { pa
     <CompanionChat
       initial={r.view}
       about={await aboutCharacter(db, r.view.character.id, await getT())}
-      initialCrisis={r.view.paused && !r.view.adults_only ? CRISIS_RESOURCES : null}
+      initialCrisis={r.view.paused && !r.view.adults_only ? pausedHelp(r.view.paused_again) : null}
       initialAllowance={allowance}
       initialExtras={extras}
       signedIn={!access.guest}

@@ -31,7 +31,7 @@ import {
   type ReplyLength,
 } from "./companion";
 import { editFacts, FACT_MAX, listFacts } from "./companion-memory";
-import { CRISIS_RESOURCES } from "./crisis";
+import { pausedHelp } from "./crisis";
 import { helpDue, HURT_RESOURCES } from "./help-lines";
 import { signedVoiceUrl, voiceNote } from "./companion-voice";
 import { siteUrl } from "./site";
@@ -107,7 +107,7 @@ function compact(view: CompanionThreadView, since?: Set<string>, limit = RECENT)
     ...(view.scene ? { scene: { place: view.scene, name: venueName(view.scene), ...(view.roleplay ? { roleplay: view.roleplay } : {}) } } : {}),
     reply_length: view.reply_length,
     remembers: view.facts,
-    ...(view.paused ? { paused: true, crisis_resources: CRISIS_RESOURCES } : {}),
+    ...(view.paused ? { paused: true, crisis_resources: pausedHelp(view.paused_again) } : {}),
     // Once, with the first reply to somebody who was hurt (lib/hurt.ts): on the site it stands under that reply.
     ...(since && helpDue(view.messages) ? { hurt_resources: HURT_RESOURCES } : {}),
   };

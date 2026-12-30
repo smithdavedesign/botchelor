@@ -6197,4 +6197,10 @@ alter table season_recaps add column if not exists guide jsonb;
 -- from the other's, and whether its owner keeps it back: { v, a: { text, line, by, at, hidden }, b: { … }, refused: { a, b } }.
 -- Null until a side is written or kept back. Colour only: nothing reads it but its page and its share picture.
 alter table episodes add column if not exists both_sides jsonb;
+-- 2026-12-30: when this conversation was last paused for the self-harm protocol, and whether that pause came within a day
+-- of the one before (lib/companion.ts pauseForCrisis; lib/crisis.ts CRISIS_AGAIN_HOURS). Oregon's companion law asks for
+-- more help for somebody who says it again after the referral, which takes knowing there was one. A time and a yes or no,
+-- never a word of what was said; the daily job clears the time a day after the pause is over (lib/retention.ts).
+alter table companion_threads add column if not exists crisis_at timestamptz;
+alter table companion_threads add column if not exists crisis_again boolean not null default false;
 `;

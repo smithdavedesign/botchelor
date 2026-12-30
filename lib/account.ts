@@ -317,6 +317,8 @@ export type CompanionConversationExport = {
   /** When they said "Not now" to a text from it the next evening (lib/text-me.ts), or turned its texts off. */
   turned_a_text_down_at: string | null;
   paused: boolean;
+  /** When the self-harm check last paused it (lib/companion.ts pauseForCrisis): kept while paused and for up to two days after. */
+  last_paused_at: string | null;
   /** The scene being played now and its roleplay (the person's own words when they wrote one), or null while texting. */
   scene: string | null;
   roleplay: unknown;
@@ -857,8 +859,8 @@ async function exportSocial(db: Db, userId: string): Promise<AccountExport["soci
 async function companionConversations(db: Db, userId: string): Promise<CompanionConversationExport[]> {
   const iso = (v: Date | string) => new Date(v).toISOString();
   const [threads, messages, facts, recaps, selfSaid, loops] = await Promise.all([
-    db.query<{ id: string; character_id: string; character: string | null; created_at: Date | string; last_at: Date | string; lang: string | null; reply_length: string; muted_proactive: boolean; follow_up_texts: boolean; text_ask_declined_at: Date | string | null; paused_at: Date | string | null; scene: string | null; roleplay: unknown; summary: string | null; brought: ThreadBrought | null }>(
-      `select t.id, t.character_id, case when ${knownToSql("c", "$1")} then c.name end as character, t.created_at, t.last_at, t.lang, t.reply_length, t.muted_proactive, t.follow_up_texts, t.text_ask_declined_at, t.paused_at, t.scene, t.roleplay, t.summary, t.brought
+    db.query<{ id: string; character_id: string; character: string | null; created_at: Date | string; last_at: Date | string; lang: string | null; reply_length: string; muted_proactive: boolean; follow_up_texts: boolean; text_ask_declined_at: Date | string | null; paused_at: Date | string | null; crisis_at: Date | string | null; scene: string | null; roleplay: unknown; summary: string | null; brought: ThreadBrought | null }>(
+      `select t.id, t.character_id, case when ${knownToSql("c", "$1")} then c.name end as character, t.created_at, t.last_at, t.lang, t.reply_length, t.muted_proactive, t.follow_up_texts, t.text_ask_declined_at, t.paused_at, t.crisis_at, t.scene, t.roleplay, t.summary, t.brought
          from companion_threads t join characters c on c.id = t.character_id
         where t.user_id = $1 order by t.created_at, t.id`,
       [userId],
@@ -907,6 +909,7 @@ async function companionConversations(db: Db, userId: string): Promise<Companion
       asks_about_plans: t.follow_up_texts,
       turned_a_text_down_at: t.text_ask_declined_at ? iso(t.text_ask_declined_at) : null,
       paused: t.paused_at !== null,
+      last_paused_at: t.crisis_at ? iso(t.crisis_at) : null,
       scene: t.scene,
       roleplay: t.roleplay ?? null,
       brought: t.brought ? { from: t.brought.from, at: t.brought.at } : null,
