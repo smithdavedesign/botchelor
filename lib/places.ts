@@ -271,9 +271,11 @@ export function namedPlace(text: string): string | null {
  * Where a text points, and how strong a destination it is (lib/plans.ts agreedPlan). A real destination — one of their
  * homes, a specific venue ("the bowling alley"), or a place named with a going cue ("come to the aquarium") — is
  * `strong`. A bare kind-of-place word, which is often just logistics ("I'll bring the coffee" is not a café), is weak,
- * so a strong destination earlier in the exchange outranks it. Null when the text names nowhere.
+ * so a strong destination earlier in the exchange outranks it. `loose` (#3119): the weak word isn't a kind of place itself,
+ * only something had or done at one ("breakfast", "a song"), so it needs a plan's shape around it. Null when the text
+ * names nowhere.
  */
-export function placeProposal(text: string, from: string, to: string): { place: PlaceId; strong: boolean } | null {
+export function placeProposal(text: string, from: string, to: string): { place: PlaceId; strong: boolean; loose?: true } | null {
   const t = text.slice(0, 300);
   if (MY_HOME.test(t)) return { place: `home@${shortName(from)}'s place`, strong: true };
   if (YOUR_HOME.test(t)) return { place: `home@${shortName(to)}'s place`, strong: true };
@@ -281,8 +283,10 @@ export function placeProposal(text: string, from: string, to: string): { place: 
   if (specific) return { place: specific, strong: true };
   const named = namedPlace(t) ?? ACTIVITIES.find(([re]) => re.test(t))?.[1];
   if (named) return { place: `elsewhere@${named}`, strong: true };
-  const weak = kind(t, false) ?? kind(t, true) ?? HINTS.find(([re]) => fires(re, t))?.[1];
-  return weak ? { place: weak, strong: false } : null;
+  const weak = kind(t, false);
+  if (weak) return { place: weak, strong: false };
+  const loose = kind(t, true) ?? HINTS.find(([re]) => fires(re, t))?.[1];
+  return loose ? { place: loose, strong: false, loose: true } : null;
 }
 
 /**

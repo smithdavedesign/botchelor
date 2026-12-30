@@ -7,7 +7,7 @@
  */
 import type { Db } from "./db";
 import type { Turn } from "./conversation";
-import { agreedPlan, type AgreedPlan, type PlanText } from "./plans";
+import { agreedPlan, type AgreedPlan, type PlanText, withoutPlaceTalk } from "./plans";
 import { planPlace } from "./places";
 import type { End, Plan } from "./relationships";
 import { isText, type ChainItem } from "./text-chain-shared";
@@ -73,7 +73,7 @@ export type PlannedPlan = { place: PlaceId; text: string; by: End; from?: Plan["
  */
 export function plannedPlanOf(plans: readonly Pick<Plan, "text" | "by" | "episode_id" | "from">[], followupOf: string, names: Record<End, string>): PlannedPlan | null {
   const of = plans.filter((p) => p.episode_id === followupOf);
-  const one = (p: (typeof of)[number]) => ({ text: p.text, from: names[p.by], to: names[p.by === "lo" ? "hi" : "lo"] });
+  const one = (p: (typeof of)[number]) => ({ text: withoutPlaceTalk(p.text), from: names[p.by], to: names[p.by === "lo" ? "hi" : "lo"] });
   const read = (xs: typeof of) => planPlace(xs.map(one));
   const texts = of.filter((p) => p.from === "texts");
   const used = texts.length && read(texts) ? texts : of;

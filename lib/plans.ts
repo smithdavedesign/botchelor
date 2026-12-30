@@ -49,6 +49,23 @@ const proposes = (text: string): boolean => (PROPOSE.test(text) || /\?/.test(tex
  * a date's own lines only propose with a plan's shape ("let's", "how about", "next time", "meet me"), never a bare "?".
  */
 const proposesOnDate = (text: string): boolean => PROPOSE.test(text) && !NOT_A_PROPOSAL.test(text);
+/** A day, a time or a promise: what a plan has when it doesn't ask ("Tacos on Friday.", "I'll get the noodles."). */
+const WHEN_OR_PROMISE =
+  /\b(?:(?:mon|tues|wednes|thurs|fri|satur|sun)days?|tonight|tomorrow|(?:this|next) (?:week|weekend|morning|afternoon|evening|time)|\d{1,2} ?(?:am|pm)|o'clock|i'll|i will|we'll|we will|on me|my treat|it is(?=[.!]*$))\b/i;
+/** A few words on their own are the offer itself ("Tacos, then."). */
+const FRAGMENT_WORDS = 3;
+const planShaped = (sentence: string): boolean =>
+  proposes(sentence) || WHEN_OR_PROMISE.test(sentence.replace(/’/g, "'")) || sentence.split(/\s+/).length <= FRAGMENT_WORDS;
+/**
+ * #3119 (the 2026-12-30-0905 run: "I judge eggs and mostly they are breakfast. Are you free to compare failures?" / "Yes"
+ * booked the corner café as the place they agreed): a text without the sentences that only mention food or something else
+ * done at a place (placeProposal's `loose`) and aren't shaped like a plan themselves. A place they name always stays.
+ */
+export const withoutPlaceTalk = (text: string): string =>
+  text
+    .split(/(?<=[.!?…])\s+/)
+    .filter((s) => planShaped(s) || !placeProposal(s, "", "")?.loose)
+    .join(" ");
 const saysYes = (text: string): boolean => YES.test(text) && !NO.test(text);
 /** A refusal ("no thanks", "I'd rather not", "another time"): a yes in the JSON with this in the line isn't a yes (lib/moves.ts). */
 export const saysNo = (text: string): boolean => NO.test(text);
@@ -132,7 +149,7 @@ export function agreedPlan(texts: readonly PlanText[], names: Record<End, string
       const t = recent[i];
       if (t.who === reply.who) continue;
       if (refusesPlan(t.text)) break;
-      const p = where(t);
+      const p = where({ who: t.who, text: withoutPlaceTalk(t.text) });
       if (!p || !proposes(t.text)) continue;
       if (!place || (p.strong && !strong)) {
         proposal = t;
