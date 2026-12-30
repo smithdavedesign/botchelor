@@ -15,7 +15,7 @@ import type { ReactNode } from "react";
 import { prerender } from "react-dom/static";
 import type { Turn } from "@/lib/conversation";
 import { tFor } from "@/lib/i18n/server";
-import { cutSeason, GUIDE_DATES, GUIDE_EPISODES, guideEpisode, quotesOf, seasonGuide, type CutDate } from "@/lib/season-guide";
+import { cutSeason, GUIDE_DATES, GUIDE_EPISODES, GUIDE_VERSION, guideEpisode, quotesOf, seasonGuide, type CutDate } from "@/lib/season-guide";
 import { getSeasonRecap } from "@/lib/season-recap";
 import { callsOn, saveCall, scoreOf, seasonCalls, settleCall } from "@/app/shows/botchelor/[slug]/watched-store";
 import { startTestDb } from "./helpers";
@@ -30,7 +30,7 @@ const dayOf = (d: CutDate) => Math.floor((d.at.getTime() - START.getTime()) / 86
 describe("the cut (cutSeason)", () => {
   const cast = new Set(["juniper", "nell"]);
 
-  it("follows the couples who met again, the cast's first, and fills each episode with the most-called one-offs of its days", () => {
+  it("follows the couples who met again, the one with the most dates first, and fills each episode with the most-called one-offs of its stretch", () => {
     const dates = [
       date("cs1", "chud", "sable", 1, { hour: 9 }),
       date("jn1", "juniper", "nell", 1, { hour: 10 }),
@@ -45,16 +45,46 @@ describe("the cut (cutSeason)", () => {
       date("cs5", "chud", "sable", 10),
     ];
     const cut = cutSeason(dates, cast, START);
-    // Two of the cast outrank a couple with more dates; each couple once before either a second time; then the one-offs,
-    // the most called first, and the one nobody called left out by nothing but room.
+    // Five dates outrank two of the cast with three, so the busier couple names each episode; each couple once before
+    // either again; then the one-offs, the most called first, and the one nobody called left out by nothing but room.
     expect(cut).toEqual([
-      { lead: "jn1", dates: ["cs1", "jn1", "x1", "cs2", "jn2", "x3"] },
-      { lead: "jn3", dates: ["cs3", "jn3", "cs5"] },
+      { lead: "cs1", dates: ["cs1", "jn1", "x1", "cs2", "jn2", "x3"] },
+      { lead: "cs3", dates: ["cs3", "jn3", "cs4", "cs5"] },
     ]);
     expect(cutSeason([...dates].reverse(), cast, START)).toEqual(cut);
+    // Level on dates, the cast's couple leads.
+    expect(cutSeason(dates.slice(0, 9), cast, START)[0].lead).toBe("jn1");
   });
 
-  it("never splits a day, never cuts more than ten episodes of six dates, and has a couple in an episode twice at most", () => {
+  it("shows every date of the couples a small season follows, closing an episode in the middle of a busy day to do it", () => {
+    // October's shape: one couple meets again and again inside a day or two.
+    const dates = [
+      date("cs1", "chud", "sable", 1, { hour: 1 }),
+      date("cs2", "chud", "sable", 1, { hour: 2 }),
+      date("x1", "moss", "odalys", 1, { hour: 3, calls: 3 }),
+      date("cs3", "chud", "sable", 1, { hour: 4 }),
+      date("cs4", "chud", "sable", 1, { hour: 5 }),
+      date("cs5", "chud", "sable", 1, { hour: 6 }),
+      date("cs6", "chud", "sable", 1, { hour: 7 }),
+      date("jn1", "juniper", "nell", 1, { hour: 8 }),
+      date("cs7", "chud", "sable", 2),
+      date("x2", "pilar", "tobias", 3, { hour: 1 }),
+      date("jn2", "juniper", "nell", 3, { hour: 2 }),
+      date("cs8", "chud", "sable", 3, { hour: 3 }),
+      date("cs9", "chud", "sable", 4),
+    ];
+    const cut = cutSeason(dates, cast, START);
+    expect(cut).toEqual([
+      { lead: "cs1", dates: ["cs1", "cs2", "x1", "cs3", "cs4"] },
+      { lead: "cs5", dates: ["cs5", "cs6", "jn1", "cs7"] },
+      // A new day starts the third, so the one-off earlier that day is in it.
+      { lead: "cs8", dates: ["x2", "jn2", "cs8", "cs9"] },
+    ]);
+    const shown = cut.flatMap((e) => e.dates);
+    for (const d of dates) if (d.id.startsWith("cs") || d.id.startsWith("jn")) expect(shown, d.id).toContain(d.id);
+  });
+
+  it("keeps a big season's days whole, never cuts more than ten episodes of six dates, and gives no couple a whole episode", () => {
     const dates: CutDate[] = [];
     for (let day = 1; day <= 30; day++) {
       dates.push(date(`jn${day}`, "juniper", "nell", day, { hour: 1 }));
@@ -63,19 +93,21 @@ describe("the cut (cutSeason)", () => {
     }
     const byId = new Map(dates.map((d) => [d.id, d]));
     const cut = cutSeason(dates, cast, START);
-    expect(cut.length).toBeGreaterThan(1);
-    expect(cut.length).toBeLessThanOrEqual(GUIDE_EPISODES);
+    expect(cut).toHaveLength(GUIDE_EPISODES);
     const shown = cut.flatMap((e) => e.dates);
     expect(new Set(shown).size).toBe(shown.length);
     let through = 0;
     for (const e of cut) {
       const days = e.dates.map((id) => dayOf(byId.get(id)!));
       expect(e.dates.length).toBeLessThanOrEqual(GUIDE_DATES);
-      expect(e.dates).toContain(e.lead);
+      // The couple with the most dates names the episode.
+      expect(e.lead).toMatch(/^jn/);
       expect(days).toEqual([...days].sort((x, y) => x - y));
       expect(days[0]).toBeGreaterThan(through);
       through = days[days.length - 1];
-      for (const pair of ["jn", "cs"]) expect(e.dates.filter((id) => id.startsWith(pair)).length).toBeLessThanOrEqual(2);
+      // Both couples are in every episode, and the storylines never take more than their four dates of the six.
+      expect(e.dates.some((id) => id.startsWith("cs"))).toBe(true);
+      expect(e.dates.filter((id) => /^(jn|cs)/.test(id)).length).toBeLessThanOrEqual(4);
       // The rest of the room goes to the most called.
       expect(e.dates.some((id) => id.endsWith("-9"))).toBe(true);
     }
@@ -167,7 +199,7 @@ describe("a closed season's guide", () => {
     await aired("late", J, N, 3, "second_date");
     expect(await seasonGuide(t.db, OCTOBER)).toEqual(before);
     const kept = (await t.db.query<{ guide: { v: number; episodes: unknown[] } }>(`select guide from season_recaps where season_id = $1`, [OCTOBER])).rows[0].guide;
-    expect(kept).toMatchObject({ v: 1, episodes: [{ lead: "jn1" }, { lead: "jn3" }] });
+    expect(kept).toMatchObject({ v: GUIDE_VERSION, episodes: [{ lead: "jn1" }, { lead: "jn3" }] });
   });
 
   it("plays an episode beat by beat: each date's place, its lines, its twist, the takes that may be shown, then how it ended", async () => {
@@ -259,6 +291,14 @@ describe("a closed season's guide", () => {
     expect(await guideEpisode(t.db, OCTOBER, 1)).toBeNull();
     // Nothing before it any more: no look back.
     expect((await guideEpisode(t.db, OCTOBER, 2))!.beats[0].kicker).toBe("The date: Sable and Chud");
+  });
+
+  it("cuts a season again when its kept cut is an older version's, from the dates public by then", async () => {
+    await t.db.query(`update season_recaps set guide = $2::jsonb where season_id = $1`, [OCTOBER, JSON.stringify({ v: GUIDE_VERSION - 1, episodes: [{ lead: "jn3", dates: ["jn3"] }] })]);
+    const guide = await seasonGuide(t.db, OCTOBER);
+    expect(guide.map((e) => e.dates.map((d) => d.id))).toEqual([["late", "cs2", "jn3", "cs3"]]);
+    const kept = (await t.db.query<{ guide: unknown }>(`select guide from season_recaps where season_id = $1`, [OCTOBER])).rows[0].guide;
+    expect(kept).toEqual({ v: GUIDE_VERSION, episodes: [{ lead: "late", dates: ["late", "cs2", "jn3", "cs3"] }] });
   });
 });
 

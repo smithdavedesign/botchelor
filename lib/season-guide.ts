@@ -6,9 +6,10 @@
  * the season's page leads with them (app/shows/botchelor/[slug]).
  *
  *  - The cut (cutSeason, pure). A season's storylines are its busiest couples: up to GUIDE_THREADS pairs who met twice or
- *    more, the cast's first. Its days are split into runs that each hold about the same share of those couples' dates,
- *    and each run is an episode: up to GUIDE_STORY of their dates, one a couple before any gets a second, then one-off
- *    dates of the same days up to GUIDE_DATES, the most called first.
+ *    more, the one with the most dates first. The season is split into runs that each hold about the same share of those
+ *    couples' dates, and each run is an episode: up to GUIDE_STORY of their dates, one a couple before any gets another,
+ *    then one-off dates of the same stretch up to GUIDE_DATES, the most called first. A small season shows every date of
+ *    the couples it follows; a big one keeps its days whole.
  *  - Frozen: cut once, on the first read after the finale froze, and kept beside it (season_recaps.guide), so "episode 4"
  *    is the same dates for good. GUIDE_VERSION cuts every season again, as RECAP_VERSION does a finale.
  *  - As public as its parts: every read checks every date again (lib/home-clip.ts STILL_PUBLIC), so a date taken down or
@@ -40,7 +41,7 @@ import { featurableSql } from "./story-check-gate";
 import { venueName } from "./venues";
 
 /** The stored cut's version: a season cut by an older one is cut again on its next read. */
-export const GUIDE_VERSION = 1;
+export const GUIDE_VERSION = 2;
 /** The most episodes a season is cut into, the most dates in one, and how many of those may be the storylines'. */
 export const GUIDE_EPISODES = 10;
 export const GUIDE_DATES = 6;
@@ -63,18 +64,28 @@ export type CutEpisode = { lead: string; dates: string[] };
 const pairOf = (d: Pick<CutDate, "a" | "b">): string => (d.a < d.b ? `${d.a}|${d.b}` : `${d.b}|${d.a}`);
 const aired = (x: CutDate, y: CutDate): number => x.at.getTime() - y.at.getTime() || x.id.localeCompare(y.id);
 
-/** A season's dates cut into episodes (pure): the same dates, cast and start always give the same cut. */
+/**
+ * A season's dates cut into episodes (pure): the same dates, cast and start always give the same cut.
+ *
+ * Recut 2026-12-30 (GUIDE_VERSION 2; Dave: "Recut", to "so each follows its busiest couple first"). The first cut ranked
+ * the cast's couples first and kept every day whole. October's golden couple met eleven times, most of them inside three
+ * days, and got three of the season's 27 dates. Now the couple with the most dates is followed first, and a season small
+ * enough to show every date of the couples it follows does: a run closes once it holds GUIDE_STORY of them, in the
+ * middle of a day if it has to.
+ */
 export function cutSeason(all: readonly CutDate[], cast: ReadonlySet<string>, start: Date): CutEpisode[] {
   const dates = [...all].sort(aired);
+  if (!dates.length) return [];
   const onCast = (d: CutDate) => Number(cast.has(d.a)) + Number(cast.has(d.b));
   const dayOf = (d: CutDate) => Math.floor((d.at.getTime() - start.getTime()) / DAY_MS);
 
   const byPair = new Map<string, CutDate[]>();
   for (const d of dates) byPair.set(pairOf(d), [...(byPair.get(pairOf(d)) ?? []), d]);
   // Ranked by how much of a story they are, never by how it went: a couple who kept ending in disaster is a storyline too.
+  // The most dates first, then the cast's, then the most called.
   const threads = [...byPair.entries()]
     .flatMap(([key, ds]) => (ds.length > 1 ? [{ key, cast: onCast(ds[0]), dates: ds.length, calls: ds.reduce((n, d) => n + d.calls, 0), first: ds[0].at.getTime() }] : []))
-    .sort((x, y) => y.cast - x.cast || y.dates - x.dates || y.calls - x.calls || x.first - y.first || x.key.localeCompare(y.key))
+    .sort((x, y) => y.dates - x.dates || y.cast - x.cast || y.calls - x.calls || x.first - y.first || x.key.localeCompare(y.key))
     .slice(0, GUIDE_THREADS)
     .map((thread) => thread.key);
   const followed = new Set(threads);
@@ -82,28 +93,38 @@ export function cutSeason(all: readonly CutDate[], cast: ReadonlySet<string>, st
   // A season nobody met twice in has no storyline to pace it by: every date counts the same.
   const story = dates.filter((d) => followed.has(pairOf(d)));
   const paced = story.length ? story : dates;
-  const want = Math.min(GUIDE_EPISODES, Math.ceil(paced.length / (story.length ? GUIDE_STORY : GUIDE_DATES)));
-  // A run starts on the first new day after its share is reached: a day is never split between two episodes.
-  const starts: number[] = [];
-  let share = -1;
+  const room = story.length ? GUIDE_STORY : GUIDE_DATES;
+  const want = Math.min(GUIDE_EPISODES, Math.ceil(paced.length / room));
+  // How many of the paced dates a run may hold before it closes where it stands. A season whose episodes have room for
+  // every one of them closes a run when it is full, so none is left out; a bigger one shows a share of them whatever the
+  // cut, so its days stay whole until one holds two runs' worth.
+  const most = paced.length <= want * room ? room : (2 * paced.length) / want;
+  // Where each run starts, in air order. A run is due when the next paced date belongs to a later share of them than the
+  // open run; it starts with that date's day if the day is new, and at the date itself if the open run is full.
+  const starts = [0];
+  let held = 0;
   paced.forEach((d, i) => {
-    const due = Math.floor((i * want) / paced.length);
-    if (due > share && (i === 0 || dayOf(paced[i - 1]) !== dayOf(d))) {
-      starts.push(dayOf(d));
-      share = due;
+    const due = Math.floor((i * want) / paced.length) >= starts.length;
+    const newDay = i > 0 && dayOf(paced[i - 1]) !== dayOf(d);
+    if (due && (newDay || held >= most)) {
+      starts.push(dates.findIndex((x) => (newDay ? dayOf(x) === dayOf(d) : x.id === d.id)));
+      held = 0;
     }
+    held += 1;
   });
-  const runs: CutDate[][] = starts.map(() => []);
-  for (const d of dates) runs[Math.max(0, starts.findLastIndex((day) => day <= dayOf(d)))].push(d);
+  const runs = starts.map((from, k) => dates.slice(from, starts[k + 1] ?? dates.length));
 
   return runs.map((run) => {
+    // A couple's dates of the run, in the order they're taken: how it started, where it stood, then what came between.
+    const lines = threads.map((key) => {
+      const theirs = run.filter((d) => pairOf(d) === key);
+      return theirs.length > 2 ? [theirs[0], theirs[theirs.length - 1], ...theirs.slice(1, -1)] : theirs;
+    });
+    // One a couple, the busiest first, before any gets another.
     const picked: CutDate[] = [];
-    for (const second of [false, true]) {
-      for (const key of threads) {
-        if (picked.length >= GUIDE_STORY) break;
-        const theirs = run.filter((d) => pairOf(d) === key);
-        const d = second ? (theirs.length > 1 ? theirs[theirs.length - 1] : undefined) : theirs[0];
-        if (d) picked.push(d);
+    for (let turn = 0; picked.length < GUIDE_STORY && lines.some((line) => line.length > turn); turn++) {
+      for (const line of lines) {
+        if (picked.length < GUIDE_STORY && line[turn]) picked.push(line[turn]);
       }
     }
     const seen = new Set(picked.map(pairOf));
