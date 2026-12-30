@@ -68,7 +68,7 @@ changing what the show does. Nobody was available to ask, so the decisions are w
   - a JSON body sent as text/plain, so there's no CORS preflight;
   - with the existing extra `path` field, and `ref` on a share link's visit;
   - `referrer` is `document.referrer` only when its origin isn't ours, else `null`.
-- **`visit`:** once per browser session (sessionStorage), on every page. Since 2026-12-21 it's sent once the page has been on screen for 2 seconds or was scrolled, clicked or typed in (`sendVisitWhenSeen`), so a prerender or a link-preview fetch isn't a visitor.
+- **`visit`:** once per browser session (sessionStorage), on every page. It's sent when our own analytics would count the visitor (`sendVisitWhenSeen`): at once for a tap, a click or a key, else when the page is hidden or left after 2 seconds on screen or a scroll. A page that is loaded and never touched or left sends nothing, so a prerender, a link-preview fetch or a script that loads the page and waits isn't a visitor. (2026-12-21 to 2026-12-30 it was sent after 2 seconds on screen, which such a script passes: RepoHQ had 729 for the week to 12-23 while the daily numbers for those seven days added up to 51.)
 - **`activate`:** the first time a browser uses **the core action, starting a date** (sending a character on a blind
   date). Once per browser (localStorage). It now also counts a date started from a character's page or a couple's
   page, not only from `/create`.

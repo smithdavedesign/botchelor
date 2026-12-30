@@ -15,6 +15,7 @@ beforeEach(async () => {
   await t.reset();
   await t.db.query(`delete from metrics_digests`);
   await t.db.query(`delete from web_events`);
+  await t.db.query(`delete from landing_counts`);
   await t.db.query(`delete from orders`);
   await t.db.query(`delete from plan_checkouts`);
   await t.db.query(`delete from email_sends`);
@@ -61,6 +62,8 @@ describe("the message", () => {
     previous_visitors: 40,
     new_visitors: 100,
     returned: 7,
+    left_out: { unseen: 31, glances: 1 },
+    landings: 64,
     created: 12,
     brought: 2,
     started: 9,
@@ -89,6 +92,8 @@ describe("the message", () => {
   it("says the numbers plainly", () => {
     const text = formatDigest(base, "https://botchelor.com");
     expect(text).toContain("*Visitors:* 120 (+200% on the day before)");
+    expect(text).toContain("*Not counted as visitors:* 31 page loads that never said the page was shown or left · 1 glance (under 2 seconds, no scroll, no click)");
+    expect(text).toContain("*Landings before any cookie choice:* 64 from other sites and tagged links (bots left out, our own visits in)");
     expect(text).toContain("12 made a character · 9 started a date · 6 watched one end · 4 made an account · 2 clicked Buy · 3 opened a checkout · 2 characters brought here to text with");
     expect(text).toContain("1 paid order ($10: 1 episode pack), 1 new plan");
     expect(text).toContain("producthunt 80 (9 made a character)");
@@ -120,6 +125,11 @@ describe("sending", () => {
     await visit("v-one-aaaaaa", ["character_created", "date_started"]);
     await visit("v-two-bbbbbb", ["begin_checkout"], "reddit");
     await visit("v-old-cccccc", [], "direct", "2026-11-29T10:00:00Z");
+    // A load that never said its page was shown, and a glance: said in the message, never counted as visitors.
+    await event("v-load-eeeeee", "page_view", `${DAY}T09:00:00Z`);
+    await visit("v-peek-ffffff");
+    // Landings counted before consent; the /meet door's arrival row is its page's landing counted a second time.
+    await t.db.query(`insert into landing_counts (day, source, path, n) values ($1, 'reddit', '/', 4), ($1, 'threads', '/watch', 3), ($1, 'threads', '/meet/town/new', 9)`, [DAY]);
     // An admin's browser and test purchase: never counted.
     await t.db.query(`insert into admins (user_id) values ('admin-1') on conflict do nothing`);
     await event("v-admin-dddd", "page_view", `${DAY}T11:00:00Z`, { user_id: "admin-1" });
@@ -139,6 +149,8 @@ describe("sending", () => {
     expect(await sendMetricsDigest(t.db, env, fake, NOW)).toEqual({ sent: "discord", day: DAY });
     expect(posts).toHaveLength(1);
     expect(posts[0]).toContain("**Visitors:** 2");
+    expect(posts[0]).toContain("**Not counted as visitors:** 1 page load that never said the page was shown or left · 1 glance (under 2 seconds");
+    expect(posts[0]).toContain("**Landings before any cookie choice:** 7 from other sites and tagged links");
     expect(posts[0]).toContain("1 made a character · 1 started a date");
     expect(posts[0]).toContain("1 clicked Buy");
     expect(posts[0]).toContain("1 paid order ($10\\: 1 episode pack)");

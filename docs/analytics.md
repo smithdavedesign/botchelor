@@ -371,6 +371,10 @@ daily job's upkeep part (`app/api/jobs/daily`, step `metrics_digest`, about 16:2
 numbers (`lib/metrics-digest.ts`):
 
 - visitors, against the day before, and how many of the day's new visitors have come back on a later day so far;
+- what that count leaves out (2026-12-30): the page loads that never said their page was shown or left
+  (`totals.unseen_visitors`) and the glances (`totals.glance_visitors`), so a day of "1 visitor" reads beside how many
+  loads weren't counted as people; and the day's landings from other sites and tagged links, counted before any consent
+  choice (`landing_counts`: bots out, our own visits in), the one number here a visitor who never allows analytics is in;
 - the funnel steps that matter: made a character, started a date, watched one end, made an account, clicked Buy, and
   opened a checkout (a Stripe checkout made for a signed-in person's Subscribe, from `plan_checkouts`); then the
   characters brought here to text with, which nobody made in the builder (`characters.brought_at`);

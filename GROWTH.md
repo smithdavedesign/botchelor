@@ -5,7 +5,7 @@ funnel beacon in `app/funnel.ts`:
 
 | Event | Fires when | Where |
 |---|---|---|
-| `visit` | any page opens, once per browser session | `app/FunnelBeacon.tsx` (root layout) |
+| `visit` | once per browser session, when our own analytics would count the visitor: a tap, a click or a key, or a page hidden or left after 2 seconds on screen or a scroll (`sendVisitWhenSeen`) | `app/FunnelBeacon.tsx` (root layout) |
 | `activate` | **the core action: starting a date**, the first time a browser does it, from `/create`, a character's page or a couple's page (the last two since 2026-11-01) | `trackConversion("date_started")` in `app/conversion.ts` |
 | `checkout` | someone clicks Buy in the shop (intent, not a payment), counted on the click itself | `app/shop/BuyButton.tsx` |
 
