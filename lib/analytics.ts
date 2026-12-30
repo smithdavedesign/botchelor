@@ -115,6 +115,7 @@ export type AnalyticsEvent =
   | "step_in_line_withheld" // a cast line on a step-in date was never said (it voiced self-harm, or failed the PG check): the episode and why
   | "novella_saved" // a season's novella draft was kept (lib/novella.ts): the season, how many chapters and words; never the text
   | "novella_published" // a season's novella was put on the site: the season
+  | "both_sides_saved" // tellings written on the Mac were checked (lib/both-sides.ts): how many were kept and refused, and the model; never the text
   | "novella_unpublished" // a season's novella was taken down: the season
   | "pod_script_written" // a week's Botchelor Pod script was written (lib/pod.ts): the week and how many turns; never the words
   | "pod_published" // a week's Botchelor Pod got its audio and went public: the week, its length and size

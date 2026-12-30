@@ -6193,4 +6193,8 @@ alter table telegram_links add column if not exists locale text;
 -- 2026-12-30: a closed season's episode guide (lib/season-guide.ts): its dates cut into numbered episodes, kept beside the
 -- frozen finale so an episode's number means the same dates for good. {v, episodes: [{lead, dates}]}; null until first read.
 alter table season_recaps add column if not exists guide jsonb;
+-- 2026-12-30: both sides of the date (lib/both-sides.ts): each character's own telling of an aired date, written apart
+-- from the other's, and whether its owner keeps it back: { v, a: { text, line, by, at, hidden }, b: { … }, refused: { a, b } }.
+-- Null until a side is written or kept back. Colour only: nothing reads it but its page and its share picture.
+alter table episodes add column if not exists both_sides jsonb;
 `;
