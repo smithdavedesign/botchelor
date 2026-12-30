@@ -15,6 +15,9 @@
  *    someone gone private leaves its episode at once, and an episode with nothing left is gone with it.
  *  - Unspoiled: the list (seasonGuide) says who, where and when, never how. An episode tells its own dates' endings as it
  *    plays, and its "Previously on" only those of the episodes before it.
+ *  - A game on rewatch (Dave, 2026-12-30: "Guess each ending"): before a date's ending the episode asks the viewer to
+ *    call it, then says whether they did. The calls and the score stay on their device; no prediction is made, and no
+ *    points are scored (app/api/predictions takes a pick only before a date airs).
  *  - $0: rows the show already stores. No model call, nothing drawn, nothing a date reads back (lib/engine.ts).
  */
 import type { NightFace } from "./ceremony-night";
@@ -300,7 +303,9 @@ export async function guideEpisode(db: Db, seasonId: string, n: number, t: T = e
       ...quotesOf(more.transcript ?? [], more.best_line).map(({ turn, text }) => ({ kicker: shortName(who[turn.side].name), lines: [`“${text}”`], image: faceForTurn(shots[who[turn.side].id], turn), faces: [who[turn.side]], ...on })),
       ...(more.twist.trim() ? [{ kicker: t("The twist"), lines: [more.twist.trim()], image: film?.scenes[1]?.src ?? null, faces: [d.a, d.b], ...on }] : []),
       ...toCamera,
-      { kicker: t("How it ended"), lines: [t(ENDING_LABELS[row.ending]), more.finale.trim()].filter(Boolean), faces: [d.a, d.b], ...on },
+      // The viewer's call, before the date tells: a game on their own device (app/shows/botchelor/[slug]/watched-store.ts).
+      { kicker: t("Call it"), lines: [t("How does it end for {a} and {b}?", { a: shortName(d.a.name), b: shortName(d.b.name) })], faces: [d.a, d.b], ask: d.id, ...on },
+      { kicker: t("How it ended"), lines: [t(ENDING_LABELS[row.ending]), more.finale.trim()].filter(Boolean), faces: [d.a, d.b], reveal: { id: d.id, ending: row.ending }, ...on },
     ];
   });
   if (!dates.length) return null;

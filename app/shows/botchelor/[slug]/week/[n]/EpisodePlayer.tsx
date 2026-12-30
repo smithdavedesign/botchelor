@@ -6,12 +6,16 @@ import Avatar from "@/app/Avatar";
 import Icon from "@/app/Icon";
 import { useT } from "@/app/I18nProvider";
 import type { NightFace } from "@/lib/ceremony-night";
+import { ENDING_LABELS, ENDINGS, type Ending } from "@/lib/rules";
 import type { Beat } from "@/lib/season-episode";
 import { showSetBackground, washedBackground } from "@/lib/show-sets";
-import { markWatched } from "../../watched-store";
+import { callsOn, markWatched, saveCall, seasonCalls, settleCall, type Calls } from "../../watched-store";
 
 /** How long a beat with no clip stays up: long enough to read (a date's own line runs to 280 characters), never a blink. */
 const readMs = (b: Beat) => Math.min(12_000, Math.max(3200, 1400 + b.lines.join(" ").length * 55));
+
+/** How long the question stays up before the date tells anyway: a call is a tap, and nobody has to make one. */
+const ASK_MS = 9000;
 
 /** What stands behind a beat's faces: the place's own photo when the beat has one, else the show's stage. */
 const behind = (b?: Beat) => (b?.backdrop ? washedBackground(b.backdrop, 0.35) : showSetBackground("stage", 0.45));
@@ -19,7 +23,9 @@ const behind = (b?: Beat) => (b?.backdrop ? washedBackground(b.backdrop, 0.35) :
 /**
  * An episode, one beat at a time: a clip runs to its end, a picture long enough to read. Plays on by itself until paused.
  * The week's episode of a lead season (lib/season-episode.ts) and a closed season's (lib/season-guide.ts): `faces` are on
- * its cover, and on a beat that names none; `watched` ticks it off on this browser once its last beat is up.
+ * its cover, and on a beat that names none; `watched` ticks it off on this browser once its last beat is up, and keeps
+ * the viewer's calls on a closed season's dates (a beat's `ask`, settled by its `reveal`). A call is made once, and
+ * never after its date has told.
  */
 export default function EpisodePlayer({ beats, faces, after, watched }: { beats: Beat[]; faces: NightFace[]; after: { href: string; label: string }; watched?: { season: string; n: number } }) {
   const t = useT();
@@ -32,6 +38,15 @@ export default function EpisodePlayer({ beats, faces, after, watched }: { beats:
   const last = at >= beats.length - 1;
   const go = (n: number) => setAt(Math.min(beats.length - 1, Math.max(0, n)));
   const drop = (src: string) => setBroken((s) => new Set(s).add(src));
+  const season = watched?.season;
+  const n = watched?.n;
+  const [calls, setCalls] = useState<Calls>({});
+  useEffect(() => {
+    if (season) setCalls(seasonCalls(season));
+  }, [season]);
+  const ask = season && b?.ask ? b.ask : null;
+  const asking = Boolean(ask && !calls[ask]);
+  const made = ask ? calls[ask]?.pick : null;
   useEffect(() => {
     if (!playing || !b) return;
     if (last) {
@@ -39,14 +54,33 @@ export default function EpisodePlayer({ beats, faces, after, watched }: { beats:
       return;
     }
     if (clip) return; // the clip moves it on
-    const id = window.setTimeout(() => setAt((n) => n + 1), readMs(b));
+    const id = window.setTimeout(() => setAt((i) => i + 1), asking ? ASK_MS : readMs(b));
     return () => window.clearTimeout(id);
-  }, [playing, b, last, clip]);
-  const season = watched?.season;
-  const n = watched?.n;
+  }, [playing, b, last, clip, asking]);
   useEffect(() => {
     if (last && b && season && n) markWatched(season, n);
   }, [last, b, season, n]);
+  // The date has told: a call made on it is right or wrong from here on, and one not made is shut. Kept in the page as
+  // well as on the device: a private window keeps nothing, and the episode still plays by its calls.
+  const reveal = season ? b?.reveal : undefined;
+  const mine = reveal ? calls[reveal.id] : undefined;
+  useEffect(() => {
+    if (!season || !reveal) return;
+    const settled = settleCall(mine, reveal.ending);
+    if (!settled) return;
+    const kept = saveCall(season, reveal.id, settled);
+    setCalls((c) => ({ ...c, ...kept }));
+  }, [season, reveal, mine]);
+  const call = (pick: Ending) => {
+    if (!season || !ask) return;
+    const kept = saveCall(season, ask, { pick });
+    setCalls((c) => ({ ...c, ...kept }));
+    go(at + 1);
+  };
+  const told = callsOn(
+    beats.flatMap((x) => (x.reveal ? [x.reveal] : [])),
+    calls,
+  );
 
   if (!b)
     return (
@@ -126,6 +160,24 @@ export default function EpisodePlayer({ beats, faces, after, watched }: { beats:
         {b.lines.map((l, i) => (
           <p key={i}>{l}</p>
         ))}
+        {ask &&
+          (asking ? (
+            <p className="cta-row week-call" role="group" aria-label={b.kicker}>
+              {ENDINGS.map((ending) => (
+                <button key={ending} type="button" className="button-ghost small" data-track="season-episode-call" onClick={() => call(ending)}>
+                  {t(ENDING_LABELS[ending])}
+                </button>
+              ))}
+            </p>
+          ) : (
+            <p className="week-verdict">{made ? t("Your call: {pick}", { pick: t(ENDING_LABELS[made]) }) : t("You've seen how this one ends.")}</p>
+          ))}
+        {reveal && mine?.pick && (
+          <p className="week-verdict" data-right={mine.pick === reveal.ending}>
+            {mine.pick === reveal.ending ? t("You called it.") : t("Not this time. Your call: {pick}", { pick: t(ENDING_LABELS[mine.pick]) })}
+          </p>
+        )}
+        {last && told.length > 0 && <p className="week-score">{t("You called {right} of {n} in this episode.", { right: told.filter(Boolean).length, n: told.length })}</p>}
         {b.href && (
           <p className="small">
             <Link href={b.href} data-track="week-episode-date">

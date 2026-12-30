@@ -96,6 +96,9 @@ show's weekly night. `app/after-dark/town` (After Hours, `TOWN_AFTER_HOURS=1`) o
 - **A closed season's page asks before it tells** (Dave, 2026-12-30): `/shows/botchelor/<season>` leads with what there
   is to play and folds the finale; `?finale=1` is the finale as the whole page. The episode list (`seasonGuide`) says who,
   where and when, never how; an episode tells its own dates' endings as it plays (`tests/season-guide.test.ts`).
+- **A closed season's episode asks for a call before each ending** (Dave, 2026-12-30: "Guess each ending"): a `Beat.ask`
+  before the `Beat.reveal`, kept in the viewer's own `localStorage` (`watched-store.ts`). It is not a prediction: no
+  row, no points, no crowd split. Don't wire it to `app/api/predictions`, which closes when a date airs.
 - **Private dates:** any lookup by episode id goes through `lib/date-access.ts` (`tests/private-dates-closed.test.ts`).
 - **Empty-room rule:** every crowd count goes through `lib/crowd-threshold.ts` (`CROWD_MIN`, default 10);
   `tests/crowd-threshold.test.ts` pins the files that may show counts.
