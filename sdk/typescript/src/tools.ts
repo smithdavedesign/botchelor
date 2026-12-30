@@ -1,7 +1,7 @@
 // Generated from the Botchelor MCP server's tool list (lib/mcp/sdk-gen.ts). Do not edit: run `npm run sdk:types`.
-// Server version 2.76.0.
+// Server version 2.77.0.
 
-export const SERVER_VERSION = "2.76.0";
+export const SERVER_VERSION = "2.77.0";
 
 export const TOOL_NAMES = [
   "add_person",
@@ -511,6 +511,8 @@ export type ToolArgs = {
     keep_name?: boolean;
     /** true: keep a look-alike. */
     keep_look_alike?: boolean;
+    /** Original art as its portrait. */
+    art_id?: string;
     /** true: only the check. */
     check_only?: boolean;
     /** Optional in session. */
