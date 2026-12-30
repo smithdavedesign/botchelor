@@ -35,6 +35,7 @@ import { POST as postEpisode } from "@/app/api/episodes/route";
 import { GET as getEpisodeRoute } from "@/app/api/episodes/[id]/route";
 import { GET as getSecondDate, POST as postSecondDate } from "@/app/api/episodes/[id]/second-date/route";
 import { POST as postSlidingDoors } from "@/app/api/episodes/[id]/sliding-doors/route";
+import { withoutPlaceTalk } from "../../plans";
 import { type PlanSource } from "../../relationships";
 import { awaitHouseBotYes, dateNotAgreed } from "../../swipes";
 import { haveDated, swipeGateOn } from "../../swipe-gate";
@@ -170,7 +171,7 @@ async function secondDateWhere(db: Db, episodeId: string, opts: { named?: boolea
   const plan = row.setup?.plan ?? [];
   if (plan.length) {
     // The place the plan points at, read as the booking read it (lib/places.ts planPlace); homes by either name.
-    const pointed = planPlace(plan.map((text) => ({ text, from: row.a, to: row.b })));
+    const pointed = planPlace(plan.map((text) => ({ text: withoutPlaceTalk(text), from: row.a, to: row.b })));
     // setup.plan keeps the texts, not who sent them, so "my place" can name either home: a home is a home here.
     const same = pointed !== null && (pointed === place || (pointed.startsWith("home@") && place.startsWith("home@")));
     if (same) return { venue, where_note: `Their texts after the date pointed there (${quote(plan)})${stand ? `: ${standIn}` : `: ${name}`}.` };
