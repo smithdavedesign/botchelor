@@ -171,37 +171,50 @@ export function sendFunnel(kind: FunnelKind): void {
   }
 }
 
-const ACTS = ["scroll", "pointerdown", "keydown"] as const;
+/** A hand on the page: a tap or a click, or a key. A scroll is not one: a script scrolls a page it never shows anyone. */
+const HAND = ["pointerdown", "keydown"] as const;
 
 /** How long a page has to be on screen before its visit counts (lib/engagement.ts calls anything shorter a glance). */
 export const SEEN_MS = 2000;
 
-/** Whether a page was really looked at (pure): on screen for SEEN_MS in all, or scrolled, clicked or typed in. */
-export function visitSeen(s: { visibleMs: number; acted: boolean }): boolean {
-  return s.acted || s.visibleMs >= SEEN_MS;
+/**
+ * Whether a page that is going away was really looked at (pure): on screen for SEEN_MS in all, or scrolled. The test
+ * our own analytics puts to a visitor's page_leave rows (lib/engagement.ts GLANCE_SQL).
+ */
+export function visitSeen(s: { visibleMs: number; scrolled: boolean }): boolean {
+  return s.scrolled || s.visibleMs >= SEEN_MS;
 }
 
 /**
- * Sends this session's `visit` once the page has really been on screen (visitSeen), not the moment it loads. A load
- * alone also comes from Chrome prerendering a page nobody opens, a link-preview fetcher with a browser's name and a
- * script that loads the page and quits: our own analytics leaves those out as glances, RepoHQ's beacon counted them,
- * and on 2026-12-09 it showed 1,734 visitors for a week in which /admin/analytics had 54 new ones. Returns the cleanup.
+ * Sends this session's `visit` when our own analytics would count the visitor (lib/engagement.ts SEEN_FILTER), and at
+ * no other time: at once for a hand on the page (HAND), else when the page is hidden or left having been on screen for
+ * SEEN_MS or scrolled (visitSeen). Never on a timer.
+ *
+ * A load alone also comes from Chrome prerendering a page nobody opens, a link-preview fetcher with a browser's name
+ * and a script that loads the page and quits. Our own analytics leaves those out as glances; RepoHQ's beacon counted
+ * them, and on 2026-12-09 it showed 1,734 visitors for a week in which /admin/analytics had 54 new ones. From
+ * 2026-12-21 the visit waited for two seconds on screen, which a script that loads a page and waits passes as a reader
+ * does: RepoHQ still had 729 for the week to 12-23, 717 of them with no referrer, while the daily numbers for those
+ * seven days added up to 51. What a script doesn't do is touch the page or tell us the page was left, and that is the
+ * proof both counts now ask for. Returns the cleanup.
  */
 export function sendVisitWhenSeen(): () => void {
   const doc = document as Document & { prerendering?: boolean };
   let visibleMs = 0;
   let since: number | null = null;
-  let timer: ReturnType<typeof setTimeout> | undefined;
+  let scrolled = false;
   let done = false;
 
   const onScreen = () => !doc.prerendering && document.visibilityState === "visible";
 
   const cleanup = () => {
-    clearTimeout(timer);
     document.removeEventListener("visibilitychange", onVisibility);
     document.removeEventListener("prerenderingchange", onVisibility);
+    document.removeEventListener("scroll", onScroll, true);
+    window.removeEventListener("pagehide", onLeave);
+    window.removeEventListener("pageshow", onVisibility);
 
-    for (const e of ACTS) document.removeEventListener(e, onAct, true);
+    for (const e of HAND) document.removeEventListener(e, onHand, true);
   };
 
   const finish = () => {
@@ -212,27 +225,36 @@ export function sendVisitWhenSeen(): () => void {
     sendFunnel("visit");
   };
 
-  function onVisibility() {
-    if (onScreen()) {
-      if (since !== null) return;
-
-      since = Date.now();
-      timer = setTimeout(finish, Math.max(0, SEEN_MS - visibleMs));
-    } else if (since !== null) {
+  function onLeave() {
+    if (since !== null) {
       visibleMs += Date.now() - since;
       since = null;
-      clearTimeout(timer);
     }
+
+    if (visitSeen({ visibleMs, scrolled })) finish();
   }
 
-  function onAct() {
-    if (onScreen() && visitSeen({ visibleMs, acted: true })) finish();
+  function onVisibility() {
+    if (!onScreen()) onLeave();
+    else if (since === null) since = Date.now();
+  }
+
+  function onHand(e: Event) {
+    if (e.isTrusted && onScreen()) finish();
+  }
+
+  function onScroll() {
+    if (onScreen()) scrolled = true;
   }
 
   document.addEventListener("visibilitychange", onVisibility);
   document.addEventListener("prerenderingchange", onVisibility);
+  document.addEventListener("scroll", onScroll, { capture: true, passive: true });
+  // A tab closed while it is on screen says so here; one brought back from the back/forward cache starts its clock again.
+  window.addEventListener("pagehide", onLeave);
+  window.addEventListener("pageshow", onVisibility);
 
-  for (const e of ACTS) document.addEventListener(e, onAct, { capture: true, passive: true });
+  for (const e of HAND) document.addEventListener(e, onHand, { capture: true, passive: true });
 
   onVisibility();
 

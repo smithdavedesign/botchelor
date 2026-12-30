@@ -1,6 +1,7 @@
 import type { Db } from "./db";
 import { escapeDiscord, type DiscordMessage } from "./discord";
 import { loadEngagement, OURS_FILTER, SEEN_FILTER, type Engagement } from "./engagement";
+import { MEET_ARRIVAL_PATTERN } from "./landing-counts";
 import { loadOurIds } from "./our-traffic";
 import { companionFreePerDay } from "./companion-plan";
 import { planPriceCents } from "./paid-plans";
@@ -41,6 +42,13 @@ export type Digest = {
   previous_visitors: number;
   new_visitors: number;
   returned: number;
+  /**
+   * What `visitors` leaves out (lib/engagement.ts SEEN_FILTER): browsers that loaded a page and never said it was shown
+   * or left, and glances. In the message, so a quiet day reads beside how many loads were not counted as people.
+   */
+  left_out: { unseen: number; glances: number };
+  /** Landings from another site or a tagged link, counted before any consent choice (landing_counts: bots out, our own in). */
+  landings: number;
   created: number;
   /** Characters brought here to text with (from another app, or off the free tools' page): never in `created`. */
   brought: number;
@@ -322,7 +330,7 @@ export async function loadBusiness(db: Db, day: string, ours: string[], env: Env
 }
 
 /** The digest's numbers from the engagement report the admin page reads (lib/engagement.ts), so the two always agree. */
-export function digestFrom(e: Engagement, money: MoneyDay, health: Health, business: Business, brought: number): Digest {
+export function digestFrom(e: Engagement, money: MoneyDay, health: Health, business: Business, brought: number, landings: number): Digest {
   const step = (key: string) => e.funnel.find((f) => f.key === key)?.visitors ?? 0;
   return {
     day: e.query.from,
@@ -330,6 +338,8 @@ export function digestFrom(e: Engagement, money: MoneyDay, health: Health, busin
     previous_visitors: e.previous.visitors,
     new_visitors: e.returning.new_visitors,
     returned: e.returning.returned,
+    left_out: { unseen: e.totals.unseen_visitors, glances: e.totals.glance_visitors },
+    landings,
     created: step("character_created"),
     brought,
     started: step("date_started"),
@@ -353,13 +363,15 @@ export async function loadDigest(db: Db, day: string, now = new Date()): Promise
     loadEngagement(db, { from: day, to: day, includeOurs: false, host: "show" }, now),
     loadOurIds(db),
   ]);
-  const [money, health, business, brought] = await Promise.all([
+  const [money, health, business, brought, landed] = await Promise.all([
     moneyOn(db, day, ours),
     loadHealth(db, day, ours, engagement.totals.engaged_visitors),
     loadBusiness(db, day, ours),
     db.query<{ n: number }>(`select count(*)::int as n from characters where brought_at >= $1 and brought_at < $2 and not (owner_id = any($3::text[]))`, [dayStart(day), dayStart(day, 1), ours]),
+    // The whole day's landings, not the report's top 50 rows; the /meet door's arrival rows are each counted by their page.
+    db.query<{ n: number }>(`select coalesce(sum(n), 0)::int as n from landing_counts where day = $1 and path !~ $2`, [day, MEET_ARRIVAL_PATTERN]),
   ]);
-  return digestFrom(engagement, money, health, business, Number(brought.rows[0]?.n ?? 0));
+  return digestFrom(engagement, money, health, business, Number(brought.rows[0]?.n ?? 0), Number(landed.rows[0]?.n ?? 0));
 }
 
 const dollars = (cents: number) => `$${(cents / 100).toFixed(cents % 100 ? 2 : 0)}`;
@@ -377,6 +389,7 @@ export function shareText(s: Share): string {
 }
 
 const usd = (v: number) => `$${v.toFixed(2)}`;
+const count = (n: number, what: string) => `${n} ${what}${n === 1 ? "" : "s"}`;
 const bySource = (rows: { source: string; n: number }[]) => (rows.length ? rows.map((r) => `${r.source} ${r.n}`).join(", ") : "none");
 
 /** The money lines: the paywall, cancels, cost against money in, who buys by source, and the agents. */
@@ -408,6 +421,8 @@ export function formatDigest(d: Digest, site: string): string {
   return [
     `*Botchelor, ${d.day} (UTC day)*`,
     `*Visitors:* ${d.visitors} (${change(d.visitors, d.previous_visitors)}). ${d.new_visitors} new, ${d.returned} of them came back on a later day so far.`,
+    `*Not counted as visitors:* ${count(d.left_out.unseen, "page load")} that never said the page was shown or left · ${count(d.left_out.glances, "glance")} (under 2 seconds, no scroll, no click)`,
+    `*Landings before any cookie choice:* ${d.landings} from other sites and tagged links (bots left out, our own visits in)`,
     `*Funnel:* ${d.created} made a character · ${d.started} started a date · ${d.watched} watched one end · ${d.signups} made an account · ${d.buy_clicks} clicked Buy · ${d.money.checkouts} opened a checkout · ${d.brought} character${d.brought === 1 ? "" : "s"} brought here to text with`,
     `*Money in:* ${money}`,
     `*Activation:* ${shareText(d.health.activation_7d)} of the last 7 days' new visitors made a character`,
