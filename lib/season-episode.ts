@@ -15,13 +15,27 @@ import { houseScene } from "./house-scenes";
 import { english, type T } from "./i18n/translate";
 import { shortName } from "./names";
 import { portraitPathSql } from "./portrait-sql";
-import { REPORT_HIDE_THRESHOLD } from "./rules";
+import { REPORT_HIDE_THRESHOLD, type Ending } from "./rules";
 import { seasonFormatNow } from "./season-format-store";
 import { heldNights, type HeldNight } from "./season-nights";
 import { ceremonyRecapLine } from "./season-story";
 
-/** One thing on screen: a picture or a clip (or the faces, over the place's photo when it has one), and the words. */
-export type Beat = { kicker: string; lines: string[]; image?: string | null; clip?: string | null; faces?: NightFace[]; backdrop?: string | null; href?: string };
+/**
+ * One thing on screen: a picture or a clip (or the faces, over the place's photo when it has one), and the words.
+ * A closed season's episode (lib/season-guide.ts) also asks the viewer to call a date's ending (`ask`, the date) on the
+ * beat before the one that shows it (`reveal`).
+ */
+export type Beat = {
+  kicker: string;
+  lines: string[];
+  image?: string | null;
+  clip?: string | null;
+  faces?: NightFace[];
+  backdrop?: string | null;
+  href?: string;
+  ask?: string;
+  reveal?: { id: string; ending: Ending };
+};
 export type SeasonEpisode = { show: string; week: number; finale: boolean; lead: NightFace; beats: Beat[]; weeks: number[] };
 
 const DATES_MAX = 7;

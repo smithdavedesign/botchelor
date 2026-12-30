@@ -669,7 +669,8 @@ opened on the golden couple. A closed season now has numbered episodes to play i
 
 - **Code:** [`lib/season-guide.ts`](../lib/season-guide.ts) (the cut, the list, an episode's beats),
   `app/shows/botchelor/[slug]/SeasonGuide.tsx` (the list), `episode/[n]/page.tsx` (one episode, in the week episode's
-  player), `Watched.tsx` and `watched-store.ts` (which ones this browser has played). **Tests:** `tests/season-guide.test.ts`.
+  player), `Watched.tsx` and `watched-store.ts` (which ones this browser has played, and its calls on the endings).
+  **Tests:** `tests/season-guide.test.ts`.
 - **Which seasons:** any closed season with no held weeks. A lead season (The Botchelor) already has its weeks
   ([`lib/season-episode.ts`](../lib/season-episode.ts)); the page puts those first the same way.
 
@@ -711,6 +712,25 @@ contradicting itself.
   seasons index's "The full finale" and an episode's last link go there.
 
 $0: stored rows only. No model call and nothing drawn; a date's ending is the engine's and nothing here is read back.
+
+### Guess each ending (2026-12-30)
+
+Dave picked it from the extras for ended seasons: "Guess each ending". A closed season's dates took their last
+prediction the day they aired, so a rewatch had nothing to play for. Now it does.
+
+- **The question.** Before a date's "How it ended" beat the episode has a "Call it" beat (`Beat.ask`, the date's id):
+  "How does it end for Juniper and Nell?" over the three endings as buttons. A tap keeps the call and moves on. With no
+  tap the question stays up nine seconds (`ASK_MS`) and the date tells anyway: nobody has to play.
+- **The answer.** The ending beat (`Beat.reveal`, the date and its ending) says "You called it." or "Not this time."
+  under the ending. A call is made once. A date that told with no call has its question shut (`{pick: null}`), since a
+  call after the ending is no call.
+- **The score.** The episode's last beat says how many of its calls were right, and the season's page says the same for
+  the season, under a line that says what the game is. Only calls an episode has settled count.
+- **Where it lives.** `localStorage`, key `bz_calls_<season>`, in `watched-store.ts` beside the watched episodes: read
+  through `seasonCalls`, which drops anything that isn't a call. Nothing is sent: no row, no route, no sign-in. It is
+  not a prediction (`app/api/predictions` takes a pick only before a date airs), scores no points and feeds no
+  leaderboard, and it shows no crowd split: there would be nobody in the room to count.
+- **Not in a lead season's week episode:** those beats carry no `ask`, and the player asks only when it has one.
 
 ## Flair and the round-up (2026-11-29)
 

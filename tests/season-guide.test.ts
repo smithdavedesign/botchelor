@@ -1,6 +1,7 @@
 // A closed season's episode guide (lib/season-guide.ts; Dave, 2026-12-30): the cut, the list that tells no ending, an
-// episode's beats, and the season's page, which leads with the episodes and folds the finale under them.
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+// episode's beats, the season's page, which leads with the episodes and folds the finale under them, and the viewer's
+// own calls on each ending, kept on their device.
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/headers", () => ({
   cookies: async () => ({ get: () => undefined, has: () => false, getAll: () => [] }),
@@ -16,6 +17,7 @@ import type { Turn } from "@/lib/conversation";
 import { tFor } from "@/lib/i18n/server";
 import { cutSeason, GUIDE_DATES, GUIDE_EPISODES, guideEpisode, quotesOf, seasonGuide, type CutDate } from "@/lib/season-guide";
 import { getSeasonRecap } from "@/lib/season-recap";
+import { callsOn, saveCall, scoreOf, seasonCalls, settleCall } from "@/app/shows/botchelor/[slug]/watched-store";
 import { startTestDb } from "./helpers";
 
 const OCTOBER = "2026-10-19";
@@ -177,7 +179,7 @@ describe("a closed season's guide", () => {
     expect(kickers.at(-1)).toBe("Next time");
     expect(ep.beats.at(-1)!.lines).toEqual(["Sable and Chud", "Juniper and Nell"]);
     const karaoke = ep.beats.filter((b) => b.href === "/episodes/jn1?play=1");
-    expect(karaoke.map((b) => b.kicker)).toEqual(["The date: Juniper and Nell", "Juniper", "Nell", "Juniper", "The twist", "To camera", "To camera", "How it ended"]);
+    expect(karaoke.map((b) => b.kicker)).toEqual(["The date: Juniper and Nell", "Juniper", "Nell", "Juniper", "The twist", "To camera", "To camera", "Call it", "How it ended"]);
     expect(karaoke[0].lines).toEqual(["Karaoke for two", "The hill, for jn1"]);
     expect(karaoke[0].backdrop).toMatch(/^\/cast\/venue-jazz_bar-/);
     expect(karaoke[2].lines).toEqual(["“Loyal, or bored.”"]);
@@ -187,6 +189,22 @@ describe("a closed season's guide", () => {
     expect(beach.map((b) => b.lines[0])).toEqual(["“To camera, the second of cs1”"]);
     await t.db.query(`update episodes set confessionals_shared = true where id = 'cs1'`);
     expect((await guideEpisode(t.db, OCTOBER, 1))!.beats.filter((b) => b.href === "/episodes/cs1?play=1" && b.kicker === "To camera")).toHaveLength(2);
+  });
+
+  it("asks for a call on every date just before it tells, and the question gives nothing away", async () => {
+    const { beats } = (await guideEpisode(t.db, OCTOBER, 1))!;
+    const asks = beats.flatMap((b, i) => (b.ask ? [i] : []));
+    expect(asks.map((i) => beats[i].ask)).toEqual(["cs1", "jn1", "x1", "jn2"]);
+    expect(asks.map((i) => beats[i + 1].reveal)).toEqual([
+      { id: "cs1", ending: "second_date" },
+      { id: "jn1", ending: "second_date" },
+      { id: "x1", ending: "disaster" },
+      { id: "jn2", ending: "disaster" },
+    ]);
+    expect(beats.filter((b) => b.reveal)).toHaveLength(asks.length);
+    expect(beats[asks[1]]).toMatchObject({ kicker: "Call it", lines: ["How does it end for Juniper and Nell?"], href: "/episodes/jn1?play=1" });
+    expect(beats[asks[1]].reveal).toBeUndefined();
+    expect((await guideEpisode(t.db, OCTOBER, 1, tFor("es")))!.beats[asks[1]].lines).toEqual(["¿Cómo termina lo de Juniper y Nell?"]);
   });
 
   it("opens a later episode on how it last went for the couples in it, in the reader's language, and closes the last on nothing", async () => {
@@ -241,5 +259,72 @@ describe("a closed season's guide", () => {
     expect(await guideEpisode(t.db, OCTOBER, 1)).toBeNull();
     // Nothing before it any more: no look back.
     expect((await guideEpisode(t.db, OCTOBER, 2))!.beats[0].kicker).toBe("The date: Sable and Chud");
+  });
+});
+
+describe("a viewer's calls on a closed season (watched-store)", () => {
+  /** A browser's storage, as much of it as the store reads. */
+  function browser(kept: Record<string, string> = {}) {
+    const m = new Map(Object.entries(kept));
+    vi.stubGlobal("window", { localStorage: { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) } });
+    return m;
+  }
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("keeps a call by season and date, and a call is right or wrong once its date has told", () => {
+    browser();
+    expect(seasonCalls(OCTOBER)).toEqual({});
+    saveCall(OCTOBER, "jn1", { pick: "second_date" });
+    saveCall(OCTOBER, "x1", { pick: "friends" });
+    expect(seasonCalls(OCTOBER)).toEqual({ jn1: { pick: "second_date" }, x1: { pick: "friends" } });
+    expect(seasonCalls("2026-11-01")).toEqual({});
+    // Nothing counts until an episode has shown the ending.
+    expect(scoreOf(seasonCalls(OCTOBER))).toEqual({ called: 0, right: 0 });
+    expect(settleCall(seasonCalls(OCTOBER).jn1, "second_date")).toEqual({ pick: "second_date", right: true });
+    expect(settleCall(seasonCalls(OCTOBER).x1, "disaster")).toEqual({ pick: "friends", right: false });
+    saveCall(OCTOBER, "jn1", { pick: "second_date", right: true });
+    const calls = saveCall(OCTOBER, "x1", { pick: "friends", right: false });
+    expect(scoreOf(calls)).toEqual({ called: 2, right: 1 });
+    // Settled once: playing the episode again changes nothing.
+    expect(settleCall(calls.jn1, "second_date")).toBeNull();
+  });
+
+  it("shuts a date's question once it has told with no call, and never scores it", () => {
+    browser();
+    const passed = settleCall(undefined, "disaster");
+    expect(passed).toEqual({ pick: null });
+    const calls = saveCall(OCTOBER, "jn2", passed!);
+    expect(seasonCalls(OCTOBER)).toEqual({ jn2: { pick: null } });
+    expect(settleCall(calls.jn2, "disaster")).toBeNull();
+    expect(scoreOf(calls)).toEqual({ called: 0, right: 0 });
+  });
+
+  it("scores an episode on the dates that were called, whatever the rest of the season holds", () => {
+    const endings = [
+      { id: "cs1", ending: "second_date" as const },
+      { id: "jn1", ending: "second_date" as const },
+      { id: "x1", ending: "disaster" as const },
+    ];
+    expect(callsOn(endings, {})).toEqual([]);
+    expect(callsOn(endings, { cs1: { pick: "second_date", right: true }, jn1: { pick: null }, x1: { pick: "friends" }, cs3: { pick: "disaster", right: false } })).toEqual([true, false]);
+  });
+
+  it("reads past anything on the device that isn't a call, and plays on when nothing can be kept", () => {
+    browser({ [`bz_calls_${OCTOBER}`]: JSON.stringify({ jn1: { pick: "second_date", right: true }, x1: { pick: "a wedding" }, jn2: "disaster", cs1: null, cs2: { pick: "friends", right: "yes" } }) });
+    expect(seasonCalls(OCTOBER)).toEqual({ jn1: { pick: "second_date", right: true }, cs2: { pick: "friends" } });
+    browser({ [`bz_calls_${OCTOBER}`]: "[not json" });
+    expect(seasonCalls(OCTOBER)).toEqual({});
+    browser({ [`bz_calls_${OCTOBER}`]: JSON.stringify(["second_date"]) });
+    expect(seasonCalls(OCTOBER)).toEqual({});
+    // A private window: reading and writing both throw.
+    vi.stubGlobal("window", {
+      get localStorage(): Storage {
+        throw new Error("storage is off");
+      },
+    });
+    expect(saveCall(OCTOBER, "jn1", { pick: "disaster" })).toEqual({ jn1: { pick: "disaster" } });
+    expect(seasonCalls(OCTOBER)).toEqual({});
   });
 });
