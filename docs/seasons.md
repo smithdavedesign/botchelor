@@ -661,6 +661,57 @@ neither has two dates in November: November's finale names nobody.
 finale with nobody, the row written once, the stage and the notice after it, a wedding only at a later finale, and the
 switch.
 
+## A closed season's episode guide (2026-12-30)
+
+Dave, 2026-12-30: "Do we have enough data and content to make them into actual netflix like seasons? … can we start
+building out the shows and seasons." October was 138 aired dates and November 529, each behind one finale page that
+opened on the golden couple. A closed season now has numbered episodes to play in order, and its page leads with them.
+
+- **Code:** [`lib/season-guide.ts`](../lib/season-guide.ts) (the cut, the list, an episode's beats),
+  `app/shows/botchelor/[slug]/SeasonGuide.tsx` (the list), `episode/[n]/page.tsx` (one episode, in the week episode's
+  player), `Watched.tsx` and `watched-store.ts` (which ones this browser has played). **Tests:** `tests/season-guide.test.ts`.
+- **Which seasons:** any closed season with no held weeks. A lead season (The Botchelor) already has its weeks
+  ([`lib/season-episode.ts`](../lib/season-episode.ts)); the page puts those first the same way.
+
+### The cut
+
+`cutSeason` is pure: the season's public dates, its cast and its first day in, episodes out.
+
+1. **The storylines** are the couples who met twice or more, ranked by how many of the two are on the season's cast,
+   then by dates, then by viewers' calls, then by who met first. The first eight are followed (`GUIDE_THREADS`). An
+   ending is never read: a couple who kept ending in disaster is a storyline too.
+2. **The episodes** are runs of whole days. The runs each hold about the same share of the storylines' dates, four an
+   episode (`GUIDE_STORY`), ten episodes at most (`GUIDE_EPISODES`). A day is never split. A season nobody met twice in
+   is paced by all its dates, six an episode.
+3. **Each episode** takes one date from every storyline with a date in its days, then a second (their last of those
+   days) while it has fewer than four; then one-off dates of the same days up to six (`GUIDE_DATES`): the most called,
+   then the cast's, then the earliest. It plays them in the order they aired.
+4. **Its name and picture** are its lead date's: the highest-ranked storyline's date in it, by that date's own title
+   (written without the ending, `lib/episode-title.ts`), else the place.
+
+The cut is made once, on the first read after the finale is frozen, and kept in `season_recaps.guide`
+(`{v, episodes: [{lead, dates}]}`), so "episode 4" is the same dates for good. Bumping `GUIDE_VERSION` cuts every
+season again. Dates left out of the stored cut: After Dark's, another show's, and any the story check found
+contradicting itself.
+
+### What a viewer sees
+
+- **The list** (`seasonGuide`): number, name, days, how many dates and who is in them, over the lead date's place. Never
+  how a date ended. Every read checks every date again, so one taken down, reported away or with someone gone private
+  leaves its episode at once; an episode with nothing left drops out and the others keep their numbers.
+- **An episode** (`guideEpisode`, `/shows/botchelor/<season>/episode/<n>`, not indexed): "Previously on" for the couples
+  who are back (how their last date in an earlier episode ended), then each date as beats: its title and setting over the
+  place's photo, up to three of its own lines (each act's line its speaker was most taken with, the best line always,
+  on the speaker's mood still when one is drawn), its twist, the takes to camera the episode page would show (the
+  house's own, or either side's once shared; the filmed clip when the date has one), and how it ended. Then "Next
+  time": who, never how. The last beat links the next episode, or the finale after the last one.
+- **The season's page:** the title card shows the cast and a Play button (the first episode this browser hasn't
+  played through; kept in `localStorage`, never sent). The finale's sections sit in a closed `<details>` under the
+  episodes, so the page's words are still all there for a search engine. `?finale=1` draws the finale as before; the
+  seasons index's "The full finale" and an episode's last link go there.
+
+$0: stored rows only. No model call and nothing drawn; a date's ending is the engine's and nothing here is read back.
+
 ## Flair and the round-up (2026-11-29)
 
 Before Season 3, so a visitor knows who's who (David: "tags and flair for previous winners, contenders, which season").

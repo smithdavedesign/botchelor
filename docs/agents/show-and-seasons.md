@@ -33,6 +33,7 @@ change one. The style rules (TV, not a database UI) are in [../show-style.md](..
 | [lib/group-dates.ts](../../lib/group-dates.ts), [lib/group-dates-run.ts](../../lib/group-dates-run.ts), [lib/mixer-fill.ts](../../lib/mixer-fill.ts), [lib/mixer-room.ts](../../lib/mixer-room.ts), [lib/mixer-night.ts](../../lib/mixer-night.ts) | Mixers and doubles; every table is an ordinary episode. |
 | [lib/double-links.ts](../../lib/double-links.ts) | "Bring a friend" double-date links (`/double/<code>`). |
 | [lib/reunion.ts](../../lib/reunion.ts), [lib/season-recap.ts](../../lib/season-recap.ts), [lib/season-finale.ts](../../lib/season-finale.ts), [lib/season-roundup.ts](../../lib/season-roundup.ts), [lib/show-flair.ts](../../lib/show-flair.ts) | $0 Reunion; frozen recap; engaged/married; closed-season flair chips. |
+| [lib/season-guide.ts](../../lib/season-guide.ts), [lib/season-episode.ts](../../lib/season-episode.ts) | What a closed season has to play: a classic season cut into numbered episodes, frozen beside its finale (`season_recaps.guide`); a lead season's held weeks. Both play in `week/[n]/EpisodePlayer.tsx`. |
 | [lib/tournaments.ts](../../lib/tournaments.ts) | Audience-voted brackets, computed from votes and clock on read. |
 | [lib/season-page.ts](../../lib/season-page.ts), [lib/show-week.ts](../../lib/show-week.ts) | A lead season's live page; what any format's big night needs (`mustDate`, `showNight`). |
 | [lib/show-run.ts](../../lib/show-run.ts), [lib/show-dates.ts](../../lib/show-dates.ts), [lib/show-story.ts](../../lib/show-story.ts), [lib/show-rows.ts](../../lib/show-rows.ts), [lib/bot-island.ts](../../lib/bot-island.ts) | A second show (Bot Island, `BOT_ISLAND=1`): own seasons `<show>-s1`, own daily ceiling. |
@@ -92,6 +93,9 @@ show's weekly night. `app/after-dark/town` (After Hours, `TOWN_AFTER_HOURS=1`) o
 - **The show stays unspoiled** (David, 2026-11-28): a date with a house character never states its ending in a notice
   (`SHOW_DATE_TEASE`); share cards, synopses, credits and flair never imply one. Flair only from closed seasons.
   Episode titles never contain the ending.
+- **A closed season's page asks before it tells** (Dave, 2026-12-30): `/shows/botchelor/<season>` leads with what there
+  is to play and folds the finale; `?finale=1` is the finale as the whole page. The episode list (`seasonGuide`) says who,
+  where and when, never how; an episode tells its own dates' endings as it plays (`tests/season-guide.test.ts`).
 - **Private dates:** any lookup by episode id goes through `lib/date-access.ts` (`tests/private-dates-closed.test.ts`).
 - **Empty-room rule:** every crowd count goes through `lib/crowd-threshold.ts` (`CROWD_MIN`, default 10);
   `tests/crowd-threshold.test.ts` pins the files that may show counts.
@@ -109,7 +113,7 @@ show's weekly night. `app/after-dark/town` (After Hours, `TOWN_AFTER_HOURS=1`) o
 ## Tests and checks
 Run a subset with `npx vitest run --maxWorkers=1 tests/<file>`:
 - Seasons and cast: `seasons`, `season-cast`, `season-clocks`, `season-format`, `season-format-botchelor`,
-  `botchelor-suitors`, `season-vote`, `season-gen`, `season-page`, `season-pages`, `season-poster`, `season-recap`,
+  `botchelor-suitors`, `season-vote`, `season-gen`, `season-page`, `season-pages`, `season-poster`, `season-recap`, `season-guide`,
   `season-finale`, `show-run`, `show-seasons`, `bot-island`, `show-week`, `lead-season-feed`.
 - Rituals: `ceremony`, `recoupling`, `sunday-premiere`, `hometowns`, `producer`, `producer-lines`, `house-scenes`,
   `house-conflict`, `cast-chat`, `situations`, `dares`, `dare-points`, `weekly-recap`, `casting*`.

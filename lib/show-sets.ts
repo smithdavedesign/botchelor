@@ -33,8 +33,10 @@ export const SHOW_SET_VERSION = "v3";
 export const showSetPath = (set: ShowSet): string => `/cast/set-${set}-${SHOW_SET_VERSION}.webp`;
 
 /**
- * A set as a CSS background, darkened so light words read on it: `scrim` is how dark the top is (the bottom is darker
- * still, where the words sit).
+ * One of the show's own pictures as a CSS background, darkened so light words read on it: `scrim` is how dark the top
+ * is (the bottom is darker still, where the words sit). A set, or a date's place behind its faces (lib/season-guide.ts).
  */
-export const showSetBackground = (set: ShowSet, scrim = 0.5): string =>
-  `linear-gradient(180deg, rgba(14,8,20,${scrim}) 0%, rgba(14,8,20,${Math.min(0.94, Math.round((scrim + 0.3) * 100) / 100)}) 100%), url(${showSetPath(set)})`;
+export const washedBackground = (src: string, scrim = 0.5): string =>
+  `linear-gradient(180deg, rgba(14,8,20,${scrim}) 0%, rgba(14,8,20,${Math.min(0.94, Math.round((scrim + 0.3) * 100) / 100)}) 100%), url(${src})`;
+
+export const showSetBackground = (set: ShowSet, scrim = 0.5): string => washedBackground(showSetPath(set), scrim);

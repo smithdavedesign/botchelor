@@ -125,7 +125,8 @@ describe("the season pages", () => {
     const leaves = (await t.db.query<{ id: string }>(`select id from characters where is_house and id <> $1 order by id limit 1`, [stays])).rows[0].id;
     await t.db.query(`insert into season_casts (season_id, character_id, slot, source) values ($1, $2, 0, 'dealt'), ($1, $3, 1, 'dealt'), ('2026-11-01', $2, 0, 'survivor')`, [OCTOBER, stays, leaves]);
     const { default: SeasonPage } = await import("@/app/shows/botchelor/[slug]/page");
-    html = await render(await SeasonPage({ params: Promise.resolve({ slug: "october-2026" }) }));
+    // The finale itself: a season with episodes to play opens on those and folds it (tests/season-guide.test.ts).
+    html = await render(await SeasonPage({ params: Promise.resolve({ slug: "october-2026" }), searchParams: Promise.resolve({ finale: "1" }) }));
   }, 60_000);
 
   it("the finale is a wide page led by a title card: the golden couple large over the venue of their date", () => {
