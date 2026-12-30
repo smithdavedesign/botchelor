@@ -45,9 +45,10 @@ they are: one narrator call writes both and sees both souls (`lib/showrunner.ts`
 - **A telling is not a memory.** Nothing is written but `episodes.both_sides`; a character's memory, lessons and canon
   never read it.
 - **Checked before it's kept:** the show's text check (PG, adults only, no real people), in the first person, no talk
-  about prompts or AI, no eight words in a row from either character's private soul or its lessons
-  (`lib/private-leak.ts`), and neither dealbreaker, which is the quiz's answer. One that fails is refused with its
-  reason, so the script writes it again; a side refused five times stops being asked for.
+  about prompts or AI, no eight words in a row from what either character keeps private (its soul, its lessons, the
+  two private answers of "Go deeper" and the private entries of its life so far; `lib/private-leak.ts`), and neither
+  dealbreaker, which is the quiz's answer. One that fails is refused with its reason, so the script writes it again; a
+  side refused five times stops being asked for.
 - **An owner can keep their character's side back** and show it again. A side kept back before it was written is never
   asked for. Nobody can hide the other side. It comes off the page at once; Cloudflare keeps a picture for an hour, so
   the page links the picture at a new address as soon as the tellings change.

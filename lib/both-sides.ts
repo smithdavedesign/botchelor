@@ -203,8 +203,9 @@ const META = /\b(?:as an ai|language model|json|the_date|your_angle|how_it_ended
 
 /**
  * What only its own model is told about a character, as the self view words it (lib/character.ts): the soul it's given
- * (a house character's is in its bible), what its dates have taught it (which only its owner sees), and its
- * dealbreaker. Not its arc, which its public card shows.
+ * (a house character's is in its bible), what its dates have taught it, the two private answers of "Go deeper"
+ * (lib/extras.ts), its life so far (the private entries are in it), and its dealbreaker. Not its arc, which its public
+ * card shows.
  */
 function privateOf(c: Character): string[] {
   const soul = c.soul && !c.soul.local_only ? c.soul : (bibleFor(c.id)?.soul ?? null);
@@ -213,15 +214,21 @@ function privateOf(c: Character): string[] {
     ...(soul ? SOUL_FIELDS.map((f) => soul[f] ?? "") : []),
     ...(c.lessons?.lines ?? []),
     c.lessons?.trying_next ?? "",
+    c.extras.baggage ?? "",
+    c.extras.wins_them_over ?? "",
+    ...Object.values(c.life?.self ?? {}).flat(),
     c.dealbreaker ?? "",
   ];
 
   return told.filter((t) => t.trim());
 }
 
-/** What's public already: the two sheets, and what they said and did on the date. */
+/** What's public already: the two sheets, the public half of each life so far, and what they said and did on the date. */
 function publicOf(characters: readonly [Character, Character], turns: readonly Turn[]): string[] {
-  return [...characters.flatMap((c) => [c.bio, ...c.persona.traits, c.persona.want, c.look.appearance ?? "", c.voice ?? ""]), ...turns.flatMap((t) => [t.dialogue, t.action ?? ""])];
+  return [
+    ...characters.flatMap((c) => [c.bio, ...c.persona.traits, c.persona.want, c.look.appearance ?? "", c.voice ?? "", ...Object.values(c.life?.public ?? {}).flat()]),
+    ...turns.flatMap((t) => [t.dialogue, t.action ?? ""]),
+  ];
 }
 
 /**

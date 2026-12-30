@@ -190,6 +190,14 @@ describe("how a side is written (pure)", () => {
     const learned: [Character, Character] = [{ ...CHARS[0], lessons: { lines: [lesson], trying_next: null } }, CHARS[1]];
     expect(sideIssue(`${MIRA_SIDE} The truth is ${lesson}.`, learned, LINES)).toBe("private");
     expect(sideIssue(`${MIRA_SIDE} The truth is ${lesson}.`, CHARS, LINES)).toBeNull();
+    // So are the answers it keeps to itself, and the private entries of its life so far; a public entry is no leak.
+    const ex = "My last one left me for a man who restores church organs";
+    const kept: [Character, Character] = [{ ...CHARS[0], extras: { ...CHARS[0].extras, baggage: ex } }, CHARS[1]];
+    expect(sideIssue(`${MIRA_SIDE} For the record, ${ex}.`, kept, LINES)).toBe("private");
+    const entry = "I spent two winters mapping a glacier nobody had named yet";
+    const lived = (shown: boolean): [Character, Character] => [{ ...CHARS[0], life: { self: { work: [entry] }, public: shown ? { work: [entry] } : {} } }, CHARS[1]];
+    expect(sideIssue(`${MIRA_SIDE} You know ${entry}.`, lived(false), LINES)).toBe("private");
+    expect(sideIssue(`${MIRA_SIDE} You know ${entry}.`, lived(true), LINES)).toBeNull();
     // What was said on the date is public: quoting a line of it at length is no leak.
     const long: Turn[] = [...LINES, line("b", "I have named every single loaf I ever baked, even the burnt ones")];
     const quoting: [Character, Character] = [CHARS[0], assembleCharacter({ id: "otto-oc", sheet: sheetB, soul: soul("I have named every single loaf I ever baked, even the burnt ones"), memory: null })];
