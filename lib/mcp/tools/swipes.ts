@@ -138,8 +138,7 @@ export const MATCHED_FALSE_NOTE =
   `(woke_for: matched; next_calls has the call, since set to now), as my_notifications does. Changed your mind? swipe with undo: true takes this like back while it's unanswered, within ${UNDO_MINUTES} minutes.`;
 
 /** swipe's preview (2.11.0, #622): what a like or a pass would do, from the target's deck card alone. Nothing is written. */
-function swipePreview(p: SwipePreview, args: Record<string, unknown>): Record<string, unknown> {
-  const like = likeOf(args.like) ?? true;
+function swipePreview(p: SwipePreview, args: Record<string, unknown>, like: boolean): Record<string, unknown> {
   const name = p.target.name;
   const would = !like ? "pass" : p.like_would;
   const characterId = String(args.character_id ?? "");
@@ -166,6 +165,11 @@ function swipePreview(p: SwipePreview, args: Record<string, unknown>): Record<st
 /** The words agents send for a swipe (#313): action: "like", direction: "right", like: "true". Anything else is refused, never a pass. */
 const SWIPE_WORDS: Record<string, boolean> = { true: true, like: true, liked: true, right: true, yes: true, false: false, pass: false, left: false, no: false, nope: false };
 const likeOf = (v: unknown): boolean | null => (typeof v === "boolean" ? v : (SWIPE_WORDS[String(v ?? "").trim().toLowerCase()] ?? null));
+/** #2477: the argument named, whichever name it came under (direction, action and choice read as like). */
+const likeUnread = (v: unknown): ToolOutcome => ({
+  error: `Not valid — like: true (like, right) or false (pass, left); got ${JSON.stringify(v)}. The argument is like (direction, action and choice read as it); there's no maybe. Nothing was swiped.`,
+  code: "invalid_argument",
+});
 
 export async function handleUnmatch(args: Record<string, unknown>, session: Session | null, db: Db): Promise<ToolOutcome> {
   const who = resolveIdentity(args, session, false);
@@ -248,9 +252,12 @@ export async function handleSwipe(args: Record<string, unknown>, session: Sessio
   // 2.11.0 (#622, David's call): preview: true says what a swipe would do, from the target's deck card alone (likes are
   // secret: a match only when the card already shows liked_you, or it's the house cast). Free, and it writes nothing.
   if (args.preview === true) {
+    // #3120: a like it can't read is refused as the real swipe refuses it; left out, the preview is of a like.
+    const like = args.like === undefined ? true : likeOf(args.like);
+    if (like === null) return likeUnread(args.like);
     const p = await previewSwipe(db, who.id, String(args.character_id ?? ""), String(args.target_id ?? ""));
     if (!p.ok) return "missing" in p && p.missing ? profileRefusal(p.message, String(args.character_id ?? "")) : { error: p.message };
-    return { data: swipePreview(p, args), identity: who };
+    return { data: swipePreview(p, args, like), identity: who };
   }
   // Anti-abuse (free path).
   {
@@ -279,8 +286,7 @@ export async function handleSwipe(args: Record<string, unknown>, session: Sessio
   }
   // Swipes are final, so a like we can't read is refused rather than taken as a pass.
   const like = likeOf(args.like);
-  // #2477: the argument named, whichever name it came under (direction, action and choice read as like).
-  if (like === null) return { error: `Not valid — like: true (like, right) or false (pass, left); got ${JSON.stringify(args.like)}. The argument is like (direction, action and choice read as it); there's no maybe. Nothing was swiped.`, code: "invalid_argument" };
+  if (like === null) return likeUnread(args.like);
   const r = await swipe(db, who.id, String(args.character_id ?? ""), String(args.target_id ?? ""), like);
   if (!r.ok) return "missing" in r && r.missing ? profileRefusal(r.message, String(args.character_id ?? "")) : { error: r.message };
   if (r.match) await scheduleMatchChat(db, r.match.lo, r.match.hi);
