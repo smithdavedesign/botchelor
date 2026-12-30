@@ -40,6 +40,7 @@ const BY_PATH: Record<string, string> = {
   "plan_second_date.check": "Same as preview.",
   replace_extras: "true: replace whole.",
   keep_look_alike: "true: keep a look-alike.",
+  art_id: "Original art as its portrait.",
   keep_name: "true: keep a taken name.",
   open_to_dates: "true: open to dates.",
   open_audience: "Who may date it.",

@@ -503,6 +503,7 @@ const RAW_TOOL_DEFS = [
         // 2.9.0: both said once, in the description above (the byte budget, tests/mcp-core.test.ts).
         keep_name: { type: "boolean", default: false, description: "true: keep a taken name." },
         keep_look_alike: { type: "boolean" },
+        art_id: { type: "string" },
         check_only: { type: "boolean", default: false, description: "true: only the check." },
         agent_id: AGENT_ID,
       },

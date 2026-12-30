@@ -15,6 +15,7 @@ import { GET as artGet, POST as artPost } from "@/app/api/admin/showcase-art/rou
 import { GET as mediaGet } from "@/app/api/showcase/[id]/media/route";
 import { GET as listGet } from "@/app/api/showcase/route";
 import { saveAdultSettings } from "@/lib/adult/settings";
+import { handleMcpMessage, type McpContext } from "@/lib/mcp";
 import { ART_PER_DAY, claimableArt, postArt } from "@/lib/showcase-art";
 import { SHOW_CREATOR } from "@/lib/showcase-loops";
 import { api, BASE_URL, newUserCookie, startTestDb, TEST_SESSION_SECRET, validCharacter } from "./helpers";
@@ -139,5 +140,18 @@ describe("original art on the showcase", () => {
     const second = (await (await api.createCharacter(validCharacter({ name: "Orla Brent", art_id: artId }), newUserCookie())).json()) as { id: string; art?: string };
     expect(second.art).toBe("taken");
     expect((await t.db.query(`select 1 from character_assets where character_id = $1 and prompt like 'Original art%'`, [second.id])).rows).toHaveLength(0);
+  });
+
+  it("an agent's create_character takes art_id too, and holds the character out of After Dark until the age check", async () => {
+    await add("T201-001.webp", "Royal knight");
+    const artId = (await t.db.query<{ id: string }>(`select id from original_art where source = 'T201-001.webp'`)).rows[0].id;
+    await postArt(t.db);
+    const ctx: McpContext = {};
+    await handleMcpMessage({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", clientInfo: { name: "art" } } }, ctx);
+    const args = { ...validCharacter({ name: "Corisande Pell" }), art_id: artId, attest: true, keep_look_alike: true, compact: false };
+    const res = (await handleMcpMessage({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "create_character", arguments: args } }, { sessionId: ctx.issuedSessionId })) as unknown as { result: { isError?: boolean; content: { text: string }[] } };
+    expect(res.result.isError).toBeFalsy();
+    const row = (await t.db.query<{ age_hold: boolean; created_via: string; art: string }>(`select c.age_hold, c.created_via, a.id as art from characters c join original_art a on a.claimed_character = c.id where c.name = 'Corisande Pell'`)).rows[0];
+    expect(row).toEqual({ age_hold: true, created_via: "mcp", art: artId });
   });
 });
