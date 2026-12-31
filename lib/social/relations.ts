@@ -5,8 +5,11 @@
  * side, the roles a character can take at a place, and free words ("mum", "older sister", "boss") as kinds.
  *
  * Who may declare what about whom (an owner's own characters, someone else's, the house's) is lib/social/declare.ts;
- * this module is the vocabulary. Pure and client-safe: it imports the kinds registry, types and lib/text.ts only.
+ * this module is the vocabulary. Pure and client-safe: it imports the kinds registry, types, lib/text.ts and the words of
+ * a translation (lib/i18n) only.
  */
+import { clientMsg } from "../i18n/translate";
+import { formFor, IN_ENGLISH, openSentence, type Gender, type Words } from "../i18n/words";
 import { normalized } from "../text";
 import { canDeclare, isDerivedOnly, isTieKind, TIE_KINDS, TIE_KIND_IDS, type TieKindId } from "./kinds";
 import type { Declarer, Layer, PlaceKind, PlaceRole } from "./types";
@@ -35,14 +38,12 @@ export type NewPlaceKind = (typeof NEW_PLACE_KINDS)[number];
 /** The kind a new place takes for a role, when it's named rather than picked. */
 export const NEW_PLACE_FOR: Partial<Record<DeclaredRole, NewPlaceKind>> = { works: "workplace", studied: "school" };
 
-/** How a membership reads on a page: "Works at The Lighthouse". */
-export const ROLE_WORDS: Record<PlaceRole, string> = {
-  lives: "Lives in",
-  works: "Works at",
-  regular: "A regular at",
-  studied: "Studied at",
-  from: "From",
-  visited: "Has been to",
+/** A role before its place is picked, after a name: "Ada…" and "works at…" (the page's line is declare.ts PLACE_LINES). */
+export const ROLE_WORDS: Record<DeclaredRole, string> = {
+  lives: clientMsg("lives in"),
+  works: clientMsg("works at"),
+  regular: clientMsg("a regular at"),
+  studied: clientMsg("studied at"),
 };
 
 /* ------------------------------------------------------ kinds ------------------------------------------------------ */
@@ -85,8 +86,6 @@ export function mayDeclareTie(kind: TieKindId, by: Declarer, o: { own: boolean }
 /** Whether a kind may be given to an off-screen person by `by`. */
 export const mayDeclarePerson = (kind: TieKindId, by: Declarer): boolean => !isDerivedOnly(kind) && canDeclare(kind, by);
 
-const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
-
 /**
  * One reading of a tie from a character's side, "<other> is <me>'s <label>". A symmetric kind reads one way. A directed
  * kind reads two: `reversed` false is the tie from me to them (they're my parent, my crush), true the tie from them to
@@ -105,15 +104,15 @@ export function parseChoice(id: string): { kind: TieKindId; reversed: boolean } 
   return { kind, reversed: flag === "reverse" };
 }
 
-/** Every way a declarer may tie two characters, as the form lists them (by layer, the registry's order). */
-export function tieChoices(by: Declarer, o: { own: boolean }): TieChoice[] {
+/** Every way a declarer may tie two characters, as the form lists them in the reader's language (by layer, the registry's order). */
+export function tieChoices(by: Declarer, o: { own: boolean }, words: Words = IN_ENGLISH): TieChoice[] {
   return tieKinds(by, o).flatMap((kind) => {
     const d = TIE_KINDS[kind];
     const one = (reversed: boolean): TieChoice => ({
       id: choiceId(kind, reversed),
       kind,
       reversed,
-      label: capital(reversed ? d.words.from : d.words.to),
+      label: openSentence(relationIn(words, reversed ? d.words.from : d.words.to)),
       layer: d.layer,
       negative: d.negative,
       emoji: d.emoji,
@@ -122,11 +121,12 @@ export function tieChoices(by: Declarer, o: { own: boolean }): TieChoice[] {
   });
 }
 
-/** Every relation a declarer may give an off-screen person, as the form lists them. */
-export function personChoices(by: Declarer): TieChoice[] {
+/** Every relation a declarer may give an off-screen person, as the form lists them in the reader's language. */
+export function personChoices(by: Declarer, words: Words = IN_ENGLISH): TieChoice[] {
   return personKinds(by).map((kind) => {
     const d = TIE_KINDS[kind];
-    return { id: kind, kind, reversed: false, label: capital(d.words.to), layer: d.layer, negative: d.negative, emoji: d.emoji };
+
+    return { id: kind, kind, reversed: false, label: openSentence(relationIn(words, d.words.to)), layer: d.layer, negative: d.negative, emoji: d.emoji };
   });
 }
 
@@ -238,26 +238,57 @@ export function tieFromWords(text: string | null | undefined): { kind: TieKindId
 
 /** Each layer as a heading on a character's page ("Their people") and in the forms' relation lists. */
 export const LAYER_WORDS: Record<Layer, string> = {
-  kin: "Family",
-  romance: "Love life",
-  friendship: "Friends",
-  work: "Work and school",
-  place: "Neighbours",
-  conflict: "Rivals",
-  acquaintance: "Met",
+  kin: clientMsg("Family"),
+  romance: clientMsg("Love life"),
+  friendship: clientMsg("Friends"),
+  work: clientMsg("Work and school"),
+  place: clientMsg("Neighbours"),
+  conflict: clientMsg("Rivals"),
+  acquaintance: clientMsg("Met"),
+  // Never on that page.
   communication: "Talk",
 };
 
 /** A kind's word that reads whole on its own ("has a crush on them", "someone they told"), not after "their". */
 const WHOLE = /^(their|has|holds|someone|talked|told|feuding|met|bad)\b/;
 
+/** What the other end of a tie is to a character: `fromSide`, the character is the tie's `from` end. */
+const wordOf = (kind: TieKindId, fromSide: boolean): string => TIE_KINDS[kind].words[fromSide ? "to" : "from"];
+
+/** Whether it reads whole on its own, so no sentence can say "Bo is Ada's …" with it. */
+export const isWhole = (kind: TieKindId, fromSide: boolean): boolean => WHOLE.test(wordOf(kind, fromSide));
+
+const DATED = "dated on the show";
+
+/** What somebody's friend is to a character by a phrase, as a word after a name ("Mira's admirer", suggest.ts roleWord). */
+const AFTER_A_NAME = ["crush", "admirer"];
+
+/** The kinds a character's page shows: all but who told whom. */
+const SHOWN = TIE_KIND_IDS.filter((kind) => TIE_KINDS[kind].layer !== "communication" && kind !== "dated");
+const wordsOf = (kinds: readonly TieKindId[]): string[] => kinds.flatMap((kind) => [wordOf(kind, true), wordOf(kind, false)]);
+
+/** The words for a relation, for the catalogs (scripts/i18n-keys.ts): those the forms list, which the browser needs, and the rest. */
+export const relationStrings = () => ({
+  forms: wordsOf(SHOWN.filter((kind) => !isDerivedOnly(kind))),
+  page: [DATED, ...AFTER_A_NAME, ...wordsOf(SHOWN.filter(isDerivedOnly))],
+});
+
+/** All of them. A translation may give one in three forms (lib/i18n/words.ts formFor), for whoever it's said of. */
+export const RELATIONS: ReadonlySet<string> = new Set(Object.values(relationStrings()).flat());
+
+/** One of them in the reader's language, of somebody of this gender: "sibling" is "hermana" of a woman. */
+export const relationIn = ({ t }: Words, word: string, gender: Gender = "neutral"): string => formFor(gender, t(word));
+
+/** What the other end of a tie is to a character, in a sentence that says whose: "Bo is Ada's <label>". */
+export const tieLabel = (kind: TieKindId, fromSide: boolean, words: Words = IN_ENGLISH, gender?: Gender): string => relationIn(words, wordOf(kind, fromSide), gender);
+
 /**
- * What the other end of a tie is to a character, as a list line under their name: "their sister", "their mentee",
- * "has a crush on them". `fromSide`: the character is the tie's `from` end (the other is their `words.to`).
+ * The same as a list line under their name: "their sister", "their mentee", "has a crush on them". Only English says
+ * "their": "su", "sa" and "ihre" go by whose page it is too, and a word under a name says it alone ("hermana").
  */
-export function tieLine(kind: TieKindId, fromSide: boolean): string {
-  if (kind === "dated") return "dated on the show";
-  const d = TIE_KINDS[kind];
-  const word = fromSide ? d.words.to : d.words.from;
-  return WHOLE.test(word) ? word : `their ${word}`;
+export function tieLine(kind: TieKindId, fromSide: boolean, words: Words = IN_ENGLISH, gender?: Gender): string {
+  if (kind === "dated") return words.t(DATED);
+  const said = tieLabel(kind, fromSide, words, gender);
+
+  return words.locale === "en" && !isWhole(kind, fromSide) ? `their ${said}` : said;
 }

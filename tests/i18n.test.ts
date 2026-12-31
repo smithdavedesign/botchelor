@@ -12,6 +12,7 @@ import { localeFromAcceptLanguage, newCharacterLanguage, pickLocale } from "@/li
 import { translator } from "@/lib/i18n/translate";
 import { GENDERS } from "@/lib/i18n/words";
 import { GENDERED } from "@/lib/random-oc";
+import { RELATIONS } from "@/lib/social/relations";
 import { usedStrings } from "../scripts/i18n-keys";
 import FRENCH_TU from "./french-tu.json";
 
@@ -25,7 +26,7 @@ describe("the catalogs", () => {
   const allKeys = new Set(used.flatMap((u) => u.keys));
   // The words said with one of their three forms picked (lib/i18n/words.ts formFor) are marked in these files. One
   // that another page says too ("Jealousy" is a dealbreaker and a trope) is said there as it stands, so it has one form.
-  const PICKED = ["app/create/DeckPreview.tsx", "app/create/FactsStep.tsx", "lib/cast-words.ts", "lib/random-oc.ts", "lib/samples.ts"];
+  const PICKED = ["app/create/DeckPreview.tsx", "app/create/FactsStep.tsx", "lib/cast-words.ts", "lib/random-oc.ts", "lib/samples.ts", "lib/social/relations.ts"];
   const saidAsIs = new Set(used.filter(({ file }) => !PICKED.includes(file)).flatMap(({ keys }) => keys));
 
   it("finds the site's translated strings", () => {
@@ -66,10 +67,10 @@ describe("the catalogs", () => {
           expect(v.trim(), `${lang}: ${k}`).not.toBe("");
         }
       });
-      it("gives three forms (feminine | masculine | neutral), none empty, only to a word of a random character's or the cast's that has one picked everywhere", () => {
+      it("gives three forms (feminine | masculine | neutral), none empty, only to a word of a random character's or the cast's, or for a relation, that has one picked everywhere", () => {
         for (const [k, v] of [...Object.entries(catalog.client), ...Object.entries(catalog.server)]) {
           if (!v.includes("|")) continue;
-          expect((GENDERED.has(k) || CAST_TRAITS.has(k)) && !saidAsIs.has(k), `${lang}: ${k}`).toBe(true);
+          expect((GENDERED.has(k) || CAST_TRAITS.has(k) || RELATIONS.has(k)) && !saidAsIs.has(k), `${lang}: ${k}`).toBe(true);
           const forms = v.split(" | ").filter((form) => form.trim() && !form.includes("|"));
           expect(forms, `${lang}: ${k}`).toHaveLength(GENDERS.length);
           expect(v, `${lang}: ${k}`).toBe(forms.join(" | "));

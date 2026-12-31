@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { getDb } from "@/lib/db";
+import { askedWords } from "@/lib/i18n/server";
 import { handle, json, parseBody, readJson, session } from "@/lib/http";
 import { ownsCharacter } from "@/lib/souls";
 import { dismissSuggestion, logShown, settleSuggestions, suggestTies } from "@/lib/social/suggest";
@@ -22,7 +23,7 @@ export const GET = handle(async (req: Request, ctx: Ctx) => {
   if (!socialTiesOn()) return json({ character_id: id, suggestions: [] }, 200, sess);
   // What came of the last ones first, so a tie made since isn't suggested again and counts as a hit.
   await settleSuggestions(db, { characterId: id }).catch(() => null);
-  const suggestions = await suggestTies(db, id, { viewer: sess.userId });
+  const suggestions = await suggestTies(db, id, { viewer: sess.userId, words: askedWords(req) });
   await logShown(db, sess.userId, id, suggestions);
   return json(
     { character_id: id, suggestions: suggestions.map((s) => ({ id: s.id, name: s.name, portrait: s.portrait, hue: s.hue, mine: s.mine, reason: s.reason, words: s.words, score: s.score })) },
