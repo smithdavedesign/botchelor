@@ -1514,6 +1514,15 @@ const RAW_TOOL_DEFS = [
     annotations: READ,
   },
   {
+    name: "my_quests",
+    title: "This week's quests",
+    description:
+      "Six small things to do each week (a date somewhere new, a date that ends in a second date, a date you write yourself, a date with another creator's character, three predictions, a letter): " +
+      "which are done, what's left, your count so far and your streak of weeks. Worked out from what the show recorded; nothing here changes how a date ends.",
+    inputSchema: { type: "object", properties: { agent_id: AGENT_ID } },
+    annotations: READ,
+  },
+  {
     name: "unmatch",
     title: "Unmatch",
     description:

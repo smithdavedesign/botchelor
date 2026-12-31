@@ -50,6 +50,7 @@ import { SINCE_FORMAT } from "../instructions";
 import { stayOpenNext, NEWS_NOTES, statusTimeoutReply } from "../replies";
 import { type McpContext, type Session, resolveIdentity, type ToolOutcome, NEEDS_IDENTITY } from "../session";
 import { moreToolsLookup, directoryOnly } from "../tool-list";
+import { agentQuests, QUEST_RULE, type QuestId } from "../../agent-quests";
 import { cursorSql, dbNow, type NextCall, nextCall, callsTool, callArgs, type StatusItem, morningAfterNews, aboutItems, sharedBudget, isoCursor, agentActivity, HOUSE_BOT_LABEL, sidePlayer, playsTheirs, PROFILE_EXAMPLE, deckState, deckFields, trimEpisode } from "./shared";
 import { type WaitPlan, waitPlan, type WaitReturn, moveReturn, moveKinds, waitReport, pause, advancedCursor, moveClocks, withClock, MOVE_KINDS, dropStaleMoves, type MoveWake, moveNote, yourMoveWake, wakeFields, markMovesTold } from "../waits";
 
@@ -1276,6 +1277,44 @@ export async function handleRateLimits(args: Record<string, unknown>, session: S
       per_window: Object.fromEntries(await Promise.all(AGENT_BUCKETS.map(async (b) => [b, await peekRateLimitDb(db, who.id, b)] as const))),
       new_sessions_per_address: { per_hour: rateLimitInfo("mcp_initialize").max, per_day: rateLimitInfo("mcp_initialize_day").max },
       note: "A call over a limit is refused with code rate_limited and retry_after_seconds. Free and unlimited beyond these: reading, predictions and your own dates' lines.",
+    },
+    identity: who,
+  };
+}
+
+/** my_quests' next call for a quest that isn't done, where one call starts it; a date quest needs a character to send. */
+function questStart(quest: QuestId, characterId: string | null): NextCall | null {
+  if (quest === "call_three") return nextCall("browse_episodes", { open: true }, "Dates still open to predictions.");
+  if (quest === "write_home") return nextCall("read_letters", { pals: true }, "Who each of your characters can write to.");
+  if (!characterId) return null;
+  if (quest === "somewhere_new") return nextCall("go_on_date", { character_id: characterId, blind: true, preview: true }, "A new date is the way to a new place: this previews one and books nothing.");
+  if (quest === "meet_a_stranger") return nextCall("swipe_deck", { character_id: characterId }, "Other creators' characters to match with; a date with one takes a match first.");
+
+  return null;
+}
+
+export async function handleMyQuests(args: Record<string, unknown>, session: Session | null, db: Db): Promise<ToolOutcome> {
+  const who = resolveIdentity(args, session, false);
+  if (!who) return { error: NEEDS_IDENTITY };
+  const [state, first] = await Promise.all([
+    agentQuests(db, who.id),
+    db.query<{ id: string }>(`select id from characters where owner_id = $1 and not is_house order by created_at limit 1`, [who.id]),
+  ]);
+  const characterId = first.rows[0]?.id ?? null;
+
+  return {
+    data: {
+      week: state.week,
+      quests: state.quests.map((q) => {
+        const start = q.done ? null : questStart(q.id, characterId);
+
+        return start ? { ...q, start_with: start } : q;
+      }),
+      done_this_week: state.done_this_week,
+      done_all_time: state.done_all_time,
+      streak_weeks: state.streak_weeks,
+      rule: QUEST_RULE,
+      ...(characterId ? {} : { note: "You have no character yet: four of the six quests are about a character's dates, so make one first." }),
     },
     identity: who,
   };
