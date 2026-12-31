@@ -372,5 +372,16 @@ export async function tabloidDays(db: Db, now: Date = new Date(), limit = 30): P
   return rows.rows.map((r) => r.day);
 }
 
+/** How many headlines the front page's share card shows, and how long each may run before it is cut. */
+export const FRONT_PAGE_HEADLINES = 3;
+export const FRONT_PAGE_LEAD_MAX = 86;
+export const FRONT_PAGE_LINE_MAX = 64;
+
+/** An issue's front page, for its share card (app/api/og/pier-pressure): the first few headlines, each cut to fit, the lead with more room (pure). */
+export function frontPage(issue: TabloidIssue): string[] {
+  const cut = (s: string, max: number) => (s.length <= max ? s : `${s.slice(0, max - 1).replace(/[\s,;:.!?"'“”]+$/, "")}…`);
+  return issue.stories.slice(0, FRONT_PAGE_HEADLINES).map((s, i) => cut(s.headline, i === 0 ? FRONT_PAGE_LEAD_MAX : FRONT_PAGE_LINE_MAX));
+}
+
 /** Whether an issue's day is old enough to keep out of search. */
 export const tabloidStale = (day: string, now: Date = new Date()): boolean => now.getTime() - new Date(`${day}T00:00:00Z`).getTime() > TABLOID_FRESH_DAYS * DAY_MS;
