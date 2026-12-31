@@ -13,6 +13,7 @@ import { suggestTies } from "@/lib/social/suggest";
 import { newUserCookie, startTestDb, userIdOf } from "./helpers";
 
 type Reader = Exclude<(typeof LOCALES)[number], "en">;
+
 const OTHERS = LOCALES.filter((l): l is Reader => l !== "en");
 const reading = (locale: Reader): Words => ({ t: tFor(locale), locale });
 
@@ -25,6 +26,7 @@ describe("what they are to each other", () => {
     for (const gender of ["feminine", "masculine", "neutral"] as const satisfies readonly Gender[]) {
       for (const word of RELATIONS) expect(relationIn(reading(locale), word, gender), word).not.toContain("|");
     }
+
     for (const kind of TIE_KIND_IDS.filter((k) => TIE_KINDS[k].layer !== "communication")) {
       for (const fromSide of [true, false]) expect(tieLine(kind, fromSide, reading(locale)), kind).not.toMatch(/their|\bthem\b/);
     }
@@ -52,6 +54,7 @@ describe("the page and its suggestions", () => {
 
   beforeAll(async () => {
     t = await startTestDb();
+
     const people = [
       ["pw-ada", "Ada Quill", "she/her"],
       ["pw-ivy", "Ivy Moss", "she/her"],

@@ -570,6 +570,7 @@ export async function setPlaceFor(db: Db, by: DeclareBy, characterId: string, p:
   const key = clean(p.place).toLowerCase();
   if (key) {
     place = await getPlaceByKey(db, key);
+
     if (!place || place.visibility !== "public" || !ROLE_PLACES[role].includes(place.kind)) return no(422, "invalid_place", `Pick a place from the list for "${ROLE_WORDS[role]}".`);
   } else {
     const kind = NEW_PLACE_FOR[role];
@@ -744,6 +745,7 @@ async function pronounsAround(db: Db, characterId: string, { locale }: Words): P
 export async function theirPeople(db: Db, characterId: string, viewer: string | null, env: Env = process.env, words: Words = IN_ENGLISH): Promise<TheirPeople | null> {
   if (!socialDeclareOn(env)) return null;
   // One wave: the world (2a's read), the character, and who declared each of its places.
+
   const [ego, chars, memberRows, pronouns] = await Promise.all([
     egoNetwork(db, characterId, { viewer, env }),
     charactersOf(db, [characterId]),
