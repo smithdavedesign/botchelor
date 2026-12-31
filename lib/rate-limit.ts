@@ -34,10 +34,11 @@ export type RateLimitBucket =
   | "set_webhook"
   | "mcp_initialize"
   | "mcp_initialize_day"
-  | "mcp_call";
+  | "mcp_call"
+  | "guest_checkout";
 
 /** The hour and day buckets, counted in the database (DURABLE_BUCKETS below); the rest are memory's. */
-export type DurableBucket = "start_own_date" | "feedback" | "report" | "set_webhook" | "mcp_initialize" | "mcp_initialize_day";
+export type DurableBucket = "start_own_date" | "feedback" | "report" | "set_webhook" | "mcp_initialize" | "mcp_initialize_day" | "guest_checkout";
 export type MemoryBucket = Exclude<RateLimitBucket, DurableBucket>;
 
 /** Per-bucket window and limit, chosen so a healthy user never hits them and an abuser hits them fast. */
@@ -68,6 +69,8 @@ const LIMITS: Record<RateLimitBucket, { windowSeconds: number; max: number }> = 
   // busiest address in November (our own checks) opened 57 in an hour and 395 in a day; a registry's prober, fewer.
   mcp_initialize: { windowSeconds: 3600, max: 150 },
   mcp_initialize_day: { windowSeconds: 86_400, max: 1_500 },
+  // A Buy pressed with no account (lib/guest-checkout.ts, keyed by the connection): each makes a pending order.
+  guest_checkout: { windowSeconds: 3600, max: 6 },
   // 2.70.0: tool calls from one address (app/api/mcp), a burst guard over every tool, the reads too: open, keyless access
   // stays open, but one address can't hammer it. An agent's loop makes a few calls a minute (waits hold up to 30 s each);
   // the show's own visitor loop runs a handful of agents from one machine. MCP_CALLS_PER_MINUTE changes it without code.
@@ -152,7 +155,7 @@ export function checkRateLimit(userId: string, kind: MemoryBucket, now: number =
  * Buckets counted in the database (the header above): each window is exactly an hour or a day, which is what
  * lib/limits.ts overLimit counts by.
  */
-const DURABLE_BUCKETS: ReadonlySet<RateLimitBucket> = new Set<DurableBucket>(["start_own_date", "feedback", "report", "set_webhook", "mcp_initialize", "mcp_initialize_day"]);
+const DURABLE_BUCKETS: ReadonlySet<RateLimitBucket> = new Set<DurableBucket>(["start_own_date", "feedback", "report", "set_webhook", "mcp_initialize", "mcp_initialize_day", "guest_checkout"]);
 export const isDurableBucket = (kind: RateLimitBucket): kind is DurableBucket => DURABLE_BUCKETS.has(kind);
 const HOUR_S = 3600;
 const DAY_S = 86_400;

@@ -34,6 +34,9 @@ export const ITS_LINE = "Then somebody in Trieste is keeping dry tonight";
 /** All that the routes here may answer with: each says some of it. */
 export type Said = Partial<{
   ok: boolean;
+  /** POST /api/checkout: Stripe's link, and whether the buyer has no account (tests/guest-checkout.test.ts). */
+  url: string;
+  guest: boolean;
   error: string;
   message: string;
   href: string | null;

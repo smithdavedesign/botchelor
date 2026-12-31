@@ -4,6 +4,7 @@ import { exchangeGoogleCode, googleAccountExists, googleConfigured, loginWithGoo
 import { getDb } from "@/lib/db";
 import { authFromRequest, handle, sessionCookies } from "@/lib/http";
 import { welcome } from "@/lib/notifications";
+import { bringAtSignIn } from "@/lib/purchases";
 import { bumpSessionVersion, freshSessionVersion } from "@/lib/session-versions";
 import { soft } from "@/lib/soft";
 
@@ -60,6 +61,9 @@ export const GET = handle(async (req) => {
     // Signing in to an account that already exists leaves what this browser made behind: offer to bring it in
     // (lib/account-claim.ts). A new or newly linked account adopted this browser's id, so there is nothing to offer.
     const claim = isNew ? claimCookie(null) : await offerAtSignIn(db, req, userId);
+
+    // And what it bought with no account comes into the account at once (lib/purchases.ts).
+    if (!isNew) await bringAtSignIn(db, req, userId);
     // Signed with the account's session version as it is now (lib/session-versions.ts), not this process's copy. A new
     // account that took over this browser's anonymous id ends any other session signed for that id, as a sign-up does.
     if (isNew && userId === current) await bumpSessionVersion(db, userId);

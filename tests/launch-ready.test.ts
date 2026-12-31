@@ -412,9 +412,12 @@ describe("the visit beacon (RepoHQ)", () => {
     trackCheckoutAnswer(401, { error: "account_required", signin: "/account?next=%2Fshop" }, { sku: "companion_plan", place: "companion_plan" });
     trackCheckoutAnswer(400, { error: "invalid_request" }, { sku: "companion_plan" });
     trackCheckoutAnswer(200, { url: "https://buy.stripe.com/x" }, { sku: "companion_plan", place: "companion_plan" });
+    // A visitor's Buy with no account (lib/guest-checkout.ts) says so.
+    trackCheckoutAnswer(200, { url: "https://buy.stripe.com/y", guest: true }, { sku: "pack_5", place: "shop" });
     expect(layer).toEqual([
       { event: "checkout_blocked", reason: "account_required", sku: "companion_plan", place: "companion_plan" },
       { event: "begin_checkout", sku: "companion_plan", place: "companion_plan" },
+      { event: "begin_checkout", sku: "pack_5", place: "shop", guest: true },
     ]);
     // Signing in from the wall comes back to the page they were on, not the shop.
     expect(signinHere()).toBe(`/account?next=${encodeURIComponent("/episodes/ep-1?play=1")}`);

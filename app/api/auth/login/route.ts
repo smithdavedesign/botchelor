@@ -5,6 +5,7 @@ import { getDb } from "@/lib/db";
 import { handle, json, jsonWithSession, parseBody, readJson } from "@/lib/http";
 import { visitorKey } from "@/lib/limits";
 import { LOGIN_WINDOW_MINUTES, loginHeld, recordLoginFailure } from "@/lib/login-guard";
+import { bringAtSignIn } from "@/lib/purchases";
 import { freshSessionVersion } from "@/lib/session-versions";
 import { soft } from "@/lib/soft";
 
@@ -35,6 +36,8 @@ export const POST = handle(async (req) => {
     const account = await accountForUser(db, userId);
     // Signed with the account's session version as it is now (lib/session-versions.ts), not this process's copy.
     await freshSessionVersion(db, userId);
+    // What this browser bought with no account comes into the account at once (lib/purchases.ts).
+    await bringAtSignIn(db, req, userId);
     // What this browser made before signing in can be brought in, if it asks (lib/account-claim.ts): the offer is this cookie.
     return jsonWithSession({ authenticated: true, handle: account?.handle_display ?? null }, { userId, authenticated: true }, 200, [await offerAtSignIn(db, req, userId)]);
   } catch (err) {

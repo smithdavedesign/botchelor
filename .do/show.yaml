@@ -545,6 +545,11 @@ services:
       # - key: ACCOUNT_CLAIM
       #   value: "0"
       #   scope: RUN_AND_BUILD_TIME
+      # Buying a date pack with no account (docs/accounts-and-byok.md, "Buying without an account"). On by default; "0"
+      # puts the account wall back in front of every Buy without a deploy of code.
+      # - key: GUEST_CHECKOUT
+      #   value: "0"
+      #   scope: RUN_AND_BUILD_TIME
       # The connected model (docs/data-model.md): a date's season stamped when it airs, and a character's credits. Each
       # on by default; "0" turns that one off without a deploy of code.
       # - key: SEASON_KEYS

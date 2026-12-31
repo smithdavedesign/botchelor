@@ -87,6 +87,12 @@ export const POST = handle(async (req: Request) => {
         { error: "sign_in_first", message: t("This address is on an account that signs in with its password or with Google. Sign in here, then open the link again and your chat comes with you."), href: signInHref("/companion") },
         409,
       );
+    case "held":
+      // The visitor this chat belongs to bought with no account (lib/guest-checkout.ts): only their own browser opens it.
+      // The words say nothing of a purchase: whoever reads the mailbox may be a stranger.
+      return json({ error: "held", message: t("This link opens only in the browser its chat is in. Open it there, or make an account there first. Nothing has changed.") }, 409);
+    case "keep_first":
+      return json({ error: "keep_first", message: t("This browser holds dates bought with no account. Keep them first: make an account here, then open the link again. Nothing has changed."), href: "/account" }, 409);
     case "not_now":
       return json({ error: "not_now", message: t("That didn't go through, and nothing changed. Press the button again in a moment.") }, 409);
   }
