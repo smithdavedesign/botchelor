@@ -781,8 +781,8 @@ export function companionMessages(given: {
   offCamera?: readonly string[];
   /**
    * Heartsease, the town the show lives in (lib/town-talk.ts townTalkLines): at most three lines, public only, such as
-   * where it spends its time off the show, what Pier Pressure printed about it today and who unfollowed whom. Never a
-   * date's ending: the tabloid never prints one.
+   * where it spends its time off the show, what Pier Pressure printed about it today and who unfollowed whom, then the
+   * town's day (its weather and what's on). Never a date's ending: the tabloid never prints one.
    */
   town?: readonly string[];
   /** They brought this character here to text with (lib/brought.ts). Null, or left out, in every other thread. */
