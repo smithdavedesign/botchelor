@@ -420,6 +420,11 @@ services:
       # - key: TOWN_DAY
       #   value: "0"
       #   scope: RUN_AND_BUILD_TIME
+      # A page for each neighbourhood (lib/town-places.ts; docs/PRDs/heartsease-world.md, phase 2): on by default, $0, no
+      # model call. "0" closes /heartsease/<slug>, takes the town strip and its links away and leaves the sitemap.
+      # - key: PLACE_PAGES
+      #   value: "0"
+      #   scope: RUN_AND_BUILD_TIME
       # The walkable town (lib/town-map.ts; docs/PRDs/walkable-heartsease.md): on by default, $0 (no model call on a page
       # view). "0" closes /town and its API, takes its links away and sends /meet to the plain page.
       # - key: TOWN

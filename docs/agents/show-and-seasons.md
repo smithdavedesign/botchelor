@@ -86,6 +86,9 @@ phase is a pure function of a shared clock, so there is no realtime server.
 says who is where by the hour (not a simulation). Walking up to someone opens their companion thread
 (`lib/town-meet.ts` → `lib/companion.ts openThread`, surface `town_companion`). `lib/town-night.ts` stages a running
 show's weekly night. `app/after-dark/town` (After Hours, `TOWN_AFTER_HOURS=1`) only links into After Dark.
+`lib/town-day.ts` deals the day's weather, calendar day or weekly surprise to the tabloid, the house scene and texts
+(`TOWN_DAY`). `/heartsease/<slug>` is a page to read for each neighbourhood (`lib/town-places.ts`: its people, locals,
+landmarks and the dates held there; `PLACE_PAGES`), linked by `app/TownStrip.tsx`; never an ending on any of it.
 
 ## Rules and invariants
 - **The engine decides every ending.** Votes, dares, the producer, the ceremony, casting sway, flair, reviews, ratings

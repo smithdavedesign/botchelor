@@ -134,6 +134,8 @@ describe("with the switch off (no AFTER_DARK_ORIGIN): exactly today's behaviour"
       { source: "/seasons/:path+", destination: "/shows/botchelor/:path+", permanent: true },
       { source: "/reels", destination: "/showcase/reels", permanent: false },
       { source: "/messages", destination: "/chat", permanent: false },
+      // The town's name with no neighbourhood after it (lib/town-places.ts): the town's front page.
+      { source: "/heartsease", destination: "/town", permanent: false },
       { source: "/december", destination: "/shows/botchelor/december-2026?utm_source=clip&utm_medium=clip&utm_campaign=december", permanent: false, missing: [{ type: "query", key: "utm_source" }] },
       { source: "/december", destination: "/shows/botchelor/december-2026", permanent: false },
       { source: "/tournaments", destination: "/calls#brackets", permanent: false },

@@ -173,6 +173,13 @@ describe("launch checks: robots.txt, sitemap and og:image", () => {
         // The show's own page beside /shows (lib/seo.ts staticSitemap, while SHOW_IDEAS is on).
         // Plus the search landings (lib/seo.ts landingPaths). Not the RSS feed: a feed, not a page (2026-11-22 audit).
         ...landingPaths(),
+        // A page for each neighbourhood of Heartsease (lib/town-places.ts, while PLACE_PAGES is on).
+        "/heartsease/the-front",
+        "/heartsease/old-town",
+        "/heartsease/neon-mile",
+        "/heartsease/the-docks",
+        "/heartsease/gardenside",
+        "/heartsease/the-heights",
       ].map(
         (p) => `https://botchelor.vercel.app${p}`,
       ),

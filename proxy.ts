@@ -224,6 +224,9 @@ export const UNGATED_PREFIXES: readonly string[] = [
   // the show's own pictures, and /meet, which only redirects. Talking to someone asks for the 18+ answer (the Companion's own rule).
   "/town/",
   "/meet/",
+  // A page for each neighbourhood (2026-12-31, lib/town-places.ts): who lives there, its landmarks and the dates held
+  // there, PG words about the PG cast and never an ending.
+  "/heartsease/",
 ];
 
 const UNGATED_PAGES: ReadonlySet<string> = new Set([
@@ -308,7 +311,7 @@ export const APP_SECTIONS: ReadonlySet<string> = new Set([
   "reunion", "reviews", "safety", "seasons", "security", "share-card.png", "ship", "shop", "showcase", "shows",
   "skill.json", "skill.md", "stage", "step-in", "studio", "swipe", "terms", "tools", "tournaments", "ux", "vote",
   "quiz", "text", "watch", "week", "dear-botchelor", "pod", "your-season", "language-practice", "pawchelor", "novella",
-  "awards", "swoon", "pier-pressure", "town", "meet",
+  "awards", "swoon", "pier-pressure", "town", "meet", "heartsease",
 ]);
 
 /**
