@@ -27,7 +27,33 @@ describe("GitHub workflows", () => {
     const alert = src.slice(src.indexOf("needs: [pg-races]"));
     expect(alert).toMatch(/if: failure\(\) && github\.event_name == 'push' && github\.ref == 'refs\/heads\/main'/);
     expect(alert).toMatch(/issues: write/);
-    expect(alert).toMatch(/alert-issue\.sh open "Main is red"/);
+    expect(alert).toMatch(/alert-issue\.sh open "Main is red \(PG races\)"/);
+  });
+
+  // An open "Main is red" holds every merge, and nothing closed it: #3128 held them for a day after main had passed
+  // (2026-12-31). Each workflow closes the title it opens and no other, so a pass of one can't hide the other's failure.
+  it("close the red-main issue they opened once main passes, on everything the alarm watches", () => {
+    const job = (src: string, name: string) => src.split(new RegExp(`^  ${name}:\\n`, "m"))[1]?.split(/^ {2}\S/m)[0] ?? "";
+    const title = (body: string, mode: string) => body.match(new RegExp(`alert-issue\\.sh ${mode} "([^"]+)"`))?.[1];
+    const needs = (body: string) => body.match(/needs: (.+)/)?.[1];
+    const titles: (string | undefined)[] = [];
+
+    for (const [f, red, green] of [
+      ["ci.yml", "main-red", "main-green"],
+      ["pg-races.yml", "pg-races-red", "pg-races-green"],
+    ]) {
+      const opens = job(read(f), red);
+      const closes = job(read(f), green);
+
+      expect(closes, f).toMatch(/if: success\(\) && github\.event_name == 'push' && github\.ref == 'refs\/heads\/main'/);
+      expect(closes, f).toMatch(/issues: write/);
+      expect(needs(closes), f).toBe(needs(opens));
+      expect(title(opens, "open"), f).toMatch(/^Main is red/); // the merge helper holds on titles that say so
+      expect(title(closes, "close"), f).toBe(title(opens, "open"));
+      titles.push(title(opens, "open"));
+    }
+
+    expect(new Set(titles).size).toBe(2);
   });
 
   // Three jobs in two days (2026-12-27 and 28) sat in a clone that had stopped and ran into their time limit there.

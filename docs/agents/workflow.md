@@ -16,7 +16,7 @@ the owner's merge helper. The repo is public. Mistakes that repeat become checks
 | Path | Role |
 | --- | --- |
 | `scripts/gate.mjs` | `npm run gate`: tsc, oxlint on changed files, the tests touching the change, plus the `ALWAYS` ratchets |
-| `.github/workflows/ci.yml` | Required: `typecheck` (tsc, `npm run lint`, i18n fence, persona-ext fence), `test (1/4)`..`(4/4)`, `build`, `e2e`, `e2e-companion-plan`; `main-red` |
+| `.github/workflows/ci.yml` | Required: `typecheck` (tsc, `npm run lint`, i18n fence, persona-ext fence), `test (1/4)`..`(4/4)`, `build`, `e2e`, `e2e-companion-plan`; `main-red`, `main-green` |
 | `.github/workflows/pg-races.yml` | Required `pg-races`: `scripts/schema-upgrade-check.mjs` then `tests-pg/` on real Postgres |
 | `.github/workflows/clock-ahead.yml` | Weekly, not required: suite at future clocks (testing.md) |
 | `.github/workflows/browser-suites.yml` | Weekly, not required: `e2e:after-dark` |
@@ -72,10 +72,11 @@ HH:30 to HH:45 UTC at 01, 05, 09, 13, 17 and 21 (since 2026-11-30). A deploy is 
 
 ### A red main
 
-`ci.yml` `main-red` and `pg-races.yml` `pg-races-red` open or comment on the issue "Main is red" (main deploys anyway).
+`ci.yml` `main-red` opens or comments on the issue "Main is red", `pg-races.yml` `pg-races-red` on "Main is red (PG
+races)" (main deploys anyway). Merges wait while either is open; the workflow's next pass on main closes its own.
 Then: merge nothing else; check the live site ([../runbooks/incident.md](../runbooks/incident.md)); fix forward
-with a small PR merged with `BZ_MERGE_NOW=1`, or revert the merge in a PR (`git revert -m 1 <sha>`); close the issue
-yourself with the fix linked. The usual cause is two PRs each passing a count-based ratchet alone
+with a small PR merged with `BZ_MERGE_NOW=1`, or revert the merge in a PR (`git revert -m 1 <sha>`); link the fix on
+the issue. The usual cause is two PRs each passing a count-based ratchet alone
 (silent-catch budget, i18n counts, dead exports, untested-routes baseline).
 
 ## Rules and invariants
