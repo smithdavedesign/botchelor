@@ -4,7 +4,8 @@
  * snapshot), the house's unfollows on Swoon (lib/swoon.ts), a blind item about the season's chosen villain or schemer,
  * an old favourite seen around town (lib/town.ts), someone from a cast member's family (lib/character-bible.ts) and who
  * leads a title in the Heartsease Awards (lib/ratings.ts), and the town's own day (lib/town-day.ts): what the calendar
- * or the week's surprise has on, or a fog, with a local quoted and someone between shows who saw it.
+ * or the week's surprise has on, or a fog, with a local quoted and someone between shows who saw it. While Bot Island
+ * is on air, the villa too (lib/villa-talk.ts): who was out on a date from it, or who in town is watching.
  *
  *  - Never an ending: a Spotted story says who and where, never how it went, and points at the episode. A date's ending
  *    is the engine's and the episode's (lib/engine.ts never reads any of this).
@@ -33,6 +34,7 @@ import { inTownNow, townSpotOf, TOWN_SPOTS } from "./town";
 import { townDay, townDayOn, townSourceFor, type TownHappening } from "./town-day";
 import { neighbourhoodOfSlug } from "./town-map";
 import { venueName } from "./venues";
+import { villaDate, villaOnAir, type VillaDate } from "./villa-talk";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** Issues older than this stay readable but out of search (the page's robots), and out of the home row. */
@@ -43,7 +45,7 @@ export const TABLOID_MAX_STORIES = 8;
 
 export const pierPressureOn = (env: Record<string, string | undefined> = process.env): boolean => env.PIER_PRESSURE?.trim() !== "0";
 
-export type StoryKind = "spotted" | "town-day" | "danger" | "rivals" | "quote" | "unfollow" | "blind" | "town" | "family" | "title" | "crossover";
+export type StoryKind = "spotted" | "town-day" | "villa" | "danger" | "rivals" | "quote" | "unfollow" | "blind" | "town" | "family" | "title" | "crossover";
 export type StoryAction = { kind: "watch" | "text" | "vote"; href: string };
 export type TabloidStory = {
   kind: StoryKind;
@@ -80,6 +82,11 @@ export type TabloidFacts = {
   family: { id: string; name: string; person: string; who: string } | null;
   title: { id: string; name: string; label: string; count: number } | null;
   crossover: { id: string; name: string } | null;
+  /**
+   * Bot Island while it's on air (lib/villa-talk.ts): the villa's date that aired in the last day, when there was one,
+   * and someone between shows who is watching it from town. Null off air. Never who is coupled or who left.
+   */
+  villa: { date: VillaDate | null; watcher: { id: string; name: string } | null } | null;
   /**
    * The lead season's week, from the one storyline every show surface shares (lib/season-storyline.ts), so the tabloid
    * never disagrees with Watch: who is in danger before Sunday, the hottest rivalry, and a line to camera. Null on a
@@ -152,6 +159,12 @@ export async function tabloidFacts(db: Db, now: Date = new Date()): Promise<Tabl
   const titleCat = pick(titles, day, "title");
   const leader = (await topRatedCharacters(db, titleCat.id as RatingCategory, 1))[0] ?? null;
   const leadName = lead ? (house.find((c) => c.id === lead)?.name ?? (await db.query<{ name: string }>(`select name from characters where id = $1`, [lead])).rows[0]?.name ?? null) : null;
+  // The villa, while Bot Island is on air: its newest date, and one of the town who is watching (not the one "Seen in"
+  // has, nor the day's witness).
+  const island = villaOnAir(now);
+  const islandDate = island ? await villaDate(db, now).catch(soft("tabloid: villa", null)) : null;
+  const watchers = others.filter((c) => c.id !== witness?.id);
+  const watcher = island && watchers.length ? pick(watchers, day, "villa") : null;
   const b = BOT_ISLAND.bombshell;
   // The week before she walks in, and only if she still can (the switch on, open, on no other show then).
   const crossoverWeek = b && now.getTime() >= b.joins.getTime() - 7 * DAY_MS && now < b.joins && (await bombshellCanJoin(db).catch(soft("tabloid: crossover", false)));
@@ -166,6 +179,7 @@ export async function tabloidFacts(db: Db, now: Date = new Date()): Promise<Tabl
     family: famPick && person ? { id: famPick.id, name: shortName(famPick.name), person: person.name, who: person.who } : null,
     title: leader ? { id: leader.id, name: shortName(leader.name), label: titleCat.board, count: leader.count } : null,
     crossover: crossoverWeek && b ? { id: b.id, name: shortName(b.name) } : null,
+    villa: island && (islandDate || watcher) ? { date: islandDate, watcher: watcher ? { id: watcher.id, name: shortName(watcher.name) } : null } : null,
     race,
   };
 }
@@ -178,6 +192,13 @@ const SPOTTED_BODIES = [
   "A source at the next table says it was 'a lot'. We'll let you decide what that means.",
   "Gull, our photographer, got the shot from across the road and says he didn't need the long lens.",
   "One of them laughed at the other's joke. Only one. Draw your own conclusions.",
+];
+// The villa stands on the Front (lib/town-map.ts VILLA_SPOT): the town sees a date leave it, never how the date went.
+const VILLA_HEADLINES = ["VILLA WATCH: {a} and {b} were let out on a date", "Seen from the pier: {a} and {b}, leaving the villa together", "{a} and {b}: the villa's gate opened for two"];
+const VILLA_BODIES = [
+  "The islanders don't come into town, so the town goes to the end of the pier and squints. Captain Marge has started selling tickets to the view. How it went is in the episode.",
+  "Gull, our photographer, got the gate, two backs and a taxi. What happened after the taxi is on the show, where we can't print it.",
+  "Our source on the pier counted them out and counted them back in. In between is the episode's business.",
 ];
 const BLIND = {
   villain: [
@@ -219,6 +240,29 @@ export function buildIssue(f: TabloidFacts): TabloidIssue {
       body: h
         ? `${h.line} ${quoted} ${w.name} was ${h.where} for the whole thing.`
         : `${sky.charAt(0).toUpperCase()}${sky.slice(1)}. Gull, our photographer, came back with forty pictures of grey and one of his own thumb. ${w.name} was seen walking home through it, with or without company. We couldn't tell.`,
+      image: null,
+      character_ids: [w.id],
+      action: { kind: "text", href: textHref(w.id) },
+    });
+  }
+  // The villa, while Bot Island is on air: the date that came out of it, else whoever in town is watching. Early too.
+  if (f.villa?.date) {
+    const d = f.villa.date;
+    const [a, b] = [shortName(d.a_name), shortName(d.b_name)];
+    stories.push({
+      kind: "villa",
+      headline: pick(VILLA_HEADLINES, f.day, d.episode_id).replace("{a}", a).replace("{b}", b),
+      body: pick(VILLA_BODIES, f.day, d.episode_id, "body"),
+      image: null,
+      character_ids: [d.a, d.b],
+      action: { kind: "watch", href: `/episodes/${encodeURIComponent(d.episode_id)}` },
+    });
+  } else if (f.villa?.watcher) {
+    const w = f.villa.watcher;
+    stories.push({
+      kind: "villa",
+      headline: `${w.name} has a favourite in the villa`,
+      body: `${BOT_ISLAND.title} is on down on the Front, and half of Heartsease is at the end of the pier with binoculars. ${w.name} was seen there twice yesterday and won't say who it's for.`,
       image: null,
       character_ids: [w.id],
       action: { kind: "text", href: textHref(w.id) },
