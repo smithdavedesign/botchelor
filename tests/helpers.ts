@@ -54,6 +54,7 @@ import { setCastChatVoiceEnabledForTests } from "@/lib/cast-chat";
 import { setAdviceVoiceEnabledForTests } from "@/lib/advice";
 import { setPodVoiceEnabledForTests } from "@/lib/pod";
 import { setTellAllVoiceEnabledForTests } from "@/lib/tell-all";
+import { setAwardsVoiceEnabledForTests } from "@/lib/awards-night";
 import { setProducerVoiceEnabledForTests } from "@/lib/producer";
 import { setDatePlanAtNightForTests } from "@/lib/night-plans";
 import { forgetLatestHouseScene, setHouseSceneVoiceEnabledForTests } from "@/lib/house-scenes";
@@ -156,6 +157,8 @@ export async function startTestDb() {
   // The cast group chat (lib/cast-chat.ts) writes from templates here; tests/cast-chat.test.ts passes a model.
   setCastChatVoiceEnabledForTests(false);
   setTellAllVoiceEnabledForTests(false);
+  // The Heartsease Awards' speeches (lib/awards-night.ts) come from templates here; tests/awards-night.test.ts passes a model.
+  setAwardsVoiceEnabledForTests(false);
   setAdviceVoiceEnabledForTests(false);
   setPodVoiceEnabledForTests(false);
   // The producer's logline (lib/producer.ts) comes from its template here; tests/producer.test.ts passes a model.
@@ -256,6 +259,8 @@ export async function startTestDb() {
         // The ceremony on film and the Tell All (lib/ceremony-film.ts, lib/tell-all.ts): keyed by Sunday and season.
         "ceremony_film",
         "tell_alls",
+        // The Heartsease Awards night (lib/awards-night.ts): keyed by year, which outlives a reset.
+        "awards_nights",
         "tell_all_votes",
         // Dear Botchelor (lib/advice.ts): the crew's opening questions live in code, so their votes would outlive a reset.
         "advice_questions",
