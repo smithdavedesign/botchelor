@@ -88,5 +88,8 @@ export const POST = handle(async (req) => {
 
   if (guest) track("guest_checkout_started", { sku: item.sku });
 
-  return json({ url: paymentLinkUrl(link, orderId), guest }, 200, sess);
+  const url = paymentLinkUrl(link, orderId);
+
+  // `guest` only for a visitor's order, for the page's count of checkouts with no account (app/conversion.ts).
+  return json(guest ? { url, guest: true } : { url }, 200, sess);
 });
