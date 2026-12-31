@@ -29,6 +29,7 @@ import { originalSql } from "./house-bots";
 import { LEAGUE_PATH, modelLeagueOn } from "./model-family";
 import { showIdeasOn } from "./show-ideas-switch";
 import { stepInOpen } from "./step-in-switch";
+import { PLACE_PATHS, placePagesOn } from "./town-places";
 import { companionOpen } from "./companion-shared";
 import { soft } from "./soft";
 import { paymentLinkFromEnv } from "./stripe";
@@ -166,7 +167,9 @@ export function staticSitemap(base: string = siteUrl(), now: Date = new Date()):
   // /feed.xml is announced in every page's head and in robots.txt, not listed here as a page (2026-11-22 audit).
   // A second show's page while its switch is on (BOT_ISLAND=1: /shows/bot-island; off, it 404s).
   const shows = botIslandOn() ? [`/shows/${BOT_ISLAND.id}`] : [];
-  const paths = [...PUBLIC_PATHS, ...landingPaths(), ...shows].filter((path) => !off.has(path));
+  // A page for each neighbourhood of Heartsease (lib/town-places.ts) while PLACE_PAGES is on: off, they 404.
+  const places = placePagesOn() ? PLACE_PATHS : [];
+  const paths = [...PUBLIC_PATHS, ...landingPaths(), ...shows, ...places].filter((path) => !off.has(path));
   return paths.flatMap((path): MetadataRoute.Sitemap => {
     // A landing rewritten on a known day says so (lib/landing-changes.ts); every other page says nothing rather than guess.
     const lastModified = landingLastModified(path, now);

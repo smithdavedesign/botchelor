@@ -26,6 +26,7 @@ import { splitLocalePath } from "@/lib/i18n/paths";
 import { LEAGUE_PATH } from "@/lib/model-family";
 import { DESCRIPTION_MAX, landingPaths, SHARE_IMAGE, siteJsonLd, siteOffers } from "@/lib/seo";
 import { PUBLIC_PATHS } from "@/lib/site";
+import { PLACE_PATHS } from "@/lib/town-places";
 import nextConfig from "@/next.config";
 
 afterEach(() => {
@@ -289,7 +290,8 @@ describe("robots.txt and sitemap.xml", () => {
       // Not the model league until a family has its rates (lib/model-league.ts leagueShown): with the database down
       // that can't be counted, so it stays out.
       const listed = PUBLIC_PATHS.filter((path) => path !== LEAGUE_PATH && !FOLDED_PATHS.has(path)); // folded rooms redirect (lib/site-redirects.ts)
-      expect(urls).toEqual([...listed, ...landingPaths()].map((path) => `https://botchelor.com${path}`));
+      // And a page for each neighbourhood of Heartsease (lib/town-places.ts): written pages, so they're listed with the database down too.
+      expect(urls).toEqual([...listed, ...landingPaths(), ...PLACE_PATHS].map((path) => `https://botchelor.com${path}`));
       expect(urls).toEqual(expect.arrayContaining(["https://botchelor.com/privacy", "https://botchelor.com/terms", "https://botchelor.com/pricing"]));
       for (const path of ["/feed.xml", "/shop", "/prompts", LEAGUE_PATH]) expect(urls, path).not.toContain(`https://botchelor.com${path}`);
     } finally {

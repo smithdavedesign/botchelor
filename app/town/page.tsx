@@ -7,6 +7,7 @@ import { pageMetadata } from "@/lib/seo";
 import { soft } from "@/lib/soft";
 import { TOWN_FIRST_SLUG, townOn, townPhase } from "@/lib/town-map";
 import { sharedTownFacts, townOverview } from "@/lib/town-now";
+import { placePagesOn, placePath } from "@/lib/town-places";
 
 // Dynamic since its words follow the visitor's language (docs/i18n.md); the town's facts are shared for a minute.
 export const dynamic = "force-dynamic";
@@ -84,6 +85,15 @@ export default async function TownPage() {
               <Link href={`/town/${s.slug}`} data-track="town-street-open">
                 {t("Walk {street}", { street: s.name })}
               </Link>
+              {/* The street's own page (lib/town-places.ts): who lives there, its landmarks and the dates held there. */}
+              {placePagesOn() && (
+                <>
+                  {" · "}
+                  <Link href={placePath(s.slug)} data-track="world-place-open" data-track-where="town">
+                    {t("About {name}", { name: s.name })}
+                  </Link>
+                </>
+              )}
             </p>
           </section>
         ))}

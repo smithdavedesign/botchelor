@@ -61,6 +61,7 @@ describe("the PG tool pages open to a search visitor", () => {
       // The walkable town (2026-12-13): its streets, and the front-door test that sends half its visitors there.
       "/town/",
       "/meet/",
+      "/heartsease/",
     ]);
     for (const p of ["/tools/ship-name-generator", "/tools/random-ship-generator", "/tools/oc-chemistry-test", "/ship/juniper/dex", "/alternatives/character-ai", "/tools", "/create", "/episodes/abc", "/characters/abc", "/watch", "/graph", "/graph/world/abc", "/guides/save-character-ai"]) {
       expect(page(p).headers.get("location"), p).toBeNull();
