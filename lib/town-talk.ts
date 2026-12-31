@@ -4,7 +4,8 @@
  * (lib/town.ts), what Pier Pressure printed about it today (lib/tabloid.ts) and its latest unfollow on Swoon
  * (lib/swoon.ts), its rival this week (lib/season-storyline.ts) and the last line on its record (lib/character-canon.ts).
  * After those three, always, the town's own day (lib/town-day.ts, phase 2): its weather and what's on, so it can say
- * it's raining when it is. Never a date's ending: none of those sources carry one. Read only, no model.
+ * it's raining when it is; and, while Bot Island is on air, that the villa is on (lib/villa-talk.ts). Never a date's
+ * ending: none of those sources carry one. Read only, no model.
  */
 import type { Db } from "./db";
 import { soft } from "./soft";
@@ -16,6 +17,7 @@ import { seasonStorylines } from "./season-storyline";
 import { latestTabloidIssue } from "./tabloid";
 import { inTownNow, townSelfLine, townSpotOf } from "./town";
 import { townDay, townDayLine, townDayOn } from "./town-day";
+import { villaLineForTown } from "./villa-talk";
 
 export const TOWN_TALK_MAX = 3;
 
@@ -62,5 +64,7 @@ export async function townTalkLines(db: Db, characterId: string, now: Date = new
   const spot = townSpotOf(characterId);
   if (spot && inTownNow(characterId, isOnSeasonCast(characterId, now), now)) lines.push(townSelfLine(spot));
   if (canon[0]) lines.push(`On the show's record: ${canon[0].line}`);
-  return [...lines.slice(0, TOWN_TALK_MAX), ...(townDayOn() ? [`${townDayLine(townDay(now))} You're in it like everyone else: mention it only when it fits.`] : [])];
+  // After the three: the town's day, then the villa while Bot Island is on air (lib/villa-talk.ts), unless they're in it.
+  const villa = isOnSeasonCast(characterId, now) ? null : villaLineForTown(characterId, now);
+  return [...lines.slice(0, TOWN_TALK_MAX), ...(townDayOn() ? [`${townDayLine(townDay(now))} You're in it like everyone else: mention it only when it fits.`] : []), ...(villa ? [villa] : [])];
 }

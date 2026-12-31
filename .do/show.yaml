@@ -409,6 +409,12 @@ services:
       # - key: AWARDS_NIGHT
       #   value: "0"
       #   scope: RUN_AND_BUILD_TIME
+      # The villa and the town (lib/villa-talk.ts; docs/PRDs/heartsease-world.md, phase 3): on by default while Bot Island
+      # is on air, $0, no model call. The tabloid prints the villa's dates and the two casts' texts know of each other.
+      # "0" tells nobody.
+      # - key: VILLA_TALK
+      #   value: "0"
+      #   scope: RUN_AND_BUILD_TIME
       # The town's day (lib/town-day.ts; docs/PRDs/heartsease-world.md, phase 2): on by default, $0, no model call. The
       # weather and what's on reach the tabloid, the house's daily scene and house characters' texts. "0" tells nobody.
       # - key: TOWN_DAY
