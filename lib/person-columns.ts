@@ -275,6 +275,8 @@ export const PERSON_COLUMNS: readonly PersonColumn[] = [
   // Clubs (lib/clubs.ts): a club they founded stays with its members (who founded it is cleared); their characters leave.
   { table: "clubs", column: "created_by", export: at("clubs.founded"), delete: cleared("'deleted'"), move: REASSIGN },
   { table: "club_members", column: "joined_by", export: at("clubs.memberships"), delete: ROWS, move: REASSIGN },
+  // A club's room (lib/club-chat.ts): what their characters said there goes with them.
+  { table: "club_lines", column: "owner_id", export: at("clubs.lines"), delete: ROWS, move: REASSIGN },
   // Money features (lib/money/*): each row says what one of the person's orders paid for, so it follows the order (MONEY).
   { table: "tips", column: "from_user", export: at("money.tips_sent"), delete: ROWS, move: MONEY },
   { table: "tips", column: "to_user", export: at("money.tips_received"), delete: ROWS, move: MONEY },

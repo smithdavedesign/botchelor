@@ -17804,6 +17804,10 @@ button.tn-side:hover:not(:disabled), .tn-side.mine { border-color: currentColor;
 .market-claims, .market-tips { list-style: none; padding: 0; display: grid; gap: 0.5rem; }
 .club-form label { display: grid; gap: 0.25rem; }
 .club-members { list-style: none; padding: 0; margin: 0.5rem 0 1.5rem; display: grid; gap: 0.6rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); }
+/* A club's room (lib/club-chat.ts): its members' lines, oldest first, and the line a member types. */
+.club-room { list-style: none; padding: 0; margin: 0.5rem 0 1rem; display: grid; gap: 0.5rem; }
+.club-room li { overflow-wrap: anywhere; }
+.club-say input { flex: 1 1 14rem; }
 
 /* Show flair (app/CastFlair.tsx, lib/show-flair.ts): what a character did on a closed season. Winners and golden
    couples in gold, finalists in silver, the rest the quiet badge. */
