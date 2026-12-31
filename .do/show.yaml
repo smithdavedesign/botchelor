@@ -421,6 +421,23 @@ services:
       # - key: ON_THIS_DAY
       #   value: "0"
       #   scope: RUN_AND_BUILD_TIME
+      # Residents invited to the town's days (lib/resident-invites.ts; docs/PRDs/heartsease-world.md, phase 5): on by
+      # default, $0, no model call. On a calendar day's first day, each person whose own character has a public place
+      # in town gets one notice. "0" tells nobody.
+      # - key: RESIDENT_INVITES
+      #   value: "0"
+      #   scope: RUN_AND_BUILD_TIME
+      # Residents in the paper (lib/paper-residents.ts; docs/PRDs/heartsease-world.md, phase 5): on by default, $0, no
+      # model call. A person's own character with a public place in town gets a story in Pier Pressure, and its owner
+      # hears. "0" writes about nobody.
+      # - key: RESIDENT_STORIES
+      #   value: "0"
+      #   scope: RUN_AND_BUILD_TIME
+      # The producer's leak (lib/producer-leak.ts; docs/PRDs/heartsease-world.md, phase 3): on by default, $0, no model
+      # call. Pier Pressure prints the next thing on the calendar a day to a week ahead. "0" leaks nothing.
+      # - key: PRODUCER_LEAKS
+      #   value: "0"
+      #   scope: RUN_AND_BUILD_TIME
       # The town's day (lib/town-day.ts; docs/PRDs/heartsease-world.md, phase 2): on by default, $0, no model call. The
       # weather and what's on reach the tabloid, the house's daily scene and house characters' texts. "0" tells nobody.
       # - key: TOWN_DAY
@@ -543,6 +560,11 @@ services:
       # Claiming what a browser made before signing in (docs/accounts-and-byok.md): the offer at sign-in, the card on
       # /account and POST /api/me/claim. On by default; "0" turns all three off without a deploy of code.
       # - key: ACCOUNT_CLAIM
+      #   value: "0"
+      #   scope: RUN_AND_BUILD_TIME
+      # Buying a date pack with no account (docs/accounts-and-byok.md, "Buying without an account"). On by default; "0"
+      # puts the account wall back in front of every Buy without a deploy of code.
+      # - key: GUEST_CHECKOUT
       #   value: "0"
       #   scope: RUN_AND_BUILD_TIME
       # The connected model (docs/data-model.md): a date's season stamped when it airs, and a character's credits. Each

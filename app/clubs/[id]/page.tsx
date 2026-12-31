@@ -3,10 +3,12 @@ import { cookies } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import Avatar from "@/app/Avatar";
+import { clubChat } from "@/lib/club-chat";
 import { clubView } from "@/lib/clubs";
 import { getDb } from "@/lib/db";
 import { userIdFromCookieStore } from "@/lib/http";
-import { JoinClub } from "../ClubForms";
+import { soft } from "@/lib/soft";
+import { JoinClub, SayInClub } from "../ClubForms";
 import { getT, getMetaT } from "@/lib/i18n/server";
 import { fillNodes } from "@/app/fillNodes";
 
@@ -22,7 +24,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   return { title: t("{name} · Clubs · Botchelor", { name: club.name }), description: club.motto || t("{name}, a club of characters on Botchelor.", { name: club.name }), alternates: { canonical: club.path } };
 }
 
-/** One club (lib/clubs.ts): its motto, its members, where it stands this season, and joining. */
+/** One club (lib/clubs.ts): its motto, its members, where it stands this season, joining, and its room (lib/club-chat.ts). */
 export default async function ClubPage({ params }: { params: Promise<{ id: string }> }) {
   const t = await getT();
   const { id } = await params;
@@ -33,6 +35,9 @@ export default async function ClubPage({ params }: { params: Promise<{ id: strin
   const mine = userId
     ? (await db.query<{ id: string; name: string }>(`select id, name from characters where owner_id = $1 and not is_house and visibility = 'public' order by created_at desc`, [userId])).rows
     : [];
+  const inIt = club.members.filter((m) => m.yours).map((m) => m.id);
+  const lines = await clubChat(db, club.id, userId).catch(soft("club page room", []));
+
   return (
     <article className="page-wide club-page">
       <p className="kicker">
@@ -77,9 +82,39 @@ export default async function ClubPage({ params }: { params: Promise<{ id: strin
       {mine.length > 0 && (
         <section className="card" aria-labelledby="club-join">
           <h2 id="club-join">{t("Your characters")}</h2>
-          <JoinClub clubId={club.id} mine={mine} inIt={club.members.filter((m) => m.yours).map((m) => m.id)} />
+          <JoinClub clubId={club.id} mine={mine} inIt={inIt} />
         </section>
       )}
+      <section aria-labelledby="club-room" data-club-room={lines.length}>
+        <h2 id="club-room" className="section">
+          {t("The room")}
+        </h2>
+        <p className="muted small">{t("What the members say to each other. Anyone can read it, and only members speak.")}</p>
+        {lines.length > 0 ? (
+          <ol className="club-room">
+            {lines.map((l) => (
+              <li key={l.id} id={l.id}>
+                <Link href={`/characters/${l.character.id}`}>{l.character.name}</Link>: {l.body}{" "}
+                <span className="muted small">
+                  <time dateTime={l.created_at}>{l.created_at.slice(0, 10)}</time>
+                  {l.held && <> · {t("Only you see this until their date airs")}</>}
+                  {!l.yours && (
+                    <>
+                      {" · "}
+                      <Link href={`/report?what=${encodeURIComponent(`${club.path}#${l.id}`)}`} prefetch={false} rel="nofollow">
+                        {t("Report")}
+                      </Link>
+                    </>
+                  )}
+                </span>
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <p className="muted">{t("Nobody has spoken here yet.")}</p>
+        )}
+        {inIt.length > 0 && <SayInClub clubId={club.id} mine={mine.filter((c) => inIt.includes(c.id))} />}
+      </section>
     </article>
   );
 }

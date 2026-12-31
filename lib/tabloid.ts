@@ -13,6 +13,10 @@
  *  - Every story ends on ONE action: watch the date it teases, text the person it's about, or vote on them.
  *  - Written ahead, read from a row: a page view never builds an issue. Template words, $0, no model call (a model voice
  *    is a later phase, behind the PRD's keep-if number). A day's row is claimed first, so two passes can't both write.
+ *  - Eight stories at most, and the back pages take turns (layOut; David, 2026-12-31, "Take turns"): the front page
+ *    (dates, the town's day, the villa, a resident, the race) keeps its order, and when there is more than fits, the
+ *    back pages (unfollows, the blind item, the producer's leak, the crossover, seen around town, family, on this day,
+ *    a title's leader) print a different run each day, never fewer than TABLOID_BACK_SLOTS of them.
  *  - PIER_PRESSURE=0 stops new issues; pages then show the last one while it's recent.
  *
  * Headlines are in-world words in English, like the leaked cast chat (lib/cast-chat.ts); the page around them is translated.
@@ -35,6 +39,8 @@ import { inTownNow, townSpotOf, TOWN_SPOTS } from "./town";
 import { townDay, townDayOn, townSourceFor, type TownHappening } from "./town-day";
 import { neighbourhoodOfSlug } from "./town-map";
 import { agoWords, throwbackPlace, townThrowback, type Throwback } from "./on-this-day";
+import { residentFact, residentStory, tellResidentOwner, type ResidentFact } from "./paper-residents";
+import { comingUp, leakStory, producerLeaksOn, type Coming } from "./producer-leak";
 import { venueName } from "./venues";
 import { villaDate, villaOnAir, type VillaDate } from "./villa-talk";
 
@@ -44,10 +50,16 @@ export const TABLOID_FRESH_DAYS = 14;
 /** How long the last issue is shown when the days after it wrote none. */
 export const TABLOID_SHOWN_DAYS = 3;
 export const TABLOID_MAX_STORIES = 8;
+/**
+ * The fewest of a full issue's slots the back pages get (David, 2026-12-31, "Take turns": keep 8 stories, with a
+ * different mix in the last slots each day). The front pages come first in their order; when the front alone would fill
+ * the paper, its last stories give way so the back pages still print this many.
+ */
+export const TABLOID_BACK_SLOTS = 2;
 
 export const pierPressureOn = (env: Record<string, string | undefined> = process.env): boolean => env.PIER_PRESSURE?.trim() !== "0";
 
-export type StoryKind = "spotted" | "town-day" | "villa" | "danger" | "rivals" | "quote" | "unfollow" | "blind" | "town" | "family" | "on-this-day" | "title" | "crossover";
+export type StoryKind = "spotted" | "town-day" | "villa" | "danger" | "rivals" | "quote" | "resident" | "unfollow" | "blind" | "leak" | "town" | "family" | "on-this-day" | "title" | "crossover";
 export type StoryAction = { kind: "watch" | "text" | "vote"; href: string };
 export type TabloidStory = {
   kind: StoryKind;
@@ -91,6 +103,10 @@ export type TabloidFacts = {
   villa: { date: VillaDate | null; watcher: { id: string; name: string } | null } | null;
   /** On this day of an earlier month (lib/on-this-day.ts): a date from the back pages, the furthest back there is. */
   throwback: Throwback | null;
+  /** Somebody's own character with a public place in town (lib/paper-residents.ts): the newest the paper hasn't had lately. */
+  resident: ResidentFact | null;
+  /** The producer's leak (lib/producer-leak.ts): the next thing on the calendar, and someone between shows who has heard. */
+  leak: { coming: Coming; contact: { id: string; name: string } } | null;
   /**
    * The lead season's week, from the one storyline every show surface shares (lib/season-storyline.ts), so the tabloid
    * never disagrees with Watch: who is in danger before Sunday, the hottest rivalry, and a line to camera. Null on a
@@ -169,6 +185,10 @@ export async function tabloidFacts(db: Db, now: Date = new Date()): Promise<Tabl
   const islandDate = island ? await villaDate(db, now).catch(soft("tabloid: villa", null)) : null;
   const watchers = others.filter((c) => c.id !== witness?.id);
   const watcher = island && watchers.length ? pick(watchers, day, "villa") : null;
+  // The producer's leak: what's next on the calendar, heard by one of the town the day's other stories don't have.
+  const coming = producerLeaksOn() ? comingUp(now) : null;
+  const insiders = watchers.filter((c) => c.id !== watcher?.id);
+  const insider = coming && insiders.length ? pick(insiders, day, "leak") : null;
   const b = BOT_ISLAND.bombshell;
   // The week before she walks in, and only if she still can (the switch on, open, on no other show then).
   const crossoverWeek = b && now.getTime() >= b.joins.getTime() - 7 * DAY_MS && now < b.joins && (await bombshellCanJoin(db).catch(soft("tabloid: crossover", false)));
@@ -185,6 +205,8 @@ export async function tabloidFacts(db: Db, now: Date = new Date()): Promise<Tabl
     crossover: crossoverWeek && b ? { id: b.id, name: shortName(b.name) } : null,
     villa: island && (islandDate || watcher) ? { date: islandDate, watcher: watcher ? { id: watcher.id, name: shortName(watcher.name) } : null } : null,
     throwback: await townThrowback(db, now).catch(soft("tabloid: on this day", null)),
+    resident: await residentFact(db, now).catch(soft("tabloid: resident", null)),
+    leak: coming && insider ? { coming, contact: { id: insider.id, name: shortName(insider.name) } } : null,
     race,
   };
 }
@@ -280,6 +302,9 @@ export function buildIssue(f: TabloidFacts): TabloidIssue {
     });
   }
   const lead = f.lead?.name ?? "the lead";
+  // A resident (lib/paper-residents.ts): somebody's own character is rarer news than the race, so it goes ahead of it
+  // and a full paper's cut (layOut) reaches the race's last story first.
+  if (f.resident) stories.push(residentStory(f.resident, f.day));
   if (f.race?.danger) {
     const d = f.race.danger;
     stories.push({
@@ -313,6 +338,8 @@ export function buildIssue(f: TabloidFacts): TabloidIssue {
       action: { kind: "watch", href: `/episodes/${encodeURIComponent(q.episode_id)}` },
     });
   }
+  // Everything above is the front page, in its order. What follows is the back pages, which take turns (layOut).
+  const front = stories.length;
   for (const u of f.unfollows) {
     stories.push(
       u.state === "unfollowed"
@@ -337,6 +364,8 @@ export function buildIssue(f: TabloidFacts): TabloidIssue {
   if (f.blind && BLIND[f.blind.role]) {
     stories.push({ kind: "blind", headline: "Blind item", body: pick(BLIND[f.blind.role], f.day, "blind-body"), image: null, character_ids: [], action: { kind: "watch", href: "/house" } });
   }
+  // The producer's leak (lib/producer-leak.ts): what's next on the calendar, never who or how.
+  if (f.leak) stories.push(leakStory(f.leak.coming, f.day, f.leak.contact));
   if (f.crossover) {
     stories.push({
       kind: "crossover",
@@ -390,7 +419,22 @@ export function buildIssue(f: TabloidFacts): TabloidIssue {
       action: { kind: "vote", href: `/characters/${encodeURIComponent(f.title.id)}` },
     });
   }
-  return { day: f.day, stories: stories.slice(0, TABLOID_MAX_STORIES) };
+  return { day: f.day, stories: layOut(stories.slice(0, front), stories.slice(front), f.day) };
+}
+
+/**
+ * A full paper's cut (pure). With room for everything, everything prints in its order, as before. Past
+ * TABLOID_MAX_STORIES the front pages keep their order and the back pages take turns: at least TABLOID_BACK_SLOTS of
+ * them print (more when the front is short), a different run of them each day, moving on by that many a day so each
+ * gets its turn. The ones picked print in their usual order.
+ */
+export function layOut(front: readonly TabloidStory[], back: readonly TabloidStory[], day: string): TabloidStory[] {
+  if (front.length + back.length <= TABLOID_MAX_STORIES) return [...front, ...back];
+  const slots = Math.min(back.length, Math.max(TABLOID_BACK_SLOTS, TABLOID_MAX_STORIES - front.length));
+  const dayNumber = Math.floor(Date.parse(`${day}T00:00:00Z`) / DAY_MS);
+  const start = (((dayNumber * slots) % back.length) + back.length) % back.length;
+  const turn = new Set(Array.from({ length: slots }, (_, i) => (start + i) % back.length));
+  return [...front.slice(0, TABLOID_MAX_STORIES - slots), ...back.filter((_, i) => turn.has(i))];
 }
 
 /** Words that would say how a date ended: no story may carry one (tests/heartsease-world.test.ts holds every template to it). */
@@ -407,6 +451,9 @@ export async function ensureTabloidIssue(db: Db, now: Date = new Date(), env: Re
   const issue = buildIssue(await tabloidFacts(db, now));
   const stories = issue.stories.filter((s) => !ENDING_WORDS.test(`${s.headline} ${s.body}`));
   await db.query(`update tabloid_issues set stories = $2::jsonb, source = $3, written_at = now() where day = $1`, [day, JSON.stringify(stories), stories.length ? "template" : "empty"]);
+  // A resident the issue printed: their owner hears (lib/paper-residents.ts). The issue is claimed once, so once.
+  const printed = stories.find((s) => s.kind === "resident");
+  if (printed) await tellResidentOwner(db, day, printed).catch(soft("tabloid: resident's owner", false));
   return stories.length ? { day, stories: stories.length } : { day, skipped: "empty" };
 }
 

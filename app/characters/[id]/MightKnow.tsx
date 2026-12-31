@@ -6,7 +6,8 @@ import Avatar from "@/app/Avatar";
 import { shortName } from "@/lib/names";
 import { requestJson } from "@/app/request";
 import { okJson } from "@/lib/ok-json";
-import { useT } from "@/app/I18nProvider";
+import { useLocale, useT } from "@/app/I18nProvider";
+import { LOCALE_HEADER } from "@/lib/i18n/paths";
 import { fillNodes } from "@/app/fillNodes";
 
 /** `mine`: one of the viewer's own characters (a tie to it is live at once, any kind; to anyone else's it's asked). */
@@ -23,13 +24,14 @@ export type Suggestion = { id: string; name: string; portrait: string | null; hu
  */
 export default function MightKnow({ characterId, name, embedded = false, onKnow }: { characterId: string; name: string; embedded?: boolean; onKnow?: (s: Suggestion) => void }) {
   const t = useT();
+  const locale = useLocale();
   const [list, setList] = useState<Suggestion[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const first = shortName(name);
 
   useEffect(() => {
     let live = true;
-    fetch(`/api/social/suggest/${encodeURIComponent(characterId)}`)
+    fetch(`/api/social/suggest/${encodeURIComponent(characterId)}`, { headers: { [LOCALE_HEADER]: locale } })
       .then(okJson)
       .then((data: { suggestions?: Suggestion[] } | null) => {
         if (live) setList(Array.isArray(data?.suggestions) ? data.suggestions : []);
@@ -40,7 +42,7 @@ export default function MightKnow({ characterId, name, embedded = false, onKnow 
     return () => {
       live = false;
     };
-  }, [characterId]);
+  }, [characterId, locale]);
 
   async function notNow(id: string) {
     setBusy(id);

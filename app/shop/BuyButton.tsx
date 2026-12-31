@@ -4,9 +4,9 @@ import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { signinHere, trackCheckoutAnswer } from "@/app/conversion";
 import { sendFunnel } from "@/app/funnel";
-import { requestJson } from "@/app/request";
 import { useT } from "@/app/I18nProvider";
 import { fillNodes } from "@/app/fillNodes";
+import { startCheckout } from "./start-checkout";
 
 /**
  * Starts buying one item: the server stores a pending order and answers with the owner's Stripe Payment
@@ -40,7 +40,7 @@ export default function BuyButton({
     setError(null);
     setSignin(null);
     try {
-      const { status, data, message } = await requestJson("/api/checkout", { sku, attest: form.get("attest") === "on" });
+      const { status, data, message } = await startCheckout({ sku, attest: form.get("attest") === "on" });
       // begin_checkout only once Stripe's page is opening; the account wall is checkout_blocked (app/conversion.ts).
       trackCheckoutAnswer(status, data, { sku, place });
       if (status === 200 && typeof data.url === "string") {

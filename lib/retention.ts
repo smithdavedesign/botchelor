@@ -219,11 +219,13 @@ const EXPIRE_PER_RUN = 25;
 
 /**
  * Tables where a row under an id means money passed (or may still): an identity with any is never expired, whatever its
- * age. Buying needs an account, so an identity with no account should have none; this is the belt to that.
+ * age. A visitor may buy a pack with no account (lib/guest-checkout.ts), so this is what keeps a paid id. The third
+ * item narrows which rows count (the row is `m`): a Buy that was pressed and never paid is no purchase, and the privacy
+ * notice keeps an unused identity only when it has one.
  * tests/retention-money.test.ts reads lib/db.ts: a new money table with a person's column must be here or in MONEY_EXEMPT.
  */
-export const MONEY_COLUMNS: readonly (readonly [string, string])[] = [
-  ["orders", "user_id"],
+export const MONEY_COLUMNS: readonly (readonly [string, string, string?])[] = [
+  ["orders", "user_id", "m.status <> 'pending'"],
   ["plan_entitlements", "user_id"],
   ["plan_checkouts", "user_id"],
   ["operator_entitlements", "user_id"],
@@ -259,7 +261,7 @@ export const MONEY_EXEMPT: Readonly<Record<string, string>> = {
  */
 export async function inactiveIdentities(db: Db, now: Date = new Date(), limit = EXPIRE_PER_RUN): Promise<string[]> {
   const cutoff = new Date(now.getTime() - INACTIVE_IDENTITY_DAYS * 86_400_000).toISOString();
-  const noMoney = MONEY_COLUMNS.map(([table, column]) => `and not exists (select 1 from ${table} m where m.${column} = o.id)`).join("\n        ");
+  const noMoney = MONEY_COLUMNS.map(([table, column, counts]) => `and not exists (select 1 from ${table} m where m.${column} = o.id${counts ? ` and ${counts}` : ""})`).join("\n        ");
   // Loaded here, not at the top, as the delete below is: the privacy page reads this module for its numbers.
   const ours = await (await import("./our-traffic")).loadOurIds(db);
   const { rows } = await db.query<{ id: string }>(
