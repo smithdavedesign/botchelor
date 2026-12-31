@@ -1,11 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import StoryAction from "@/app/StoryAction";
+import TownStrip from "@/app/TownStrip";
 import { getDb } from "@/lib/db";
 import { getMetaT, getT, urlLocale } from "@/lib/i18n/server";
 import { pageMetadata } from "@/lib/seo";
 import { sharedStale } from "@/lib/shared-cache";
 import { soft } from "@/lib/soft";
+import { sharedTownFacts } from "@/lib/town-now";
+import { placePagesOn, tonightBySlug } from "@/lib/town-places";
 import { latestTabloidIssue, tabloidDays, tabloidIssue, tabloidStale, type TabloidIssue } from "@/lib/tabloid";
 
 // Dynamic since its words follow the visitor's language (docs/i18n.md); the issue itself is a row, kept a minute.
@@ -36,8 +39,11 @@ export default async function PierPressurePage({ searchParams }: Props) {
   const day = asked && DAY.test(asked) ? asked : null;
   let issue: TabloidIssue | null = null;
   let days: string[] = [];
+  // Where the dates are on tonight, for the town strip under the issue (lib/town-places.ts): the town's shared facts.
+  let tonight: Record<string, number> | undefined;
   try {
     const db = await getDb();
+    if (placePagesOn()) tonight = await sharedTownFacts(db).then(tonightBySlug, (e) => (soft("pier pressure: tonight")(e), undefined));
     [issue, days] = await sharedStale(
       `pier-pressure:${day ?? "latest"}`,
       () => Promise.all([day ? tabloidIssue(db, day) : latestTabloidIssue(db), tabloidDays(db, new Date(), 14)]),
@@ -84,6 +90,7 @@ export default async function PierPressurePage({ searchParams }: Props) {
           </ul>
         </nav>
       )}
+      <TownStrip t={t} counts={tonight} where="tabloid" title={t("The town, street by street")} />
       <p>
         <Link href="/swoon">{t("See the cast's posts on Swoon")}</Link> · <Link href="/awards">{t("Vote in the Heartsease Awards")}</Link>
       </p>
