@@ -409,6 +409,11 @@ services:
       # - key: AWARDS_NIGHT
       #   value: "0"
       #   scope: RUN_AND_BUILD_TIME
+      # The town's day (lib/town-day.ts; docs/PRDs/heartsease-world.md, phase 2): on by default, $0, no model call. The
+      # weather and what's on reach the tabloid, the house's daily scene and house characters' texts. "0" tells nobody.
+      # - key: TOWN_DAY
+      #   value: "0"
+      #   scope: RUN_AND_BUILD_TIME
       # The walkable town (lib/town-map.ts; docs/PRDs/walkable-heartsease.md): on by default, $0 (no model call on a page
       # view). "0" closes /town and its API, takes its links away and sends /meet to the plain page.
       # - key: TOWN
