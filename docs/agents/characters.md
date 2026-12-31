@@ -51,6 +51,7 @@ characters are code (`lib/house.ts`), seeded by `ensureSchema`. `lib/character.t
 | [`lib/memory.ts`](../../lib/memory.ts) | Learned memory from finished dates, no model; small signal drift (`MEMORY_SIGNAL_CAP`) |
 | [`lib/character-memories.ts`](../../lib/character-memories.ts) | `character_episodes`: one memory across modes, walled by room (`sfw`/`adult`) in SQL |
 | [`lib/character-canon.ts`](../../lib/character-canon.ts), [`lib/character-bible.ts`](../../lib/character-bible.ts) | What the show did to them, kept for good; dials of behaviour |
+| [`lib/canon-ledger.ts`](../../lib/canon-ledger.ts) | The town's lines on the same ledger (`writeWorldCanon`: Awards titles, secrets out; the daily job) and the check for rows that can't both be true (`canonContradictions`, `checkCanon`, `runCanonPass`) |
 | [`lib/character-lessons.ts`](../../lib/character-lessons.ts), [`lib/character-lessons-job.ts`](../../lib/character-lessons-job.ts) | Weekly self-lessons |
 | [`lib/life-record.ts`](../../lib/life-record.ts), [`lib/life-days.ts`](../../lib/life-days.ts), [`lib/life.ts`](../../lib/life.ts), [`lib/character-life.ts`](../../lib/character-life.ts), [`lib/story-state.ts`](../../lib/story-state.ts) | Life entries, goals and days, "this week", house-paid weekly dates, opinions and things heard |
 | **Page and social** | |

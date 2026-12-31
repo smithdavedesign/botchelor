@@ -5,6 +5,7 @@ import { nudgeQuietWeek } from "@/lib/reengage";
 import { backfillTranscripts, type BackfillResult } from "@/lib/backfill";
 import { resolveExpiredArcs } from "@/lib/arcs";
 import { settleDueBackings } from "@/lib/backing";
+import { runCanonPass, type CanonPass } from "@/lib/canon-ledger";
 import { pickWeeklyCastDate } from "@/lib/cast-date";
 import { sendCharacterWeeks, weeklyLifeDates } from "@/lib/character-life";
 import { runCharacterLessons } from "@/lib/character-lessons-job";
@@ -31,7 +32,7 @@ import { internalJobAuthorized, runQueuedJobs } from "@/lib/jobs";
 import { refreshScorecards, retryStuckBenchRuns } from "@/lib/bench";
 import { recordJobRun, startJobMeter } from "@/lib/job-meter";
 import { pruneServerErrors } from "@/lib/errors";
-import { pruneOpsLog } from "@/lib/ops-log";
+import { pruneOpsLog, writeOps } from "@/lib/ops-log";
 import { pruneRateHits } from "@/lib/limits";
 import { pruneMcpCalls, pruneMcpSessions } from "@/lib/agent-analytics";
 import { markDay7Returns } from "@/lib/agent-funnel";
@@ -150,8 +151,12 @@ async function show({ db, step, soft, backfillLimit }: Ctx): Promise<PartResult>
   // Botchelor Bench (lib/bench.ts): retry runs whose background work died, then today's scorecards. BENCH=0: neither.
   const benchRetried = await step("bench_runs", () => retryStuckBenchRuns(db).catch(soft("bench_runs", 0)));
   const scorecards = await step("bench_scorecards", () => refreshScorecards(db).catch(soft("bench_scorecards", 0)));
+  // The canon ledger (lib/canon-ledger.ts): the titles and secrets the town put on the record, then a check for rows
+  // that can't both be true. Its result is kept in the servers' log on the first of the month, and whenever it finds one.
+  const canon = await step("canon", () => runCanonPass(db).catch(soft<CanonPass | null>("canon", null)));
+  if (canon?.logged) await writeOps("canon_check", { rows: canon.rows, contradictions: canon.contradictions, first: canon.first }, db);
   return {
-    body: { lobby, backfill, jobs_ran: jobsRan, arcs_settled: arcsSettled, bench_retried: benchRetried, scorecards },
+    body: { lobby, backfill, jobs_ran: jobsRan, arcs_settled: arcsSettled, bench_retried: benchRetried, scorecards, canon },
     counts: {
       room_created: Boolean(lobby.created),
       lobby_reason: lobby.reason ?? null,
@@ -164,6 +169,8 @@ async function show({ db, step, soft, backfillLimit }: Ctx): Promise<PartResult>
       cast_date_picked: castDate.picked,
       bench_retried: benchRetried,
       scorecards,
+      canon_written: canon ? canon.awards + canon.secrets : null,
+      canon_contradictions: canon?.contradictions ?? null,
     },
   };
 }
