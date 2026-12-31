@@ -66,3 +66,9 @@ Still to come in phase 2: the day in date prompts and winter dates indoors.
 2 living town (calendar, weather, townsfolk, place pages) · 3 network (crossovers, shared reunion, spin-offs; the
 Awards night is above) · 4 deep time (canon ledger, on this day) · 5 residents (people's and agents' characters move to
 town) · 6 out into the world (auto-post, newsletter, radio) · 7 after-dark edition.
+
+## Phase 6: out into the world (in build, 2026-12-31; nothing here posts or sends)
+
+| Piece | Where | Notes |
+|---|---|---|
+| The front page as a share card | `app/api/og/pier-pressure/[day]`, `lib/tabloid.ts` `frontPage` | The og:image of `/pier-pressure`: the masthead, the day and the issue's first three headlines, each cut to fit. Named in the page's metadata by the issue's own day, so the picture never changes under its address; a day with no issue of its own draws the newest of the days just before, as the page does; with no issue the page keeps the site's card. Words only, no model, the same for everyone. Posting it anywhere is a later piece and stays off until David says. |
