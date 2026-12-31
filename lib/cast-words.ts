@@ -10,7 +10,7 @@ import { TEXT_DETAIL_KEYS, type CharacterExtras } from "./extras";
 import { ALL_HOUSE_CHARACTERS, type HouseCharacter } from "./house";
 import { HOUSE_KITS } from "./house-kits";
 import type { T } from "./i18n/translate";
-import { formFor, labelIn, type Gender } from "./i18n/words";
+import { formFor, genderOf, labelIn } from "./i18n/words";
 import { tellSentence } from "./tell-lines";
 
 /** The lines of a profile, as its page shows them. A dealbreaker isn't one: it's for the others to find out. */
@@ -421,18 +421,13 @@ export function castStrings(): string[] {
   return [...words, ...CAST_TRAITS];
 }
 
-const FORM = new Map<string, Gender>([
-  ["she/her", "feminine"],
-  ["he/him", "masculine"],
-]);
-
 /** A profile as the reader reads it: one of the cast's in their language, anybody else's as it was written. */
 export function castIn<P extends Profile>(t: T, profile: P): P {
   if (!profile.id.startsWith("house-")) return profile;
 
   const own = CAST.find((c) => c.id === profile.id);
   const who = { name: profile.name ?? own?.name ?? "", pronouns: profile.pronouns ?? own?.pronouns ?? "" };
-  const gender = FORM.get(who.pronouns) ?? "neutral";
+  const gender = genderOf(who.pronouns);
 
   const lines = [...LINES, ...FACTS].flatMap((line) => {
     const said = profile[line];

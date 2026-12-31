@@ -30,6 +30,7 @@ import { BOARD_DAYS, callersBoard, type CallersBoard } from "./streaks";
 import { letterPremiere, type LetterPremiere } from "./sunday-premiere";
 import { escapeHtml } from "./text";
 import { venuePhrase } from "./venues";
+import { townWeek, weekLeads } from "./weekly-town-post";
 import { revealBoard, revealDayOf, revealTimes, VOTE_CLOSE_HOUR_UTC, type RevealResult } from "./weekly-reveal";
 
 type Env = Record<string, string | undefined>;
@@ -95,27 +96,55 @@ async function revealSettled(db: Db, week: string, now: Date): Promise<boolean> 
   return now.getTime() >= Date.parse(`${week}T00:00:00Z`) + DAY_MS;
 }
 
+/**
+ * NEWSLETTER_TOWN: "1" adds the town's week to the letter (the Heartsease world PRD, phase 6: "a newsletter edition: a
+ * Sunday tabloid by email, ending on 'Text them'"); anything else (unset included) leaves the letter as it was. Off by
+ * default: it changes what goes out by email in the show's name, so it goes on only on David's yes.
+ */
+export const letterTownOn = (env: Env = process.env): boolean => env.NEWSLETTER_TOWN?.trim() === "1";
+/** The week's front-page headlines the letter carries. */
+export const TOWN_HEADLINES = 3;
+
+/** The week in Heartsease as Pier Pressure printed it: its newest front-page headlines, and somebody in them to text. */
+export type LetterTown = { headlines: string[]; text_path: string | null };
+
+/**
+ * The town's week for the letter, or null: off, or a week the paper printed nothing. Read from the issues as printed
+ * (lib/weekly-town-post.ts), so it can only say what the public paper already said: PG, and never how a date ended.
+ */
+export async function letterTown(db: Db, now: Date, env: Env = process.env): Promise<LetterTown | null> {
+  if (!letterTownOn(env)) return null;
+  const leads = weekLeads(await townWeek(db, now)).reverse();
+  if (!leads.length) return null;
+  const toText = leads.find((l) => l.story.action.kind === "text");
+  return { headlines: leads.slice(0, TOWN_HEADLINES).map((l) => l.story.headline), text_path: toText ? toText.story.action.href : null };
+}
+
 export type LetterContent = {
   week_id: string;
   reveal: RevealResult | null;
   dates: DropItem[];
   callers: CallersBoard | null;
+  /** The town's week (letterTown), after the callers; absent while NEWSLETTER_TOWN is off or the paper printed nothing. */
+  town?: LetterTown | null;
   /** Next Sunday's premiere (lib/sunday-premiere.ts), one line before what's next; absent when there is none. */
   premiere?: LetterPremiere | null;
 };
 
 /** What a week's letter says: that Sunday's reveal, the best dates since the last one aired, the best callers. Null with nothing to say. */
-export async function letterContent(db: Db, week: string, now: Date): Promise<LetterContent | null> {
+export async function letterContent(db: Db, week: string, now: Date, env: Env = process.env): Promise<LetterContent | null> {
   const from = new Date(revealTimes(week).airs_at.getTime() - 7 * DAY_MS);
-  const [board, dates, callers, premiere] = await Promise.all([
+  const [board, dates, callers, premiere, town] = await Promise.all([
     revealBoard(db, null, now).catch(() => null),
     bestAired(db, from, now, BEST_DATES, now).catch(() => [] as DropItem[]),
     callersBoard(db, null, now).catch(() => null),
     letterPremiere(db, week, now).catch(() => null),
+    letterTown(db, now, env).catch(() => null),
   ]);
   const reveal = board?.last?.week_id === week ? board.last : null;
+  // The town alone is not a letter: a week with no reveal and no aired date still has none.
   if (!reveal && !dates.length) return null;
-  return { week_id: week, reveal, dates, callers: callers?.top.length ? callers : null, ...(premiere ? { premiere } : {}) };
+  return { week_id: week, reveal, dates, callers: callers?.top.length ? callers : null, ...(town ? { town } : {}), ...(premiere ? { premiere } : {}) };
 }
 
 /** A link from the letter: absolute, and tagged for the engagement log (utm_source=newsletter, utm_medium=email, the week). */
@@ -197,6 +226,20 @@ function boardPart(c: CallersBoard, link: (path: string) => string): Part {
   };
 }
 
+/** The town's week: Pier Pressure's newest front-page headlines, ending on one thing to do, a text to somebody in them. */
+function townPart(t: LetterTown, link: (path: string) => string): Part {
+  const lines = t.headlines.map((h) => clip(h, 140));
+  const note = "From Pier Pressure, the town's tabloid: who was seen where, never how a date ended.";
+  const go = t.text_path ? "Text them and ask what really happened" : "Read the whole paper";
+  const href = link(t.text_path ?? "/pier-pressure");
+  return {
+    html:
+      `<h2 ${H2}>This week in Heartsease</h2><p style="margin:0 0 8px">${lines.map(escapeHtml).join("<br>")}</p>` +
+      `<p style="margin:0 0 14px;${MUTED}">${escapeHtml(note)} <a href="${escapeHtml(href)}" ${A}>${escapeHtml(go)}</a></p>`,
+    text: `This week in Heartsease\n${lines.join("\n")}\n${note}\n${go}: ${href}`,
+  };
+}
+
 /** Next Sunday's premiere, in a line (lib/sunday-premiere.ts): when, and whose date. Nothing about how it ends. */
 function premierePart(p: LetterPremiere): Part {
   const day = weekDay.format(new Date(`${p.sunday}T12:00:00Z`));
@@ -228,6 +271,7 @@ export function renderLetter(c: LetterContent, base: string = siteUrl()): { id: 
     c.reveal ? revealPart(c.reveal, link) : null,
     c.dates.length ? datesPart(c.dates, link) : null,
     c.callers ? boardPart(c.callers, link) : null,
+    c.town ? townPart(c.town, link) : null,
     c.premiere ? premierePart(c.premiere) : null,
     nextPart(c.week_id, link),
   ].filter((p): p is Part => p !== null);
@@ -254,7 +298,7 @@ export async function ensureIssue(db: Db, now: Date = new Date(), env: Env = pro
   const existing = await issueById(db, isoWeekId(week));
   if (existing) return existing;
   if (!(await revealSettled(db, week, now))) return null;
-  const content = await letterContent(db, week, now);
+  const content = await letterContent(db, week, now, env);
   if (!content) return null;
   const letter = renderLetter(content, siteUrl(env));
   await db.query(
@@ -384,7 +428,7 @@ export async function previewLetter(db: Db, now: Date = new Date(), env: Env = p
   const week = latestAiredWeek(now);
   const built = await issueById(db, isoWeekId(week));
   if (built) return { id: built.id, subject: built.subject, text: built.text, built: true };
-  const content = await letterContent(db, week, now);
+  const content = await letterContent(db, week, now, env);
   if (!content) return null;
   const letter = renderLetter(content, siteUrl(env));
   return { id: letter.id, subject: letter.subject, text: letter.text, built: false };

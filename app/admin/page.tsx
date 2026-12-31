@@ -27,6 +27,7 @@ export default async function AdminPage() {
     { href: "/admin/tags", label: "Tags", note: "what people pick by tag (roleplays, character types; After Dark's too) against the census, and what the pickers order by" },
     { href: "/admin/social", label: "Social network", note: "the network day by day, the most central characters, what a dataset could license, and how often Might know lands" },
     { href: "/admin/season", label: "Seasons", note: "this month's cast and next month's newcomers to approve" },
+    { href: "/admin/town-post", label: "This week in Heartsease", note: "the week's Pier Pressure as one post to copy and paste; nothing is posted from there" },
     // Creators whose post is held are told it's "held for a look in /admin/showcase" (lib/showcase-moderation.ts).
     { href: "/admin/showcase", label: "Gallery posts held for a look", note: "showcase posts the checks held back: approve or remove" },
     { href: "/admin/showcase/art", label: "Original art", note: "the GPU catalog pictures going up on the showcase, 25 a day: strike any" },

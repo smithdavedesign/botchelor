@@ -4465,6 +4465,11 @@ button.rating-chip:hover {
 .awards-winner blockquote {
   margin: var(--space-3) 0;
 }
+/* The night's host (lib/network-host.ts): one card above the winners, no wider than one of theirs. */
+.awards-host {
+  max-width: 520px;
+  margin: var(--space-4) 0 0;
+}
 
 /* The Reunion special (lib/reunion.ts): season awards, the couples board and the confessional reel. */
 .reunion-stats strong {
@@ -17633,6 +17638,11 @@ button.link-button.might-know-dismiss {
 a.people-who:hover strong,
 a.people-who:focus-visible strong {
   text-decoration: underline;
+}
+/* A long story beside it never squeezes a face. */
+.people-who > .avatar,
+.might-know-who > .avatar {
+  flex: none;
 }
 /* An off-screen person or a place has no portrait: their relation's emoji in a disc the size of a face. */
 .people-face {

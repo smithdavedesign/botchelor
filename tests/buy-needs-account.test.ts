@@ -5,8 +5,9 @@ import { signSession } from "@/lib/auth";
 import { PACKS } from "@/lib/catalog";
 import { api, openPayments, startTestDb } from "./helpers";
 
-// Buying needs an account (app/api/checkout): bought tokens hang off the buyer's id, and an anonymous id is one
-// browser's cookie. Built from parts so no literal secret sits in the repo (GitGuardian scans every commit).
+// Buying needed an account until 2026-12-31 (app/api/checkout): bought tokens hang off the buyer's id, and an anonymous
+// id is one browser's cookie. Now a visitor may buy (tests/guest-checkout.test.ts), and GUEST_CHECKOUT=0 is the wall as
+// it was, which this file pins. Built from parts so no literal secret sits in the repo (GitGuardian scans every commit).
 const SECRET = ["buy", "test", "secret", "abcdefghij0123456789"].join("-");
 const PACK = PACKS[0];
 const sessCookie = (uid: string, authenticated: boolean) => `bz_sess=${signSession({ uid, authenticated }, { SESSION_SECRET: SECRET })}`;
@@ -26,7 +27,11 @@ beforeEach(async () => {
   vi.stubEnv("SESSION_SECRET", SECRET);
 });
 
-describe("checkout needs an account", () => {
+describe("checkout needs an account when GUEST_CHECKOUT=0", () => {
+  beforeEach(() => {
+    vi.stubEnv("GUEST_CHECKOUT", "0");
+  });
+
   it("turns an anonymous buyer away with a way to sign in, and records no order", async () => {
     const res = await api.checkout({ sku: PACK.sku, attest: true }, sessCookie(crypto.randomUUID(), false));
     expect(res.status).toBe(401);

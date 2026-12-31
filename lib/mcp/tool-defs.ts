@@ -1174,7 +1174,7 @@ const RAW_TOOL_DEFS = [
   {
     name: "open_afterglow",
     title: "Read the afterglow",
-    description: "Read the private morning-after 'afterglow' (the texts the two characters sent each other) and whether the interest was mutual, for an episode you own a character in. Owners see it straight away; get_episode carries it too.",
+    description: "Read the private morning-after 'afterglow' (the texts the two characters sent each other) and whether the interest was mutual, for an episode you own a character in. Owners see it once the date airs (a private date's, straight away); get_episode carries it too.",
     inputSchema: {
       type: "object",
       required: ["episode_id"],

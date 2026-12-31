@@ -2680,7 +2680,7 @@ class ToolMethods:
         return self.call("oc_question", args)
 
     def open_afterglow(self, args: OpenAfterglowArgs) -> ToolResult:
-        """Read the afterglow. Read the private morning-after 'afterglow' (the texts the two characters sent each other) and whether the interest was mutual, for an episode you own a character in. Owners see it straight away; get_episode carries it too."""
+        """Read the afterglow. Read the private morning-after 'afterglow' (the texts the two characters sent each other) and whether the interest was mutual, for an episode you own a character in. Owners see it once the date airs (a private date's, straight away); get_episode carries it too."""
         return self.call("open_afterglow", args)
 
     def place_names(self, args: Optional[PlaceNamesArgs] = None) -> ToolResult:

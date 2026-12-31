@@ -67,12 +67,17 @@ export const GENDERS = ["feminine", "masculine", "neutral"] as const;
 
 export type Gender = (typeof GENDERS)[number];
 
+/** The form for somebody who goes by these pronouns ("she/her", "He"): neither, unless they start with one of the two. */
+export const genderOf = (pronouns: string | null | undefined): Gender =>
+  /^\s*she\b/i.test(pronouns ?? "") ? "feminine" : /^\s*he\b/i.test(pronouns ?? "") ? "masculine" : "neutral";
+
 /** Between the three forms of a word with a gender: "una bruja leal | un brujo leal | alguien leal que hace magia". */
 const FORMS = " | ";
 
 /**
  * A translation as it's said of a woman, a man or neither: a string with three forms gives the one that fits, and one
- * without is the same for everyone. Only these may have forms: lib/random-oc.ts GENDERED, lib/cast-words.ts CAST_TRAITS.
+ * without is the same for everyone. Only these may have forms: lib/random-oc.ts GENDERED, lib/cast-words.ts CAST_TRAITS,
+ * lib/social/relations.ts RELATIONS.
  */
 export function formFor(gender: Gender, text: string): string {
   const forms = text.split(FORMS);
