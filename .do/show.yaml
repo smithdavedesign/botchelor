@@ -975,4 +975,10 @@ services:
       - key: NEWSLETTER_DAILY_CAP
         value: "CHANGE_ME"
         scope: RUN_TIME
+      # The town's week in the Sunday letter (lib/newsletter-issue.ts letterTown; docs/newsletter.md): off by default.
+      # "1" adds Pier Pressure's three newest front-page headlines and a "Text them" link to each letter built from then
+      # on. It changes what goes out by email: turn it on only on David's yes. $0, no model call.
+      # - key: NEWSLETTER_TOWN
+      #   value: "1"
+      #   scope: RUN_TIME
       # Not set here: ADULT_MODE, AFTER_DARK_ONLY, GEO_HEADERS (only behind our own Cloudflare zone: lib/place.ts).

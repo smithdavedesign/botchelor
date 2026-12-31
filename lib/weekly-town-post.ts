@@ -35,21 +35,30 @@ export async function townWeek(db: Db, now: Date = new Date()): Promise<TabloidI
 }
 
 /**
+ * A week's leads (pure), oldest day first: each day's first story the week hasn't already run, so a headline that led
+ * two days running is said once. A day with nothing new adds none.
+ */
+export function weekLeads(issues: readonly TabloidIssue[]): { day: string; story: TabloidStory }[] {
+  const seen = new Set<string>();
+  const leads: { day: string; story: TabloidStory }[] = [];
+  for (const issue of [...issues].filter((i) => i.stories.length).sort((x, y) => x.day.localeCompare(y.day))) {
+    const story = issue.stories.find((s) => !seen.has(s.headline.toLowerCase()));
+    if (!story) continue;
+    seen.add(story.headline.toLowerCase());
+    leads.push({ day: issue.day, story });
+  }
+  return leads;
+}
+
+/**
  * The post (pure): null for a week with nothing printed. `site` is the address the one link goes to ("https://…", no
  * trailing slash).
  */
 export function townPost(issues: readonly TabloidIssue[], site: string): TownPost | null {
   const printed = [...issues].filter((i) => i.stories.length).sort((a, b) => a.day.localeCompare(b.day));
   if (!printed.length) return null;
-  const seen = new Set<string>();
-  const lines: string[] = [];
-  for (const issue of printed) {
-    // The day's lead, or the first of its stories the week hasn't run already.
-    const story = issue.stories.find((s) => !seen.has(s.headline.toLowerCase()));
-    if (!story) continue;
-    seen.add(story.headline.toLowerCase());
-    lines.push(`- **${weekday(issue.day)} ${short(issue.day)}:** ${story.headline}`);
-  }
+  // The day's lead, or the first of its stories the week hasn't run already.
+  const lines = weekLeads(printed).map((l) => `- **${weekday(l.day)} ${short(l.day)}:** ${l.story.headline}`);
   const [from, to] = [printed[0].day, printed[printed.length - 1].day];
   const span = from === to ? short(from) : `${short(from)} to ${short(to)}`;
   return {
