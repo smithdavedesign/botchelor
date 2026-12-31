@@ -1502,10 +1502,6 @@ details.recap-toggle[open] .recap-toggle-hide {
   right: auto;
   width: min(19rem, 100%);
 }
-.thread-menu-note {
-  margin: 0;
-  padding: var(--space-1) var(--space-3);
-}
 
 /* "Right now" under a character's header (app/characters/[id]/RightNow.tsx): two or three lines, no card and no
    heading of its own size, set off by a rule on its left so it reads as the page's lead and not as one more box. */

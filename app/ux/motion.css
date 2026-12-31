@@ -4,7 +4,7 @@
 
    - Fill (.meter-fill and the vote bars, or .fill-in on anything): a bar grows from nothing to its value when it
      appears. On a vote that's when the result shows, right after the click.
-   - Fill on view (.fill-on-view): the same, tied to scrolling, for bars far down a page.
+   - Fill on view (.boxscore .barfill): the same, tied to scrolling, for bars far down a page.
    - Rise (.rise-in): a card rises into place as it scrolls into view (CSS view timelines; the precedent is
      app/ux/catalog.css). Browsers without them show it in place. It moves but never fades: the timeline follows the
      scroll, so a card someone stopped on half-way in stayed half-faded, its text below contrast (2026-11-22).
@@ -94,7 +94,6 @@
 /* Scroll-tied pieces, only where the browser has view timelines. Elsewhere they sit in place. */
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {
-    .fill-on-view,
     .boxscore .barfill {
       transform-origin: left center;
       animation: fill-grow linear both;

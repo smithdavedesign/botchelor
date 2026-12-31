@@ -93,14 +93,9 @@ because it changes what goes out by email in the show's name: David turns it on.
 
 - **Whether the town's week goes in the letter** (`NEWSLETTER_TOWN=1`, above).
 
-- **A postal address for the letter.** US law (CAN-SPAM) asks for a valid physical postal address in every commercial
-  email. A PO box or a virtual mailbox (for example a USPS PO box, or a virtual mailbox service that gives a street
-  address) is fine and keeps a home address out of people's inboxes. That's the only thing between the letter and its
-  first Sunday. Set it as `NEWSLETTER_POSTAL_ADDRESS` on the show's app, on one line. It's the same address
-  `docs/company.md` (item 2) asks for /contact and the legal pages.
-
-Until then, sign-ups and confirmations already work: a confirmation is a one-off email someone asked for, with an
-unsubscribe link, and it carries the postal address too once it's set. The list that builds up waits for the first letter.
+Decided: the **postal address** US law (CAN-SPAM) wants in every commercial email. `NEWSLETTER_POSTAL_ADDRESS` is set on
+the show's app (checked 2026-12-31), so letters can go out. Without it, sign-ups and confirmations still work and no
+letter is sent.
 
 ## Watching it
 
