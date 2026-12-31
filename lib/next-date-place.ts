@@ -64,7 +64,7 @@ export function plannedFromPlans(plans: readonly Pick<Plan, "text" | "by" | "epi
 }
 
 /** #2615: the place plannedFromPlans reads, with the plan that names it (its words, who said it and where). */
-export type PlannedPlan = { place: PlaceId; text: string; by: End; from?: Plan["from"] };
+export type PlannedPlan = { place: PlaceId; text: string; by: End; from?: Plan["from"]; /** Its words wait for the airing (lib/relationships.ts planHeld): a note names its place and never quotes it. */ held?: boolean };
 
 /**
  * #2615 (the 2026-12-04-0210 run: the preview said "Their texts' plan puts it at A corner café…" when nothing was texted):

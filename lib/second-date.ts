@@ -17,7 +17,7 @@ import type { Db } from "./db";
 import { mayOpenDateSql } from "./date-access";
 import { dateNumberSql, publicDateSql } from "./date-number";
 import { takenWith } from "./partners";
-import { loadRelationship, type End, type Plan, type PlanSource } from "./relationships";
+import { loadRelationship, planHeld, readablePlans, type End, type Plan, type PlanSource, type Relationship } from "./relationships";
 import { isHouseBotAgent } from "./house-bots";
 import { DELETED_OWNER, type DateVisibility, type Ending } from "./rules";
 import { secondDateFreeNow } from "./allowance";
@@ -130,7 +130,7 @@ export type SecondDateState = {
   my_character_name: string;
   partner_character_id: string;
   partner_name: string;
-  /** The plan from their morning-after texts (both sides' last plan-like text). */
+  /** The plan from their morning-after texts (both sides' last plan-like text), left out while those are held (#3150). */
   plan: string[];
   /** #2527: where the plan was said (texts after the date, the morning after, or the date's closing lines), when all of it was said there. */
   plan_from?: PlanSource;
@@ -204,7 +204,7 @@ export async function secondDateState(db: Db, episodeId: string, userId: string,
     my_character_name: d[`${mine}_name`],
     partner_character_id: d[`${theirs}_id`],
     partner_name: d[`${theirs}_name`],
-    ...planFields((rel?.plans ?? []).filter((p) => p.episode_id === episodeId)),
+    ...planFields((rel ? readablePlans(rel) : []).filter((p) => p.episode_id === episodeId)),
     // Only while there's a second date to plan: it reads their chain, as the booking does.
     ...(mutual && !d.planned && d.status === "ready" ? await planPlaceNote(db, userId, rel, episodeId, d.a_id, d.a_name, d.b_id, d.b_name).catch(soft("second date plan note", {})) : {}),
     next_date_number: d.next_number,
@@ -398,7 +398,7 @@ export function plannedPlaceNote(plan: PlannedPlan, names: Record<End, string>, 
   const where = plan.from ? PLAN_WHERE[plan.from] : "their plans after the date";
   const words = plan.text.trim().replace(/\s+/g, " ");
   const quoted = `"${words.length > 90 ? `${words.slice(0, 89)}…` : words}"`;
-  const said = `${shortName(names[plan.by])}'s plan in ${where} (${quoted})`;
+  const said = `${shortName(names[plan.by])}'s plan in ${where} (${plan.held ? "shown once that date airs" : quoted})`;
   // #2814: said by start_own_date once it's booked, the plan won over the show's deal, as plan_second_date reads it.
   if (booked) return `${said} ${plan.place.includes("@") ? "puts it at" : "reads as the show's set"} ${venueName(plan.place)}, so that's where it was booked: a plan wins over the show's deal, as plan_second_date reads it.`;
   return plan.place.includes("@")
@@ -414,7 +414,7 @@ export function plannedPlaceNote(plan: PlannedPlan, names: Record<End, string>, 
 async function planPlaceNote(
   db: Db,
   userId: string,
-  rel: { plans?: Plan[]; history?: { venue?: string | null }[] } | null,
+  rel: Relationship | null,
   episodeId: string,
   aId: string,
   aName: string,
@@ -432,7 +432,7 @@ async function planPlaceNote(
     const where = pick.agreed?.from === "their_texts" ? "in their texts" : "on their last date";
     return { plan_place_note: `They agreed ${where} to go to ${venueName(pick.place)}, so that's where it's booked (unless you pass place).` };
   }
-  if (pick.from === "plans" && plannedPlan) return { plan_place_note: plannedPlaceNote(plannedPlan, names) };
+  if (pick.from === "plans" && plannedPlan && rel) return { plan_place_note: plannedPlaceNote({ ...plannedPlan, held: planHeld(rel, { episode_id: episodeId, from: plannedPlan.from }) }, names) };
   if (!(rel?.plans ?? []).some((p) => p.episode_id === episodeId)) return {};
   if (pick.repeat) return { plan_place_note: `Their plan names ${venueName(pick.repeat)}, where their last date was, so the show deals somewhere new unless you pass place.` };
   return { plan_place_note: "No place in their texts' plan matched a set the show has, so the show deals one (never where their last two dates were). Pass place to choose it." };
