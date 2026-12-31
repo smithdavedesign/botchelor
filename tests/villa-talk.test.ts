@@ -229,7 +229,7 @@ describe("the villa in texts", () => {
     expect(reads).not.toHaveBeenCalled();
     reads.mockRestore();
     // Someone who has left the villa is told nothing more.
-    await t.db.query(`update season_casts set withdrawn_at = now() where character_id = $1`, [GRETA.id]);
+    await t.db.query(`update season_casts set withdrawn_at = $2 where character_id = $1`, [GRETA.id, JAN(9).toISOString()]);
     expect(await islanderLines(t.db, GRETA.id, JAN(10), ON)).toEqual([]);
   });
 });
