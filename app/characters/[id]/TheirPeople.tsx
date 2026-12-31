@@ -7,13 +7,15 @@ import Sheet from "@/app/Sheet";
 import { requestJson } from "@/app/request";
 import { useAction } from "@/app/useAction";
 import { shortName } from "@/lib/names";
+import type { T } from "@/lib/i18n/translate";
 import type { WorldMenu } from "@/lib/social/circles";
 import type { PeopleOne, PeoplePlace, PeopleTie, TheirPeople as View } from "@/lib/social/declare";
 import { LAYER_WORDS, NEW_PLACE_FOR, personChoices, ROLE_WORDS, tieChoices, type DeclaredRole, type TieChoice } from "@/lib/social/relations";
 import { LAYERS } from "@/lib/social/types";
 import MightKnow, { type Suggestion } from "./MightKnow";
 import { okJson } from "@/lib/ok-json";
-import { useT } from "@/app/I18nProvider";
+import { useLocale, useT } from "@/app/I18nProvider";
+import { midSentence } from "@/lib/i18n/words";
 
 /** A character the tie form can pick: one of yours, or someone else's public one. */
 type Candidate = { id: string; name: string; portrait: string | null; hue: number | null; mine: boolean };
@@ -113,7 +115,7 @@ export default function TheirPeople({ view, menu, suggest, offShow }: { view: Vi
 
       {layers.map(({ layer, ties }) => (
         <div className="people-group" key={layer}>
-          <h3>{LAYER_WORDS[layer]}</h3>
+          <h3>{t(LAYER_WORDS[layer])}</h3>
           <ul className="people-list">
             {ties.map((tie) => (
               <li key={tie.id} className="people-row">
@@ -142,7 +144,7 @@ export default function TheirPeople({ view, menu, suggest, offShow }: { view: Vi
 
       {met.length > 0 && (
         <div className="people-group">
-          <h3>{LAYER_WORDS.acquaintance}</h3>
+          <h3>{t(LAYER_WORDS.acquaintance)}</h3>
           <p className="people-met small">
             {met.slice(0, 12).map((tie, i) => (
               <span key={tie.id}>
@@ -258,7 +260,9 @@ function WaitingRow({ url, tie, first }: { url: string; tie: PeopleTie; first: s
         <span className="people-text">
           <strong>{tie.other.name}</strong>
           <span className="muted small">
-            {t("{them}'s owner says {them} is {name}'s {relation}.", { them, name: first, relation: tie.label })}
+            {tie.whole
+              ? t("{them}'s owner says, of {them} and {name}: {relation}.", { them, name: first, relation: tie.label })
+              : t("{them}'s owner says {them} is {name}'s {relation}.", { them, name: first, relation: tie.label })}
           </span>
           {tie.story && <span className="small">{tie.story}</span>}
         </span>
@@ -284,7 +288,7 @@ function WaitingRow({ url, tie, first }: { url: string; tie: PeopleTie; first: s
 function PersonSheet({ url, first, person, onClose }: { url: string; first: string; person: PeopleOne | null; onClose: () => void }) {
   const { busy, error, run } = useAction();
   const t = useT();
-  const choices = personChoices("owner");
+  const choices = personChoices("owner", { t, locale: useLocale() });
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const f = new FormData(event.currentTarget);
@@ -364,7 +368,7 @@ function RelationSelect({ name, choices, defaultValue }: { name: string; choices
         const here = choices.filter((c) => c.layer === layer);
         return here.length
           ? [
-              <optgroup key={layer} label={LAYER_WORDS[layer]}>
+              <optgroup key={layer} label={t(LAYER_WORDS[layer])}>
                 {here.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.emoji} {c.label}
@@ -403,6 +407,7 @@ function Visibility({ value }: { value: "public" | "owner" }) {
 function TieSheet({ url, first, tie, pick, onClose }: { url: string; first: string; tie: PeopleTie | null; pick: Candidate | null; onClose: () => void }) {
   const { busy, error, run } = useAction();
   const t = useT();
+  const locale = useLocale();
   const [who, setWho] = useState<Candidate | null>(pick);
   const [q, setQ] = useState("");
   const [found, setFound] = useState<Candidate[] | null>(null);
@@ -470,10 +475,16 @@ function TieSheet({ url, first, tie, pick, onClose }: { url: string; first: stri
         {tie ? (
           <p>
             {tie.waiting === "on_them"
-              ? t("{them} is {name}'s {relation}, if {them}'s owner says yes.", { them, name: first, relation: tie.label })
+              ? tie.whole
+                ? t("{them}: {relation}, if their owner says yes.", { them, relation: tie.label })
+                : t("{them} is {name}'s {relation}, if {them}'s owner says yes.", { them, name: first, relation: tie.label })
               : tie.status === "ended"
-                ? t("{them} is {name}'s {relation}, in the past.", { them, name: first, relation: tie.label })
-                : t("{them} is {name}'s {relation}.", { them, name: first, relation: tie.label })}
+                ? tie.whole
+                  ? t("{them}: {relation}, in the past.", { them, relation: tie.label })
+                  : t("{them} is {name}'s {relation}, in the past.", { them, name: first, relation: tie.label })
+                : tie.whole
+                  ? `${them}: ${tie.label}.`
+                  : t("{them} is {name}'s {relation}.", { them, name: first, relation: tie.label })}
           </p>
         ) : who ? (
           <div className="people-picked">
@@ -514,7 +525,7 @@ function TieSheet({ url, first, tie, pick, onClose }: { url: string; first: stri
           <>
             <label>
               {t("{them} is {name}'s", { them, name: first })}
-              <RelationSelect name="relation" choices={tieChoices("owner", { own: who.mine })} defaultValue="" />
+              <RelationSelect name="relation" choices={tieChoices("owner", { own: who.mine }, { t, locale })} defaultValue="" />
             </label>
             {!who.mine && (
               <p className="muted small">
@@ -562,9 +573,10 @@ function TieSheet({ url, first, tie, pick, onClose }: { url: string; first: stri
 function PlaceSheet({ url, first, menu, place, onClose }: { url: string; first: string; menu: WorldMenu; place: PeoplePlace | null; onClose: () => void }) {
   const { busy, error, run } = useAction();
   const t = useT();
+  const locale = useLocale();
   const [role, setRole] = useState<DeclaredRole>("lives");
   const [pickKey, setPickKey] = useState("");
-  const options = placeOptions(menu, role);
+  const options = placeOptions(menu, role, t);
   const naming = pickKey === NEW_PLACE;
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -590,7 +602,7 @@ function PlaceSheet({ url, first, menu, place, onClose }: { url: string; first: 
     return (
       <Sheet open onClose={() => !busy && onClose()} title={place.words} fit>
         <p>
-          {first}: {place.words.charAt(0).toLowerCase() + place.words.slice(1)}
+          {first}: {midSentence(locale, place.words)}
           {place.since ? `, ${t("since {when}", { when: place.since })}` : ""}.
         </p>
         <div className="sheet-actions">
@@ -621,7 +633,7 @@ function PlaceSheet({ url, first, menu, place, onClose }: { url: string; first: 
           >
             {ROLES.map((r) => (
               <option key={r} value={r}>
-                {ROLE_WORDS[r].toLowerCase()}…
+                {t(ROLE_WORDS[r])}…
               </option>
             ))}
           </select>
@@ -680,10 +692,10 @@ function PlaceSheet({ url, first, menu, place, onClose }: { url: string; first: 
 }
 
 /** The places a role can be at, from the world's menu: neighbourhoods to live in, workplaces and hangouts to work at. */
-function placeOptions(menu: WorldMenu, role: DeclaredRole): { key: string; label: string }[] {
+function placeOptions(menu: WorldMenu, role: DeclaredRole, t: T): { key: string; label: string }[] {
   const hood = (n: string | null) => (n ? ` (${n})` : "");
   const work = menu.workplaces.filter((w) => (role === "studied" ? w.kind === "school" : role === "works")).map((w) => ({ key: w.key, label: `${w.name}${hood(w.neighbourhood)}` }));
-  const hangouts = menu.hangouts.map((h) => ({ key: h.key, label: `${h.name}${hood(h.neighbourhood)}` }));
+  const hangouts = menu.hangouts.map((h) => ({ key: h.key, label: `${t(h.name)}${hood(h.neighbourhood)}` }));
   switch (role) {
     case "lives":
       return menu.neighbourhoods.map((n) => ({ key: n.key, label: n.name }));

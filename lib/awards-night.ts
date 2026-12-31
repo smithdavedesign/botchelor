@@ -10,6 +10,7 @@
  *    they pass the show's checks, say nothing of how a date ended and give away no hidden secret. $0, no paid media.
  *  - Only a public character takes a title, and one who has since gone private or been removed isn't shown
  *    (lib/public-cast.ts).
+ *  - The host (lib/network-host.ts): one of the house cast who isn't up for anything opens the night with a written line.
  *  - Colour only: it never reaches the engine, the odds or anyone's points. AWARDS_NIGHT=0 turns it off.
  */
 import { z } from "zod";
@@ -20,6 +21,7 @@ import { seedFrom } from "./engine";
 import { needsTranslation } from "./language-check";
 import { getModel, type Model } from "./model";
 import { shortName } from "./names";
+import { awardsHost } from "./network-host";
 import { listedCharacterSql } from "./public-cast";
 import { topRatedCharacters } from "./ratings";
 import { RATING_CATEGORIES, type RatingCategory } from "./rules";
@@ -140,14 +142,18 @@ async function write(model: Model, year: number, winners: readonly { key: string
 
 export type AwardsFace = { id: string; name: string; house: boolean; hue: number | null; portrait: string | null };
 export type AwardsNightTitle = { category: RatingCategory; winner: AwardsFace; count: number; speech: string; runners_up: (AwardsFace & { count: number })[] };
-export type AwardsNight = { year: number; held_at: string; titles: AwardsNightTitle[] };
+/** `host`: who opens the night and what she says (lib/network-host.ts); null when she isn't listed any more. */
+export type AwardsNight = { year: number; held_at: string; titles: AwardsNightTitle[]; host: (AwardsFace & { line: string }) | null };
 
 /** A held night as its page shows it: each title's winner as they are listed now. Null when the year has none to show. */
 export async function awardsNight(db: Db, year: number): Promise<AwardsNight | null> {
   if (!awardsNightOn() || !Number.isInteger(year)) return null;
   const row = (await db.query<{ held_at: string | Date; winners: Winner[] }>(`select held_at, winners from awards_nights where year = $1`, [year])).rows[0];
   if (!row?.winners.length) return null;
-  const ids = [...new Set(row.winners.flatMap((w) => [w.id, ...w.runners_up.map((r) => r.id)]))];
+  const up = [...new Set(row.winners.flatMap((w) => [w.id, ...w.runners_up.map((r) => r.id)]))];
+  // The host is read from the kept row, so a night's host never changes: nobody who was up for a title that night.
+  const host = awardsHost(year, new Set(up));
+  const ids = host ? [...up, host.id] : up;
   const faces = new Map(
     (await db.query<AwardsFace>(`select c.id, c.name, c.is_house as house, c.avatar_hue as hue, ${portraitPathSql("c")} as portrait from characters c where c.id = any($1) and c.visibility = 'public' and ${listedCharacterSql("c")}`, [ids])).rows.map((f) => [f.id, f]),
   );
@@ -159,7 +165,8 @@ export async function awardsNight(db: Db, year: number): Promise<AwardsNight | n
       return [{ category: w.category, winner, count: w.count, speech: w.speech, runners_up: w.runners_up.flatMap((r) => (faces.has(r.id) ? [{ ...faces.get(r.id)!, count: r.count }] : [])) }];
     })
     .sort((a, b) => order.get(a.category)! - order.get(b.category)!);
-  return titles.length ? { year, held_at: new Date(row.held_at).toISOString(), titles } : null;
+  const face = host ? faces.get(host.id) : undefined;
+  return titles.length ? { year, held_at: new Date(row.held_at).toISOString(), titles, host: host && face ? { ...face, line: host.line } : null } : null;
 }
 
 /** The newest year with winners to show, for the page that links it; null before the first night. */

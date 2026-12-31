@@ -23,11 +23,14 @@
  */
 import { knownToSql } from "../brought";
 import type { Db } from "../db";
+import type { T } from "../i18n/translate";
+import { IN_ENGLISH, listIn, rowIn, type Words } from "../i18n/words";
 import { shortName } from "../names";
 import { portraitPathSql } from "../portrait-sql";
 import { houseIdsCached, showCharacterIds } from "./circles";
 import { otherEnd, TIE_KINDS } from "./kinds";
 import { listedSql, SHARED, sharedSql } from "./read";
+import { relationIn } from "./relations";
 import { socialTiesOn } from "./switch";
 import { SHARED_ROLES, type SharedRole, type TieKindId } from "./types";
 
@@ -90,7 +93,10 @@ type Candidate = { signals: Signal[]; common: { id: string; name: string; word: 
 
 const round3 = (n: number): number => Math.round(n * 1000) / 1000;
 const other = (r: { from_id: string; to_id: string }, me: string): string => (r.from_id === me ? r.to_id : r.from_id);
-const nameList = (names: string[]): string => (names.length <= 2 ? names.join(" and ") : `${names.slice(0, 2).join(", ")} and ${names.length - 2} more`);
+
+/** "Knows Mira and Jo", and past two of them how many more. */
+const knows = ({ t, locale }: Words, names: string[]): string =>
+  names.length <= 2 ? t("Knows {names}", { names: listIn(locale, names) }) : t("Knows {names} and {n} more", { names: rowIn(locale, names.slice(0, 2)), n: names.length - 2 });
 
 /**
  * What the far end of a tie is to `me`, as a noun after "Mira's" ("best friend", "sister", "crush"): kinds.ts's word,
@@ -105,30 +111,32 @@ export function roleWord(t: { from_id: string; to_id: string; kind: TieKindId },
 }
 
 /** What an encounter between `me` and the candidate says, from `me`'s side. */
-function encounterWords(kind: (typeof ENCOUNTERS)[number], fromMe: boolean, me: string, count: number): string {
+function encounterWords(kind: (typeof ENCOUNTERS)[number], fromMe: boolean, me: string, count: number, t: T): string {
   switch (kind) {
     case "housemate":
-      return "Housemates";
+      return t("Housemates");
     case "met_at_group_night":
-      return count > 1 ? `Met at ${count} group nights` : "Met at a group night";
+      return count > 1 ? t("Met at {n} group nights", { n: count }) : t("Met at a group night");
     case "met_on_show":
-      return "Met on the show";
+      return t("Met on the show");
     case "told":
-      return fromMe ? `${me} told them something` : `Told ${me} something`;
+      return fromMe ? t("{name} told them something", { name: me }) : t("Told {name} something", { name: me });
     case "talked_about":
-      return fromMe ? `${me} has talked about them` : `Has talked about ${me}`;
+      return fromMe ? t("{name} has talked about them", { name: me }) : t("Has talked about {name}", { name: me });
   }
 }
 
 /**
  * Who `characterId` might know, best first (at most `limit`), for `viewer`, its owner. Empty when SOCIAL_TIES is off or
- * the character isn't listed. Reads only; `logShown` records what was shown.
+ * the character isn't listed. Reads only; `logShown` records what was shown. Why is in the reader's `words`.
  */
-export async function suggestTies(db: Db, characterId: string, o: { viewer?: string | null; limit?: number; env?: Env; now?: Date } = {}): Promise<TieSuggestion[]> {
+export async function suggestTies(db: Db, characterId: string, o: { viewer?: string | null; limit?: number; env?: Env; now?: Date; words?: Words } = {}): Promise<TieSuggestion[]> {
   if (!socialTiesOn(o.env)) return [];
   const viewer = o.viewer ?? null;
   const limit = Math.max(1, Math.min(SUGGEST_LIMIT_MAX, Math.floor(o.limit ?? SUGGEST_LIMIT) || SUGGEST_LIMIT));
   const now = o.now ?? new Date();
+  const words = o.words ?? IN_ENGLISH;
+  const { t } = words;
   const me = (await db.query<{ name: string }>(`select c.name from characters c where c.id = $1 and ${listedSql("c", "$2::text")}`, [characterId, viewer])).rows[0];
   if (!me) return [];
   const myName = shortName(me.name);
@@ -216,13 +224,13 @@ export async function suggestTies(db: Db, characterId: string, o: { viewer?: str
     if (c.common.some((x) => x.id === r.z)) continue;
     const weight = 1 / Math.log(Math.max(2, r.degree));
     const name = shortName(r.z_name);
-    c.common.push({ id: r.z, name, word: `${name}'s ${roleWord(r, r.z)}`, weight });
+    c.common.push({ id: r.z, name, word: t("{name}'s {relation}", { name, relation: relationIn(words, roleWord(r, r.z)) }), weight });
     c.adamic += weight;
   }
   for (const c of cands.values()) {
     if (!c.common.length) continue;
     c.common.sort((x, y) => y.weight - x.weight || (x.name < y.name ? -1 : 1));
-    c.signals.push({ reason: "common_friends", weight: c.adamic, words: c.common.length === 1 ? c.common[0].word : `Knows ${nameList(c.common.map((x) => x.name))}` });
+    c.signals.push({ reason: "common_friends", weight: c.adamic, words: c.common.length === 1 ? c.common[0].word : knows(words, c.common.map((x) => x.name)) });
   }
 
   for (const r of placeQ.rows) {
@@ -230,7 +238,7 @@ export async function suggestTies(db: Db, characterId: string, o: { viewer?: str
     const weight = ROLE_WEIGHT[r.role] / Math.log(Math.max(2, r.members));
     const c = cand(r.w);
     c.places += 1;
-    c.signals.push({ reason: "shared_place", weight, words: SHARED[r.role].words(r.place_name) });
+    c.signals.push({ reason: "shared_place", weight, words: SHARED[r.role].words(r.place_name, words) });
   }
 
   for (const r of meetQ.rows) {
@@ -238,7 +246,7 @@ export async function suggestTies(db: Db, characterId: string, o: { viewer?: str
     const nights = r.kind === "met_at_group_night" ? Math.max(1, Number((r.detail as { nights?: unknown } | null)?.nights) || 1) : 1;
     const c = cand(w);
     c.events += nights;
-    c.signals.push({ reason: "same_event", weight: ENCOUNTER_WEIGHT[r.kind] * Math.min(3, nights), words: encounterWords(r.kind, r.from_id === characterId, myName, nights) });
+    c.signals.push({ reason: "same_event", weight: ENCOUNTER_WEIGHT[r.kind] * Math.min(3, nights), words: encounterWords(r.kind, r.from_id === characterId, myName, nights, t) });
   }
 
   const exSeen = new Set<string>();
@@ -248,7 +256,7 @@ export async function suggestTies(db: Db, characterId: string, o: { viewer?: str
     const ex = shortName(r.e_name);
     const c = cand(r.w);
     c.ex = true;
-    c.signals.push({ reason: "friend_of_ex", weight: EX_WEIGHT, words: `${ex}'s ${roleWord(r, r.e)}, and ${ex} is ${myName}'s ex` });
+    c.signals.push({ reason: "friend_of_ex", weight: EX_WEIGHT, words: t("{ex}'s {relation}, and {ex} is {name}'s ex", { ex, relation: relationIn(words, roleWord(r, r.e)), name: myName }) });
   }
 
   cands.delete(characterId);
@@ -288,7 +296,7 @@ export async function suggestTies(db: Db, characterId: string, o: { viewer?: str
     if (score < MIN_SCORE) continue;
     const top = [...c.signals].sort((x, y) => y.weight - x.weight || (x.words < y.words ? -1 : 1));
     // Its two strongest reasons, each once ("Knows Mira and Jo · Regulars at the dive bar").
-    const words = [...new Set(top.map((x) => x.words))].slice(0, 2).join(" · ");
+    const why = [...new Set(top.map((x) => x.words))].slice(0, 2).join(" · ");
     suggestions.push({
       id: who.id,
       name: who.name,
@@ -296,7 +304,7 @@ export async function suggestTies(db: Db, characterId: string, o: { viewer?: str
       hue: who.hue,
       mine: who.mine,
       reason: top[0].reason,
-      words,
+      words: why,
       score,
       signals: { common: c.common.length, adamic_adar: round3(c.adamic), places: c.places, events: c.events, ex: c.ex },
     });

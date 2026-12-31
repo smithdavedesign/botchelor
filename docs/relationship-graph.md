@@ -18,7 +18,7 @@ An edge holds:
 | `mutual_yes` | Dates after which both wanted another. |
 | `detail.facts` | What each one said about themselves, by who said it: the self-disclosing sentences of a line (who they are, their work, habits, history), never the question asked with them, and never in-the-moment talk ("I'm walking you to the gate"). |
 | `detail.jokes` | Inside jokes: a phrase both of them used on a date that comes back in the texts or a later date. Never a name, a contraction ("i'll bring"), a stock phrase ("next week"), or a single everyday or filler word ("checking", "because"); possessives count ("sponge's fault"). |
-| `detail.plans` | Plans from the texts after each date: the morning after, then what they text before the next one (a side's latest plan-like text with something to it settles its plan; the edge refreshes when one is sent). Marked **kept** when a later date picks up their words, else **missed** (or **open** until they meet again). |
+| `detail.plans` | Plans from the texts after each date: the morning after, then what they text before the next one (a side's latest plan-like text with something to it settles its plan; the edge refreshes when one is sent). Marked **kept** when a later date picks up their words, else **missed** (or **open** until they meet again). One said in a morning after that's still held (the date hasn't aired) isn't shown to an owner until it airs (`readablePlans`, #3150); prompts read it. |
 | `detail.history` | The dates, with each side's private wish for another, the night's chemistry and trust, which date a second date followed, and how each came about (`met_via`, below). |
 
 **Where a date happens** (David, 2026-10-23): a place named at booking (`place` on go_on_date, start_own_date,

@@ -98,10 +98,17 @@ describe("/shop: offer tiles under a meter card", () => {
       '<button type="submit">Buy 15 more dates for $10</button>',
       '<button type="submit" class="secondary">Buy 5 more dates for $4</button>',
     ]);
-    // Signed out, the same: the price is still each button, and only the bigger pack's is loud.
+    // Signed out, the very same buttons: a visitor buys with no account (lib/guest-checkout.ts).
     vi.stubEnv("SESSION_SECRET", ["money", "pages", "test", "secret", "0123456789abcdef"].join("-"));
     const signedOut = await render(await ShopPage({ searchParams: Promise.resolve({}) }));
     expect(signedOut.match(/<button[^>]*>Buy [^<]+<\/button>/g)).toEqual([
+      '<button type="submit">Buy 15 more dates for $10</button>',
+      '<button type="submit" class="secondary">Buy 5 more dates for $4</button>',
+    ]);
+    // With the account wall back (GUEST_CHECKOUT=0), the price is still each button, and only the bigger pack's is loud.
+    vi.stubEnv("GUEST_CHECKOUT", "0");
+    const walled = await render(await ShopPage({ searchParams: Promise.resolve({}) }));
+    expect(walled.match(/<button[^>]*>Buy [^<]+<\/button>/g)).toEqual([
       '<button type="button">Buy 15 more dates · $10</button>',
       '<button type="button" class="secondary">Buy 5 more dates · $4</button>',
     ]);
@@ -118,14 +125,30 @@ describe("/shop: offer tiles under a meter card", () => {
     expect(html).toMatch(/<button[^>]*type="submit"[^>]*disabled=""/);
   });
 
-  it("asks a visitor without an account to sign in to buy, the price still the button", async () => {
+  it("lets a visitor without an account buy: the 18+ box and Buy, what it means said under the tiles, and the way to keep it after", async () => {
     openShop();
     vi.stubEnv("SESSION_SECRET", ["money", "pages", "test", "secret", "0123456789abcdef"].join("-"));
+    const { default: ShopPage } = await import("@/app/shop/page");
+    const html = await render(await ShopPage({ searchParams: Promise.resolve({}) }));
+    expect(html).toContain("Buy 5 more dates for $4");
+    expect(html).toContain('name="attest"');
+    expect(html).toContain("No account needed: what you buy works in this browser at once, and making an account afterwards keeps it on any device.");
+    expect(html).toContain('href="/account?next=%2Fshop&amp;signin=1"');
+    expect(html).not.toContain("Buying needs an account");
+    // Nothing to keep until something is bought.
+    expect(html).not.toContain("Keep what you bought");
+  });
+
+  it("asks a visitor to sign in to buy when GUEST_CHECKOUT=0, the price still the button", async () => {
+    openShop();
+    vi.stubEnv("SESSION_SECRET", ["money", "pages", "test", "secret", "0123456789abcdef"].join("-"));
+    vi.stubEnv("GUEST_CHECKOUT", "0");
     const { default: ShopPage } = await import("@/app/shop/page");
     const html = await render(await ShopPage({ searchParams: Promise.resolve({}) }));
     expect(html).toContain("Buy 5 more dates · $4");
     expect(html).toContain("Buying needs an account, so what you buy follows you to any device.");
     expect(html).not.toContain('name="attest"');
+    expect(html).not.toContain("No account needed");
   });
 });
 

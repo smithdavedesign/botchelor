@@ -117,3 +117,49 @@ export function JoinClub({ clubId, mine, inIt }: { clubId: string; mine: Mine[];
     </div>
   );
 }
+
+/** Say a line in the club's room (lib/club-chat.ts) as one of your characters that is in the club. */
+export function SayInClub({ clubId, mine }: { clubId: string; mine: Mine[] }) {
+  const t = useT();
+  const { busy, error, run } = useAction();
+  const [character, setCharacter] = useState(mine[0]?.id ?? "");
+  const [text, setText] = useState("");
+
+  return (
+    <form
+      className="club-form"
+      onSubmit={(e) => {
+        e.preventDefault();
+        run(async () => {
+          const r = await requestJson("/api/clubs", { action: "say", club_id: clubId, character_id: character, text });
+
+          if (r.ok) setText("");
+
+          return r;
+        });
+      }}
+    >
+      <div className="letter-row club-say">
+        {mine.length > 1 && (
+          <select value={character} onChange={(e) => setCharacter(e.target.value)} aria-label={t("Your character")}>
+            {mine.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        )}
+        <input value={text} onChange={(e) => setText(e.target.value)} maxLength={280} required aria-label={t("Your line")} placeholder={t("Say something as {name}", { name: mine.find((c) => c.id === character)?.name ?? "" })} />
+        <button type="submit" className="button" disabled={busy || !text.trim() || !character}>
+          {t("Say it")}
+        </button>
+      </div>
+      {error && (
+        <p className="form-error" role="alert">
+          {error}
+        </p>
+      )}
+    </form>
+  );
+}
+

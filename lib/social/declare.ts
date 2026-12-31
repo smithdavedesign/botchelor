@@ -23,11 +23,15 @@ import { overLimit, SOCIAL_PROPOSE_LIMITS } from "../limits";
 import { portraitPathSql } from "../portrait-sql";
 import { shortName } from "../names";
 import { notify, type NotificationKind } from "../notifications";
+import { castIn } from "../cast-words";
+import { fromPlace } from "../hometowns";
+import { msg } from "../i18n/translate";
+import { genderOf, IN_ENGLISH, type Words } from "../i18n/words";
 import { DELETED_OWNER } from "../rules";
 import { checkShowText } from "../safety";
 import { notPersonaSql } from "../step-in-shared";
 import { houseIdsCached, pairClash, pairHistory, showCharacterIds, worldMenu, type WorldMenu } from "./circles";
-import { midSentence } from "./place-name";
+import { placeIn } from "./place-in";
 import { TIE_KINDS, type TieKindId } from "./kinds";
 import { addPerson, checkPerson, getPerson, removePerson, updatePerson } from "./people";
 import { ensurePlace, getPlaceByKey, MEMBER_SINCE_MAX, PLACE_NAME_MAX, removeMembership, setMembership, slugify } from "./places";
@@ -35,6 +39,7 @@ import { egoNetwork } from "./read";
 import {
   canonicalTie,
   isDeclaredRole,
+  isWhole,
   kindFromWords,
   mayDeclarePerson,
   mayDeclareTie,
@@ -45,13 +50,14 @@ import {
   ROLE_WORDS,
   tieChoices,
   tieFromWords,
+  tieLabel,
   tieLine,
   type DeclaredRole,
 } from "./relations";
 import { socialDeclareOn } from "./switch";
 import { findTie, getTie, removeTie, setStatus, SINCE_MAX, STORY_MAX, upsertTie } from "./ties";
 import { ensureWorld, NEIGHBOURHOODS, WORLD_CITY } from "./world";
-import { PEOPLE_CAP, type Layer, type PlaceKind, type SocialNode, type SocialPerson, type Tie, type TieRefusal, type Visibility } from "./types";
+import { PEOPLE_CAP, type Layer, type PlaceKind, type PlaceRole, type SocialNode, type SocialPerson, type Tie, type TieRefusal, type Visibility } from "./types";
 
 type Env = Record<string, string | undefined>;
 
@@ -564,7 +570,8 @@ export async function setPlaceFor(db: Db, by: DeclareBy, characterId: string, p:
   const key = clean(p.place).toLowerCase();
   if (key) {
     place = await getPlaceByKey(db, key);
-    if (!place || place.visibility !== "public" || !ROLE_PLACES[role].includes(place.kind)) return no(422, "invalid_place", `Pick a place from the list for "${ROLE_WORDS[role].toLowerCase()}".`);
+
+    if (!place || place.visibility !== "public" || !ROLE_PLACES[role].includes(place.kind)) return no(422, "invalid_place", `Pick a place from the list for "${ROLE_WORDS[role]}".`);
   } else {
     const kind = NEW_PLACE_FOR[role];
     const name = clean(p.name);
@@ -590,7 +597,7 @@ export async function setPlaceFor(db: Db, by: DeclareBy, characterId: string, p:
     [characterId, role, place.id],
   );
   if (rows.length >= ROLE_CAPS[role]) {
-    if (role !== "lives") return no(409, "place_cap", `${first(e.c)} is at ${ROLE_CAPS[role]} places for "${ROLE_WORDS[role].toLowerCase()}": take one off first.`);
+    if (role !== "lives") return no(409, "place_cap", `${first(e.c)} is at ${ROLE_CAPS[role]} places for "${ROLE_WORDS[role]}": take one off first.`);
     for (const r of rows) await removeMembership(db, r.place_id, characterId, role);
   }
   const m = await setMembership(
@@ -658,6 +665,8 @@ export type PeopleTie = {
   /** The kind's word from this character's side ("sibling", "mentee"), and the line a list shows ("their sibling"). */
   label: string;
   line: string;
+  /** Its word is a whole phrase ("has a crush on them"): no sentence says "Bo is Ada's …" with it. */
+  whole: boolean;
   layer: Layer;
   emoji: string;
   status: Tie["status"];
@@ -705,18 +714,43 @@ export type TheirPeople = {
   places: PeoplePlace[];
 };
 
+/** How a place reads on a page: "Works at The Lighthouse". */
+const PLACE_LINES: Record<Exclude<PlaceRole, "visited">, string> = {
+  lives: msg("Lives in {place}"),
+  works: msg("Works at {place}"),
+  regular: msg("A regular at {place}"),
+  studied: msg("Studied at {place}"),
+  from: msg("From {place}"),
+};
+
+/** The pronouns of everyone a character has a tie to, for a language whose words go by them. English has no need to ask. */
+async function pronounsAround(db: Db, characterId: string, { locale }: Words): Promise<Map<string, string | null>> {
+  if (locale === "en") return new Map();
+
+  const { rows } = await db.query<{ id: string; pronouns: string | null }>(
+    `select id, pronouns from characters
+      where id in (select case when from_id = $1 then to_id else from_id end from social_ties where (from_id = $1 or to_id = $1) and to_id is not null)`,
+    [characterId],
+  );
+
+  return new Map(rows.map((r) => [r.id, r.pronouns]));
+}
+
 /**
  * A character's circle for "Their people" (and MCP get_circle): what the viewer may see of it (2a's egoNetwork: the
  * public, plus what's theirs), read from the character's side, with what the viewer may do. Null when the character
- * isn't listed, the switches are off, or (a private character) the viewer isn't its owner.
+ * isn't listed, the switches are off, or (a private character) the viewer isn't its owner. The page says it in the
+ * reader's `words`; what somebody wrote about a person or a tie stays as they wrote it.
  */
-export async function theirPeople(db: Db, characterId: string, viewer: string | null, env: Env = process.env): Promise<TheirPeople | null> {
+export async function theirPeople(db: Db, characterId: string, viewer: string | null, env: Env = process.env, words: Words = IN_ENGLISH): Promise<TheirPeople | null> {
   if (!socialDeclareOn(env)) return null;
   // One wave: the world (2a's read), the character, and who declared each of its places.
-  const [ego, chars, memberRows] = await Promise.all([
+
+  const [ego, chars, memberRows, pronouns] = await Promise.all([
     egoNetwork(db, characterId, { viewer, env }),
     charactersOf(db, [characterId]),
     db.query<{ place_id: string; role: string; source: string }>(`select place_id, role, source from social_place_members where character_id = $1`, [characterId]),
+    pronounsAround(db, characterId, words),
   ]);
   const c = chars.get(characterId);
   if (!ego || !c) return null;
@@ -735,8 +769,8 @@ export async function theirPeople(db: Db, characterId: string, viewer: string | 
       id: p.id,
       name: p.name,
       kind: tie?.kind ?? null,
-      label: d?.words.to ?? null,
-      line: tie ? tieLine(tie.kind, true) : null,
+      label: tie ? tieLabel(tie.kind, true, words, genderOf(p.pronouns)) : null,
+      line: tie ? tieLine(tie.kind, true, words, genderOf(p.pronouns)) : null,
       emoji: d?.emoji ?? null,
       pronouns: p.pronouns,
       note: p.note,
@@ -754,7 +788,8 @@ export async function theirPeople(db: Db, characterId: string, viewer: string | 
     const otherId = t.from === characterId ? t.to : t.from;
     const other = nodes.get(otherId);
     if (!other) continue;
-    const d = TIE_KINDS[t.kind];
+    const fromSide = t.from === characterId;
+    const gender = genderOf(pronouns.get(otherId));
     // A proposal shows only to an owner of one of its ends (2a's read): this character's, or else the other's. It waits
     // on the viewer when their end is the one asked.
     let waiting: PeopleTie["waiting"] = null;
@@ -766,10 +801,11 @@ export async function theirPeople(db: Db, characterId: string, viewer: string | 
       id: t.id,
       other,
       kind: t.kind,
-      label: t.from === characterId ? d.words.to : d.words.from,
-      line: tieLine(t.kind, t.from === characterId),
+      label: tieLabel(t.kind, fromSide, words, gender),
+      line: tieLine(t.kind, fromSide, words, gender),
+      whole: isWhole(t.kind, fromSide),
       layer: t.layer,
-      emoji: d.emoji,
+      emoji: TIE_KINDS[t.kind].emoji,
       status: t.status,
       visibility: t.visibility,
       story: t.story,
@@ -794,8 +830,10 @@ export async function theirPeople(db: Db, characterId: string, viewer: string | 
       key: place.key,
       name: place.name,
       role: m.role,
-      // A hangout's name is a description ("A sticky dive bar on trivia night"): mid-sentence, its article is lower case.
-      words: `${ROLE_WORDS[m.role]} ${midSentence(place.name)}`,
+      // Where one of the cast is from is in the catalogs with the rest of their profile.
+      words: words.t(PLACE_LINES[m.role], {
+        place: m.role === "from" ? fromPlace(castIn(words.t, { id: characterId, hometown: place.name }).hometown) : placeIn(words, place.name),
+      }),
       since: m.since_text,
       visibility: m.visibility,
       declared: declaredSource(memberSources.get(`${m.place_id}|${m.role}`)),

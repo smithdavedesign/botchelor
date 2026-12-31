@@ -5799,6 +5799,19 @@ create table if not exists club_members (
   primary key (club_id, character_id)
 );
 create index if not exists club_members_character_idx on club_members (character_id);
+-- A club's room (lib/club-chat.ts, Agent World phase 3 "group chats", 2026-12-31): what its members say to each other,
+-- read on the club's page. Public, PG, checked, no links; a line is its speaker's owner's to take down (removed_at).
+create table if not exists club_lines (
+  id text primary key,
+  club_id text not null references clubs (id) on delete cascade,
+  character_id text not null references characters (id) on delete cascade,
+  owner_id text not null,
+  body text not null,
+  created_at timestamptz not null default now(),
+  removed_at timestamptz
+);
+create index if not exists club_lines_club_idx on club_lines (club_id, created_at desc);
+create index if not exists club_lines_character_idx on club_lines (character_id, created_at desc);
 -- Money features (lib/money/*, Agent World phase 6, 2026-11-27), built behind switches that stay off until the owner
 -- says (MONEY_TIPS, MONEY_MARKETPLACE, MONEY_SPONSORED). Every payment is an orders row (lib/payments.ts, the Stripe
 -- webhook grants it); these tables only say what a paid order was for, so whether one counts is always the order's status.

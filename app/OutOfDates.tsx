@@ -4,11 +4,11 @@ import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { signinHere, trackCheckoutAnswer } from "@/app/conversion";
 import { sendFunnel } from "@/app/funnel";
-import { requestJson } from "@/app/request";
 import { useWords } from "@/app/I18nProvider";
 import { wordsLocale } from "@/app/weekly-time";
 import { useStoreApp } from "@/app/StoreApp";
 import { fillNodes } from "@/app/fillNodes";
+import { startCheckout } from "@/app/shop/start-checkout";
 import { msg } from "@/lib/i18n/translate";
 import type { Words } from "@/lib/i18n/words";
 
@@ -87,7 +87,7 @@ export default function OutOfDates({ data: wall, first }: { data: OutOfDatesData
     setError(null);
     setSignin(null);
     try {
-      const { status, data: res, message } = await requestJson("/api/checkout", { sku, attest: form.get("attest") === "on" }, "POST", { reader: words });
+      const { status, data: res, message } = await startCheckout({ sku, attest: form.get("attest") === "on" }, words);
       // begin_checkout only once Stripe's page is opening; the account wall is checkout_blocked (app/conversion.ts).
       trackCheckoutAnswer(status, res, { sku, place: "out_of_dates" });
       if (status === 200 && typeof res.url === "string") {

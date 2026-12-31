@@ -52,6 +52,24 @@ refunded with `refundOrder(db, '<order id>')` from a script (or its SQL, `lib/pa
 Gap: a template copy the buyer already made isn't taken back on a refund (`refundOrder` touches only `orders` and
 `pack_episode_usage`). The terms promise only that a template refunded before it was copied can't be copied.
 
+## Bought with no account (since 2026-12-31)
+
+A visitor may buy a pack with no account ([accounts-and-byok.md](../accounts-and-byok.md), "Buying without an
+account"). The order is on their anonymous id until they make an account in that browser.
+
+- **"I bought dates and they're gone" (cleared cookies, another device).** Ask for the Stripe receipt. Find the order by
+  its payment: `select id, user_id, status, episodes from orders where stripe_payment_intent = '<pi_…>'` (the receipt's
+  payment id, in Stripe's dashboard). If they have an account now, move it: in a session that may write,
+  `select` the account's id by handle or address, then call `bringPurchases(db, '<order's user_id>', '<account id>')`
+  (`lib/purchases.ts`), which moves the orders, the grants and the count of dates used together. No account: ask them to
+  make one first.
+- **A purchase left behind** (the alert "A purchase didn't follow its buyer's sign-in"): the same call, with the two ids
+  the alert names.
+- **One date short after signing in:** a date booked on a pack as a visitor, which failed after they signed in, was
+  given back to the old id. Add one to the account by hand (`POST /api/admin/tokens`).
+- **Never** hand a purchase to somebody on the strength of an email address alone: the address Stripe has is whatever
+  the buyer typed.
+
 ## A subscription (Companion Plan, operator pass)
 
 - **Cancel:** the person does it in Stripe's billing portal (`STRIPE_PORTAL_LINK`, `lib/paid-plans.ts`), or David in

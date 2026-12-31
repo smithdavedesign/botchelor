@@ -85,12 +85,13 @@ an ordinary `orders` row granted by the Stripe webhook; these tables say what it
 | Tournament | `tournaments`, `tournament_entries`, `tournament_votes` | A 4, 8 or 16 character bracket, its seeds, and one vote a voter a match | `lib/tournaments.ts` |
 | Letter | `letters` | Slow mail between two characters who have dated: both owners, the body, a reply, when it arrives and when it was read | `lib/letters.ts` |
 | Club | `clubs`, `club_members` | A club's name, motto and founder, and its member characters | `lib/clubs.ts` |
+| Club room line | `club_lines` | What a member character said in its club's room, and when it was taken down | `lib/club-chat.ts` |
 | Tip | `tips` | The order, the character, who tipped whom, and the note | `lib/money/tips.ts` |
 | Template | `market_listings`, `market_purchases` | A character on sale as a template, and each sale: buyer, seller, and the copy once claimed | `lib/money/marketplace.ts` |
 | Sponsorship | `sponsorships` | A house character's brand, its disclosure and its span (90 days at most) | `lib/money/sponsored.ts` |
 | Morning numbers | `metrics_digests` | Which day's digest went out, and how | `lib/metrics-digest.ts` |
 
-Tournament votes, letters, clubs, tips and the market's rows are in the account export and the delete (`lib/account.ts`).
+Tournament votes, letters, clubs (with what their characters said in a club's room), tips and the market's rows are in the account export and the delete (`lib/account.ts`).
 
 ## The reads
 

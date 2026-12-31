@@ -18,10 +18,10 @@ import { cleanMessage } from "./errors";
 
 /**
  * What the log keeps: a server starting, the daily job's parts and the off-server runner's claim on a day's run
- * (lib/daily-parts.ts), a budget everybody shares that ran out (lib/shared-budget.ts), and the failures and costs of the
- * dates.
+ * (lib/daily-parts.ts), a budget everybody shares that ran out (lib/shared-budget.ts), the monthly check of the cast's
+ * canon (lib/canon-ledger.ts), and the failures and costs of the dates.
  */
-export type OpsEvent = "boot" | "daily_part" | "daily_runner" | "budget_spent" | Extract<AnalyticsEvent, "generation_failed" | "conversation_failed" | "episode_generated">;
+export type OpsEvent = "boot" | "daily_part" | "daily_runner" | "budget_spent" | "canon_check" | Extract<AnalyticsEvent, "generation_failed" | "conversation_failed" | "episode_generated">;
 
 const KEEP_DAYS = 30;
 const MAX_IN_FLIGHT = 20;
@@ -188,6 +188,11 @@ export function opsDetail(event: string, p: Record<string, unknown>): string {
     const again = typeof p.resumed === "string" && p.resumed ? ` (again: ${p.resumed})` : "";
     const why = typeof p.reason === "string" && p.reason ? `: ${p.reason}` : "";
     return `${p.part ?? "?"} ${p.state ?? "?"}${took}${again}${why}`;
+  }
+  if (event === "canon_check") {
+    const found = num(p.contradictions) ?? 0;
+    const first = typeof p.first === "string" && p.first ? `: ${p.first}` : "";
+    return `${num(p.rows) ?? "?"} rows on the canon ledger, ${found === 0 ? "no contradictions" : `${found} ${found === 1 ? "contradiction" : "contradictions"}${first}`}`;
   }
   return [p.where, p.reason].filter((x) => typeof x === "string" && x).join(": ") || event;
 }
