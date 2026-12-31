@@ -36,6 +36,7 @@ import { townDay, townDayOn, townSourceFor, type TownHappening } from "./town-da
 import { neighbourhoodOfSlug } from "./town-map";
 import { agoWords, throwbackPlace, townThrowback, type Throwback } from "./on-this-day";
 import { residentFact, residentStory, tellResidentOwner, type ResidentFact } from "./paper-residents";
+import { comingUp, leakStory, producerLeaksOn, type Coming } from "./producer-leak";
 import { venueName } from "./venues";
 import { villaDate, villaOnAir, type VillaDate } from "./villa-talk";
 
@@ -48,7 +49,7 @@ export const TABLOID_MAX_STORIES = 8;
 
 export const pierPressureOn = (env: Record<string, string | undefined> = process.env): boolean => env.PIER_PRESSURE?.trim() !== "0";
 
-export type StoryKind = "spotted" | "town-day" | "villa" | "danger" | "rivals" | "quote" | "resident" | "unfollow" | "blind" | "town" | "family" | "on-this-day" | "title" | "crossover";
+export type StoryKind = "spotted" | "town-day" | "villa" | "danger" | "rivals" | "quote" | "resident" | "unfollow" | "blind" | "leak" | "town" | "family" | "on-this-day" | "title" | "crossover";
 export type StoryAction = { kind: "watch" | "text" | "vote"; href: string };
 export type TabloidStory = {
   kind: StoryKind;
@@ -94,6 +95,8 @@ export type TabloidFacts = {
   throwback: Throwback | null;
   /** Somebody's own character with a public place in town (lib/paper-residents.ts): the newest the paper hasn't had lately. */
   resident: ResidentFact | null;
+  /** The producer's leak (lib/producer-leak.ts): the next thing on the calendar, and someone between shows who has heard. */
+  leak: { coming: Coming; contact: { id: string; name: string } } | null;
   /**
    * The lead season's week, from the one storyline every show surface shares (lib/season-storyline.ts), so the tabloid
    * never disagrees with Watch: who is in danger before Sunday, the hottest rivalry, and a line to camera. Null on a
@@ -172,6 +175,10 @@ export async function tabloidFacts(db: Db, now: Date = new Date()): Promise<Tabl
   const islandDate = island ? await villaDate(db, now).catch(soft("tabloid: villa", null)) : null;
   const watchers = others.filter((c) => c.id !== witness?.id);
   const watcher = island && watchers.length ? pick(watchers, day, "villa") : null;
+  // The producer's leak: what's next on the calendar, heard by one of the town the day's other stories don't have.
+  const coming = producerLeaksOn() ? comingUp(now) : null;
+  const insiders = watchers.filter((c) => c.id !== watcher?.id);
+  const insider = coming && insiders.length ? pick(insiders, day, "leak") : null;
   const b = BOT_ISLAND.bombshell;
   // The week before she walks in, and only if she still can (the switch on, open, on no other show then).
   const crossoverWeek = b && now.getTime() >= b.joins.getTime() - 7 * DAY_MS && now < b.joins && (await bombshellCanJoin(db).catch(soft("tabloid: crossover", false)));
@@ -189,6 +196,7 @@ export async function tabloidFacts(db: Db, now: Date = new Date()): Promise<Tabl
     villa: island && (islandDate || watcher) ? { date: islandDate, watcher: watcher ? { id: watcher.id, name: shortName(watcher.name) } : null } : null,
     throwback: await townThrowback(db, now).catch(soft("tabloid: on this day", null)),
     resident: await residentFact(db, now).catch(soft("tabloid: resident", null)),
+    leak: coming && insider ? { coming, contact: { id: insider.id, name: shortName(insider.name) } } : null,
     race,
   };
 }
@@ -343,6 +351,8 @@ export function buildIssue(f: TabloidFacts): TabloidIssue {
   if (f.blind && BLIND[f.blind.role]) {
     stories.push({ kind: "blind", headline: "Blind item", body: pick(BLIND[f.blind.role], f.day, "blind-body"), image: null, character_ids: [], action: { kind: "watch", href: "/house" } });
   }
+  // The producer's leak (lib/producer-leak.ts): what's next on the calendar, never who or how.
+  if (f.leak) stories.push(leakStory(f.leak.coming, f.day, f.leak.contact));
   if (f.crossover) {
     stories.push({
       kind: "crossover",

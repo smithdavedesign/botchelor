@@ -53,7 +53,7 @@ const notices = async (owner: string) => (await t.db.query<{ kind: string; title
 const today = () => new Date().toISOString().slice(0, 10);
 
 const FACT: ResidentFact = { id: "c-1", name: "Wren", venue: VENUE, role: "works", companion: false };
-const BASE: TabloidFacts = { day: "2026-11-10", lead: null, aired: [], unfollows: [], blind: null, town: null, today: null, family: null, title: null, crossover: null, villa: null, throwback: null, resident: null, race: null };
+const BASE: TabloidFacts = { day: "2026-11-10", lead: null, aired: [], unfollows: [], blind: null, town: null, today: null, family: null, title: null, crossover: null, villa: null, throwback: null, resident: null, leak: null, race: null };
 
 describe("the story (pure)", () => {
   it("names the resident and the place, for each way of belonging to it, and is the same for the same day", () => {

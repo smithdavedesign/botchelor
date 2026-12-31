@@ -51,7 +51,7 @@ async function character(name: string) {
   return id;
 }
 
-const BASE: TabloidFacts = { day: "2027-03-15", lead: null, aired: [], unfollows: [], blind: null, town: null, today: null, family: null, title: null, crossover: null, villa: null, throwback: null, resident: null, race: null };
+const BASE: TabloidFacts = { day: "2027-03-15", lead: null, aired: [], unfollows: [], blind: null, town: null, today: null, family: null, title: null, crossover: null, villa: null, throwback: null, resident: null, leak: null, race: null };
 const THEN: Throwback = { months: 3, episode_id: "e-then", a: A.id, b: B.id, a_name: A.name, b_name: B.name, venue: "karaoke_booth" };
 
 describe("this day in earlier months", () => {
