@@ -101,6 +101,13 @@ on 2026-12-28 with stand-ins cast in their places, so until the season starts ea
 theirs back (`seatTheEight`). Botchelor's January leaves the bombshell alone (`heldForIsland`); every islander still
 in is seated at a recoupling, not the mixer's six; and `/calendar` lists the show's nights.
 
+The premiere week (the weekly producer, 2026-12-31): a second show's page has its own poster as its link preview
+(`app/shows/show-poster.tsx`, `/shows/<id>/opengraph-image`; the file to post at `/shows/<id>/poster.png?format=og|ph|story`):
+the night beach, the cast in rows, one side of the villa a row, and the clock ("Premieres Sunday, January 3", then
+"Day 9 of 28 · Recoupling Saturday"). It never says who is coupled with whom. The page names the cast under their faces,
+says the day it opens and its first recoupling before the premiere, and teases the crossover by its day only ("somebody
+from Botchelor's December season walks into the villa") until the walk-in: who it is stays the reveal.
+
 Step 1 first: until then nothing can tell the show's dates from anyone else's, which is why step 0 goes by the lead.
 Step 2 is the large one and ships in several PRs, each with Botchelor unchanged. Step 5 waits for a cast and
 a start date.
