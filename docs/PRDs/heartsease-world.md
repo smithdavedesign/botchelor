@@ -29,10 +29,17 @@ you back. The town existed in code but was invisible; phase 1 gives it a public 
 - **No page view calls a model.** The hourly job writes the issue; Swoon is one indexed query; pages read through
   `sharedStale`.
 - **Lead months.** The tabloid puts the lead's dates first, then the season cast's.
-- Events (`data-track`): `world-tabloid-open`, `world-text-from-story`, `world-title-vote`, `world-post-open`.
+- Events (`data-track`): `world-tabloid-open`, `world-text-from-story`, `world-title-vote`, `world-post-open`,
+  `world-awards-night-open`, `world-text-from-awards`.
 
-## Later phases (gated on keep-if numbers or David's go)
+## Phase 3: the network (in build, 2026-12-30: "Build the rest of heartsease world")
 
-2 living town (calendar, weather, townsfolk, place pages) · 3 network (crossovers, shared reunion, spin-offs, Awards
-night) · 4 deep time (canon ledger, on this day) · 5 residents (people's and agents' characters move to town) · 6 out
-into the world (auto-post, newsletter, radio) · 7 after-dark edition.
+| Piece | Where | Notes |
+|---|---|---|
+| The Heartsease Awards night | `lib/awards-night.ts`, table `awards_nights`, `/awards/<year>`, `/api/og/awards/<year>`, lobby step `awards_night` | Once a year, from 23:00 UTC on 31 December: whoever tops each title on `/awards` (votes given before that hour, public characters only) is kept as the year's winner, with who was close behind. Voting never closes; the night keeps the standing. Held once (the row is the claim); a missed pass is caught up by the next, with the same winners. Speeches: a template kept first, then one free-model call whose lines replace them when they pass the show's checks, `ENDING_WORDS` and the hidden-secrets check. A winner's one action is a text to them. `AWARDS_NIGHT=0` holds none and hides the pages. $0. |
+
+## Later phases (David's go, 2026-12-30; built a pull request at a time)
+
+2 living town (calendar, weather, townsfolk, place pages) · 3 network (crossovers, shared reunion, spin-offs; the
+Awards night is above) · 4 deep time (canon ledger, on this day) · 5 residents (people's and agents' characters move to
+town) · 6 out into the world (auto-post, newsletter, radio) · 7 after-dark edition.

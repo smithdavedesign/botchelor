@@ -57,6 +57,7 @@ import { companionWriter, openOurAgentCast } from "@/lib/companion";
 import { filmDue } from "@/lib/date-film";
 import { filmCeremonyDue } from "@/lib/ceremony-film";
 import { runDueTellAll } from "@/lib/tell-all";
+import { runDueAwardsNight } from "@/lib/awards-night";
 import { watchDiscordInvite } from "@/lib/discord-invite-watch";
 import { meterVenice } from "@/lib/venice-meter";
 import { digestFailed, digestPending, sendMetricsDigest } from "@/lib/metrics-digest";
@@ -151,6 +152,9 @@ async function pass(meter: Meter): Promise<Record<string, unknown>> {
   const ceremony = await step("ceremony", () => runDueCeremony(db), null);
   // The Suitors Tell All (lib/tell-all.ts): opens once the finale is held, airs once its vote closes.
   const tellAll = await step("tell_all", () => runDueTellAll(db), null);
+  // The Heartsease Awards night (lib/awards-night.ts): once a year, from 23:00 UTC on 31 December, whoever tops each
+  // title is kept as the year's winner, with a few words from each. One cheap read on every other pass.
+  const awardsNight = await step("awards_night", () => runDueAwardsNight(db), null);
   // The bombshell (lib/bombshell.ts): after the first ceremony the audience votes an audition in; it walks in on Thursday.
   const bombshell = await step("bombshell", () => runDueBombshell(db), null);
   // Open casting (lib/casting.ts): Sunday's roses for the walk-ons, after the house's ceremony (the finale's people's rose
@@ -329,7 +333,7 @@ async function pass(meter: Meter): Promise<Record<string, unknown>> {
   // a few short paid calls a pass (featured first), within its own time budget; not on a run that's already long.
   const storyCheck = Date.now() - started > LONG_RUN_MS ? null : await step("story_check", () => storyCheckSweep(db), null);
 
-  return { ok: true, failed_steps: failures.failed(), ...lobby, cast_opened: castOpened, venice_meter: venice, discord_invite: invite, message_episodes_filled: messageEpisodes, season_keys: seasonKeys, awards_filled: awardsFilled, portraits, story_check: storyCheck, overnight, situation, season_ballot: ballot, dare_verdicts: dareVerdicts.length, dare_points_settled: darePoints.reduce((n, d) => n + d.voters, 0), recoupling, bot_island: botIsland, show_nights: showNights, show_dates: showDates, premiere, aired_for_night: airedForNight, ceremony, tell_all: tellAll, bombshell, walk_ons: walkOns, reveal, season_pool: pool, secrets, cast_chat: castChat, show_chats: showChats, tabloid, story_state: storyState, stages_filled: stagesFilled, stale_edges_healed: staleHealed, tags_filled: tagsFilled, dealbreakers_read: dealbreakersRead, house_texts: houseTexts, follow_up_texts: followUps, producer, house_scene: houseScene, house_upkeep: houseKept, confrontation, challenge, social, ties_lapsed: tiesLapsed, discord, newsletter, metrics_digest: metricsDigest, aired, stuck_generations: stuck, handed_over, sets_rechecked, sets_drawn, scheduled_dates: scheduled, mixers, ...away };
+  return { ok: true, failed_steps: failures.failed(), ...lobby, cast_opened: castOpened, venice_meter: venice, discord_invite: invite, message_episodes_filled: messageEpisodes, season_keys: seasonKeys, awards_filled: awardsFilled, portraits, story_check: storyCheck, overnight, situation, season_ballot: ballot, dare_verdicts: dareVerdicts.length, dare_points_settled: darePoints.reduce((n, d) => n + d.voters, 0), recoupling, bot_island: botIsland, show_nights: showNights, show_dates: showDates, premiere, aired_for_night: airedForNight, ceremony, tell_all: tellAll, awards_night: awardsNight, bombshell, walk_ons: walkOns, reveal, season_pool: pool, secrets, cast_chat: castChat, show_chats: showChats, tabloid, story_state: storyState, stages_filled: stagesFilled, stale_edges_healed: staleHealed, tags_filled: tagsFilled, dealbreakers_read: dealbreakersRead, house_texts: houseTexts, follow_up_texts: followUps, producer, house_scene: houseScene, house_upkeep: houseKept, confrontation, challenge, social, ties_lapsed: tiesLapsed, discord, newsletter, metrics_digest: metricsDigest, aired, stuck_generations: stuck, handed_over, sets_rechecked, sets_drawn, scheduled_dates: scheduled, mixers, ...away };
 }
 
 export const GET = handle(run);
