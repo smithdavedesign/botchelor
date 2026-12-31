@@ -21,7 +21,8 @@ David's: agents spend nothing and hold no card (AGENTS.md).
 | `lib/stripe.ts` | `paymentLinkFromEnv(env, sku)` (`STRIPE_LINK_<SKU>`), `paymentLinkUrl`, test-mode link rule, `verifyStripeSignature` (300 s tolerance), payload readers, `paidAtLeast` |
 | `lib/stripe-events.ts` | `claimStripeEvent`: apply each event once; tables `payment_events`, `plan_events`, `operator_pass_events` |
 | `lib/payments.ts` | `orders`: `createPendingOrder`, `grantOrder` (once per session, price floor, link-sells-another-sku check), `refundOrder`, `refundForPayment`, `ownedSkus` |
-| `app/api/checkout/route.ts` | `POST {sku, attest:true}`: pack SKUs only, needs an account, refused in the Play store app (`lib/store-app.ts inStoreApp`), refused while a dispute is open |
+| `app/api/checkout/route.ts` | `POST {sku, attest:true}`: pack SKUs only, an account or a visitor's signed session (`GUEST_CHECKOUT`), refused in the Play store app (`lib/store-app.ts inStoreApp`), refused while a dispute is open |
+| `lib/guest-checkout.ts`, `lib/purchases.ts` | A visitor buys a pack with no account: who may (`guestRefusal`), what marks a buyer's id (`unkeptBuyerSql`), and `bringAtSignIn`, which moves the purchase into the account they sign in to |
 | `app/api/webhooks/stripe/route.ts` | Grants orders; `charge.refunded`; `charge.dispute.created/closed` |
 | `lib/paid-plans.ts`, `app/api/plans/`, `app/api/webhooks/stripe-plans/route.ts`, `app/companion/plan/` | Companion Plan: $9.99/month or $59.99/year, 1-day trial (`COMPANION_TRIAL_DAYS`), `planState`, `grantPlan`, portal link, reminder emails |
 | `lib/companion-plan.ts`, `lib/companion-shared.ts` | Free replies a day (15), whole free tier ceiling (3,000/day), plan fair use (3,000/month); `takeReply` / `giveBackReply` |
@@ -72,11 +73,16 @@ Dispute: created = hold new purchases (403 payment_review), order out of earning
 - Grant only in the signed webhook, never in checkout. Verify the signature over the raw body before parsing.
 - Every webhook handler must be safe to run twice: mark the event done only after the grant (`lib/stripe-events.ts`;
   the 2026-11-22 bug marked it first). Unknown events answer 200 and are ignored.
-- Buying needs a signed-in account (`tests/buy-needs-account.test.ts`); checkout requires the 18+ attest.
+- A pack may be bought with no account, only on a signed session the request carried; a plan needs an account. With
+  `GUEST_CHECKOUT=0` every Buy needs one (`tests/guest-checkout.test.ts`, `tests/buy-needs-account.test.ts`). Checkout
+  requires the 18+ attest.
+- A buyer's id with no account never changes hands by email: its chat link acts only in its own browser (`held`), and
+  no link or reset signs a paying browser in as somebody else (`keep_first`). `lib/link-sign-in.ts purchaseInTheWay`.
 - Nothing is sold inside the Play store app (`lib/store-app.ts`).
 - A refunded or disputed order stops counting for earnings; earnings are computed, never stored.
 - Sponsorship is a label only, never shown without its disclosure, house characters only.
-- An account claim never moves purchases (`lib/person-columns.ts` move rule `skip`).
+- An account claim never moves purchases (`lib/person-columns.ts` move rule `skip`). A sign-in with a password or
+  Google does, for what the browser bought as a visitor (`lib/purchases.ts bringAtSignIn`); a link press never does.
 - New env switch: line in docs, `.do/` spec entry, `node scripts/switches.mjs` (`tests/switches-doc.test.ts`).
 - Never put a Stripe secret in the repo (it's public). Payment Link URLs are public by nature.
 

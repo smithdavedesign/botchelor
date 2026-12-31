@@ -62,7 +62,8 @@ export function trackConversion(name: Conversion, props: Props = {}): void {
  * begin_checkout went with the click, so "Clicked Buy" counted people the wall stopped and its loss never showed.
  */
 export function trackCheckoutAnswer(status: number, data: Record<string, unknown>, props: Props): void {
-  if (status === 200 && typeof data.url === "string") trackConversion("begin_checkout", props);
+  // A visitor's Buy (lib/guest-checkout.ts) says so, to tell how many of the checkouts come with no account.
+  if (status === 200 && data.url) trackConversion("begin_checkout", data.guest === true ? { ...props, guest: true } : props);
   else if (status === 401 && data.error === "account_required") trackConversion("checkout_blocked", { reason: "account_required", ...props });
 }
 

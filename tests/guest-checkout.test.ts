@@ -1,0 +1,262 @@
+// Buying a date pack with no account (lib/guest-checkout.ts, lib/purchases.ts; David, 2026-12-29: "Agree to" checkout
+// for guests). The purchase's one proof is the cookie of the browser that paid, so these pin who may start one, that it
+// works there at once, the three ways it's kept, and that no email's link takes a paid id, or a paying browser, anywhere.
+import { randomUUID } from "node:crypto";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { POST as loginRoute } from "@/app/api/auth/login/route";
+import { POST as registerRoute } from "@/app/api/auth/register/route";
+import { POST as resetRoute } from "@/app/api/auth/reset/route";
+import { POST as checkoutRoute } from "@/app/api/checkout/route";
+import { episodeAllowance } from "@/lib/allowance";
+import { PACKS } from "@/lib/catalog";
+import type { EmailMessage } from "@/lib/email";
+import { readLink } from "@/lib/email-links";
+import { boughtAsGuest, isUnkeptBuyer } from "@/lib/guest-checkout";
+import { closeForMinor } from "@/lib/minor-flags";
+import { bringPurchases } from "@/lib/purchases";
+import { api, checkoutEvent, newSessionId, openPayments, startTestDb, stripeSignature } from "./helpers";
+import { Browser, closeSite, guestWithLink, member, noAccounts, openSite, PASSWORD, secretIn, type Answer, type Site } from "./email-link-kit";
+
+const PACK = PACKS[0];
+
+let t: Awaited<ReturnType<typeof startTestDb>>;
+let mail: EmailMessage[];
+let counted: Site["counted"];
+
+beforeAll(async () => {
+  t = await startTestDb();
+});
+
+afterAll(async () => {
+  await t.close();
+});
+
+beforeEach(async () => {
+  await t.reset();
+  await noAccounts(t.db);
+  ({ mail, counted } = openSite());
+  openPayments(vi.stubEnv);
+});
+
+afterEach(() => {
+  closeSite();
+});
+
+/** A visitor with a signed session and no account, on a browser of their own. */
+const visitor = () => {
+  const id = randomUUID();
+
+  return { id, browser: new Browser().as({ uid: id, authenticated: false }).confirm18() };
+};
+
+const pressBuy = (browser: Browser): Promise<Answer> => browser.read(checkoutRoute(browser.request("/api/checkout", { sku: PACK.sku, attest: true })));
+
+/** Stripe saying the order of this checkout link was paid. */
+async function pay(url: string): Promise<void> {
+  const orderId = new URL(url).searchParams.get("client_reference_id");
+  const payload = checkoutEvent({ id: newSessionId(), client_reference_id: orderId, amount_total: PACK.price_cents });
+  const res = await api.stripeWebhook(payload, await stripeSignature(payload));
+
+  expect(res.status).toBe(200);
+}
+
+/** A visitor who pressed Buy and paid. */
+async function buyer() {
+  const who = visitor();
+  const asked = await pressBuy(who.browser);
+
+  expect(asked.status).toBe(200);
+  await pay(String(asked.body.url));
+
+  return who;
+}
+
+const ordersOf = async (id: string) => (await t.db.query<{ status: string }>(`select status from orders where user_id = $1 order by created_at`, [id])).rows.map((r) => r.status);
+
+describe("a visitor buys a pack with no account", () => {
+  it("gets Stripe's link, and the dates are theirs in that browser once it's paid", async () => {
+    const who = visitor();
+    const asked = await pressBuy(who.browser);
+
+    expect(asked.status).toBe(200);
+    expect(asked.body).toMatchObject({ guest: true });
+    expect(String(asked.body.url)).toContain("client_reference_id=");
+    expect(await ordersOf(who.id)).toEqual(["pending"]);
+    expect(counted("guest_checkout_started")).toEqual([{ sku: PACK.sku }]);
+    // Not theirs before the webhook says so.
+    expect(await boughtAsGuest(t.db, who.id)).toBeNull();
+
+    await pay(String(asked.body.url));
+    expect(await ordersOf(who.id)).toEqual(["paid"]);
+    expect((await episodeAllowance(t.db, who.id)).pack_left).toBe(PACK.episodes);
+    expect(await boughtAsGuest(t.db, who.id)).toEqual({ dates: PACK.episodes });
+  });
+
+  it("makes no order for a browser that sent no session: it's given one, and the same press again goes through", async () => {
+    const fresh = new Browser();
+    const first = await pressBuy(fresh);
+
+    expect(first.status).toBe(409);
+    expect(first.body.error).toBe("session_started");
+    expect((await t.db.query(`select 1 from orders`)).rows).toEqual([]);
+    expect(fresh.session).toMatchObject({ authenticated: false });
+
+    const again = await pressBuy(fresh);
+
+    expect(again.status).toBe(200);
+    expect(await ordersOf(fresh.session!.uid)).toEqual(["pending"]);
+  });
+
+  it("asks for an account first, as before, with GUEST_CHECKOUT=0", async () => {
+    vi.stubEnv("GUEST_CHECKOUT", "0");
+    const refused = await pressBuy(visitor().browser);
+
+    expect(refused.status).toBe(401);
+    expect(refused.body).toMatchObject({ error: "account_required", signin: "/account?next=%2Fshop" });
+    expect((await t.db.query(`select 1 from orders`)).rows).toEqual([]);
+  });
+
+  it("refuses an agent's id, somebody who said they're under 18, and a seventh try in an hour from one connection", async () => {
+    const agent = visitor();
+    await t.db.query(`insert into agent_handles (agent_id, handle) values ($1, 'buyerbot')`, [agent.id]);
+    expect((await pressBuy(agent.browser)).status).toBe(403);
+
+    const young = visitor();
+    await closeForMinor(t.db, young.id, "companion");
+    expect(await pressBuy(young.browser)).toMatchObject({ status: 403, body: { error: "adults_only" } });
+
+    const keen = visitor();
+
+    for (let n = 0; n < 6; n++) expect((await pressBuy(keen.browser)).status).toBe(200);
+    expect(await pressBuy(keen.browser)).toMatchObject({ status: 429, body: { error: "rate_limited" } });
+    expect((await t.db.query(`select 1 from orders where user_id = any($1)`, [[agent.id, young.id]])).rows).toEqual([]);
+  });
+});
+
+describe("keeping what was bought", () => {
+  it("making an account in the browser that paid keeps it: the account is that same visitor", async () => {
+    const who = await buyer();
+
+    expect(await isUnkeptBuyer(t.db, who.id)).toBe(true);
+    const made = await who.browser.read(registerRoute(who.browser.request("/api/auth/register", { handle: "keeper", password: PASSWORD, attest: true })));
+
+    expect(made.status).toBeLessThan(300);
+    expect(who.browser.session).toEqual(expect.objectContaining({ uid: who.id, authenticated: true }));
+    expect(await ordersOf(who.id)).toEqual(["paid"]);
+    expect(await isUnkeptBuyer(t.db, who.id)).toBe(false);
+    expect(await boughtAsGuest(t.db, who.id)).toBeNull();
+  });
+
+  it("signing in to an account they already had takes the purchase with it, once", async () => {
+    const old = await member(t.db, "oldhand");
+    const who = await buyer();
+    // One of the pack's dates is used, and an admin once gave this visitor two more.
+    await t.db.query(`insert into pack_episode_usage (user_id, used) values ($1, 1)`, [who.id]);
+    await t.db.query(`insert into token_grants (id, user_id, episodes, granted_by) values ($1, $2, 2, $3)`, [randomUUID(), who.id, old.id]);
+    const before = (await episodeAllowance(t.db, who.id)).pack_left;
+
+    const signedIn = await who.browser.read(loginRoute(who.browser.request("/api/auth/login", { handle: "oldhand", password: PASSWORD })));
+
+    expect(signedIn.status).toBe(200);
+    expect(who.browser.session).toEqual(expect.objectContaining({ uid: old.id, authenticated: true }));
+    expect(await ordersOf(who.id)).toEqual([]);
+    expect(await ordersOf(old.id)).toEqual(["paid"]);
+    expect((await episodeAllowance(t.db, old.id)).pack_left).toBe(before);
+    expect((await episodeAllowance(t.db, who.id)).pack_left).toBe(0);
+    expect(counted("purchases_brought")).toEqual([{ orders: 1 }]);
+    // Nothing is left to move, and nothing doubles.
+    expect(await bringPurchases(t.db, who.id, old.id)).toBe(0);
+    expect((await episodeAllowance(t.db, old.id)).pack_left).toBe(before);
+  });
+
+  it("an order still unpaid moves too, so a payment that lands after the sign-in is the account's", async () => {
+    const old = await member(t.db, "latepayer");
+    const who = visitor();
+    const asked = await pressBuy(who.browser);
+
+    await who.browser.read(loginRoute(who.browser.request("/api/auth/login", { handle: "latepayer", password: PASSWORD })));
+    await pay(String(asked.body.url));
+
+    expect(await ordersOf(old.id)).toEqual(["paid"]);
+    expect((await episodeAllowance(t.db, old.id)).pack_left).toBe(PACK.episodes);
+  });
+
+  it("moves nothing out of an account, into an id that is none, or from an agent's id", async () => {
+    const a = await member(t.db, "first");
+    const b = await member(t.db, "second");
+    await t.db.query(`insert into orders (id, user_id, sku, kind, amount_cents, currency, status, episodes, paid_at) values ($1, $2, $3, 'episode_pack', $4, 'usd', 'paid', $5, now())`, [randomUUID(), a.id, PACK.sku, PACK.price_cents, PACK.episodes]);
+
+    expect(await bringPurchases(t.db, a.id, b.id)).toBe(0);
+    const who = await buyer();
+
+    expect(await bringPurchases(t.db, who.id, randomUUID())).toBe(0);
+    expect(await bringPurchases(t.db, who.id, "not-an-id")).toBe(0);
+    await t.db.query(`insert into agent_handles (agent_id, handle) values ($1, 'paidbot')`, [who.id]);
+    expect(await bringPurchases(t.db, who.id, b.id)).toBe(0);
+    expect(await ordersOf(a.id)).toEqual(["paid"]);
+    expect(await ordersOf(who.id)).toEqual(["paid"]);
+  });
+});
+
+describe("no email's link takes a paid id, or a paying browser, anywhere", () => {
+  it("a buyer's chat link acts only in the browser that holds their id: elsewhere it's held, and stays good", async () => {
+    const who = await guestWithLink(t.db, mail, "buyer@example.com");
+    const asked = await pressBuy(who.browser);
+
+    await pay(String(asked.body.url));
+    const elsewhere = await new Browser().confirm18().press(who.secret);
+
+    expect(elsewhere).toMatchObject({ status: 409, body: { error: "held" } });
+    expect((await readLink(t.db, who.secret, new Date()))?.live).toBe(true);
+    expect((await t.db.query(`select 1 from accounts where user_id = $1`, [who.id])).rows).toEqual([]);
+    expect(counted("link_held")).toEqual([{ why: "held", kind: "way_back" }]);
+
+    // Nor in a browser signed in to some account, which would bring the chat in and sign the buyer out.
+    const other = await member(t.db, "bystander");
+
+    expect(await other.browser.press(who.secret)).toMatchObject({ status: 409, body: { error: "held" } });
+    expect(who.browser.session).toEqual(expect.objectContaining({ uid: who.id, authenticated: false }));
+
+    // In their own browser it makes their id the account, purchase and all.
+    const own = await who.browser.press(who.secret);
+
+    expect(own.status).toBe(200);
+    expect(who.browser.session).toEqual(expect.objectContaining({ uid: who.id, authenticated: true }));
+    expect(await ordersOf(who.id)).toEqual(["paid"]);
+  });
+
+  it("a Buy that was pressed and never paid holds nothing: the chat still opens on another device", async () => {
+    const who = await guestWithLink(t.db, mail, "looker@example.com");
+
+    expect((await pressBuy(who.browser)).status).toBe(200);
+    expect(await isUnkeptBuyer(t.db, who.id)).toBe(false);
+    expect((await new Browser().confirm18().press(who.secret)).status).toBe(200);
+  });
+
+  it("a link to somebody else's account doesn't sign a paying browser in as them: keep it first", async () => {
+    const who = await buyer();
+    // Somebody sends them the sign-in link to an account of their own.
+    const theirs = await member(t.db, "sender", "sender@example.com");
+    await t.db.query(`update accounts set password_hash = null, handle = null, handle_display = null where user_id = $1`, [theirs.id]);
+    expect((await new Browser().emailMeALink("sender@example.com")).status).toBe(200);
+    const secret = secretIn(mail[mail.length - 1]);
+
+    const pressed = await who.browser.press(secret);
+
+    expect(pressed).toMatchObject({ status: 409, body: { error: "keep_first", href: "/account" } });
+    expect(who.browser.session).toEqual(expect.objectContaining({ uid: who.id, authenticated: false }));
+    expect(await ordersOf(who.id)).toEqual(["paid"]);
+    expect(await ordersOf(theirs.id)).toEqual([]);
+    expect((await readLink(t.db, secret, new Date()))?.live).toBe(true);
+    // The same link in a browser that bought nothing signs in as it always did.
+    expect((await new Browser().confirm18().press(secret)).status).toBe(200);
+  });
+
+  it("nor does a password reset: the link is left as it was", async () => {
+    const who = await buyer();
+    const answer = await who.browser.read(resetRoute(who.browser.request("/api/auth/reset", { t: "x".repeat(43), password: PASSWORD })));
+
+    expect(answer).toMatchObject({ status: 409, body: { error: "keep_first" } });
+    expect(who.browser.session).toEqual(expect.objectContaining({ uid: who.id, authenticated: false }));
+  });
+});

@@ -9,16 +9,19 @@ import { episodeAllowance, freshAllowance, type Allowance } from "@/lib/allowanc
 import { googleConfigured, sessionsSignable } from "@/lib/auth";
 import { CATALOG, formatPrice, frameClass, onSale, PACK_15, PACK_5, PACKS, type CatalogItem, type ItemKind } from "@/lib/catalog";
 import { getDb } from "@/lib/db";
+import { boughtAsGuest, guestCheckoutOn } from "@/lib/guest-checkout";
 import { authFromCookieStore } from "@/lib/http";
 import { ownedSkus } from "@/lib/payments";
 import { FREE_EPISODES_PER_SEASON } from "@/lib/rules";
 import { pageMetadata } from "@/lib/seo";
+import { signInHref } from "@/lib/sign-in-href";
 import { paymentLinkFromEnv, priceLabelFromEnv } from "@/lib/stripe";
 import { afterDarkOnly } from "@/lib/after-dark-host";
 import { companionOpen } from "@/lib/companion-shared";
 import { newsletterOpen } from "@/lib/newsletter";
 import { planLink, planPrice, PLANS } from "@/lib/paid-plans";
 import BuyButton from "./BuyButton";
+import KeepCard from "./KeepCard";
 import PlusInterest from "./PlusInterest";
 import SignInToBuy from "./SignInToBuy";
 import { getT, getMetaT } from "@/lib/i18n/server";
@@ -116,8 +119,12 @@ export default async function ShopPage({ searchParams }: { searchParams: SearchP
   const lead = packs.find((i) => i.sku === PACK_15.sku) ?? packs[0];
   const tiles = lead ? [lead, ...packs.filter((i) => i !== lead)] : packs;
   const ownedOffSale = CATALOG.filter((i) => !PACKS.includes(i) && i.kind !== "tip" && i.kind !== "template" && owned.includes(i.sku));
-  // Buying needs an account (app/api/checkout): an anonymous player's tokens would live in one browser's cookie.
-  const signInToBuy = open && sessionsSignable() && !viewer?.authenticated;
+  // A visitor may buy with no account (lib/guest-checkout.ts): what they buy lives on this browser's cookie until they
+  // make one, which the card below asks for once something is paid. With GUEST_CHECKOUT=0, Buy asks for an account first.
+  const visitor = sessionsSignable() && !viewer?.authenticated;
+  const signInToBuy = open && visitor && !guestCheckoutOn();
+  const buysAsGuest = open && visitor && guestCheckoutOn();
+  const keep = visitor && viewerId !== null && db !== null && (checkout === "success" || (await boughtAsGuest(db, viewerId)) !== null);
   // One word for one thing (2026-10-31 UX audit: the nav said "dates left", this page "tokens", the pack "Episode pack"):
   // the show counts dates. After Dark's host counts tokens (#1005), so there it says tokens.
   const unit = afterDarkOnly() ? "token" : "date";
@@ -187,6 +194,7 @@ export default async function ShopPage({ searchParams }: { searchParams: SearchP
           {t("Thanks! Your {units} are added as soon as Stripe confirms the payment, usually within a few seconds. Refresh if they aren't here yet.", { units })}
         </p>
       )}
+      {keep && <KeepCard t={t} google={googleConfigured()} units={units} />}
       {!open && <p className="notice">{t("Purchases open soon. Everything else on Botchelor is free.")}</p>}
 
       <ul className="money-tiles">
@@ -233,6 +241,12 @@ export default async function ShopPage({ searchParams }: { searchParams: SearchP
       </ul>
 
       {signInToBuy && <p className="muted small">{t("Buying needs an account, so what you buy follows you to any device.")}</p>}
+      {buysAsGuest && (
+        <p className="muted small">
+          {t("No account needed: what you buy works in this browser at once, and making an account afterwards keeps it on any device.")}{" "}
+          {fillNodes(t("Have an account? {link}."), { link: <Link href={signInHref("/shop")}>{t("Sign in first")}</Link> })}
+        </p>
+      )}
       {/* What else there is, said once and quietly: neither is the page's button. */}
       {planLine && (
         <p className="shop-also muted" data-shop-plan="companion">
@@ -258,6 +272,7 @@ export default async function ShopPage({ searchParams }: { searchParams: SearchP
         <p className="muted">
           {fillNodes(t("You pay on Stripe's own page (a Stripe Payment Link); we never see your card. Purchases belong to your account, so your {units} follow you to any device you sign in on. Keep your Stripe receipt. Refunds within 14 days, see the {terms}.", { units }), { terms: <Link href="/terms">{t("terms")}</Link> })}
         </p>
+        {buysAsGuest && <p className="muted">{t("Bought with no account, your {units} stay with this browser until you make one.", { units })}</p>}
         <p className="muted">
           {t("Topped-up {units} also make a 4-second intro clip for a character of yours: one {unit} each, plus about $0.20 on your own Google key (Veo). A clip Google can't make gives the {unit} back.", { units, unit: unitWord })}
         </p>

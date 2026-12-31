@@ -51,6 +51,9 @@ export type AnalyticsEvent =
   | "club_action" // founding, joining or leaving a club (lib/clubs.ts)
   | "money_action" // a money feature used: a tip started, a template listed or bought (lib/money/*, all off by default)
   | "purchase_completed"
+  | "purchases_brought" // what a visitor bought moved into the account they signed in to (lib/purchases.ts)
+  | "guest_checkout_started" // a Buy with no account that reached Stripe's link (lib/guest-checkout.ts)
+  | "link_held" // an emailed link that didn't act because a purchase with no account was in the way (lib/link-sign-in.ts)
   | "trial_started" // a plan began on its free trial (app/api/webhooks/stripe-plans): nothing paid yet
   | "purchase_refunded" // a full refund made in Stripe took the pack's unused dates back
   | "purchase_disputed" // Stripe opened a dispute on a payment (lib/payment-disputes.ts)

@@ -454,8 +454,10 @@ export function TermsSections() {
         confirms the payment, usually within seconds.
       </p>
       <p>
-        A pack belongs to your account (buying needs one, so it follows you to any device you sign in on). If your dates
-        don&apos;t appear, email us your Stripe receipt and we&apos;ll add them. Premium house characters and profile frames
+        A pack belongs to whoever bought it. Bought signed in, it follows you to any device you sign in on. Bought with no
+        account, it stays with the browser you paid in until you make an account there, which keeps it; a plan needs an
+        account. If your dates don&apos;t appear, or went with a browser&apos;s cookies, email us your Stripe receipt and
+        we&apos;ll add them. Premium house characters and profile frames
         aren&apos;t on sale. Tokens are a licence to use a feature, not money: they can&apos;t be cashed out or
         transferred.
       </p>

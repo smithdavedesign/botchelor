@@ -25,6 +25,7 @@ import { knownThreadSql } from "./brought";
 import { isUniqueViolation, type Db } from "./db";
 import { addressOffSql, emailConfig, looksLikeEmail, sendAccountEmail } from "./email";
 import { idSql, linkIsGone, linkNotSent, makeLink, readLink, useUpSql, type EmailLink } from "./email-links";
+import { isUnkeptBuyer, unkeptBuyerSql } from "./guest-checkout";
 import type { Locale } from "./i18n/locales";
 import { tFor } from "./i18n/t-for";
 import { maskEmail } from "./mask-email";
@@ -185,7 +186,9 @@ export async function describeLink(db: Db, secret: string, auth: { userId: strin
 export type Pressed =
   | { does: "account_made" | "signed_in" | "joined"; kind: EmailLink["kind"]; account: string; /** The address the link went to: whoever pressed reads its mailbox. */ email: string; /** The chat to open, in that account. */ thread: string | null }
   | { does: "in_account"; thread: string | null }
-  | { does: "cannot_join" | "sign_in_first" | "closed" | "dead" | "not_now" };
+  | { does: "cannot_join" | "sign_in_first" | "closed" | "dead" | "not_now" }
+  /** A purchase with no account is in the way (purchaseInTheWay): nothing changed, and the link still works. */
+  | { does: "held" | "keep_first" };
 
 /** A batch that stopped because an account was made, or a chat claimed, since the plan was read. */
 const CHANGED = "email_link: changed";
@@ -214,11 +217,35 @@ const accountSql = (link: EmailLink) => `do $$ begin
     end $$`;
 
 /**
+ * A purchase made with no account stands in the way of this press (lib/guest-checkout.ts), or null. Its one proof is the
+ * cookie of the browser that paid, so:
+ *  - "held": the link is for a visitor who bought with no account, and this isn't the browser that holds their id. Acting would make an account of a paid id for whoever reads the mailbox (a mistyped address's, perhaps)
+ *    and sign the buyer out of what they bought.
+ *  - "keep_first": this browser holds such an id, and the link would sign it in as somebody else, leaving the purchase
+ *    on an id no browser holds. A sign-in with a password or Google takes it along (lib/purchases.ts); a link doesn't,
+ *    since whoever sent somebody a link to their own account would be sent that somebody's purchase with it.
+ */
+async function purchaseInTheWay(db: Db, link: EmailLink, auth: { userId: string; authenticated: boolean } | null, own: boolean): Promise<"held" | "keep_first" | null> {
+  if (link.kind === "way_back" && !own && (await isUnkeptBuyer(db, link.user_id))) return "held";
+  const visitor = auth && !auth.authenticated ? auth.userId : null;
+
+  if (visitor && visitor !== link.user_id && (await isUnkeptBuyer(db, visitor))) return "keep_first";
+
+  return null;
+}
+
+/** SQL: stops a batch run outside the visitor's own browser when their id has become a buyer's since the plan was read. */
+const notABuyerSql = (link: EmailLink) => `do $$ begin
+      if ${unkeptBuyerSql(idSql(link.user_id))} then raise exception '${CHANGED}'; end if;
+    end $$`;
+
+/**
  * Does what the plan says, all or nothing. `inItsOwnBrowser`: pressed by the visitor whose chat it is, in the browser they
  * had it in. False: nothing was done, the link is as it was, and the plan is out of date.
  */
 async function carryOut(db: Db, link: EmailLink, plan: Acts, inItsOwnBrowser: boolean, now: Date): Promise<boolean | "failed"> {
-  const use = useUpSql(link, now);
+  // A payment that landed between the plan and this batch: then it stops, and the next plan holds the link.
+  const use = link.kind === "way_back" && !inItsOwnBrowser ? `${notABuyerSql(link)};\n${useUpSql(link, now)}` : useUpSql(link, now);
   const visitorOut = sessionVersionUpSql(idSql(link.user_id));
 
   try {
@@ -278,7 +305,16 @@ export async function pressLink(db: Db, secret: string, auth: { userId: string; 
     }
 
     if (plan.does === "closed" || plan.does === "cannot_join" || plan.does === "sign_in_first") return { does: plan.does };
-    const done = await carryOut(db, link, plan, auth !== null && !auth.authenticated && auth.userId === link.user_id, now);
+    const own = auth !== null && !auth.authenticated && auth.userId === link.user_id;
+    const inTheWay = await purchaseInTheWay(db, link, auth, own);
+
+    if (inTheWay) {
+      track("link_held", { why: inTheWay, kind: link.kind });
+
+      return { does: inTheWay };
+    }
+
+    const done = await carryOut(db, link, plan, own, now);
 
     if (done === "failed") return { does: "not_now" };
 
