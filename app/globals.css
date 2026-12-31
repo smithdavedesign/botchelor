@@ -17634,6 +17634,11 @@ a.people-who:hover strong,
 a.people-who:focus-visible strong {
   text-decoration: underline;
 }
+/* A long story beside it never squeezes a face. */
+.people-who > .avatar,
+.might-know-who > .avatar {
+  flex: none;
+}
 /* An off-screen person or a place has no portrait: their relation's emoji in a disc the size of a face. */
 .people-face {
   flex: none;

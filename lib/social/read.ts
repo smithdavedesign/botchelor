@@ -27,7 +27,8 @@ import { DELETED_OWNER } from "../rules";
 import { notPersonaSql } from "../step-in-shared";
 import { rings, type RingTie } from "./algorithms";
 import { isTieKind, TIE_KINDS } from "./kinds";
-import { midSentence } from "./place-name";
+import { IN_ENGLISH, type Words } from "../i18n/words";
+import { placeIn } from "./place-in";
 import { socialTiesOn } from "./switch";
 import { TIE_COLUMNS, tieFromRow, type TieRow } from "./ties";
 import {
@@ -78,12 +79,12 @@ export const SKY_PLACE_MEMBERS = 100;
  * Sharing a place, by role: the layer it counts on (the sky's lenses), how close it makes two characters and how far in
  * it can bring someone in a world (as the kind it's like: coworker, classmate, neighbour), and what the pair is called.
  */
-export const SHARED: Record<SharedRole, { layer: Layer; closeness: number; ring: Ring; words: (place: string) => string }> = {
-  works: { layer: "work", closeness: TIE_KINDS.coworker.closeness, ring: TIE_KINDS.coworker.ring, words: (p) => `Coworkers at ${midSentence(p)}` },
-  studied: { layer: "work", closeness: TIE_KINDS.classmate.closeness, ring: TIE_KINDS.classmate.ring, words: (p) => `Studied at ${midSentence(p)}` },
-  lives: { layer: "place", closeness: TIE_KINDS.neighbour.closeness, ring: TIE_KINDS.neighbour.ring, words: (p) => `Neighbours in ${midSentence(p)}` },
-  regular: { layer: "place", closeness: 0.25, ring: "acquaintances", words: (p) => `Regulars at ${midSentence(p)}` },
-  from: { layer: "place", closeness: 0.2, ring: "acquaintances", words: (p) => `Both from ${midSentence(p)}` },
+export const SHARED: Record<SharedRole, { layer: Layer; closeness: number; ring: Ring; words: (place: string, words?: Words) => string }> = {
+  works: { layer: "work", closeness: TIE_KINDS.coworker.closeness, ring: TIE_KINDS.coworker.ring, words: (p, w = IN_ENGLISH) => w.t("Coworkers at {place}", { place: placeIn(w, p) }) },
+  studied: { layer: "work", closeness: TIE_KINDS.classmate.closeness, ring: TIE_KINDS.classmate.ring, words: (p, w = IN_ENGLISH) => w.t("Studied at {place}", { place: placeIn(w, p) }) },
+  lives: { layer: "place", closeness: TIE_KINDS.neighbour.closeness, ring: TIE_KINDS.neighbour.ring, words: (p, w = IN_ENGLISH) => w.t("Neighbours in {place}", { place: placeIn(w, p) }) },
+  regular: { layer: "place", closeness: 0.25, ring: "acquaintances", words: (p, w = IN_ENGLISH) => w.t("Regulars at {place}", { place: placeIn(w, p) }) },
+  from: { layer: "place", closeness: 0.2, ring: "acquaintances", words: (p, w = IN_ENGLISH) => w.t("Both from {place}", { place: placeIn(w, p) }) },
 };
 
 /** Changes an event may hold that a page doesn't show: who (or what model) wrote the tie. */
