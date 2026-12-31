@@ -50,6 +50,7 @@ const FACTS: TabloidFacts = {
   unfollows: [{ from: A.id, from_name: "Ann", to: B.id, to_name: "Bo", state: "unfollowed" }],
   blind: { role: "villain", season: "2026-11-01" },
   town: { id: C.id, name: "Cee", line: "runs the pub quiz", neighbourhood: "The Docks" },
+  today: null,
   family: { id: D.id, name: "Dee", person: "Lena", who: "her older sister." },
   title: { id: A.id, name: "Ann", label: "Biggest flirt", count: 3 },
   crossover: { id: B.id, name: "Bo" },
@@ -126,9 +127,10 @@ describe("written once a day, read from the row", () => {
     const posts = await swoonPosts(t.db, { now: NOW });
     expect(posts.map((p) => p.character_id).sort()).toEqual([A.id, B.id].sort());
     expect((await unfollowWatch(t.db, NOW))[0]).toMatchObject({ state: "unfollowed" });
-    // And the character knows: its texts get the story and the unfollow, three lines at most.
+    // And the character knows: its texts get the story and the unfollow, three lines at most, then the town's day.
     const lines = await townTalkLines(t.db, A.id, NOW);
-    expect(lines.length).toBeLessThanOrEqual(3);
+    expect(lines.length).toBeLessThanOrEqual(4);
+    expect(lines.at(-1)).toMatch(/^In Heartsease today: /);
     expect(lines.join(" ")).toMatch(/Pier Pressure/);
     expect(lines.join(" ")).toMatch(/Swoon/);
     // "The version they didn't print" is the plan's: an insider gets the character's side, everyone else a tease.
