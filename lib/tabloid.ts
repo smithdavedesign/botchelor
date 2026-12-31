@@ -35,6 +35,7 @@ import { inTownNow, townSpotOf, TOWN_SPOTS } from "./town";
 import { townDay, townDayOn, townSourceFor, type TownHappening } from "./town-day";
 import { neighbourhoodOfSlug } from "./town-map";
 import { agoWords, throwbackPlace, townThrowback, type Throwback } from "./on-this-day";
+import { residentFact, residentStory, tellResidentOwner, type ResidentFact } from "./paper-residents";
 import { venueName } from "./venues";
 import { villaDate, villaOnAir, type VillaDate } from "./villa-talk";
 
@@ -47,7 +48,7 @@ export const TABLOID_MAX_STORIES = 8;
 
 export const pierPressureOn = (env: Record<string, string | undefined> = process.env): boolean => env.PIER_PRESSURE?.trim() !== "0";
 
-export type StoryKind = "spotted" | "town-day" | "villa" | "danger" | "rivals" | "quote" | "unfollow" | "blind" | "town" | "family" | "on-this-day" | "title" | "crossover";
+export type StoryKind = "spotted" | "town-day" | "villa" | "danger" | "rivals" | "quote" | "resident" | "unfollow" | "blind" | "town" | "family" | "on-this-day" | "title" | "crossover";
 export type StoryAction = { kind: "watch" | "text" | "vote"; href: string };
 export type TabloidStory = {
   kind: StoryKind;
@@ -91,6 +92,8 @@ export type TabloidFacts = {
   villa: { date: VillaDate | null; watcher: { id: string; name: string } | null } | null;
   /** On this day of an earlier month (lib/on-this-day.ts): a date from the back pages, the furthest back there is. */
   throwback: Throwback | null;
+  /** Somebody's own character with a public place in town (lib/paper-residents.ts): the newest the paper hasn't had lately. */
+  resident: ResidentFact | null;
   /**
    * The lead season's week, from the one storyline every show surface shares (lib/season-storyline.ts), so the tabloid
    * never disagrees with Watch: who is in danger before Sunday, the hottest rivalry, and a line to camera. Null on a
@@ -185,6 +188,7 @@ export async function tabloidFacts(db: Db, now: Date = new Date()): Promise<Tabl
     crossover: crossoverWeek && b ? { id: b.id, name: shortName(b.name) } : null,
     villa: island && (islandDate || watcher) ? { date: islandDate, watcher: watcher ? { id: watcher.id, name: shortName(watcher.name) } : null } : null,
     throwback: await townThrowback(db, now).catch(soft("tabloid: on this day", null)),
+    resident: await residentFact(db, now).catch(soft("tabloid: resident", null)),
     race,
   };
 }
@@ -313,6 +317,8 @@ export function buildIssue(f: TabloidFacts): TabloidIssue {
       action: { kind: "watch", href: `/episodes/${encodeURIComponent(q.episode_id)}` },
     });
   }
+  // A resident (lib/paper-residents.ts): after the show's own race, ahead of the gossip, so a busy day's cut keeps them.
+  if (f.resident) stories.push(residentStory(f.resident, f.day));
   for (const u of f.unfollows) {
     stories.push(
       u.state === "unfollowed"
@@ -407,6 +413,9 @@ export async function ensureTabloidIssue(db: Db, now: Date = new Date(), env: Re
   const issue = buildIssue(await tabloidFacts(db, now));
   const stories = issue.stories.filter((s) => !ENDING_WORDS.test(`${s.headline} ${s.body}`));
   await db.query(`update tabloid_issues set stories = $2::jsonb, source = $3, written_at = now() where day = $1`, [day, JSON.stringify(stories), stories.length ? "template" : "empty"]);
+  // A resident the issue printed: their owner hears (lib/paper-residents.ts). The issue is claimed once, so once.
+  const printed = stories.find((s) => s.kind === "resident");
+  if (printed) await tellResidentOwner(db, day, printed).catch(soft("tabloid: resident's owner", false));
   return stories.length ? { day, stories: stories.length } : { day, skipped: "empty" };
 }
 

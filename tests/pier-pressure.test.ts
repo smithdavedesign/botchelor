@@ -56,6 +56,7 @@ const FACTS: TabloidFacts = {
   crossover: { id: B.id, name: "Bo" },
   villa: null,
   throwback: null,
+  resident: null,
   race: {
     danger: { id: C.id, name: "Cee", dates: 0 },
     rivals: { a: A.id, a_name: "Ann", b: B.id, b_name: "Bo" },
