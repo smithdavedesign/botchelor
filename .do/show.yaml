@@ -421,6 +421,12 @@ services:
       # - key: ON_THIS_DAY
       #   value: "0"
       #   scope: RUN_AND_BUILD_TIME
+      # A character's timeline (lib/character-timeline.ts; docs/PRDs/heartsease-world.md, phase 4): on by default, $0,
+      # no model call. /characters/<id>/timeline shows its seasons as eras with the town's record, and keeps what the
+      # rose ceremonies decided folded. "0" turns the page and its link off.
+      # - key: CHARACTER_TIMELINE
+      #   value: "0"
+      #   scope: RUN_AND_BUILD_TIME
       # Residents invited to the town's days (lib/resident-invites.ts; docs/PRDs/heartsease-world.md, phase 5): on by
       # default, $0, no model call. On a calendar day's first day, each person whose own character has a public place
       # in town gets one notice. "0" tells nobody.
