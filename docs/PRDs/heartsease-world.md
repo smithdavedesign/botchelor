@@ -35,7 +35,7 @@ you back. The town existed in code but was invisible; phase 1 gives it a public 
 | Landmarks | `lib/town-places.ts` `LANDMARKS` | Nine, each at a date venue: a written legend about nobody in particular, plus how many dates the venue held lately. Never about a date that aired. |
 | The town strip | `app/TownStrip.tsx` | The six neighbourhoods in a row, each a link to its page, with how many dates are on there tonight. Under the tabloid's issue and on each place page; `/town` links each street's page. Not on home or Watch. |
 
-Still to come in phase 2: the day in date prompts and winter dates indoors, and the missing locals.
+Still to come in phase 2: the day in date prompts and winter dates indoors.
 
 ## Rules
 
