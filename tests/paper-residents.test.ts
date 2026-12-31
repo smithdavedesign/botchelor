@@ -1,6 +1,6 @@
 // Residents in the paper (lib/paper-residents.ts; docs/PRDs/heartsease-world.md, phase 5): somebody's own character with
 // a public place in town gets a story in Pier Pressure, and their owner hears. Only what is public already, never an
-// ending, nobody twice in a month. Every time here is the real one or counted back from it: nothing reads ahead.
+// ending, nobody twice in a month. The clock is held at the moment each test starts, so a run across midnight reads one day.
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { RESIDENT_REST_DAYS, RESIDENT_ROLES, RESIDENT_TEMPLATES, residentFact, residentStoriesOn, residentStory, tellResidentOwner, type ResidentFact } from "@/lib/paper-residents";
 import { NEIGHBOURHOODS } from "@/lib/social/world";
@@ -16,10 +16,12 @@ afterAll(async () => {
   await t.close();
 });
 beforeEach(async () => {
+  vi.useFakeTimers({ now: new Date(), toFake: ["Date"] });
   await t.reset();
   vi.spyOn(console, "log").mockImplementation(() => {});
 });
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
