@@ -173,8 +173,10 @@ describe("the map is the town the site already has", () => {
     for (const e of TOWN_EVENTS) expect(TOWN_SLUGS).toContain(e.slug);
   });
 
-  it("has ten locals, each somewhere real, pointing only at people who live in town", () => {
-    expect(TOWN_LOCALS).toHaveLength(10);
+  it("has thirteen locals, each somewhere real, pointing only at people who live in town", () => {
+    expect(TOWN_LOCALS).toHaveLength(13);
+    // The Heartsease world plan's three (phase 2): the landlady, the surf instructor and the agony aunt.
+    expect(TOWN_LOCALS.map((l) => l.id)).toEqual(expect.arrayContaining(["local-pell", "local-kit", "local-coral"]));
 
     for (const l of TOWN_LOCALS) {
       expect(Object.values(l.where).some(Boolean), l.id).toBe(true);
@@ -184,7 +186,7 @@ describe("the map is the town the site already has", () => {
       for (const line of l.lines) if (line.about) expect(TOWN_SPOTS[line.about], `${l.id} ${line.about}`).toBeDefined();
     }
 
-    expect(new Set(TOWN_LOCALS.map((l) => l.id)).size).toBe(10);
+    expect(new Set(TOWN_LOCALS.map((l) => l.id)).size).toBe(13);
   });
 
   it("speaks of each of the cast as the show does: a local's line about somebody uses their pronouns", () => {
@@ -1147,9 +1149,12 @@ describe("the whole town on one map (townWorld)", () => {
       }
 
     expect(moved).toBeGreaterThan(0);
-    // One of the neighbourhood's own before a nearer somebody from the next: on the Front in the morning Sable is out on
-    // the beach, and Boaz is a tile nearer, at the bowling alley on Neon Mile.
-    expect(townWorld(facts(), "the-front", "morning")!.figures.find((g) => g.greets)!.id).toBe("house-sable");
+    // One of the neighbourhood's own before a nearer somebody from the next: on the Front in the morning Kit is at the
+    // surf school (before the school had a teacher it was Sable, out on the beach), never Boaz from the bowling alley on
+    // Neon Mile, however near he stands.
+    const front = townWorld(facts(), "the-front", "morning")!.figures.find((g) => g.greets)!;
+    expect(front.id).toBe("local-kit");
+    expect(front.slug).toBe("the-front");
     expect(whereIs(facts(), "house-sable", "morning")!.slug).toBe("the-front");
   });
 

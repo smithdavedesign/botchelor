@@ -214,4 +214,25 @@ export const LOCAL_LOOKS: Record<string, Look> = {
     top: { style: "gilet", colour: "mustard", under: "navy", trim: "cream" }, bottom: { style: "trousers", colour: "charcoal" }, shoes: "white",
     extras: [{ kind: "baseballcap", colour: "mustard" }, { kind: "parcel" }, { kind: "tie", colour: "navy" }],
   },
+  // Lets the rooms above the café: small and upright, a mustard headscarf over grey curls, a burgundy cardigan, her ledger.
+  "local-pell": {
+    build: "stout", skin: "olive", stance: "hold", height: -1,
+    hair: { style: "cropcurls", colour: "grey" },
+    top: { style: "cardigan", colour: "burgundy", under: "cream" }, bottom: { style: "midi", colour: "charcoal" }, shoes: "black",
+    extras: [{ kind: "headscarf", colour: "mustard" }, { kind: "clipboard" }, { kind: "earrings", colour: "mustard" }, { kind: "stern" }],
+  },
+  // Teaches surfing: sun-bleached and wind-burnt, a coral zip top over black, board shorts in any weather, a towel.
+  "local-kit": {
+    build: "athletic", skin: "tan", stance: "akimbo", height: 1,
+    hair: { style: "tousled", colour: "blonde" },
+    top: { style: "ziptop", colour: "coral", under: "black", trim: "white" }, bottom: { style: "shorts", colour: "teal" }, shoes: "sand",
+    extras: [{ kind: "towel", colour: "yellow" }, { kind: "freckles" }, { kind: "grin" }],
+  },
+  // Answers the town's letters from a park bench: a silver bun, round glasses, a lilac duster, a pen and the day's post.
+  "local-coral": {
+    build: "average", skin: "brown", stance: "clasped",
+    hair: { style: "bun", colour: "silver" },
+    top: { style: "duster", colour: "lilac", under: "cream" }, bottom: { style: "trousers", colour: "plum" }, shoes: "leather",
+    extras: [{ kind: "glasses" }, { kind: "pen" }, { kind: "paper" }, { kind: "necklace", colour: "mustard" }, { kind: "calm" }],
+  },
 };
