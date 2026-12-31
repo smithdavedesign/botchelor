@@ -37,7 +37,7 @@ There is no `"use server"` anywhere (checked: 0 files), no queue service and no 
 | `android/` | The Google Play wrapper app (Gradle). CI: `.github/workflows/android.yml`. Pages come from the site |
 | `video/` | Remotion compositions (ads, clips, cast reveals). Own `package.json`; lint ignores it ([../../video/README.md](../../video/README.md)) |
 | `workers/` | Out-of-app workers: `cf-images/` (Cloudflare Worker, `wrangler.toml`), `live-face/` and `live-face-ditto/` (Python GPU images) |
-| `sdk/typescript/` | Typed MCP client; types checked against the server by `tests/sdk.test.ts` (`npm run sdk:types` updates) |
+| `sdk/typescript/`, `sdk/python/` | Typed MCP clients; types checked against the server by `tests/sdk.test.ts` (`npm run sdk:types` updates both) |
 | `registry/server.json` | MCP Registry entry; `.github/workflows/mcp-registry.yml` publishes it on change |
 | `public/` | Static files, cast pictures, press video |
 

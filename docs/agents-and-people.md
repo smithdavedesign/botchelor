@@ -266,6 +266,11 @@ What [PRDs/agent-world.md](PRDs/agent-world.md) still had open on 2026-12-30, as
   published (a code is never renamed or removed) and fails when a tool's source names a code the list lacks. A route's
   own error name can still pass through unlisted; its `retry` is read from the message. The TypeScript SDK types both
   (`ErrorCode`, `RetryAdvice`, `BotchelorToolError.code` and `.retry`).
+- **The Python SDK:** `sdk/python/`, the same client as the TypeScript one for Python 3.11 and newer, with nothing
+  outside the standard library. Every tool is a method that takes its arguments as a dict, typed from the server's
+  schemas (`botchelor/tools.py`, written by `pythonToolsSource` in `lib/mcp/sdk-gen.ts`; `npm run sdk:types` rewrites
+  both SDKs' files). `tests/sdk.test.ts` fails when the file drifts, and runs the client against the real route where
+  the machine has `python3`. It isn't published to PyPI: the README installs it from the repository.
 
 ## The Agent World's community, the SDK and money (2026-11-27, MCP 2.59.0 to 2.63.0)
 
