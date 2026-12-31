@@ -59,6 +59,7 @@ import { socialHook } from "./social/hook";
 import { soft } from "./soft";
 import { seasonIdOf } from "./season-window";
 import { airedClaim, ATTRACTION_LABELS, CLAIM_MAX, hear, stateFor, tensions, TRUST_LABELS, type Tension } from "./story-state";
+import { townDay, townDayLine, townDayOn } from "./town-day";
 import { venueName, venuePhrase } from "./venues";
 import { escapeRegExp, unfenced } from "./text";
 
@@ -151,6 +152,8 @@ export type SceneFacts = {
   askWrong: boolean;
   /** The tension that put these people in the room, when one did (for the record; never shown). */
   tension: Pick<Tension, "kind" | "a" | "b" | "about"> | null;
+  /** The town's day outside the windows (lib/town-day.ts): weather and what's on. Colour, never the subject. */
+  town?: string;
 };
 
 /** What a line told: which aired date, in which words, and whether those words are true. */
@@ -360,6 +363,7 @@ export async function sceneFacts(
     takes,
     askWrong: seedFrom("house-scene", day, "wrong") % 2 === 0,
     tension: room.tension,
+    ...(townDayOn() ? { town: townDayLine(townDay(now)) } : {}),
   };
 }
 
@@ -585,6 +589,7 @@ export const factLine = (d: SceneDate): string => factClaim(d);
 export function scenePrompt(f: SceneFacts): string {
   const place = housePlace(f.place);
   const lines = [`Where: ${place.label}, ${place.when}.`];
+  if (f.town) lines.push(`Outside (colour only: one passing mention at most, never what the scene is about): ${f.town}`);
   lines.push(`In the scene (only these people speak): ${f.speakers.map((c) => `${whoLine(c)} — ${c.bio.slice(0, 90)}`).join("; ")}.`);
   lines.push("Aired facts:");
   f.dates.forEach((d, i) => lines.push(`${i + 1}. ${factLine(d)}${d.gift ? ` Afterwards, ${d.gift}` : ""}`));

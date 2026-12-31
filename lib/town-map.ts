@@ -328,13 +328,14 @@ export type TownEvent = { id: string; name: string; slug: string; line: string; 
 export const TOWN_EVENTS: readonly TownEvent[] = [
   { id: "new-year", name: "Fireworks off the pier", slug: "the-front", line: "The whole town is on the Front for the fireworks. Half of them are pretending not to look for someone.", from: [12, 31], to: [1, 1] },
   { id: "lock-in", name: "The Valentine's lock-in", slug: "neon-mile", line: "The arcade locks its doors at midnight with whoever's inside. People time their arrival.", from: [2, 14], to: [2, 14] },
+  { id: "false-heatwave", name: "The February heatwave that isn't", slug: "the-front", line: "Someone saw the sun over the Front and half the town is on the beach in coats, insisting it's warm.", from: [2, 21], to: [2, 22], weather: "clear" },
   { id: "market-birthday", name: "The night market's birthday", slug: "the-docks", line: "Every stall gives one thing away tonight. Nobody agrees which thing.", from: [3, 20], to: [3, 21] },
   { id: "pier-clean", name: "The spring clean of the pier", slug: "the-front", line: "The town scrubs the pier and reads out everything it finds under it.", from: [4, 4], to: [4, 4] },
   { id: "swan-regatta", name: "The swan regatta", slug: "gardenside", line: "Pedalos race the length of the lake. The swans win. The swans always win.", from: [5, 15], to: [5, 16] },
   { id: "pier-festival", name: "The Pier Festival", slug: "the-front", line: "Three days of music at the end of the pier. The rooftop bar has doubled its prices again.", from: [7, 10], to: [7, 12] },
   { id: "stargazers", name: "Stargazers' night", slug: "the-heights", line: "The streetlights go off on the hill for the meteor shower. The show's house keeps its lights on anyway.", from: [8, 12], to: [8, 12] },
   { id: "lantern-walk", name: "The lantern walk", slug: "old-town", line: "Old Town walks its lanes by lantern, and the ghost podcast records all of it.", from: [10, 31], to: [10, 31] },
-  { id: "storm-night", name: "Storm night", slug: "the-front", line: "The big autumn storm is in. The pier is shut and everyone is in the nearest bar, saying it's nothing.", from: [11, 5], to: [11, 5], weather: "storm" },
+  { id: "storm-night", name: "Storm night", slug: "the-front", line: "The big autumn storm is in. The pier is shut, the power is out up at the show's house, and everyone else is in the nearest bar, saying it's nothing.", from: [11, 5], to: [11, 5], weather: "storm" },
   { id: "lights-on", name: "Lights-on on Neon Mile", slug: "neon-mile", line: "Every sign on the Mile is switched on at once tonight. One always blows. People bet on which.", from: [12, 13], to: [12, 14] },
 ];
 
@@ -371,3 +372,55 @@ export function townWeather(now: Date): TownWeather {
 }
 
 export const isRaining = (w: TownWeather): boolean => w === "rain" || w === "storm";
+
+/**
+ * The week's surprise (the Heartsease world PRD, phase 2: "a small director that drops one surprise a week"): something
+ * small and odd the town talks about for a day. Written once, like the calendar; no names, so it is true whoever is
+ * on a show, and never anything a date could have ended on.
+ */
+export type TownSurprise = Pick<TownEvent, "id" | "name" | "slug" | "line">;
+
+export const TOWN_SURPRISES: readonly TownSurprise[] = [
+  { id: "seal", name: "A seal on the pedalo jetty", slug: "gardenside", line: "A seal has taken the swan pedalo jetty and won't be moved. The pedalos are going out round it." },
+  { id: "sign", name: "The sign that spells a name", slug: "neon-mile", line: "The biggest sign on the Mile has lost enough letters to spell somebody's name. Nobody will say whose idea that was." },
+  { id: "wrong-film", name: "The wrong film", slug: "old-town", line: "The one-screen cinema has shown the wrong film all day. The queue was longer than for the right one." },
+  { id: "wedding", name: "A wedding party for the ferry", slug: "the-front", line: "A wedding party turned up on the Front for the ferry. There is no ferry. They've stayed for the chips." },
+  { id: "fairy-lights", name: "The Docks by fairy lights", slug: "the-docks", line: "The power went on the Docks, so the night market is running on fairy lights and guesswork. Takings are up." },
+  { id: "chalk", name: "The chalk letter", slug: "the-front", line: "Somebody has chalked a love letter the whole length of the pier, unsigned. Half the town thinks it's about them." },
+  { id: "trumpet", name: "The trumpet on time", slug: "old-town", line: "The jazz bar's trumpet arrived on time, for the first time anyone can remember. The regulars suspect something." },
+  { id: "fog-machine", name: "The ice rink's fog machine", slug: "gardenside", line: "The ice rink has a fog machine now. Nobody asked for it, and nobody can see who they're skating with." },
+  { id: "one-song", name: "The one song", slug: "neon-mile", line: "The karaoke machine will only play one song tonight. People are queueing to sing it anyway." },
+  { id: "film-crew", name: "A film crew in the lanes", slug: "old-town", line: "A film crew is working in the Old Town lanes and won't say what for. Everyone has walked past twice, slowly." },
+  { id: "silent-disco", name: "The bookshop's silent disco", slug: "old-town", line: "The late bookshop is holding a silent disco among the shelves. The owner disapproves, and is hosting it." },
+  { id: "lost-property", name: "The lost property raffle", slug: "the-heights", line: "The stargazing hill's lost property box is being raffled off. Three people have recognised their own scarf and said nothing." },
+];
+
+const WEEK_MS = 7 * 86_400_000;
+/** The first Monday of the Unix calendar: weeks are counted from it, Monday to Sunday (UTC). */
+const FIRST_MONDAY = Date.UTC(1970, 0, 5);
+const weekNumber = (now: Date): number => Math.floor((now.getTime() - FIRST_MONDAY) / WEEK_MS);
+
+/** A run of weeks as long as the list: every surprise once, in an order dealt from the run. */
+function surpriseOrder(run: number): number[] {
+  const order = TOWN_SURPRISES.map((_, i) => i);
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = seedFrom("town-surprise", run, i) % (i + 1);
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  return order;
+}
+
+/**
+ * The surprise on a day (UTC), or null: one day of each week, dealt from the week, the same for everyone. Every surprise
+ * comes round once before any comes again, and a new run never opens on the one the last run closed on. A day the
+ * calendar already has gives way to it.
+ */
+export function townSurpriseOn(now: Date): TownSurprise | null {
+  const week = weekNumber(now);
+  if ((now.getUTCDay() + 6) % 7 !== seedFrom("town-surprise-day", week) % 7 || townEventOn(now)) return null;
+  const n = TOWN_SURPRISES.length;
+  const run = Math.floor(week / n);
+  const order = surpriseOrder(run);
+  if (order[0] === surpriseOrder(run - 1)[n - 1]) [order[0], order[1]] = [order[1], order[0]];
+  return TOWN_SURPRISES[order[week % n]];
+}
