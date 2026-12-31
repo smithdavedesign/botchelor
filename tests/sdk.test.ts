@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { POST as mcpPost } from "@/app/api/mcp/route";
 import { MCP_SERVER_INFO } from "@/lib/mcp/dispatcher";
+import { ALL_ERROR_CODES, RETRY_ADVICE } from "@/lib/mcp/error-codes";
 import { sdkToolsSource, tsType } from "@/lib/mcp/sdk-gen";
 import { TOOL_DEFS } from "@/lib/mcp/tool-defs";
 import { BotchelorClient, BotchelorToolError } from "@/sdk/typescript/src";
@@ -14,7 +15,7 @@ const TOOLS_FILE = join(__dirname, "..", "sdk", "typescript", "src", "tools.ts")
 
 describe("the generated tool types", () => {
   it("match the server's tools (run npm run sdk:types after changing a tool)", () => {
-    const want = sdkToolsSource(TOOL_DEFS as never, MCP_SERVER_INFO.version);
+    const want = sdkToolsSource(TOOL_DEFS as never, MCP_SERVER_INFO.version, ALL_ERROR_CODES, RETRY_ADVICE);
     if (process.env.UPDATE_SDK === "1") writeFileSync(TOOLS_FILE, want);
     expect(readFileSync(TOOLS_FILE, "utf8")).toBe(want);
   });
@@ -54,7 +55,11 @@ describe("the client", () => {
 
   it("throws a tool's refusal as a BotchelorToolError, or returns it when asked", async () => {
     const bot = new BotchelorClient({ endpoint: "http://localhost:3000/api/mcp", fetch: routeFetch });
-    await expect(bot.call("vote_tournament", { match: 1, pick: "nobody" })).rejects.toBeInstanceOf(BotchelorToolError);
+    const refusal = await bot.call("vote_tournament", { match: 1, pick: "nobody" }).catch((e: unknown) => e);
+    expect(refusal).toBeInstanceOf(BotchelorToolError);
+    // 2.79.0: the error's code and what sending the call again would do, typed.
+    expect(ALL_ERROR_CODES).toContain((refusal as BotchelorToolError).code);
+    expect(RETRY_ADVICE).toContain((refusal as BotchelorToolError).retry);
     const soft = new BotchelorClient({ endpoint: "http://localhost:3000/api/mcp", fetch: routeFetch, throwOnToolError: false });
     expect((await soft.call("vote_tournament", { match: 1, pick: "nobody" })).isError).toBe(true);
   });

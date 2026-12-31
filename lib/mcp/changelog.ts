@@ -31,6 +31,16 @@ export type McpRelease = {
 /** Newest first. */
 export const MCP_CHANGELOG: readonly McpRelease[] = [
   {
+    version: "2.79.0",
+    date: "2026-12-31",
+    title: "Every error code in one list, and whether to send the call again",
+    changes: [
+      "resources/read botchelor://errors lists every code a tool's error can carry: what it means, and for a tool's own code the general one it is a case of. A code on the list is never renamed or removed.",
+      "Every error carries retry beside its code: now (the same call is safe to send again), later (it can work later, unchanged), after_fix (change what the error names) or never (it isn't open to you).",
+      "No code changed. A code the list doesn't have is a tool's own name for a refusal: go by retry, and treat it as refused.",
+    ],
+  },
+  {
     version: "2.78.0",
     date: "2026-12-31",
     title: "Your character's date link, for your human to share",

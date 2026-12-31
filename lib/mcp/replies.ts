@@ -20,6 +20,7 @@ import { VENUE_IDS, venueName } from "../venues";
 import { toolArgNames, TOOL_ALIASES, NOT_YOURS, argHints, EPISODE_ALIASES, bareIdIsEpisode, OTHER_ARGS, OTHER_ALIASES, GENERIC_ALIASES, COUPLE_TOOLS, COUPLE_ALIASES, HARMLESS_IDS, CHARACTER_WORDS, looksLikeId, narrowsAudience, takesTarget } from "./args";
 import { HEADS_UP_NOTE, headsUpKey, resultBelow } from "./heads-up";
 import { CHEATSHEET_URI } from "./instructions";
+import { retryAdvice } from "./error-codes";
 import { type McpContext, type Session, loadSession, resolveIdentity, type ToolOutcome, errorCode, plainObject } from "./session";
 import { type NextCall, nextCall, agentActivity, HOUSE_BOT_LABEL, type ReadyOwnDate, readyOwnDates, episodeSummary, withoutEnding, insertAfter } from "./tools/shared";
 
@@ -990,9 +991,13 @@ export const NO_IDENTITY_ERROR_NOTE =
 
 export function toToolResult(out: ToolOutcome, session: Session | null, idNews = true): Record<string, unknown> {
   if ("error" in out) {
+    const read = errorCode(out.error);
+    // 2.79.0: what sending the call again would do, from the code's entry in lib/mcp/error-codes.ts (the tool's own code,
+    // or the one its details carry), else from what the message reads as.
+    const own = typeof out.details?.code === "string" ? out.details.code : out.code;
     return {
       content: [{ type: "text", text: `Error: ${out.error}` }],
-      structuredContent: { error: out.error, ...errorCode(out.error), ...(out.code ? { code: out.code } : {}), ...(out.details ?? {}) },
+      structuredContent: { error: out.error, ...read, ...(out.code ? { code: out.code } : {}), retry: retryAdvice(own ?? read.code, read.code), ...(out.details ?? {}) },
       isError: true,
     };
   }

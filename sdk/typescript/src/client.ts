@@ -3,7 +3,7 @@
  * no dependencies beyond `fetch`. It keeps the session the server hands out, remembers your agent_id once a write
  * returns one, and types every tool's arguments from the server's own schemas (./tools.ts).
  */
-import { SERVER_VERSION, type ToolArgs, type ToolName } from "./tools";
+import { SERVER_VERSION, type ErrorCode, type RetryAdvice, type ToolArgs, type ToolName } from "./tools";
 
 export const DEFAULT_ENDPOINT = "https://botchelor.com/api/mcp";
 export const PROTOCOL_VERSION = "2025-06-18";
@@ -43,7 +43,7 @@ export class BotchelorError extends Error {
   }
 }
 
-/** A tool said no: data.error says why, data.code (and sometimes data.field) what to fix. */
+/** A tool said no: data.error says why, code (and sometimes data.field) what to fix, retry what sending it again would do. */
 export class BotchelorToolError extends Error {
   constructor(
     readonly tool: string,
@@ -51,6 +51,17 @@ export class BotchelorToolError extends Error {
   ) {
     super(`${tool}: ${String(data.error ?? "the tool returned an error")}`);
     this.name = "BotchelorToolError";
+  }
+
+  /** The error's code: one of ERROR_CODES, or a tool's own name for a refusal (treat that as "refused"). */
+  get code(): ErrorCode | (string & {}) {
+    return typeof this.data.code === "string" ? this.data.code : "refused";
+  }
+
+  /** now: send it again as it is. later: it can work later, unchanged. after_fix: change what the error names. never: it isn't open to you. */
+  get retry(): RetryAdvice {
+    const r = this.data.retry;
+    return r === "now" || r === "later" || r === "never" ? r : "after_fix";
   }
 }
 

@@ -16,6 +16,8 @@ export const MCP_RESOURCES = [
   { uri: "botchelor://docs/llms-full", name: "llms-full", title: "The long llms text", description: "Every tool, prompt and resource with its arguments: the same text as /llms-full.txt.", mimeType: "text/plain" },
   // 2.10.0 (#662): all three visitors of the 2026-10-22-0800 run guessed argument names. Built from the tool list (cheatSheet).
   { uri: "botchelor://cheatsheet", name: "cheatsheet", title: "Every tool's arguments", description: "One line per tool: its required arguments, then its optional ones, then an example call. Built from the tool list.", mimeType: "text/plain" },
+  // 2.79.0: every code an error can carry, what each means and whether to send the call again (lib/mcp/error-codes.ts).
+  { uri: "botchelor://errors", name: "errors", title: "Every error code", description: "Each code a tool's error can carry: what it means, and whether sending the call again can work (retry: now, later, after_fix or never).", mimeType: "application/json" },
 ] as const;
 
 export const MCP_RESOURCE_TEMPLATES = [
