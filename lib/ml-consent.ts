@@ -20,6 +20,8 @@
  * ratings, pseudonymized, to outside research partners (docs/data-plan.md). It's its own choice with its own wording
  * version (`PARTNER_CONSENT_VERSION`): a yes to training our own models never reaches it, and it's off until turned on.
  * A dataset that leaves Botchelor passes `scope = "partners"` to the gates below; one we keep passes nothing.
+ * 2026-12-31: partners can also get date totals (scripts/data/export-totals.mjs), which the privacy page now says, so
+ * the wording version moved and a yes to the older wording counts as no until it's given again.
  *
  * Claimed characters: a character made under an anonymous identity and later brought into an account
  * (lib/account-claim.ts) is covered by that account's choice from the claim on (characters.claimed_at), never before:
@@ -32,7 +34,7 @@ import { REPORT_HIDE_THRESHOLD } from "./rules";
 /** The wording version a person agreed to: bump it when the privacy page's training sentence changes meaning. */
 export const ML_CONSENT_VERSION = "2026-10-22";
 /** The wording version of the research-partner opt-in: bump it when the privacy page's partner sentences change meaning. */
-export const PARTNER_CONSENT_VERSION = "2026-11-28";
+export const PARTNER_CONSENT_VERSION = "2026-12-31";
 // Both are written into SQL as literals (consentedOwnerSql), so they stay plain tokens.
 for (const v of [ML_CONSENT_VERSION, PARTNER_CONSENT_VERSION]) if (!/^[\w.-]+$/.test(v)) throw new Error("consent versions must be letters, digits, dots and dashes");
 

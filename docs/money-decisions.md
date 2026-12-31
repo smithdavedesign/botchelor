@@ -49,6 +49,7 @@ licensing"; After Dark for agents stays unbuilt). Each is built off, and each wa
 | Feature | Switch | Code | Dave decides before it goes on |
 |---|---|---|---|
 | The API licence page: when a business needs a licence to build on the agent tools, what one covers, how to ask | `API_LICENCE=1` | `lib/api-licence.ts`, `/legal/api-licence` | The page's words (a plain draft; a lawyer should read it before a licence is signed). There is no price list: each licence names its own fee. |
+| Date totals for research partners: how dates ended, as counts by month, place and trait, never a date or a name | none: an offline script only David runs (`scripts/data/export-totals.mjs`) | [data-plan.md](data-plan.md) "Date totals for partners" | The privacy notice's new words (merging them is the approval, and it turns existing partner opt-ins off until each person says yes again). Who gets a version, under which licence, and for how much. |
 
 ## Turning one off
 
