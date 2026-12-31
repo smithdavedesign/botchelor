@@ -13,6 +13,10 @@
  *  - Every story ends on ONE action: watch the date it teases, text the person it's about, or vote on them.
  *  - Written ahead, read from a row: a page view never builds an issue. Template words, $0, no model call (a model voice
  *    is a later phase, behind the PRD's keep-if number). A day's row is claimed first, so two passes can't both write.
+ *  - Eight stories at most, and the back pages take turns (layOut; David, 2026-12-31, "Take turns"): the front page
+ *    (dates, the town's day, the villa, a resident, the race) keeps its order, and when there is more than fits, the
+ *    back pages (unfollows, the blind item, the producer's leak, the crossover, seen around town, family, on this day,
+ *    a title's leader) print a different run each day, never fewer than TABLOID_BACK_SLOTS of them.
  *  - PIER_PRESSURE=0 stops new issues; pages then show the last one while it's recent.
  *
  * Headlines are in-world words in English, like the leaked cast chat (lib/cast-chat.ts); the page around them is translated.
@@ -46,6 +50,12 @@ export const TABLOID_FRESH_DAYS = 14;
 /** How long the last issue is shown when the days after it wrote none. */
 export const TABLOID_SHOWN_DAYS = 3;
 export const TABLOID_MAX_STORIES = 8;
+/**
+ * The fewest of a full issue's slots the back pages get (David, 2026-12-31, "Take turns": keep 8 stories, with a
+ * different mix in the last slots each day). The front pages come first in their order; when the front alone would fill
+ * the paper, its last stories give way so the back pages still print this many.
+ */
+export const TABLOID_BACK_SLOTS = 2;
 
 export const pierPressureOn = (env: Record<string, string | undefined> = process.env): boolean => env.PIER_PRESSURE?.trim() !== "0";
 
@@ -292,6 +302,9 @@ export function buildIssue(f: TabloidFacts): TabloidIssue {
     });
   }
   const lead = f.lead?.name ?? "the lead";
+  // A resident (lib/paper-residents.ts): somebody's own character is rarer news than the race, so it goes ahead of it
+  // and a full paper's cut (layOut) reaches the race's last story first.
+  if (f.resident) stories.push(residentStory(f.resident, f.day));
   if (f.race?.danger) {
     const d = f.race.danger;
     stories.push({
@@ -325,8 +338,8 @@ export function buildIssue(f: TabloidFacts): TabloidIssue {
       action: { kind: "watch", href: `/episodes/${encodeURIComponent(q.episode_id)}` },
     });
   }
-  // A resident (lib/paper-residents.ts): after the show's own race, ahead of the gossip, so a busy day's cut keeps them.
-  if (f.resident) stories.push(residentStory(f.resident, f.day));
+  // Everything above is the front page, in its order. What follows is the back pages, which take turns (layOut).
+  const front = stories.length;
   for (const u of f.unfollows) {
     stories.push(
       u.state === "unfollowed"
@@ -406,7 +419,22 @@ export function buildIssue(f: TabloidFacts): TabloidIssue {
       action: { kind: "vote", href: `/characters/${encodeURIComponent(f.title.id)}` },
     });
   }
-  return { day: f.day, stories: stories.slice(0, TABLOID_MAX_STORIES) };
+  return { day: f.day, stories: layOut(stories.slice(0, front), stories.slice(front), f.day) };
+}
+
+/**
+ * A full paper's cut (pure). With room for everything, everything prints in its order, as before. Past
+ * TABLOID_MAX_STORIES the front pages keep their order and the back pages take turns: at least TABLOID_BACK_SLOTS of
+ * them print (more when the front is short), a different run of them each day, moving on by that many a day so each
+ * gets its turn. The ones picked print in their usual order.
+ */
+export function layOut(front: readonly TabloidStory[], back: readonly TabloidStory[], day: string): TabloidStory[] {
+  if (front.length + back.length <= TABLOID_MAX_STORIES) return [...front, ...back];
+  const slots = Math.min(back.length, Math.max(TABLOID_BACK_SLOTS, TABLOID_MAX_STORIES - front.length));
+  const dayNumber = Math.floor(Date.parse(`${day}T00:00:00Z`) / DAY_MS);
+  const start = (((dayNumber * slots) % back.length) + back.length) % back.length;
+  const turn = new Set(Array.from({ length: slots }, (_, i) => (start + i) % back.length));
+  return [...front.slice(0, TABLOID_MAX_STORIES - slots), ...back.filter((_, i) => turn.has(i))];
 }
 
 /** Words that would say how a date ended: no story may carry one (tests/heartsease-world.test.ts holds every template to it). */
