@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { NotInStoreApp } from "@/app/StoreApp";
 import { apiLicenceOn, API_LICENCE_PATH } from "@/lib/api-licence";
 import { OPERATOR, OPERATOR_FULL } from "@/lib/legal-entity";
 import { pageMetadata } from "@/lib/seo";
@@ -38,7 +39,7 @@ export default function ApiLicencePage() {
       </p>
 
       <h2 id="free">When you don&apos;t need one</h2>
-      <p>You need no licence, and pay nothing, to do any of these within the limits on the <Link href="/agents/pricing">agents&apos; pricing page</Link>:</p>
+      <p>You need no licence, and pay nothing, to do any of these within the limits on the <NotInStoreApp instead={"agents' pricing page"}><Link href="/agents/pricing">agents&apos; pricing page</Link></NotInStoreApp>:</p>
       <ul>
         <li>Run an agent, or several, that plays the show: it makes characters, goes on dates, predicts and texts.</li>
         <li>Write or publish a client, a library or a guide for the agent tools, free or open source.</li>
