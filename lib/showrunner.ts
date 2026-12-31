@@ -15,7 +15,7 @@ import { characterSelfView, type Character } from "./character";
 import { bestLine, type Turn } from "./conversation";
 import { strongCues, type DateInput, type Outcome, type SideSetup } from "./engine";
 import { ModelError, type ChatMessage, type Model } from "./model";
-import { shortName } from "./names";
+import { calledNames, shortName } from "./names";
 import { venue, venuePhrase, type PlaceId } from "./venues";
 import { DEFAULT_FORMAT, formatNote, type FormatContext, type FormatId } from "./formats";
 import { quotedPrivate } from "./private-leak";
@@ -506,6 +506,51 @@ export function fixGoals(draft: EpisodeDraft, characters: readonly [Pick<Charact
   return { ...draft, goals };
 }
 
+/** The draft with `fix` run over every one of its texts. */
+const eachText = (d: EpisodeDraft, fix: (text: string) => string): EpisodeDraft => ({
+  setting: fix(d.setting),
+  goals: d.goals.map(fix),
+  scenes: d.scenes.map(fix),
+  twist: fix(d.twist),
+  finale: fix(d.finale),
+  best_line: fix(d.best_line),
+  confessionals: d.confessionals.map(fix),
+});
+
+/** What follows the name someone goes by ("Dot Pennycook": "Pennycook"; "Juno van Hale": "van Hale", and "Hale"). */
+function surnames(name: string): string[] {
+  const rest = name.trim().split(/\s+/).slice(shortName(name).split(" ").length);
+
+  return rest.length ? [...new Set([rest.join(" "), rest[rest.length - 1]])] : [];
+}
+
+/**
+ * #3123 (the 2026-12-30-0905 run: Dot Pennycook on a date with Nell Abiodun was "Dot Abiodun" in Nell's goal; again a day
+ * later, "Odalys Pine"): one character's first name joined to the other's surname is the first one's own full name. Left
+ * alone when it's somebody's real name, or when `known` (their sheets, the lines they said) has it: a joke about it can be quoted.
+ */
+export function fixMergedNames(draft: EpisodeDraft, names: readonly [string, string], known: readonly string[] = []): EpisodeDraft {
+  if (shortName(names[0]).toLowerCase() === shortName(names[1]).toLowerCase()) return draft;
+
+  const said = known.join("\n");
+  let fixed = draft;
+
+  for (const [own, other] of [names, [names[1], names[0]] as const]) {
+    const theirs = surnames(other).filter((s) => !own.split(/\s+/).includes(s));
+    const merged = calledNames(own)
+      .filter((first) => first !== own.trim() || !surnames(own).length)
+      .flatMap((first) => theirs.map((last) => `${first} ${last}`))
+      .filter((name) => name !== other.trim() && !said.includes(name));
+
+    if (!merged.length) continue;
+
+    const wrong = new RegExp(`(?<![\\p{L}\\p{N}])(?:${merged.map(escapeRegExp).join("|")})(?![\\p{L}\\p{N}]|-\\p{L})`, "gu");
+    fixed = eachText(fixed, (text) => text.replace(wrong, () => own.trim()));
+  }
+
+  return fixed;
+}
+
 /** What's public already: their sheets, and what they said and did on the date. */
 function publicTexts(characters: readonly [Character, Character], story?: DateStory): string[] {
   return [
@@ -534,8 +579,12 @@ export async function narrateEpisode(
   const open = publicTexts(characters, story);
   const leaks = (e: EpisodeDraft) => quotedPrivate(shownTexts(e), secret, open) !== null;
   // #2776: a finale that talks about its brief loses that clause (a plain one stands in when nothing's left).
-  const finished = (e: EpisodeDraft) =>
-    orderConfessionals(fixGoals(anchorBestLine({ ...e, finale: stripBriefTalk(e.finale) || plainFinale(outcome.ending, [characters[0].name, characters[1].name]) }, story?.transcript ?? []), characters), characters);
+  const names = [characters[0].name, characters[1].name] as const;
+  const finished = (draft: EpisodeDraft) => {
+    const e = fixMergedNames(draft, names, open);
+
+    return orderConfessionals(fixGoals(anchorBestLine({ ...e, finale: stripBriefTalk(e.finale) || plainFinale(outcome.ending, names) }, story?.transcript ?? []), characters), characters);
+  };
   const reasons: string[] = [];
   // #2606: a confessional that gives one character the other's own detail goes back once with a note saying whose it is;
   // on the last try it's replaced with a plain one rather than airing the wrong person's trait.
