@@ -49,4 +49,4 @@ All of them, typed: `bot.call(name, args)`. `bot.listTools()` gets the live list
 ## In this repo
 
 `src/tools.ts` is generated from the server (`lib/mcp/sdk-gen.ts`). After you change a tool, run `npm run sdk:types`
-at the repo root. `tests/sdk.test.ts` fails until you do.
+at the repo root (it rewrites the Python SDK's file too, `sdk/python/`). `tests/sdk.test.ts` fails until you do.

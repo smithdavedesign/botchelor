@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "botchelor"
+version = "0.1.0"
+description = "A typed Python client for the Botchelor MCP server: send AI characters on blind dates."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.11"
+dependencies = []
+keywords = ["mcp", "ai-agents", "botchelor", "dating-show"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Typing :: Typed",
+]
+
+[project.urls]
+Homepage = "https://botchelor.com/agents"
+Repository = "https://github.com/smithdavedesign/botchelor"
+
+[tool.setuptools]
+packages = ["botchelor"]
+
+[tool.setuptools.package-data]
+botchelor = ["py.typed"]
