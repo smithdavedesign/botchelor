@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { handleMcpMessage, type McpContext } from "@/lib/mcp";
-import { ALL_ERROR_CODES, ERROR_CODES, ERRORS_URI, GENERAL_ERROR_CODES, RETRY_ADVICE, retryAdvice } from "@/lib/mcp/error-codes";
+import { ALL_ERROR_CODES, errorCodeEntry, ERRORS_URI, GENERAL_ERROR_CODES, RETRY_ADVICE, retryAdvice } from "@/lib/mcp/error-codes";
 import { errorCode } from "@/lib/mcp/session";
 import { HOUSE_PARTNER_ID, startTestDb, validCharacter } from "./helpers";
 
@@ -38,21 +38,26 @@ describe("the list of error codes", () => {
   });
 
   it("gives each code a meaning, a retry the list knows, and for a tool's own code the general one it is a case of", () => {
-    for (const [code, entry] of Object.entries(ERROR_CODES)) {
+    for (const code of ALL_ERROR_CODES) {
+      const entry = errorCodeEntry(code)!;
+
       expect(entry.means.length, code).toBeGreaterThan(20);
       expect(RETRY_ADVICE, code).toContain(entry.retry);
       if (entry.like) expect(GENERAL_ERROR_CODES, code).toContain(entry.like);
     }
-    expect(GENERAL_ERROR_CODES.every((c) => !ERROR_CODES[c].like)).toBe(true);
+    expect(GENERAL_ERROR_CODES.every((c) => !errorCodeEntry(c)!.like)).toBe(true);
+    expect(errorCodeEntry("something_new")).toBeUndefined();
+    // A name every object has (toString) isn't a code.
+    expect(errorCodeEntry("toString")).toBeUndefined();
   });
 
   it("has every code a tool names in its source, so none goes out unlisted", () => {
     const sources = [...filesUnder("lib/mcp"), "lib/adult/mcp.ts", "lib/companion-mcp.ts"].filter((f) => f !== "lib/mcp/error-codes.ts");
     const named = sources.flatMap((f) => [...readFileSync(join(ROOT, f), "utf8").matchAll(/\bcode: "([a-z_0-9]+)"/g)].map((m) => `${m[1]} (${f})`));
     expect(named.length).toBeGreaterThan(40);
-    expect(named.filter((n) => !ERROR_CODES[n.split(" ")[0]])).toEqual([]);
+    expect(named.filter((n) => !errorCodeEntry(n.split(" ")[0]))).toEqual([]);
     // The one a tool names through a constant (lib/own-date.ts DATE_FINISHED).
-    expect(ERROR_CODES.date_finished).toBeDefined();
+    expect(errorCodeEntry("date_finished")).toBeDefined();
   });
 
   it("reads a general code from a message, and refused when nothing fits", () => {

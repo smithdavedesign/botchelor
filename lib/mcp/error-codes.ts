@@ -26,6 +26,7 @@
  *  - never: this isn't open to this caller, so the same call won't work however often it's sent.
  */
 export const RETRY_ADVICE = ["now", "later", "after_fix", "never"] as const;
+
 export type RetryAdvice = (typeof RETRY_ADVICE)[number];
 
 type Entry = { means: string; retry: RetryAdvice; like?: string };
@@ -87,35 +88,53 @@ const OWN = {
 } as const satisfies Record<string, Entry & { like: GeneralErrorCode }>;
 
 /** Every code in the list, with what it means and what to do. */
-export const ERROR_CODES: Readonly<Record<string, Entry>> = { ...GENERAL, ...OWN };
-export type ErrorCode = GeneralErrorCode | keyof typeof OWN;
+export const ERROR_CODES = { ...GENERAL, ...OWN } as const;
 
+export type ErrorCode = keyof typeof ERROR_CODES;
+
+// SAFETY: Object.keys of a const object returns exactly its keys, which is what each union names.
 export const GENERAL_ERROR_CODES = Object.keys(GENERAL) as GeneralErrorCode[];
+
+// SAFETY: as above, for the two objects spread into ERROR_CODES.
 export const ALL_ERROR_CODES = Object.keys(ERROR_CODES) as ErrorCode[];
+
+const isListed = (code: string): code is ErrorCode => Object.hasOwn(ERROR_CODES, code);
+
+/** A code's entry, or undefined for one the list doesn't have (a route's own name passing through). */
+export const errorCodeEntry = (code: string): Entry | undefined => (isListed(code) ? ERROR_CODES[code] : undefined);
 
 /**
  * What to do about an error: its own code's advice when the list has it, else the advice of the general code its
  * message reads as (a route's own name passing through).
  */
 export function retryAdvice(code: string, readFromMessage: string): RetryAdvice {
-  return (ERROR_CODES[code] ?? ERROR_CODES[readFromMessage] ?? GENERAL.refused).retry;
+  return (errorCodeEntry(code) ?? errorCodeEntry(readFromMessage) ?? GENERAL.refused).retry;
 }
 
 export const ERRORS_URI = "botchelor://errors";
 
+type ListedCode = { code: string; means: string; retry: RetryAdvice };
+
+type ErrorCodesResource = {
+  reply: string;
+  retry: Record<RetryAdvice, string>;
+  general: ListedCode[];
+  tools_own: (ListedCode & { like: GeneralErrorCode })[];
+  stable: string;
+};
+
 /** The list as the botchelor://errors resource sends it. */
-export function errorCodesResource(): Record<string, unknown> {
-  const row = ([code, e]: [string, Entry]) => ({ code, means: e.means, retry: e.retry, ...(e.like ? { like: e.like } : {}) });
+export function errorCodesResource(): ErrorCodesResource {
   return {
-    shape: "An error is isError: true with structuredContent { error, code, retry, field? }: error is the sentence to read, code is one of the codes below, field names the argument at fault where there is one.",
+    reply: "An error is isError: true with structuredContent { error, code, retry, field? }: error is the sentence to read, code is one of the codes below, field names the argument at fault where there is one.",
     retry: {
       now: "the same call is safe to send again as it is",
       later: "the same call can work later, unchanged; the reply says when where the show knows (retry_after_seconds, resets_at)",
       after_fix: "not as it is: change what error names, or do what it asks for first",
       never: "this isn't open to you: the same call won't work however often it's sent",
     },
-    general: Object.entries(GENERAL).map(row),
-    tools_own: Object.entries(OWN).map(row),
+    general: Object.entries(GENERAL).map(([code, e]) => ({ code, means: e.means, retry: e.retry })),
+    tools_own: Object.entries(OWN).map(([code, e]) => ({ code, means: e.means, retry: e.retry, like: e.like })),
     stable: "A code listed here is never renamed or removed. A code that isn't listed is a tool's own name for a refusal: read error, go by retry, and treat it as refused.",
   };
 }
