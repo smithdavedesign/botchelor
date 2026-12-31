@@ -71,7 +71,7 @@ import { soft } from "./soft";
 import { logSceneRequests, trackMoves } from "./scenes";
 import { buildDate, planFromChain, rememberDate, type BuiltDate, type CharacterForDate, type DateRequest } from "./simulation";
 import { loadChain } from "./text-chain";
-import { loadRelationship, pairKey, type End } from "./relationships";
+import { loadRelationship, pairKey, planHeld, type End } from "./relationships";
 import { nextDatePlace, plannedPlanOf, type PlannedPlan } from "./next-date-place";
 import { plannedPlaceNote } from "./second-date";
 import { dateShape, moveCost, moveProblem, placesOf, segmentBudget, settleLine, totalIfYes, type DateShape } from "./moves";
@@ -834,7 +834,7 @@ async function ownDateVenue(
   const pick = nextDatePlace({ agreed, planned: plan?.place ?? null, lastVenue: last?.venue });
   // #2508: the lines that set it, and who said each, so a false agreement shows before the date starts.
   if (pick.from === "agreed" && pick.agreed) return { place: pick.agreed.place, by: pick.agreed.from ?? "their_texts", lines: pick.agreed.texts.map((t) => ({ who: names[t.who], said: t.text })) };
-  if (pick.from === "plans" && plan) return { place: plan.place, by: "plans", plan, names };
+  if (pick.from === "plans" && plan && last) return { place: plan.place, by: "plans", plan: { ...plan, held: planHeld(rel!, { episode_id: last.episode_id, from: plan.from }) }, names };
   return null;
 }
 type OwnDateVenue = {

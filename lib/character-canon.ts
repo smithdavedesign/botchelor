@@ -22,6 +22,10 @@
  *    its setup, so a replay is the same date.
  *  - $0: no model call. Rules over the ceremony's row.
  *
+ *  - The town writes here too (lib/canon-ledger.ts, the Heartsease world's phase 4): a title won at the Awards night and
+ *    a secret that came out. Words only: those kinds have no effect, so they never move a signal. The same file checks
+ *    the whole ledger for rows that can't both be true.
+ *
  * CHARACTER_CANON=0 turns it off without a deploy of code: nothing is written, no prompt carries a line and no signal
  * moves. Rows already written stay and come back with the switch.
  */
@@ -32,7 +36,7 @@ import { seasonNumber } from "./season-ref";
 
 export const characterCanonOn = (env: Record<string, string | undefined> = process.env): boolean => env.CHARACTER_CANON?.trim() !== "0";
 
-export const CANON_KINDS = ["rose", "date_rose", "saved", "sent_home", "final_rose", "runner_up"] as const;
+export const CANON_KINDS = ["rose", "date_rose", "saved", "sent_home", "final_rose", "runner_up", "award", "secret_out"] as const;
 export type CanonKind = (typeof CANON_KINDS)[number];
 
 /** The most the canon may move one signal, whatever its history (inside lib/memory.ts MEMORY_SIGNAL_CAP, 0.15). */
@@ -48,6 +52,9 @@ export const CANON_EFFECTS: Record<CanonKind, Partial<SoulSignals>> = {
   sent_home: { guardedness: 0.04, openness: -0.02 },
   final_rose: { warmth: 0.04, openness: 0.04, guardedness: -0.02 },
   runner_up: { guardedness: 0.05, openness: -0.01 },
+  // The town's own kinds (lib/canon-ledger.ts): words on the record only. They never move a signal, so never an ending.
+  award: {},
+  secret_out: {},
 };
 
 export type CanonRow = { character_id: string; season_id: string; at: string; kind: CanonKind; line: string; effect: Partial<SoulSignals>; source: string };
@@ -154,6 +161,14 @@ export async function writeCeremonyCanon(db: Db, seasonId: string, env: Record<s
       final_rose: c.final_rose,
     }),
   );
+  return keepCanon(db, canon);
+}
+
+/**
+ * Keeps rows on the ledger and says how many were new. One row a character, source and kind, so writing the same thing
+ * again keeps nothing; a row for a character that no longer exists is left out.
+ */
+export async function keepCanon(db: Db, canon: readonly CanonRow[]): Promise<number> {
   if (!canon.length) return 0;
   const written = await db.query(
     `insert into character_canon (character_id, season_id, at, kind, line, effect, source)

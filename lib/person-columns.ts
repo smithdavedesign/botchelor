@@ -91,7 +91,7 @@ const ONE_VOTE = skip("one a person: the account keeps its own vote, and the old
 const FOLLOW = skip("one a person: the account keeps its own follows, and the old id's stay, so no follower count changes");
 const POINTS = skip("the prediction game is scored per identity (lib/game.ts getPoints): moving a call would move its points");
 const ALLOWANCE = skip("an allowance or a balance: the account keeps its own and gets no second helping");
-const MONEY = skip("a payment record stays with the id that paid; buying needs an account, so an identity with no sign-in has none");
+const MONEY = skip("a payment record stays with the id that paid; what a visitor bought with no account moves at a sign-in with a password or Google (lib/purchases.ts), never by this card");
 const SETTING = skip("one a person: the account's own setting stands");
 const CONSENT = skip("a consent is the identity's that gave it: it is never carried to another");
 const LOG = skip("a log of what an id did, not something made: it stays as it was written");
@@ -275,6 +275,8 @@ export const PERSON_COLUMNS: readonly PersonColumn[] = [
   // Clubs (lib/clubs.ts): a club they founded stays with its members (who founded it is cleared); their characters leave.
   { table: "clubs", column: "created_by", export: at("clubs.founded"), delete: cleared("'deleted'"), move: REASSIGN },
   { table: "club_members", column: "joined_by", export: at("clubs.memberships"), delete: ROWS, move: REASSIGN },
+  // A club's room (lib/club-chat.ts): what their characters said there goes with them.
+  { table: "club_lines", column: "owner_id", export: at("clubs.lines"), delete: ROWS, move: REASSIGN },
   // Money features (lib/money/*): each row says what one of the person's orders paid for, so it follows the order (MONEY).
   { table: "tips", column: "from_user", export: at("money.tips_sent"), delete: ROWS, move: MONEY },
   { table: "tips", column: "to_user", export: at("money.tips_received"), delete: ROWS, move: MONEY },

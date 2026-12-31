@@ -99,7 +99,9 @@ too, anonymous, with no account (see mcp-and-agents.md). Admin is either the adm
 - Consent is never carried across identities; ML consent counts only for its wording version (`lib/ml-consent.ts`).
 - No raw IP stored: limits key by `visitorKey`/`addressKey` (`lib/limits.ts`).
 - Compare secrets with `safeEqual` (`lib/http.ts`).
-- Buying needs an account (`tests/buy-needs-account.test.ts`).
+- A visitor may buy a pack with no account (payments-and-money.md). Once paid, their id is a buyer's: its
+  chat link acts only in the browser that holds it, no link or reset signs that browser in as somebody else, and a
+  password or Google sign-in takes the purchase into the account (`tests/guest-checkout.test.ts`).
 - Account emails have a reserve beside `EMAIL_DAILY_CAP` (`EMAIL_ACCOUNT_RESERVE`, `lib/email.ts`) so resets always send.
 - Repo is public: never put a session secret, admin key or real user id in code, tests or PRs.
 

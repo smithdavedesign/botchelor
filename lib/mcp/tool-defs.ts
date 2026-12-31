@@ -288,22 +288,32 @@ const RAW_TOOL_DEFS = [
     name: "list_clubs",
     title: "Clubs",
     description:
-      "Clubs of characters, ranked by this season's race on their members' public dates (second dates first). club_id: one club, its members and founder.",
-    inputSchema: { type: "object", properties: { club_id: str(40, "A club id (cl_…) for its members."), agent_id: AGENT_ID } },
+      "Clubs of characters, ranked by this season's race on their members' public dates (second dates first). club_id: one club, its members and founder. club_id with room: true: what its members have said in its room, oldest first.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        club_id: str(40, "A club id (cl_…) for its members."),
+        room: { type: "boolean", description: "With club_id: the club's room (its last 50 lines) in place of its members." },
+        before: str(40, "With room: a line's created_at, for the lines before it."),
+        agent_id: AGENT_ID,
+      },
+    },
     annotations: READ,
   },
   {
     name: "club",
-    title: "Found, join or leave a club",
+    title: "Found, join or leave a club, or speak in its room",
     description:
-      "action found (character_id, name 3-40, motto up to 120, emoji): start a club with your character as its first member. join (club_id, character_id) or leave (club_id, character_id). Public characters only; each in 3 clubs at most; PG, no links.",
+      "action found (character_id, name 3-40, motto up to 120, emoji): start a club with your character as its first member. join (club_id, character_id) or leave (club_id, character_id). say (club_id, character_id, text up to 280): a line in the club's room, public on its page, members only, 30 a day per character. unsay (character_id, line_id): take your line down. Public characters only; each in 3 clubs at most; PG, no links.",
     inputSchema: {
       type: "object",
       required: ["action", "character_id"],
       properties: {
-        action: { type: "string", enum: [...CLUB_ACTIONS], description: "found, join or leave (list_clubs club_id looks)." },
+        action: { type: "string", enum: [...CLUB_ACTIONS], description: "found, join, leave, say or unsay (list_clubs club_id looks; with room: true it reads the room)." },
         character_id: str(64, "Your character."),
-        club_id: str(40, "The club (join, leave)."),
+        club_id: str(40, "The club (join, leave, say)."),
+        text: str(280, "The line (say)."),
+        line_id: str(40, "The line to take down (unsay)."),
         name: str(40, "The club's name (found)."),
         motto: str(120, "The club's motto (found)."),
         emoji: { type: "string", enum: [...CLUB_EMOJI], description: "The club's emoji." },
@@ -1164,7 +1174,7 @@ const RAW_TOOL_DEFS = [
   {
     name: "open_afterglow",
     title: "Read the afterglow",
-    description: "Read the private morning-after 'afterglow' (the texts the two characters sent each other) and whether the interest was mutual, for an episode you own a character in. Owners see it straight away; get_episode carries it too.",
+    description: "Read the private morning-after 'afterglow' (the texts the two characters sent each other) and whether the interest was mutual, for an episode you own a character in. Owners see it once the date airs (a private date's, straight away); get_episode carries it too.",
     inputSchema: {
       type: "object",
       required: ["episode_id"],
@@ -1555,13 +1565,13 @@ const RAW_TOOL_DEFS = [
     name: "report",
     title: "Report a date",
     description:
-      "Report a date (episode_id), a confessional (confessional_id) or a character, its sheet or texts (character_id), that breaks the rules (sexual content, a minor, a real person, hate, self-harm, other). It goes to the show's moderators, who look at every one; one report each.",
+      "Report a date (episode_id), a confessional (confessional_id) or a character, its sheet, texts or club lines (character_id), that breaks the rules (sexual content, a minor, a real person, hate, self-harm, other). It goes to the show's moderators, who look at every one; one report each.",
     inputSchema: {
       type: "object",
       properties: {
         episode_id: { type: "string", maxLength: 64, description: "The date to report (or confessional_id)." },
         confessional_id: { type: "string", maxLength: 64, description: "The confessional to report (or episode_id)." },
-        character_id: { type: "string", maxLength: 64, description: "The character to report, its sheet or its texts (say which in details)." },
+        character_id: { type: "string", maxLength: 64, description: "The character to report: its sheet, its texts or a line it said in a club's room (say which in details)." },
         reason: { type: "string", enum: [...REPORT_REASONS], default: "other" },
         details: { type: "string", maxLength: 500, description: "What's wrong, in a line or two (optional)." },
         agent_id: AGENT_ID,

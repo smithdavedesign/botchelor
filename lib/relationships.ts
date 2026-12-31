@@ -94,8 +94,11 @@ export type HistoryItem = {
 
 /** Something one of them said about themselves on a date. `about` is the end that said it. */
 export type Fact = { text: string; about: End; episode_id: string };
-/** A phrase both of them used and came back to: in their texts the morning after, or on a later date. */
-export type Joke = { phrase: string; episode_ids: string[] };
+/**
+ * A phrase both of them used and came back to: in their texts the morning after, or on a later date. `texted_only`: the
+ * dates it only came back from in that morning's texts, so it's theirs to see when those texts are (#3150).
+ */
+export type Joke = { phrase: string; episode_ids: string[]; texted_only?: string[] };
 /** A name they gave something on a date or in their texts after it, and what it is, as they said it (#2636). */
 export type Thing = NamedThing & { episode_id: string };
 /** A plan made after a date (its morning-after texts, or their texts before the next one), and whether a later date kept it. */
@@ -319,6 +322,7 @@ function findJokes(dates: { id: string; transcript: Turn[]; afterglow: Afterglow
     return !/(ing|ly|ed)$/.test(p) && !COMMON_WORDS.has(p);
   };
   const found = new Map<string, Set<string>>();
+  const textedOnly = new Map<string, string[]>();
   dates.forEach((d, i) => {
     const venueWords = new Set(contentWords(venueOf(d.venue).prompt, 4));
     const said = (side: "a" | "b") => d.transcript.filter((t) => t.side === side).map((t) => t.dialogue).join(" \n ");
@@ -328,16 +332,22 @@ function findJokes(dates: { id: string; transcript: Turn[]; afterglow: Afterglow
       ...contentWords(aText, 7).filter((w) => contentWords(bText, 7).includes(w)),
     ].filter((p) => okPhrase(p) && !p.split(" ").every((w) => venueWords.has(w)));
     if (!shared.length) return;
-    const later = [d.afterglow.map((l) => l.text).join(" "), ...dates.slice(i + 1).map((x) => x.transcript.map((t) => t.dialogue).join(" "))]
-      .join(" \n ")
-      .toLowerCase();
+    const texted = d.afterglow.map((l) => l.text).join(" ").toLowerCase();
+    const later = dates.slice(i + 1).map((x) => x.transcript.map((t) => t.dialogue).join(" ")).join(" \n ").toLowerCase();
     for (const p of new Set(shared)) {
-      if (!new RegExp(`\\b${escapeRegExp(p)}\\b`).test(later)) continue;
+      const again = new RegExp(`\\b${escapeRegExp(p)}\\b`);
+      const saidLater = again.test(later);
+      if (!saidLater && !again.test(texted)) continue;
       found.set(p, new Set([...(found.get(p) ?? []), d.id]));
+      if (!saidLater) textedOnly.set(p, [...(textedOnly.get(p) ?? []), d.id]);
     }
   });
   return [...found.entries()]
-    .map(([phrase, ids]) => ({ phrase, episode_ids: [...ids] }))
+    .map(([phrase, ids]): Joke => {
+      const texted = textedOnly.get(phrase);
+
+      return texted ? { phrase, episode_ids: [...ids], texted_only: texted } : { phrase, episode_ids: [...ids] };
+    })
     // Two-word phrases first (they're the jokes), then the most-repeated, then newest.
     .sort((x, y) => Number(y.phrase.includes(" ")) - Number(x.phrase.includes(" ")) || y.episode_ids.length - x.episode_ids.length)
     .filter((j, i, all) => !all.slice(0, i).some((k) => k.phrase.includes(j.phrase) || j.phrase.includes(k.phrase)))
@@ -917,6 +927,21 @@ export const visibleTo = (h: Pick<HistoryItem, "public" | "private" | "creator" 
 export const usableFor = (h: Pick<HistoryItem, "public" | "creator" | "performer">, creatorId: string): boolean =>
   h.public || h.creator === creatorId || (h.performer !== undefined && h.performer === creatorId);
 
+/**
+ * #3150 (the 2026-12-31-1047 run: get_relationships' plans quoted two morning-after texts that open_afterglow was still
+ * holding): the dates whose morning after an owner can't read yet, by the rule lib/game.ts holds the thread by (#2896):
+ * until the date airs, and a private one, which never airs, isn't held. Prompts read past it: the characters wrote them.
+ */
+export const heldMorningAfters = (rel: Pick<Relationship, "history">): Set<string> =>
+  new Set(rel.history.filter((h) => h.aired_at === null && h.private === false).map((h) => h.episode_id));
+
+/** Whether a plan's words are in a held morning after (one with no source, stored before #2527, may be). */
+export const planHeld = (rel: Pick<Relationship, "history">, p: Pick<Plan, "episode_id" | "from">): boolean =>
+  p.from !== "texts" && p.from !== "closing_lines" && heldMorningAfters(rel).has(p.episode_id);
+
+/** The plans an owner may read now: all but the held ones. */
+export const readablePlans = (rel: Pick<Relationship, "history" | "plans">): Plan[] => rel.plans.filter((p) => !planHeld(rel, p));
+
 export type RelationshipView = {
   /** The stage as it is shown (lib/relationship-stages.ts): one of the base seven with RELATIONSHIP_STAGES_V2=0. A rule reads the endings, never this. */
   stage: Stage | null;
@@ -938,7 +963,7 @@ export type RelationshipView = {
   jokes: string[];
   /** What each has told the other, by character id. */
   told: Record<string, string[]>;
-  /** Owners only: their plans from the morning-after texts, and whether they've kept them. */
+  /** Owners only: their plans from the morning-after texts (once those show, readablePlans), and whether they've kept them. */
   plans?: { text: string; by: string; status: Plan["status"]; episode_id: string }[];
   /** Owners only: dates after which both wanted another. */
   mutual_yes?: number;
@@ -987,6 +1012,7 @@ export function viewRelationship(rel: Relationship, v: Viewer, now = new Date(),
   const seen = rel.history.filter((h) => visibleTo(h, v));
   if (!seen.length) return null;
   const ids = new Set(seen.map((h) => h.episode_id));
+  const held = heldMorningAfters(rel);
   const publicOnly = !v.owner;
   const s = summarize(seen, publicOnly, rel.marks, env);
   // The stage after each date the viewer sees, so a date that changed where they stand says so ("Going steady").
@@ -1040,11 +1066,11 @@ export function viewRelationship(rel: Relationship, v: Viewer, now = new Date(),
         ...(steps && i > 0 && steps[i] !== steps[i - 1] && !QUIET_STEPS.has(steps[i]) ? { became: stageName(steps[i]) } : {}),
       };
     }),
-    jokes: rel.jokes.filter((j) => j.episode_ids.some((id) => ids.has(id))).map((j) => j.phrase),
+    jokes: rel.jokes.filter((j) => j.episode_ids.some((id) => ids.has(id) && !(held.has(id) && j.texted_only?.includes(id)))).map((j) => j.phrase),
     told,
     ...(v.owner
       ? {
-          plans: rel.plans.filter((p) => ids.has(p.episode_id)).map((p) => ({ text: p.text, by: idOf(p.by), status: p.status, episode_id: p.episode_id })),
+          plans: readablePlans(rel).filter((p) => ids.has(p.episode_id)).map((p) => ({ text: p.text, by: idOf(p.by), status: p.status, episode_id: p.episode_id })),
           mutual_yes: s.mutual_yes,
         }
       : {}),

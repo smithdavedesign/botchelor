@@ -197,8 +197,8 @@ export type AccountExport = {
   /** Letters their characters wrote, and the ones that arrived for them (lib/letters.ts). */
   letters_sent: Record<string, unknown>[];
   letters_received: Record<string, unknown>[];
-  /** Clubs they founded, and which clubs their characters are in (lib/clubs.ts). */
-  clubs: { founded: Record<string, unknown>[]; memberships: Record<string, unknown>[] };
+  /** Clubs they founded, which clubs their characters are in (lib/clubs.ts), and what those characters said there (lib/club-chat.ts). */
+  clubs: { founded: Record<string, unknown>[]; memberships: Record<string, unknown>[]; lines: Record<string, unknown>[] };
   /** The money features (lib/money/*): tips sent and received, templates listed, bought and sold. Never another person's id. */
   money: { tips_sent: Record<string, unknown>[]; tips_received: Record<string, unknown>[]; listings: Record<string, unknown>[]; purchases: Record<string, unknown>[]; sales: Record<string, unknown>[]; payout_method: Record<string, unknown>[]; payouts: Record<string, unknown>[] };
   /** Places they paid to suggest on a filming date (lib/scene-suggestions.ts). */
@@ -717,6 +717,7 @@ async function exportTheRest(db: Db, userId: string): Promise<TheRest> {
     clubs: {
       founded: await q("select id, name, motto, emoji, founder_character, created_at, closed_at from clubs where created_by = $1 order by created_at"),
       memberships: await q("select club_id, character_id, joined_at from club_members where joined_by = $1 order by joined_at"),
+      lines: await q("select id, club_id, character_id, body, created_at, removed_at from club_lines where owner_id = $1 order by created_at"),
     },
     // A tip's other side is "a viewer" or a character, and a sale's buyer is never named: no other person's id leaves here.
     money: {
@@ -1301,6 +1302,7 @@ async function deleteTheRest(db: Db, userId: string): Promise<void> {
   await run("delete from fantasy_picks where user_id = $1");
   await run("delete from tournament_votes where voter_id = $1");
   await run("delete from letters where from_user = $1 or to_user = $1");
+  await run("delete from club_lines where owner_id = $1");
   await run("delete from club_members where joined_by = $1");
   await run("update clubs set created_by = 'deleted' where created_by = $1");
   await run("delete from tips where from_user = $1 or to_user = $1");

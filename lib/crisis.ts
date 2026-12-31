@@ -82,7 +82,7 @@ export const CRISIS_RESOURCES_AGAIN: CrisisResources = {
 export const pausedHelp = (again: boolean | undefined): CrisisResources => (again ? CRISIS_RESOURCES_AGAIN : CRISIS_RESOURCES);
 
 /** Where the words were typed: the counter event's only property. */
-export type CrisisSurface = "text_hint" | "nudge_note" | "date_note" | "roleplay_note" | "after_dark_steer" | "after_dark_whisper" | "mcp_send_text" | "mcp_after_dark" | "step_in_line" | "step_in_about" | "companion" | "mcp_companion" | "town_companion" | "after_dark_step_in" | "confessional" | "advice_question" | "bring";
+export type CrisisSurface = "text_hint" | "nudge_note" | "date_note" | "roleplay_note" | "after_dark_steer" | "after_dark_whisper" | "mcp_send_text" | "mcp_after_dark" | "step_in_line" | "step_in_about" | "companion" | "mcp_companion" | "town_companion" | "after_dark_step_in" | "confessional" | "advice_question" | "bring" | "club_chat";
 
 /**
  * The resources when any of a person's own texts trips the check (and the one anonymous counter event), else null.

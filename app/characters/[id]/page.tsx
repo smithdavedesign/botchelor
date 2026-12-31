@@ -518,7 +518,7 @@ export default async function CharacterPage({ params, searchParams }: Props) {
     inviteP,
     // "Their people" (lib/social/declare.ts, the social network PRD section 6.2): their circle as this viewer may see it,
     // and for their owner the places to pick from. Null with SOCIAL_DECLARE=0 (or SOCIAL_TIES=0): no People tab.
-    theirPeople(db, id, viewerId).catch(() => null),
+    theirPeople(db, id, viewerId, process.env, { t, locale }).catch(() => null),
     isOwner && !c.house && viewerId ? placeMenu(db, viewerId).catch(() => null) : Promise.resolve(null),
     lifeP,
     tapePanelP,
