@@ -202,6 +202,24 @@ describe("the line under a chat, in use", () => {
 });
 
 describe("the guest's wall, in use", () => {
+  it("names the plan under its own ways on, once a visitor may take it with no account (lib/guest-checkout.ts)", async () => {
+    const who = await guest(t.db);
+    await repliesUsed(who.id, COMPANION_GUEST_REPLIES);
+    // Not on sale: the wall is as it was.
+    expect((await chatPage(who)).text()).not.toContain("the Companion Plan");
+
+    vi.stubEnv("COMPANION_PLAN_LINK", "https://buy.stripe.com/test_botchelorCompanionPlan");
+    vi.stubEnv("STRIPE_ALLOW_TEST_LINK", "1");
+    const page = await chatPage(who);
+    const plan = page.find((el) => el.props["data-track"] === "companion-guest-plan");
+
+    expect(plan?.props.href).toBe("/companion/plan");
+    expect(page.text()).toMatch(/or talk without a limit: the Companion Plan, \$[0-9.]+ a month, no account needed/);
+    // With the account wall back, it isn't offered here.
+    vi.stubEnv("GUEST_CHECKOUT", "0");
+    expect((await chatPage(who)).find((el) => el.props["data-track"] === "companion-guest-plan")).toBeNull();
+  });
+
   it("asks where the character should text them, and the chat goes on at once", async () => {
     const who = await guest(t.db);
     await repliesUsed(who.id, COMPANION_GUEST_REPLIES);

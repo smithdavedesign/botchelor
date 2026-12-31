@@ -87,7 +87,7 @@ export default function OutOfDates({ data: wall, first }: { data: OutOfDatesData
     setError(null);
     setSignin(null);
     try {
-      const { status, data: res, message } = await startCheckout({ sku, attest: form.get("attest") === "on" }, words);
+      const { status, data: res, message } = await startCheckout("/api/checkout", { sku, attest: form.get("attest") === "on" }, words);
       // begin_checkout only once Stripe's page is opening; the account wall is checkout_blocked (app/conversion.ts).
       trackCheckoutAnswer(status, res, { sku, place: "out_of_dates" });
       if (status === 200 && typeof res.url === "string") {

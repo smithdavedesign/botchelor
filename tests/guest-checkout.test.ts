@@ -7,13 +7,17 @@ import { POST as loginRoute } from "@/app/api/auth/login/route";
 import { POST as registerRoute } from "@/app/api/auth/register/route";
 import { POST as resetRoute } from "@/app/api/auth/reset/route";
 import { POST as checkoutRoute } from "@/app/api/checkout/route";
+import { POST as planCheckoutRoute } from "@/app/api/plans/checkout/route";
+import { GET as plansRoute } from "@/app/api/plans/route";
 import { episodeAllowance } from "@/lib/allowance";
 import { PACKS } from "@/lib/catalog";
 import type { EmailMessage } from "@/lib/email";
 import { readLink } from "@/lib/email-links";
 import { isWebIdentity } from "@/lib/auth";
 import { boughtAsGuest, isUnkeptBuyer } from "@/lib/guest-checkout";
+import { companionAllowance } from "@/lib/companion-plan";
 import { closeForMinor } from "@/lib/minor-flags";
+import { grantPlan, planEmail, planState } from "@/lib/paid-plans";
 import { bringPurchases } from "@/lib/purchases";
 import { inactiveIdentities, INACTIVE_IDENTITY_DAYS } from "@/lib/retention";
 import { api, checkoutEvent, newSessionId, openPayments, startTestDb, stripeSignature } from "./helpers";
@@ -91,7 +95,7 @@ describe("a visitor buys a pack with no account", () => {
     await pay(String(asked.body.url));
     expect(await ordersOf(who.id)).toEqual(["paid"]);
     expect((await episodeAllowance(t.db, who.id)).pack_left).toBe(PACK.episodes);
-    expect(await boughtAsGuest(t.db, who.id)).toEqual({ dates: PACK.episodes });
+    expect(await boughtAsGuest(t.db, who.id)).toEqual({ dates: PACK.episodes, plan: false });
   });
 
   it("makes no order for a browser that sent no session: it's given one, and the same press again goes through", async () => {
@@ -320,5 +324,115 @@ describe("no email's link takes a paid id, or a paying browser, anywhere", () =>
 
     expect(answer).toMatchObject({ status: 409, body: { error: "keep_first" } });
     expect(who.browser.session).toEqual(expect.objectContaining({ uid: who.id, authenticated: false }));
+  });
+});
+
+describe("the Companion Plan with no account", () => {
+  const PLAN_LINK = "https://buy.stripe.com/test_botchelorCompanionPlan";
+  const NOW = new Date();
+  const inDays = (n: number) => new Date(NOW.getTime() + n * 24 * 60 * 60 * 1000);
+
+  beforeEach(() => {
+    vi.stubEnv("COMPANION_PLAN_LINK", PLAN_LINK);
+    vi.stubEnv("STRIPE_ALLOW_TEST_LINK", "1");
+  });
+
+  const subscribe = (browser: Browser): Promise<Answer> =>
+    browser.read(planCheckoutRoute(browser.request("/api/plans/checkout", { plan: "companion", term: "month", attest: true, renews: true })));
+
+  /** Stripe's word that the subscription started, as the plans webhook applies it. */
+  const started = (id: string, sub = `sub_${randomUUID().slice(0, 8)}`) => grantPlan(t.db, id, "companion", "initial", { periodEnd: inDays(30), subscriptionId: sub, email: "paid-with@example.com" }, NOW);
+
+  it("a visitor subscribes on their own session, and their messages have no limit once Stripe says it started", async () => {
+    const who = visitor();
+    const asked = await subscribe(who.browser);
+
+    expect(asked.status).toBe(200);
+    expect(asked.body).toMatchObject({ guest: true });
+    expect(String(asked.body.url)).toContain("client_reference_id=");
+    expect((await t.db.query(`select 1 from plan_checkouts where user_id = $1`, [who.id])).rows).toHaveLength(1);
+    // Until it starts they stand as any visitor: a handful of replies, and the plan on offer with no account.
+    expect(await companionAllowance(t.db, who.id, NOW, process.env, { guest: true })).toMatchObject({ guest: true, unlimited: false, plan_open: true });
+
+    await started(who.id);
+    const allowance = await companionAllowance(t.db, who.id, NOW, process.env, { guest: true });
+
+    expect(allowance).toMatchObject({ unlimited: true, plan: "active" });
+    expect(allowance.guest).toBeUndefined();
+    expect(await boughtAsGuest(t.db, who.id)).toEqual({ dates: 0, plan: true });
+    expect(await isUnkeptBuyer(t.db, who.id)).toBe(true);
+    // The page that waits for Stripe sees it, on their signed session only.
+    const mine = await who.browser.read(plansRoute(who.browser.request("/api/plans")));
+    const bare = await new Browser().withCookie("bz_uid", who.id).read(plansRoute(new Browser().withCookie("bz_uid", who.id).request("/api/plans")));
+
+    expect(JSON.stringify(mine.body)).toContain('"active":true');
+    expect(JSON.stringify(bare.body)).toContain('"active":false');
+  });
+
+  it("refuses a second subscription beside a running one, a browser with no session, and everybody at GUEST_CHECKOUT=0", async () => {
+    const who = visitor();
+
+    await started(who.id);
+    expect(await subscribe(who.browser)).toMatchObject({ status: 409, body: { error: "already_subscribed" } });
+
+    const fresh = new Browser().confirm18();
+
+    expect(await subscribe(fresh)).toMatchObject({ status: 409, body: { error: "session_started" } });
+    expect((await subscribe(fresh)).status).toBe(200);
+
+    vi.stubEnv("GUEST_CHECKOUT", "0");
+    expect(await subscribe(visitor().browser)).toMatchObject({ status: 401, body: { error: "account_required" } });
+  });
+
+  it("their plan goes into the account they sign in to, when it has none or one that ran out", async () => {
+    const none = await member(t.db, "noplan");
+    const first = visitor();
+
+    await started(first.id, "sub_first");
+    await first.browser.read(loginRoute(first.browser.request("/api/auth/login", { handle: "noplan", password: PASSWORD })));
+    expect((await planState(t.db, none.id, "companion", NOW)).active).toBe(true);
+    expect((await planState(t.db, first.id, "companion", NOW)).status).toBe("none");
+
+    const lapsed = await member(t.db, "ranout");
+    await grantPlan(t.db, lapsed.id, "companion", "initial", { periodEnd: inDays(-40), subscriptionId: "sub_old" }, inDays(-70));
+    await grantPlan(t.db, lapsed.id, "companion", "expiry", {}, inDays(-40));
+    const second = visitor();
+
+    await started(second.id, "sub_second");
+    await second.browser.read(loginRoute(second.browser.request("/api/auth/login", { handle: "ranout", password: PASSWORD })));
+    expect((await planState(t.db, lapsed.id, "companion", NOW)).active).toBe(true);
+    expect((await t.db.query<{ s: string }>(`select stripe_subscription_id as s from plan_entitlements where user_id = $1`, [lapsed.id])).rows).toEqual([{ s: "sub_second" }]);
+    expect((await t.db.query(`select 1 from plan_entitlements where user_id = $1`, [second.id])).rows).toEqual([]);
+  });
+
+  it("two running plans both stay where they are, and the house is told", async () => {
+    const has = await member(t.db, "hasplan");
+    await grantPlan(t.db, has.id, "companion", "initial", { periodEnd: inDays(20), subscriptionId: "sub_account" }, NOW);
+    const who = visitor();
+
+    await started(who.id, "sub_visitor");
+    await who.browser.read(loginRoute(who.browser.request("/api/auth/login", { handle: "hasplan", password: PASSWORD })));
+
+    expect((await t.db.query<{ s: string }>(`select stripe_subscription_id as s from plan_entitlements where user_id = $1`, [has.id])).rows).toEqual([{ s: "sub_account" }]);
+    expect((await t.db.query<{ s: string }>(`select stripe_subscription_id as s from plan_entitlements where user_id = $1`, [who.id])).rows).toEqual([{ s: "sub_visitor" }]);
+    const told = (await t.db.query<{ message: string }>(`select message from server_errors where kind = 'payment_alert'`)).rows;
+
+    expect(told.map((r) => r.message).join(" ")).toContain("two running plans");
+  });
+
+  it("a Subscribe that wasn't paid before the sign-in starts the plan on the account", async () => {
+    const old = await member(t.db, "clicked");
+    const who = visitor();
+
+    await subscribe(who.browser);
+    await who.browser.read(loginRoute(who.browser.request("/api/auth/login", { handle: "clicked", password: PASSWORD })));
+    expect((await t.db.query<{ user_id: string }>(`select user_id from plan_checkouts`)).rows).toEqual([{ user_id: old.id }]);
+  });
+
+  it("the confirmation tells a visitor how to keep the plan, and nobody else", () => {
+    const o = { price: "$9.99", renews: inDays(30), manage: "https://billing.stripe.com/p/x", base: "https://botchelor.com" };
+
+    expect(planEmail("companion", "confirmation", { ...o, visitor: true }).text).toContain("You subscribed without an account");
+    expect(planEmail("companion", "confirmation", o).text).not.toContain("without an account");
   });
 });

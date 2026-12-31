@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { signinHere, trackCheckoutAnswer } from "@/app/conversion";
 import { sendFunnel } from "@/app/funnel";
 import { useT } from "@/app/I18nProvider";
-import { requestJson } from "@/app/request";
+import { startCheckout } from "@/app/shop/start-checkout";
 
 /**
  * Subscribe (app/api/plans/checkout): both boxes ticked, then off to Stripe's page. The renewal terms are said above the
@@ -30,7 +30,7 @@ export function PlanCheckout({ price, trialDays = 0, year }: { price: string; tr
     setError(null);
     setSignin(null);
     try {
-      const { ok, status, data, message } = await requestJson("/api/plans/checkout", { plan: "companion", term: year ? term : "month", attest: adult, renews });
+      const { ok, status, data, message } = await startCheckout("/api/plans/checkout", { plan: "companion", term: year ? term : "month", attest: adult, renews });
       // The plan in the funnel (app/conversion.ts): begin_checkout once Stripe's page is opening, or the account wall.
       trackCheckoutAnswer(status, data, { sku: "companion_plan", place: "companion_plan" });
       if (ok && typeof data.url === "string") {

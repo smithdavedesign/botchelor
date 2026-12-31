@@ -255,7 +255,11 @@ const longDay = (d: Date) => d.toLocaleDateString("en-US", { month: "long", day:
  * confirmation after subscribing and a yearly reminder, each saying what it is, how often and how much it charges, and
  * how to cancel online), as lib/adult/billing.ts says them for After Dark.
  */
-export function planEmail(plan: PlanId, kind: "confirmation" | "reminder", o: { price: string; renews: Date | null; manage: string | null; base: string; trial?: boolean; term?: PlanTerm }) {
+export function planEmail(
+  plan: PlanId,
+  kind: "confirmation" | "reminder",
+  o: { price: string; renews: Date | null; manage: string | null; base: string; trial?: boolean; term?: PlanTerm; /** Subscribed with no account (lib/guest-checkout.ts). */ visitor?: boolean },
+) {
   const spec = PLANS[plan];
   const every = o.term === "year" ? "year" : "month";
   const page = `${o.base}/companion/plan`;
@@ -266,6 +270,9 @@ export function planEmail(plan: PlanId, kind: "confirmation" | "reminder", o: { 
       ? `It starts with a free trial. The first charge, ${o.price}, is on ${longDay(o.renews)} unless you cancel before then, and it's charged every ${every} after until you cancel. Stripe handles the billing.`
       : `It costs ${o.price}, charged every ${every} until you cancel${o.renews ? `; the next charge is on ${longDay(o.renews)}` : ""}. Stripe handles the billing.`,
     `It gives you unlimited messages with every companion (fair use: 3,000 a month).`,
+    ...(o.visitor
+      ? [`You subscribed without an account, so the plan is in the browser you paid in. Make an account there (${o.base}/account) and it follows you to any device you sign in on; until then, clearing that browser's cookies loses it, though the billing goes on until you cancel.`]
+      : []),
     `You can cancel any time, online, in Stripe's billing portal (${cancel}). Cancelling stops the next charge; the plan runs to the end of the ${every} you paid for, with no partial refunds. The plan's terms: ${o.base}/terms#companion-plan`,
     "If you didn't expect this email, reply and we'll look into it.",
   ];
@@ -282,7 +289,8 @@ export async function sendPlanEmail(db: Db, userId: string, plan: PlanId, kind: 
   const r = (await db.query<{ email: string | null; period_end: Date | string | null; term: string | null }>(`select email, period_end, term from plan_entitlements where user_id = $1 and plan = $2`, [userId, plan])).rows[0];
   if (!r?.email) return false;
   const term: PlanTerm = r.term === "year" ? "year" : "month";
-  const message = planEmail(plan, kind, { price: planPrice(plan, env, term), renews: r.period_end ? new Date(r.period_end) : null, manage: portalLink(env), base: siteUrl(env), trial, term });
+  const visitor = (await db.query(`select 1 from accounts where user_id = $1 and coalesce(handle, email, google_sub, password_hash) is not null`, [userId])).rows.length === 0;
+  const message = planEmail(plan, kind, { price: planPrice(plan, env, term), renews: r.period_end ? new Date(r.period_end) : null, manage: portalLink(env), base: siteUrl(env), trial, term, visitor });
   return (await sendAccountEmail(db, userId, `${plan}_plan_${kind}`, r.email, message, env)) === "sent";
 }
 

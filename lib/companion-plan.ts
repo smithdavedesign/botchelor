@@ -1,6 +1,7 @@
 import { isAdmin } from "./admins";
 import type { Db } from "./db";
 import { maskEmail } from "./mask-email";
+import { guestCheckoutOn } from "./guest-checkout";
 import { planLink, planPrice, planState, portalLink, type PlanStatus } from "./paid-plans";
 import { wayBackOpen } from "./way-back";
 
@@ -55,6 +56,8 @@ export type CompanionAllowance = {
    * what's left of them, never coming back; a free account keeps the conversation going.
    */
   guest?: boolean;
+  /** A guest may take the plan with no account (lib/guest-checkout.ts): it's on sale, and GUEST_CHECKOUT isn't off. */
+  plan_open?: boolean;
   /**
    * A guest's way back to the chat (lib/way-back.ts), while it can be asked for or a link is waiting to be opened. `open`:
    * they may give an address here. `more`: the replies that brings at once, 0 once they've had them. `sent_to`: where
@@ -71,20 +74,22 @@ async function used(db: Db, userId: string, day: string): Promise<number> {
  * A guest's replies so far, every day counted (the counts are kept through last month, pruneCompanionUsage), whether
  * they've given an address for their character's texts, and where the link that still works went.
  */
-async function guestSoFar(db: Db, userId: string, now: Date): Promise<{ used: number; asked: boolean; sent_to: string | null }> {
-  const { rows } = await db.query<{ used: number; asked: boolean; sent_to: string | null }>(
+async function guestSoFar(db: Db, userId: string, now: Date): Promise<{ used: number; asked: boolean; sent_to: string | null; has_plan: boolean }> {
+  const { rows } = await db.query<{ used: number; asked: boolean; sent_to: string | null; has_plan: boolean }>(
     `select (select coalesce(sum(replies), 0)::int from companion_usage where user_id = $1) as used,
             exists (select 1 from email_links where user_id = $1 and kind = 'way_back') as asked,
-            (select email from email_links where user_id = $1 and kind = 'way_back' and used_at is null and replaced_at is null and expires_at > $2) as sent_to`,
+            (select email from email_links where user_id = $1 and kind = 'way_back' and used_at is null and replaced_at is null and expires_at > $2) as sent_to,
+            exists (select 1 from plan_entitlements where user_id = $1 and plan = 'companion') as has_plan`,
     [userId, now.toISOString()],
   );
 
-  return rows[0] ?? { used: 0, asked: false, sent_to: null };
+  return rows[0] ?? { used: 0, asked: false, sent_to: null, has_plan: false };
 }
 
 /**
  * Where a person stands: unlimited, or how many free replies are left today, and the plan on offer. A guest (no account,
- * `opts.guest`) has a handful of replies in all instead, and a few more once they've said where they can be texted.
+ * `opts.guest`) has a handful of replies in all instead, and a few more once they've said where they can be texted;
+ * with a plan of their own that is running, they stand as a member does (`guest` is then left off the answer).
  */
 export async function companionAllowance(
   db: Db,
@@ -93,8 +98,12 @@ export async function companionAllowance(
   env: Env = process.env,
   opts: { guest?: boolean } = {},
 ): Promise<CompanionAllowance> {
-  if (opts.guest) {
-    const { used, asked, sent_to } = await guestSoFar(db, userId, now);
+  // A visitor who subscribed with no account (lib/guest-checkout.ts) stands where a member does: the plan is theirs in
+  // the browser that paid. The row is looked for in the read a visitor's allowance makes anyway.
+  const visitor = opts.guest ? await guestSoFar(db, userId, now) : null;
+
+  if (visitor && !(visitor.has_plan && (await planState(db, userId, "companion", now)).active)) {
+    const { used, asked, sent_to } = visitor;
     const without = companionGuestReplies(env);
     const cap = without + (asked ? COMPANION_WAY_BACK_REPLIES : 0);
     const left = Math.max(0, cap - used);
@@ -114,6 +123,7 @@ export async function companionAllowance(
       on_sale: planLink("companion", env) !== null,
       manage: null,
       guest: true,
+      plan_open: planLink("companion", env) !== null && guestCheckoutOn(env),
     };
 
     if (open || sent_to) allowance.way_back = { open, more, sent_to: sent_to && maskEmail(sent_to) };

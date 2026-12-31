@@ -6,6 +6,7 @@ import { companionGuestsOpen, companionThreadHref, OPENED_ELSEWHERE_MESSAGE } fr
 import { getMetaT } from "@/lib/i18n/server";
 import { msg } from "@/lib/i18n/translate";
 import { overLimit, visitorKey } from "@/lib/limits";
+import { planState } from "@/lib/paid-plans";
 import { signInHref } from "@/lib/sign-in-href";
 import { openedElsewhere } from "@/lib/way-back";
 import { passedAgeGate } from "../step-in/access";
@@ -62,7 +63,11 @@ export async function typedTooMuch(db: Db, req: Request, sess: Session): Promise
   if (await overLimit(db, "companion", sess.userId, COMPANION_LIMITS)) return no(t("That's a lot of talking for now. Take a breather and come back in a bit."));
   const visitor = sess.authenticated ? null : visitorKey(req.headers);
 
-  if (visitor && (await overLimit(db, "companion_guest", visitor, COMPANION_GUEST_IP_LIMITS))) return no(t("That's a lot of talking from here for now. A free account lifts the limit."));
+  // The address's bucket is for visitors (a cookie is free): one who pays for the plan is past it, and is only asked
+  // about once the bucket is full.
+  if (visitor && (await overLimit(db, "companion_guest", visitor, COMPANION_GUEST_IP_LIMITS)) && !(await planState(db, sess.userId, "companion")).active) {
+    return no(t("That's a lot of talking from here for now. A free account lifts the limit."));
+  }
 
   return null;
 }

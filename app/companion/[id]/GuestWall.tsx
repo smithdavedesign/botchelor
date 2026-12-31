@@ -56,6 +56,14 @@ export default function GuestWall({
     );
   }
 
+  // The plan, for a visitor too (lib/guest-checkout.ts): quiet, under the wall's own ways on.
+  const plan = allowance.plan_open && (
+    <p className="text-me-ways">
+      <Link className="linklike small" href="/companion/plan" data-track="companion-guest-plan">
+        {t("or talk without a limit: the Companion Plan, {price}, no account needed", { price: allowance.price })}
+      </Link>
+    </p>
+  );
   const others = (
     <p className="text-me-ways">
       {google && (
@@ -101,6 +109,7 @@ export default function GuestWall({
           </p>
         )}
         {others}
+        {plan}
       </div>
     );
   }
@@ -127,6 +136,7 @@ export default function GuestWall({
         track="companion-way-back-wall"
       />
       {others}
+      {plan}
     </div>
   );
 }

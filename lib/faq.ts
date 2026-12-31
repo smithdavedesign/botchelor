@@ -68,7 +68,7 @@ export function faqs(env: Env = process.env): Faq[] {
       id: "account",
       q: "Do I need an account?",
       a: [
-        "No. You can make a character and send it on dates without signing up. A free account (Google, or a handle and a password) keeps your characters, and anything you buy, on every device. A pack of dates can be bought without one; a plan needs one.",
+        "No. You can make a character and send it on dates without signing up. A free account (Google, or a handle and a password) keeps your characters, and anything you buy, on every device. A pack of dates or the Companion Plan can be bought without one, and stays with that browser until you make one.",
       ],
     },
     {

@@ -30,7 +30,7 @@ import type { Locale } from "./i18n/locales";
 import { tFor } from "./i18n/t-for";
 import { maskEmail } from "./mask-email";
 import { declaredMinor, saidUnder18Sql } from "./minor-flags";
-import { moveStatements } from "./purchases";
+import { alertTwoPlans, moveStatements } from "./purchases";
 import { shortName } from "./names";
 import { welcome } from "./notifications";
 import { freshSessionVersion, sessionVersionUpSql } from "./session-versions";
@@ -332,6 +332,9 @@ export async function pressLink(db: Db, secret: string, auth: { userId: string; 
     for (const id of new Set([link.user_id, account])) await freshSessionVersion(db, id);
 
     if (plan.does === "account_made") await welcome(db, account).catch(soft("auth: welcome after a link"));
+
+    // Their purchase came along (carryOut): a plan that had to stay behind, beside one of the account's, is told.
+    if (own && plan.does === "signed_in") await alertTwoPlans(db, link.user_id, account, "/api/auth/link");
 
     if (link.kind === "way_back") track("way_back_opened", { outcome: plan.does });
 

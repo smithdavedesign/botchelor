@@ -1,5 +1,5 @@
 /**
- * Buying a date pack with no account (docs/accounts-and-byok.md, "Buying without an account").
+ * Buying with no account (docs/accounts-and-byok.md, "Buying without an account").
  *
  * Until 2026-12-31 every Buy asked for an account first (#119, 2026-10-16: "bought tokens hang off the buyer's id, and
  * an anonymous id is a cookie in one browser"). In the 60 days before, two people pressed Buy and both left at that
@@ -16,10 +16,12 @@
  *  - purchases move only at a sign-in with a password or Google, in the browser that paid.
  * A cookie lost before any of that is put right by hand from the Stripe receipt, as the terms say.
  *
- * Packs only: a plan still needs an account (app/api/plans/checkout).
+ * The Companion Plan too (app/api/plans/checkout): a visitor's messages have no limit at once in the browser that
+ * paid. Voice notes, pictures, calls and the other things that ask for an account still do, and say so.
  */
 import { AGENT_SQL, CREDENTIAL_SQL } from "./account-claim";
 import type { Db } from "./db";
+import { clientMsg } from "./i18n/translate";
 import { saidUnder18Sql } from "./minor-flags";
 import { checkRateLimitDb } from "./rate-limit";
 
@@ -29,12 +31,14 @@ type Env = Record<string, string | undefined>;
 export const guestCheckoutOn = (env: Env = process.env): boolean => env.GUEST_CHECKOUT !== "0";
 
 /**
- * SQL: whether `id` (a SQL expression) is a buyer's id with no way to sign in: it has a paid order and no account. Kept, it
+ * SQL: whether `id` (a SQL expression) is a buyer's id with no way to sign in: it has a paid order or a plan, and no account. Kept, it
  * stops being one: the account is the proof from then on. A Buy that was pressed and not paid doesn't count: holding a
  * link for somebody who only looked at Stripe's page would tell them they bought something, and keep them out of their
  * own chat on another device.
  */
-export const unkeptBuyerSql = (id: string): string => `(exists (select 1 from orders o where o.user_id = ${id} and o.status = 'paid') and not ${CREDENTIAL_SQL(id)})`;
+export const unkeptBuyerSql = (id: string): string =>
+  `((exists (select 1 from orders o where o.user_id = ${id} and o.status = 'paid') or exists (select 1 from plan_entitlements p where p.user_id = ${id}))
+    and not ${CREDENTIAL_SQL(id)})`;
 
 /** Whether this id paid for something and has no account. */
 export async function isUnkeptBuyer(db: Db, id: string): Promise<boolean> {
@@ -43,7 +47,22 @@ export async function isUnkeptBuyer(db: Db, id: string): Promise<boolean> {
   return rows[0]?.buyer === true;
 }
 
+
 export type GuestRefusal = "agent" | "has_account" | "under_18" | "too_many";
+
+/** What each refusal answers with (app/api/checkout, app/api/plans/checkout). */
+export const GUEST_REFUSED: Record<GuestRefusal, { status: number; error: string; message: string }> = {
+  agent: { status: 403, error: "account_required", message: clientMsg("Sign in or create an account to buy. Nothing was charged.") },
+  has_account: { status: 401, error: "account_required", message: clientMsg("Sign in or create an account to buy. Nothing was charged.") },
+  under_18: { status: 403, error: "adults_only", message: clientMsg("Botchelor is 18+. Nothing was charged.") },
+  too_many: { status: 429, error: "rate_limited", message: clientMsg("Too many checkouts from here. Nothing was charged. Try again in an hour.") },
+};
+
+/** A browser that sent no session was just given one (the answer's cookie): the same press again carries it. */
+export const SESSION_STARTED = {
+  error: "session_started",
+  message: clientMsg("This browser isn't keeping cookies, so a purchase couldn't stay with it. Nothing was charged."),
+} as const;
 
 /**
  * Why a visitor with no account may not start a checkout, or null: an agent's id (a bearer token, never a buyer), an id
@@ -67,15 +86,19 @@ export async function guestRefusal(db: Db, id: string, connection: string | null
   return (await checkRateLimitDb(db, connection ?? "unknown", "guest_checkout")).ok ? null : "too_many";
 }
 
-/** What a visitor with no account holds that a lost cookie would lose: their paid dates. Null with nothing paid. */
-export async function boughtAsGuest(db: Db, id: string): Promise<{ dates: number } | null> {
-  const { rows } = await db.query<{ dates: number }>(
-    `select coalesce(sum(o.episodes), 0)::int as dates from orders o
-      where o.user_id = $1 and o.status = 'paid' and o.kind = 'episode_pack' and not ${CREDENTIAL_SQL("$1")}`,
+/**
+ * What a visitor with no account holds that a lost cookie would lose: their paid dates, and whether they have a plan
+ * (running or not: the row is what Stripe's renewals find). Null with nothing paid.
+ */
+export async function boughtAsGuest(db: Db, id: string): Promise<{ dates: number; plan: boolean } | null> {
+  const { rows } = await db.query<{ dates: number; plan: boolean; account: boolean }>(
+    `select (select coalesce(sum(o.episodes), 0)::int from orders o where o.user_id = $1 and o.status = 'paid' and o.kind = 'episode_pack') as dates,
+            exists (select 1 from plan_entitlements p where p.user_id = $1) as plan,
+            ${CREDENTIAL_SQL("$1")} as account`,
     [id],
   );
 
-  const dates = rows[0]?.dates ?? 0;
+  const r = rows[0];
 
-  return dates > 0 ? { dates } : null;
+  return r && !r.account && (r.dates > 0 || r.plan) ? { dates: r.dates, plan: r.plan } : null;
 }
