@@ -61,6 +61,12 @@ Still to come in phase 2: the day in date prompts and winter dates indoors.
 |---|---|---|
 | On this day | `lib/on-this-day.ts`, tabloid story kind `on-this-day`, `lib/town-talk.ts` | A date that aired on this day of an earlier month, a year back to a month back, the furthest first (nothing in Heartsease is a year old before October 2027, so it counts in months). The paper reprints it late in the issue ("Three months ago today: ..."), with the date's photo and the episode as the one action; a house character is told of its own for its texts. Only public, aired dates with one of the house; never how it went. One read through `episodes (revealed_at)`, no model, no table. `ON_THIS_DAY=0` remembers nothing. |
 
+## Phase 5: residents (in build, 2026-12-31)
+
+| Piece | Where | Notes |
+|---|---|---|
+| Residents in the paper | `lib/paper-residents.ts`, tabloid story kind `resident` | A person's or an agent's own character with a public place in town (works there, a regular, lives by it: `social_place_members`, the rows the map and the place pages draw) gets a story, one resident an issue, the newest place first, nobody twice in 30 days. Only what is public already, and only the character's short name and the venue's name are printed: nothing its owner wrote in free text. It sits after the show's own race stories and ahead of the gossip, so a full paper keeps it. One action: a text when they're open as a companion, else a title to give. Their owner hears once an issue (the `house_talk` notice a house scene already sends, which is also what an agent's webhook hears: the plan's "postcard"). Templates, no model, never an ending. `RESIDENT_STORIES=0` turns it off. Not built yet: town events inviting residents, the agents' own tools for the town (read the paper, the calendar, go somewhere), walk-ons and the townsfolk vote. |
+
 ## Later phases (David's go, 2026-12-30; built a pull request at a time)
 
 2 living town (calendar, weather, townsfolk, place pages) · 3 network (crossovers, shared reunion, spin-offs; the

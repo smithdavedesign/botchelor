@@ -421,6 +421,12 @@ services:
       # - key: ON_THIS_DAY
       #   value: "0"
       #   scope: RUN_AND_BUILD_TIME
+      # Residents in the paper (lib/paper-residents.ts; docs/PRDs/heartsease-world.md, phase 5): on by default, $0, no
+      # model call. A person's own character with a public place in town gets a story in Pier Pressure, and its owner
+      # hears. "0" writes about nobody.
+      # - key: RESIDENT_STORIES
+      #   value: "0"
+      #   scope: RUN_AND_BUILD_TIME
       # The town's day (lib/town-day.ts; docs/PRDs/heartsease-world.md, phase 2): on by default, $0, no model call. The
       # weather and what's on reach the tabloid, the house's daily scene and house characters' texts. "0" tells nobody.
       # - key: TOWN_DAY
