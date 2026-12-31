@@ -112,7 +112,7 @@ export type CanonContradiction = { rule: CanonRule; season_id: string; character
 type Checked = Pick<CanonRow, "character_id" | "season_id" | "at" | "source"> & { kind: string };
 
 /** A ceremony's kinds that only somebody still on the show can get. */
-const STILL_IN: readonly CanonKind[] = ["rose", "date_rose", "saved", "final_rose", "runner_up"];
+const STILL_IN: ReadonlySet<string> = new Set<CanonKind>(["rose", "date_rose", "saved", "final_rose", "runner_up"]);
 
 const groupBy = <T>(rows: readonly T[], key: (r: T) => string): Map<string, T[]> => {
   const out = new Map<string, T[]>();
@@ -132,7 +132,7 @@ export function canonContradictions(rows: readonly Checked[]): CanonContradictio
       if (has("final_rose") && has("runner_up")) found.push({ rule: "won_and_lost", season_id: season, character_ids: [id], detail: "the final rose and the runner-up's place in the same season" });
       const sentHome = mine.filter((r) => r.kind === "sent_home").sort((a, b) => a.at.localeCompare(b.at));
       if (sentHome.length > 1) found.push({ rule: "sent_home_twice", season_id: season, character_ids: [id], detail: `sent home ${sentHome.length} times in one season` });
-      const later = sentHome.length ? mine.filter((r) => (STILL_IN as readonly string[]).includes(r.kind) && r.at > sentHome[0].at) : [];
+      const later = sentHome.length ? mine.filter((r) => STILL_IN.has(r.kind) && r.at > sentHome[0].at) : [];
       if (later.length) found.push({ rule: "back_after_sent_home", season_id: season, character_ids: [id], detail: `${later[0].kind} (${later[0].source}) after being sent home (${sentHome[0].source})` });
     }
   }

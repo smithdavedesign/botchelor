@@ -47,7 +47,7 @@ async function aired(n: number) {
     }
     await t.db.query(`update episodes set revealed_at = $2, visibility = 'public' where id = $1`, [id, new Date(Date.now() - (n - i) * MIN).toISOString()]);
   }
-  return character.id as string;
+  return String(character.id);
 }
 
 const night = (year: number, winners: { id: string; category: string }[], heldAt = new Date(Date.now() - 60 * MIN).toISOString()) =>

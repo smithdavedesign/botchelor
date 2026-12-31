@@ -211,8 +211,9 @@ the container. Ways to cut the restarts themselves, each David's call because it
   back with the switch.
 - **`CHARACTER_CANON`** (the show's app, not a secret; on unless `0`): a character's canon (`lib/character-canon.ts`,
   [character-depth.md](character-depth.md) §12a): what each rose ceremony did to the cast, written at the ceremony with
-  no model call, carried in their own date prompts and as a small capped move on their signals. `0` turns all of it off;
-  rows already written stay.
+  no model call, carried in their own date prompts and as a small capped move on their signals. The daily job adds the
+  town's own lines (`lib/canon-ledger.ts`: a title won at the Awards night, a secret that came out), words only. `0` turns
+  all of it off; rows already written stay.
 - **`LIFE_DATES_PER_DAY`** (the show's app, not a secret; default `30`): how many life dates the daily job books a day
   (`lib/character-life.ts weeklyLifeDates`): the house takes each owned character out once a week, house-paid, on the
   show's model (~1¢ each). `0` turns them off without a deploy; nothing books while `BOTCHELOR_PAUSE` is on or the paid
