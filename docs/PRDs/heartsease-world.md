@@ -21,6 +21,18 @@ you back. The town existed in code but was invisible; phase 1 gives it a public 
 | The version they didn't print | `lib/town-talk.ts` `insider` | A Companion plan holder gets the character's own side of today's story; everyone else gets a tease. |
 | Heartsease today | `app/HeartseaseToday.tsx` on home and Watch | One row, not one per feature. |
 
+## Phase 2: a living town (in build, 2026-12-30: "Build the rest of heartsease world")
+
+| Piece | Where | Notes |
+|---|---|---|
+| The town's day | `lib/town-day.ts` `townDay`, `townDayLine` | Today's weather in the season's words and what's on, dealt from the date: no table, no model. `TOWN_DAY=0` tells nobody. |
+| The calendar and the week's surprise | `lib/town-map.ts` `TOWN_EVENTS`, `TOWN_SURPRISES`, `townSurpriseOn` | Eleven fixed days a year (the February heatwave that isn't; the power out at the house on storm night) and one written surprise a week, on a day dealt from the week. Every surprise comes round once before any repeats; a calendar day outranks it. The walkable town still shows the fixed days only. |
+| In the tabloid | `lib/tabloid.ts` `today`, story kind `town-day` | A calendar day, a surprise or a sea fog becomes a story right after Spotted: a local is quoted by name (`townSourceFor`), a house character between shows saw it, and the one action is a text to them. Gull is named as the photographer in Spotted. |
+| In the house and in texts | `lib/house-scenes.ts` `SceneFacts.town`, `lib/town-talk.ts` | The daily scene's writer is told what's outside as colour. A house character's texts carry the day after their three town lines. |
+
+Still to come in phase 2: the day in date prompts and winter dates indoors, the missing locals, the town strip, a page
+per place and landmarks.
+
 ## Rules
 
 - **Never an ending.** No world surface says how a date ended: Spotted stories and Swoon captions say who and where and

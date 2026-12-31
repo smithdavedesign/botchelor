@@ -3,7 +3,8 @@
  * hourly lobby job writes the day's issue from what's public: dates that aired yesterday (Spotted, with the date's own
  * snapshot), the house's unfollows on Swoon (lib/swoon.ts), a blind item about the season's chosen villain or schemer,
  * an old favourite seen around town (lib/town.ts), someone from a cast member's family (lib/character-bible.ts) and who
- * leads a title in the Heartsease Awards (lib/ratings.ts).
+ * leads a title in the Heartsease Awards (lib/ratings.ts), and the town's own day (lib/town-day.ts): what the calendar
+ * or the week's surprise has on, or a fog, with a local quoted and someone between shows who saw it.
  *
  *  - Never an ending: a Spotted story says who and where, never how it went, and points at the episode. A date's ending
  *    is the engine's and the episode's (lib/engine.ts never reads any of this).
@@ -29,6 +30,8 @@ import { seasonStorylines } from "./season-storyline";
 import { soft } from "./soft";
 import { unfollowWatch } from "./swoon";
 import { inTownNow, townSpotOf, TOWN_SPOTS } from "./town";
+import { townDay, townDayOn, townSourceFor, type TownHappening } from "./town-day";
+import { neighbourhoodOfSlug } from "./town-map";
 import { venueName } from "./venues";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -40,7 +43,7 @@ export const TABLOID_MAX_STORIES = 8;
 
 export const pierPressureOn = (env: Record<string, string | undefined> = process.env): boolean => env.PIER_PRESSURE?.trim() !== "0";
 
-export type StoryKind = "spotted" | "danger" | "rivals" | "quote" | "unfollow" | "blind" | "town" | "family" | "title" | "crossover";
+export type StoryKind = "spotted" | "town-day" | "danger" | "rivals" | "quote" | "unfollow" | "blind" | "town" | "family" | "title" | "crossover";
 export type StoryAction = { kind: "watch" | "text" | "vote"; href: string };
 export type TabloidStory = {
   kind: StoryKind;
@@ -69,6 +72,11 @@ export type TabloidFacts = {
   unfollows: { from: string; from_name: string; to: string; to_name: string; state: "unfollowed" | "refollowed" }[];
   blind: { role: string; season: string } | null;
   town: { id: string; name: string; line: string; neighbourhood: string } | null;
+  /**
+   * The town's own day (lib/town-day.ts): what's on, or a fog, with the local the paper quotes and a house character
+   * between shows who was there (the story's one action is a text to them). Null on a plain day, or with nobody in town.
+   */
+  today: { sky: string; happening: TownHappening | null; source: { name: string; role: string; quote: string }; witness: { id: string; name: string } } | null;
   family: { id: string; name: string; person: string; who: string } | null;
   title: { id: string; name: string; label: string; count: number } | null;
   crossover: { id: string; name: string } | null;
@@ -128,6 +136,14 @@ export async function tabloidFacts(db: Db, now: Date = new Date()): Promise<Tabl
   const between = house.filter((c) => inTownNow(c.id, isOnSeasonCast(c.id, now), now) && TOWN_SPOTS[c.id]);
   const townPick = between.length ? pick(between, day, "town") : null;
   const townSpot = townPick ? townSpotOf(townPick.id) : null;
+  // The town's day: a calendar day, the week's surprise or a fog, seen by someone between shows who lives on that street
+  // if anyone does (never the one "Seen in" already has).
+  const sky = townDay(now);
+  const street = sky.happening?.slug ?? "the-front";
+  const others = between.filter((c) => c.id !== townPick?.id);
+  const locals = others.filter((c) => townSpotOf(c.id)?.neighbourhood === neighbourhoodOfSlug(street)?.name);
+  const witness = townDayOn() && (sky.happening || sky.weather === "fog") ? (locals.length ? pick(locals, day, "witness") : others.length ? pick(others, day, "witness") : null) : null;
+  const source = townSourceFor(street, day);
   const withFamily = house.filter((c) => (bibleFor(c.id)?.off_camera.length ?? 0) > 0 && c.id !== townPick?.id);
   const famPick = withFamily.length ? pick(withFamily, day, "family") : null;
   const person = famPick ? pick(bibleFor(famPick.id)!.off_camera, day, "family-person") : null;
@@ -146,6 +162,7 @@ export async function tabloidFacts(db: Db, now: Date = new Date()): Promise<Tabl
     unfollows,
     blind,
     town: townPick && townSpot ? { id: townPick.id, name: shortName(townPick.name), line: townSpot.line, neighbourhood: townSpot.neighbourhood } : null,
+    today: witness ? { sky: sky.sky, happening: sky.happening, source: { name: source.name, role: source.role, quote: source.lines[0].text }, witness: { id: witness.id, name: shortName(witness.name) } } : null,
     family: famPick && person ? { id: famPick.id, name: shortName(famPick.name), person: person.name, who: person.who } : null,
     title: leader ? { id: leader.id, name: shortName(leader.name), label: titleCat.board, count: leader.count } : null,
     crossover: crossoverWeek && b ? { id: b.id, name: shortName(b.name) } : null,
@@ -159,6 +176,7 @@ const SPOTTED_HEADLINES = ["SPOTTED: {a} and {b} at {place}", "{a} and {b}: we h
 const SPOTTED_BODIES = [
   "Our photographer caught them mid-conversation. How it ended? We're not saying. Neither are they.",
   "A source at the next table says it was 'a lot'. We'll let you decide what that means.",
+  "Gull, our photographer, got the shot from across the road and says he didn't need the long lens.",
   "One of them laughed at the other's joke. Only one. Draw your own conclusions.",
 ];
 const BLIND = {
@@ -189,6 +207,21 @@ export function buildIssue(f: TabloidFacts): TabloidIssue {
       image: datePhotoPath(d.episode_id),
       character_ids: [d.a, d.b],
       action: { kind: "watch", href: `/episodes/${encodeURIComponent(d.episode_id)}` },
+    });
+  }
+  // The town's own day, early so a busy day's cut (TABLOID_MAX_STORIES) can't lose it.
+  if (f.today) {
+    const { happening: h, source, witness: w, sky } = f.today;
+    const quoted = `${source.name}, ${source.role}, was asked for a comment: "${source.quote}"`;
+    stories.push({
+      kind: "town-day",
+      headline: h ? `${h.name}: ${w.name} saw it all` : `Sea fog over Heartsease. ${w.name} was out in it.`,
+      body: h
+        ? `${h.line} ${quoted} ${w.name} was ${h.where} for the whole thing.`
+        : `${sky.charAt(0).toUpperCase()}${sky.slice(1)}. Gull, our photographer, came back with forty pictures of grey and one of his own thumb. ${w.name} was seen walking home through it, with or without company. We couldn't tell.`,
+      image: null,
+      character_ids: [w.id],
+      action: { kind: "text", href: textHref(w.id) },
     });
   }
   const lead = f.lead?.name ?? "the lead";
