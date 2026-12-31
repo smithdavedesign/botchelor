@@ -54,6 +54,7 @@ import { computeSocialMetrics, METRICS_BUDGET_MS } from "@/lib/social/metrics-jo
 import { settleSuggestions } from "@/lib/social/suggest";
 import { alertLowBalances } from "@/lib/spend";
 import { digestFailed, sendMetricsDigest } from "@/lib/metrics-digest";
+import { inviteResidents } from "@/lib/resident-invites";
 
 // A fresh template date (~10 model calls) plus a few backfilled conversations (~8 calls each).
 export const maxDuration = 300;
@@ -202,6 +203,9 @@ async function people({ db, step, soft, t0 }: Ctx): Promise<PartResult> {
   const planReminders = await step("plan_reminders", () => sendPlanReminders(db).catch(soft("plan_reminders", 0)));
   // "Likes waiting" (never who) to owners away a day whose characters don't answer for themselves (lib/away.ts).
   const likesNudged = await step("likes_nudged", () => nudgeLikesWaiting(db).catch(soft("likes_nudged", 0)));
+  // Residents are invited to the town's days (lib/resident-invites.ts): on a calendar day's first day, each person whose
+  // own character has a public place in town hears once. 0 on any other day.
+  const residentInvites = await step("resident_invites", () => inviteResidents(db).catch(soft("resident_invites", 0)));
   // A quiet week (lib/reengage.ts): the week's best date to opted-in people gone 7 days, once a month at most.
   const weekBest = await step("week_best", () => nudgeQuietWeek(db).catch(soft("week_best", 0)));
   // The agent funnel's day-7 return (lib/agent-funnel): agents back 6-8 days after their first date.
@@ -229,6 +233,7 @@ async function people({ db, step, soft, t0 }: Ctx): Promise<PartResult> {
       ad_renewal_reminders: renewalReminders,
       plan_reminders: planReminders,
       likes_nudged: likesNudged,
+      resident_invites: residentInvites,
       agent_day_7_returns: day7,
       matchmaker_picks: matchmaker,
     },
