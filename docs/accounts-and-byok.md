@@ -341,7 +341,8 @@ cascading its keys; `DELETE /api/me` then ends the account's sessions and clears
 
 Every Buy asked for an account first from #119 (2026-10-16): a purchase hangs off the buyer's id, and a visitor's id is
 one browser's cookie. In the 60 days to 2026-12-29, 25 people opened the shop, two pressed Buy, and both left at that
-sheet within seconds. David, 2026-12-29: "Agree to" checkout for guests. So a visitor may buy a date pack now.
+sheet within seconds. David, 2026-12-29: "Agree to" checkout for guests. So a visitor may buy a date pack now, and
+the Companion Plan.
 
 - **Who may:** a visitor whose request carried a signed session (`bz_sess`). `POST /api/checkout` makes the pending order
   on that id and answers with Stripe's link and `guest: true`. A browser that sent no session is given one and asked to
@@ -380,8 +381,34 @@ sheet within seconds. David, 2026-12-29: "Agree to" checkout for guests. So a vi
     looked at Stripe's page and backed out from their own chat on another device, and tell them they had bought;
   - the page of a held link still shows its button; the press says why not (`describeLink` doesn't ask);
   - a date taken from a pack before the sign-in and given back after it (a date that failed) is given to the old id.
-- **Not yet:** a plan for a visitor (the Companion Plan still needs an account), and an email to the address Stripe was
-  given whose button keeps the purchase. The design, its reviews and what they found are in the pull request.
+- **The Companion Plan too** (since the second pull request, 2026-12-31). `POST /api/plans/checkout` takes a visitor the
+  same way (the session rule, `guestRefusal`, the 18+ gate, both boxes). Once Stripe says it started, their messages
+  have no limit in that browser: `companionAllowance` gives a visitor with a running plan a member's answer, and the
+  limit an address shares among visitors no longer stops them (`typedTooMuch`). Voice notes, pictures, calls, Telegram
+  and Discord still ask for an account, and the plan's page says so beside the button. The page shows their plan and
+  the keep card; the visitor's wall in a chat names the plan (`plan_open`). `GET /api/plans` answers for a visitor's
+  signed session, never a bare id. The confirmation, which goes to the address Stripe was given, says how to keep it.
+  - **At a sign-in** the plan moves with the rest (`moveStatements`). What decides is whether Stripe will bill again
+    (`status = 'active'`), not whether time is left: the visitor's plan goes into an account with none, and over one of
+    the account's own that won't renew (cancelled, run out) when the visitor's renews or is the only one with time left.
+    Two that both renew stay where they are and the house is told ("One person, two running plans"): that is two
+    subscriptions, and only a person can say which to cancel. An account's renewing plan is never taken away, even days
+    past its date while Stripe retries the card.
+  - **Nobody is sold the plan twice:** a checkout for an id whose plan is running answers 409 `already_subscribed`,
+    an account's too. And a subscription that starts for somebody whose plan already renews under another one (a
+    Subscribe pressed with no account, then a sign-in, then the payment) is not written over the first: the plans
+    webhook leaves the row, answers `second_subscription` and tells the house (`renewsUnderAnother`).
+  - **A visitor with a plan talks with anybody:** opening somebody new asks for no free replies and has no cap on
+    how many (`guestLeft`, `guestOpening`).
+  - **The way to cancel is on the plan's page for everybody** (Stripe's billing portal, by the address they paid
+    with), so somebody whose plan the page can't see, the cookie gone, can still stop it.
+  - **A buyer's id** is one with a paid order or a plan's row, and no account. Over MCP an id with a plan or a
+    Subscribe is refused as an agent's, like one with an order.
+  - **Left open:** with `COMPANION_GUEST_REPLIES=0` (visitors can't chat at all) a visitor's plan is no use until they
+    make an account; nothing remembers a free trial, for accounts either, so it can be taken again with a new cookie,
+    bounded by 6 checkouts an hour a connection and Stripe's card step.
+- **Not yet:** an email to the address Stripe was given whose button keeps the purchase. The design, its reviews and
+  what they found are in the pull requests.
 - **Tests:** `tests/guest-checkout.test.ts`; `tests/buy-needs-account.test.ts` holds the switch at 0.
 
 ## Ownership: your characters are yours (`app/api/characters/[id]`)

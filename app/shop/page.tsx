@@ -194,7 +194,7 @@ export default async function ShopPage({ searchParams }: { searchParams: SearchP
           {t("Thanks! Your {units} are added as soon as Stripe confirms the payment, usually within a few seconds. Refresh if they aren't here yet.", { units })}
         </p>
       )}
-      {keep && <KeepCard t={t} google={googleConfigured()} units={units} />}
+      {keep && <KeepCard t={t} google={googleConfigured()} back="/shop" units={units} />}
       {!open && <p className="notice">{t("Purchases open soon. Everything else on Botchelor is free.")}</p>}
 
       <ul className="money-tiles">

@@ -4,7 +4,7 @@ import { track } from "@/lib/analytics";
 import { sessionsSignable } from "@/lib/auth";
 import { catalogItem, PACK_SKUS } from "@/lib/catalog";
 import { getDb } from "@/lib/db";
-import { guestCheckoutOn, guestRefusal, type GuestRefusal } from "@/lib/guest-checkout";
+import { GUEST_REFUSED, guestCheckoutOn, guestRefusal, SESSION_STARTED } from "@/lib/guest-checkout";
 import { handle, json, parseBody, readJson, session } from "@/lib/http";
 import { clientMsg } from "@/lib/i18n/translate";
 import { visitorKey } from "@/lib/limits";
@@ -32,13 +32,6 @@ const CheckoutInput = z.object({
  * is given one and asked to press again (409 session_started), and one that still sends none isn't keeping cookies, so
  * nothing it bought could stay with it. With GUEST_CHECKOUT=0, as before: 401 account_required.
  */
-const GUEST_REFUSED: Record<GuestRefusal, { status: number; error: string; message: string }> = {
-  agent: { status: 403, error: "account_required", message: clientMsg("Sign in or create an account to buy. Nothing was charged.") },
-  has_account: { status: 401, error: "account_required", message: clientMsg("Sign in or create an account to buy. Nothing was charged.") },
-  under_18: { status: 403, error: "adults_only", message: clientMsg("Botchelor is 18+. Nothing was charged.") },
-  too_many: { status: 429, error: "rate_limited", message: clientMsg("Too many checkouts from here. Nothing was charged. Try again in an hour.") },
-};
-
 export const POST = handle(async (req) => {
   const sess = session(req);
   if (inStoreApp(req.headers)) return json(NOT_SOLD_IN_APP, 403, sess);
@@ -70,7 +63,7 @@ export const POST = handle(async (req) => {
 
   // A visitor's purchase lives on the id in their cookie: no order for an id this browser hasn't shown it keeps.
   if (guest && signedAnonymousId(req) !== sess.userId) {
-    return json({ error: "session_started", message: clientMsg("This browser isn't keeping cookies, so a purchase couldn't stay with it. Nothing was charged.") }, 409, sess);
+    return json(SESSION_STARTED, 409, sess);
   }
 
   const db = await getDb();

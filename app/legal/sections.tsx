@@ -456,8 +456,8 @@ export function TermsSections() {
       </p>
       <p>
         A pack belongs to whoever bought it. Bought signed in, it follows you to any device you sign in on. Bought with no
-        account, it stays with the browser you paid in until you make an account there, which keeps it; a plan needs an
-        account. If your dates don&apos;t appear, or went with a browser&apos;s cookies, email us your Stripe receipt and
+        account, it stays with the browser you paid in until you make an account there, which keeps it; the same goes for
+        a plan. If your dates don&apos;t appear, or went with a browser&apos;s cookies, email us your Stripe receipt and
         we&apos;ll add them. Premium house characters and profile frames
         aren&apos;t on sale. Tokens are a licence to use a feature, not money: they can&apos;t be cashed out or
         transferred.
@@ -512,7 +512,7 @@ export function TermsSections() {
           <strong>A receipt and a reminder.</strong> We email you when the plan starts, with these terms and how to cancel, and at least once a year while
           it runs.
         </li>
-        <li>It&apos;s for one adult with an account. Sharing it isn&apos;t allowed, and fair use is for talking, not for scripts.</li>
+        <li>It&apos;s for one adult: their account, or the browser it was bought in until they make one. Sharing it isn&apos;t allowed, and fair use is for talking, not for scripts.</li>
         <li id="companion-extras">
           <strong>Extras.</strong> The plan includes {COMPANION_EXTRAS.voice.included} voice notes a calendar month (a companion&apos;s reply recorded in
           their own voice). Past that, and without the plan, a bought token from a pack buys {COMPANION_EXTRAS.voice.bundle} voice notes, which never expire.

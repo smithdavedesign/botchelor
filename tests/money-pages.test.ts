@@ -9,16 +9,19 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 const jar = vi.hoisted(() => ({ cookies: new Map<string, string>() }));
+
 vi.mock("next/headers", () => ({
   cookies: async () => ({ get: (name: string) => (jar.cookies.has(name) ? { name, value: jar.cookies.get(name)! } : undefined), has: (name: string) => jar.cookies.has(name), getAll: () => [] }),
   headers: async () => new Headers(),
 }));
+
 vi.mock("next/navigation", async (original) => ({
   ...(await original<typeof import("next/navigation")>()),
   useRouter: () => ({ refresh() {}, push() {}, replace() {}, back() {}, prefetch() {} }),
   usePathname: () => "/",
   useSearchParams: () => new URLSearchParams(),
 }));
+
 import type { ReactNode } from "react";
 import { prerender } from "react-dom/static";
 import { companionFreePerDay } from "@/lib/companion-plan";
@@ -31,6 +34,7 @@ import { startTestDb } from "./helpers";
 /** The page as the server streams it, its text-node markers dropped so words can be matched across them. */
 async function render(node: ReactNode): Promise<string> {
   const { prelude } = await prerender(node);
+
   return (await new Response(prelude).text()).replace(/<!-- -->/g, "");
 }
 
@@ -160,6 +164,7 @@ describe("/companion/plan: the price over the faces, Free beside the plan", () =
   afterAll(async () => {
     await t.close();
   });
+
   const openPlan = () => {
     notDeployed();
     vi.stubEnv("COMPANION_OPEN", "1");
@@ -245,6 +250,35 @@ describe("/companion/plan: the price over the faces, Free beside the plan", () =
     expect(html).toContain("<h1>The Companion Plan</h1>");
     expect(html).not.toContain("Subscribe");
   });
+
+  it("lets a visitor subscribe with no account, and shows them their plan and how to keep it once they have (lib/guest-checkout.ts)", async () => {
+    openPlan();
+    const secret = ["money", "pages", "test", "secret", "0123456789abcdef"].join("-");
+    vi.stubEnv("SESSION_SECRET", secret);
+    const { default: PlanPage } = await import("@/app/companion/plan/page");
+    const { signSession } = await import("@/lib/auth");
+    const { grantPlan } = await import("@/lib/paid-plans");
+    const visitor = crypto.randomUUID();
+    jar.cookies.set("bz_sess", signSession({ uid: visitor, authenticated: false }, { SESSION_SECRET: secret })!);
+
+    const before = await render(await PlanPage({ searchParams: Promise.resolve({}) }));
+    expect(before).toContain("No account needed: your messages have no limit at once, in this browser");
+    expect(before).toContain('href="/account?next=%2Fcompanion%2Fplan&amp;signin=1"');
+    expect(before).not.toContain("Sign in to subscribe");
+    expect(before).not.toContain("Keep what you bought");
+
+    await grantPlan(t.db, visitor, "companion", "initial", { periodEnd: new Date(Date.now() + 30 * 86_400_000), subscriptionId: "sub_page" });
+    const after = await render(await PlanPage({ searchParams: Promise.resolve({}) }));
+    expect(after).toContain("Your plan");
+    expect(after).toContain("Keep what you bought");
+    expect(after).toContain("Your plan is in this browser only.");
+    expect(after).not.toContain('id="plan-buy"');
+
+    // With the account wall back, a visitor is asked to sign in, as before.
+    jar.cookies.clear();
+    vi.stubEnv("GUEST_CHECKOUT", "0");
+    expect(await render(await PlanPage({ searchParams: Promise.resolve({}) }))).toContain("Sign in to subscribe");
+  });
 });
 
 describe("/agents/pricing: stat chips over what's free, and the operator pass only while it's offered", () => {
@@ -293,6 +327,7 @@ describe("/agents/pricing: stat chips over what's free, and the operator pass on
 
   it("never offers the pass on the switch alone: no link, nothing to buy", async () => {
     notDeployed();
+
     for (const key of ["OPERATOR_PASS_LINK", "NEXT_PUBLIC_OPERATOR_PASS_LINK"]) vi.stubEnv(key, "");
     vi.stubEnv("OPERATOR_PASS_SALE", "1");
     vi.stubEnv("OPERATOR_PASS_ENABLED", "1");

@@ -277,7 +277,12 @@ describe("subscribing", () => {
   it("needs an account, the 18+ gate and both boxes, and sends a random checkout id, never the person's", async () => {
     vi.stubEnv("COMPANION_PLAN_LINK", LINK);
     const me = await person();
+    // A visitor may subscribe with no account since 2026-12-31 (tests/guest-checkout.test.ts): one with no session is
+    // given one and asked again, and with GUEST_CHECKOUT=0 it needs an account, as it did.
+    expect((await checkout(ok, "bz_adult=1")).status).toBe(409);
+    vi.stubEnv("GUEST_CHECKOUT", "0");
     expect((await checkout(ok, "bz_adult=1")).status).toBe(401);
+    vi.stubEnv("GUEST_CHECKOUT", "");
     expect((await checkout(ok, signedInCookie(me.id))).status).toBe(403);
     expect((await checkout({ ...ok, renews: false }, me.cookie)).status).toBe(422);
     const res = await checkout(ok, me.cookie);

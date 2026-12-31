@@ -2,7 +2,7 @@ import { z } from "zod";
 import { COMPANION_GUEST_OPEN_IP_LIMITS, COMPANION_OPEN_LIMITS, guestOpening, threadIdFor } from "@/lib/companion";
 import { FACT_MAX } from "@/lib/companion-memory";
 import { companionMemoryHref } from "@/lib/companion-shared";
-import { companionAllowance } from "@/lib/companion-plan";
+import { companionAllowance, guestLeft } from "@/lib/companion-plan";
 import { getDb } from "@/lib/db";
 import { handle, json, parseBody, readJson, session } from "@/lib/http";
 import { clientMsg } from "@/lib/i18n/translate";
@@ -61,7 +61,8 @@ export const POST = handle(async (req: Request, ctx: Ctx) => {
     if (await overLimit(db, "companion_open", sess.userId, COMPANION_OPEN_LIMITS)) return held("limit");
     if (!sess.authenticated) {
       const allowance = await companionAllowance(db, sess.userId, new Date(), process.env, { guest: true });
-      if ((await guestOpening(db, sess.userId, id, allowance.left ?? 0)).block) return held("guest");
+
+      if ((await guestOpening(db, sess.userId, id, guestLeft(allowance))).block) return held("guest");
       const visitor = visitorKey(req.headers);
       if (visitor && (await overLimit(db, "companion_guest_open", visitor, COMPANION_GUEST_OPEN_IP_LIMITS))) return held("limit");
     }

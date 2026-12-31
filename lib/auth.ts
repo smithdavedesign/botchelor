@@ -371,8 +371,8 @@ export async function hasAccount(db: Db, userId: string): Promise<boolean> {
 }
 
 /**
- * Whether this id is a website visitor's: it owns a character made on the website, or pressed Buy there (an order: a
- * visitor may buy with no account, lib/guest-checkout.ts, and nothing is sold over MCP). An agent's id owns only what it
+ * Whether this id is a website visitor's: it owns a character made on the website, or pressed Buy or Subscribe there (an
+ * order, a plan or its checkout: a visitor may buy with no account, lib/guest-checkout.ts, and nothing is sold over MCP). An agent's id owns only what it
  * made over MCP, and a visitor's identity is a signed cookie in their own browser, so an id like this was never handed
  * to an agent by us: over MCP it is refused (lib/mcp/dispatcher.ts), wherever the caller got it. Else whoever learnt a
  * buyer's id could spend their dates there, and one call would make it an agent's id, which no sign-in brings in.
@@ -380,7 +380,9 @@ export async function hasAccount(db: Db, userId: string): Promise<boolean> {
 export async function isWebIdentity(db: Db, userId: string): Promise<boolean> {
   const { rows } = await db.query(
     `select 1 where exists (select 1 from characters where owner_id = $1 and coalesce(created_via, 'web') <> 'mcp')
-                 or exists (select 1 from orders where user_id = $1)`,
+                 or exists (select 1 from orders where user_id = $1)
+                 or exists (select 1 from plan_entitlements where user_id = $1)
+                 or exists (select 1 from plan_checkouts where user_id = $1)`,
     [userId],
   );
 

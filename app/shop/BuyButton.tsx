@@ -40,7 +40,7 @@ export default function BuyButton({
     setError(null);
     setSignin(null);
     try {
-      const { status, data, message } = await startCheckout({ sku, attest: form.get("attest") === "on" });
+      const { status, data, message } = await startCheckout("/api/checkout", { sku, attest: form.get("attest") === "on" });
       // begin_checkout only once Stripe's page is opening; the account wall is checkout_blocked (app/conversion.ts).
       trackCheckoutAnswer(status, data, { sku, place });
       if (status === 200 && typeof data.url === "string") {

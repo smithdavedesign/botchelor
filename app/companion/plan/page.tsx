@@ -13,7 +13,7 @@ import { liveCallsOn } from "@/lib/companion-live";
 import { liveFaceMode } from "@/lib/live-face";
 import { COMPANION_FAIR_USE_PER_MONTH, companionAllowance, companionFreePerDay } from "@/lib/companion-plan";
 import { DEEP_TURNS, RECENT_TURNS } from "@/lib/companion-prompt";
-import { planLink, planPrice, planPriceCents, PLANS, yearSaving } from "@/lib/paid-plans";
+import { planLink, planPrice, planPriceCents, PLANS, portalLink, yearSaving } from "@/lib/paid-plans";
 import { getPublicCharacter } from "@/lib/game";
 import { shortName } from "@/lib/names";
 import { soft } from "@/lib/soft";
@@ -23,6 +23,10 @@ import { getLocale, getT, getMetaT } from "@/lib/i18n/server";
 import { HTML_LANG } from "@/lib/i18n/locales";
 import { english, type T } from "@/lib/i18n/translate";
 import { PlanCheckout, PlanWait } from "./PlanCheckout";
+import KeepCard from "@/app/shop/KeepCard";
+import { googleConfigured, sessionsSignable } from "@/lib/auth";
+import { boughtAsGuest, guestCheckoutOn } from "@/lib/guest-checkout";
+import { signInHref } from "@/lib/sign-in-href";
 import VoiceNote from "./VoiceNote";
 import { introAudioUrl, introOf } from "@/lib/cast-intros";
 import { FACE_LOOP_IDS } from "@/lib/face-loops";
@@ -130,8 +134,14 @@ export default async function CompanionPlanPage({ searchParams }: { searchParams
   const yearParts = yearPrice ? priceParts(yearPrice) : null;
   const yearWords = yearParts ? (yearParts.per === "a year" ? `${yearParts.amount} ${t("a year")}` : yearPrice!) : null;
   const year = yearWords ? { price: yearWords, save: yearSaving(planPriceCents("companion"), planPriceCents("companion", process.env, "year")) } : null;
+  // A visitor may subscribe with no account (lib/guest-checkout.ts): their plan is on this browser's session, and the
+  // page shows it as it shows a member's, with the card that says how to keep it.
+  const visitor = auth !== null && !auth.authenticated && sessionsSignable();
+  const visitorPlan = visitor && ((await boughtAsGuest(db, auth.userId))?.plan ?? false);
+  const buysAsVisitor = !auth?.authenticated && sessionsSignable() && guestCheckoutOn();
+  const portal = portalLink();
   const [a, people, voiceSample] = await Promise.all([
-    auth?.authenticated ? companionAllowance(db, auth.userId) : null,
+    auth?.authenticated || visitorPlan ? companionAllowance(db, auth.userId) : null,
     listCompanions(db, auth?.userId ?? "").catch(() => ({ threads: [] as CompanionListItem[], yours: [] as CompanionListItem[], cast: [] as CompanionListItem[] })),
     pickVoiceSample(db).catch(() => null),
   ]);
@@ -185,7 +195,7 @@ export default async function CompanionPlanPage({ searchParams }: { searchParams
               <p className="muted">{t("The plan isn't on sale right now.")}</p>
             ) : a?.admin ? (
               <p className="muted small">{t("You're an admin: companions have no limit for you.")}</p>
-            ) : !auth?.authenticated ? (
+            ) : !auth?.authenticated && !buysAsVisitor ? (
               <p className="cta-row">
                 <Link className="button" href="/account?next=%2Fcompanion%2Fplan">
                   {t("Sign in to subscribe")}
@@ -193,6 +203,12 @@ export default async function CompanionPlanPage({ searchParams }: { searchParams
               </p>
             ) : (
               <PlanCheckout price={priceWords} trialDays={trialDays} year={year} />
+            )}
+            {onSale && buysAsVisitor && (
+              <p className="small muted">
+                {t("No account needed: your messages have no limit at once, in this browser, and making an account afterwards keeps the plan on any device. Voice notes, pictures and calls ask for an account.")}{" "}
+                {fillNodes(t("Have an account? {link}."), { link: <Link href={signInHref("/companion/plan")}>{t("Sign in first")}</Link> })}
+              </p>
             )}
             {/* The renewal terms in full, with the button (California's auto-renewal law: said plainly before anyone pays). */}
             <p className="small muted">
@@ -208,11 +224,25 @@ export default async function CompanionPlanPage({ searchParams }: { searchParams
                 {t("Paid yearly, it's {price}, charged once a year after any trial until you cancel; it runs to the end of the year you paid for, with no partial refunds.", { price: year.price })}
               </p>
             )}
+            {/* The way to cancel, for somebody whose plan this page can't see (bought with no account, the cookie gone):
+                the terms above say the link is on this page, so it is, for everybody. */}
+            {onSale && portal && (
+              <p className="small muted">
+                {fillNodes(t("Subscribed already, and this page doesn't show it? {link} with the email you paid with."), {
+                  link: (
+                    <a href={portal} rel="noopener">
+                      {t("Cancel or change it in Stripe's billing portal")}
+                    </a>
+                  ),
+                })}
+              </p>
+            )}
           </div>
         )}
       </header>
 
       {checkout === "success" && !subscribed && <PlanWait />}
+      {subscribed && visitorPlan && <KeepCard t={t} google={googleConfigured()} back="/companion/plan" plan />}
 
       {subscribed && (
         <section className="card plan-card" aria-labelledby="plan-yours">

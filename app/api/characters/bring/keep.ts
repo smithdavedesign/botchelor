@@ -1,6 +1,6 @@
 import { BRING_ALL_LIMITS, BRING_LIMITS, broughtBefore, saveBrought, type Bringing, type Brought } from "@/lib/bring";
 import { guestOpening } from "@/lib/companion";
-import { companionAllowance } from "@/lib/companion-plan";
+import { companionAllowance, guestLeft } from "@/lib/companion-plan";
 import type { Db } from "@/lib/db";
 import type { Session } from "@/lib/http";
 import { atLimit, countHit, overPersonLimit } from "@/lib/limits";
@@ -9,9 +9,9 @@ import { inFlight } from "@/lib/shared-cache";
 /** What somebody without an account has run out of, so that they'd need one to bring anybody else. */
 export async function ranOut(db: Db, sess: Session): Promise<"replies" | "characters" | null> {
   if (sess.authenticated) return null;
-  const { left } = await companionAllowance(db, sess.userId, new Date(), process.env, { guest: true });
+  const allowance = await companionAllowance(db, sess.userId, new Date(), process.env, { guest: true });
 
-  return (await guestOpening(db, sess.userId, "", left ?? 0)).out;
+  return (await guestOpening(db, sess.userId, "", guestLeft(allowance))).out;
 }
 
 /**
