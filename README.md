@@ -102,6 +102,29 @@ Every pull request behind these is in [ROADMAP.md](ROADMAP.md) "Now". November i
 
 <img src="docs/screenshots/relationship-chart-phone.png" width="180" alt="The chart maker on a phone: the same love triangle with the hint Change any arrow, and Character, Feeling, Undo, Tidy up and Save under a thumb"> <img src="docs/screenshots/relationship-chart-japanese-phone.png" width="180" alt="The same page in Japanese, with a cast of its own: Mio, Kai and Ren, and what each feels in Japanese on the arrows"> <img src="docs/screenshots/chat-spanish-phone.png" width="180" alt="A chat in Spanish on a phone: Marisol offers to tell her aunt Rosa it's your birthday, who might well send a telegram, and everything around it is in Spanish, down to Do you want Marisol to text you tomorrow evening?"> <img src="docs/screenshots/create-german-phone.png" width="180" alt="Create in German on a phone: Erstelle deine Figur, step 1 of 4, with a name and an age to fill in and Überrasch mich to fill the gaps">
 
+### A pack of dates with no account (2026-12-31)
+
+- **Buy goes straight to Stripe.** Every Buy used to ask for an account first. In 60 days, 25 people opened the shop,
+  two pressed Buy, and both left at that sheet within seconds. Now a visitor ticks the 18+ box and pays; the dates work
+  at once in the browser that paid.
+- **Keeping them** is making an account there (Google, a handle, or their chat's own emailed link): the account is that
+  same visitor, so nothing has to move. The shop says "Keep what you bought" from the return from Stripe until there is
+  one. Signing in to an account they already had takes the purchase along.
+- **A purchase's one proof is a cookie, so no email's link takes a paid id anywhere:** a buyer's chat link acts only in
+  the browser that holds their id, and no link or password reset signs a paying browser in as somebody else
+  ([docs/accounts-and-byok.md](docs/accounts-and-byok.md#buying-without-an-account-libguest-checkoutts-libpurchasests-2026-12-31)).
+  `GUEST_CHECKOUT=0` puts the account wall back. A plan still needs an account.
+- **Live at 1280 and 390 wide on 2026-12-31:** the shop as a visitor shows each pack's box and Buy with no sign-in
+  sheet, and a Buy from a browser with no session makes no order and starts one (14 of 14 checks; nothing was bought and
+  no order was left on production). The "Keep what you bought" card is from a browser walk on a local run with stand-in
+  Stripe links, since it shows only after a payment.
+
+<img src="docs/screenshots/guest-checkout-phone.png" width="180" alt="The live shop on a phone, as a visitor with no account: the 18 or older box, the button Buy 5 more dates for 4 dollars, and under the packs the line No account needed: what you buy works in this browser at once, and making an account afterwards keeps it on any device. Have an account? Sign in first.">
+
+<img src="docs/screenshots/guest-checkout-desktop.png" width="420" alt="The same on a laptop at 1280 wide: the two packs side by side, each with its 18 or older box and its Buy button, and the No account needed line under them.">
+
+<img src="docs/screenshots/guest-checkout-keep-phone.png" width="180" alt="A local run on a phone, back from Stripe: Thanks, your dates are added as soon as Stripe confirms the payment, and under it a card, Keep what you bought: Your dates are in this browser only. Make an account here and they follow you to any device you sign in on. Continue with Google, Create account, and in small print what clearing cookies would do.">
+
 ### They text you tomorrow evening, and one address keeps the chat (2026-12-29)
 
 - **One line under a reply:** "Want Teo to text you tomorrow evening?" Yes, or Not now, which is for good in that
