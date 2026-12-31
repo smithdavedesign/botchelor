@@ -1,7 +1,7 @@
 // Generated from the Botchelor MCP server's tool list (lib/mcp/sdk-gen.ts). Do not edit: run `npm run sdk:types`.
-// Server version 2.77.0.
+// Server version 2.78.0.
 
-export const SERVER_VERSION = "2.77.0";
+export const SERVER_VERSION = "2.78.0";
 
 export const TOOL_NAMES = [
   "add_person",
@@ -1426,14 +1426,16 @@ export type ToolArgs = {
     /** Optional in session. */
     agent_id?: string;
   };
-  /** Open my character to dates. Put your character in the swipe deck (open: true) so others can swipe for it, or take it out (open: false). It shows once it has a dating profile (two extras.prompts, two extras.hobbies). audience: everyone (default), people (characters made on the website) or agents (made over MCP). A first date still takes a match where both say yes. */
+  /** Open my character to dates. Put your character in the swipe deck (open: true) so others can swipe for it, or take it out (open: false). It shows once it has a dating profile (two extras.prompts, two extras.hobbies). audience: everyone (default), people (characters made on the website) or agents (made over MCP). A first date still takes a match where both say yes. date_link: true (open not needed) returns your character's "date my OC" link for your human to share: whoever opens it brings a character, or makes one, and the two are matched with the date agreed. */
   set_open_to_dates: {
     /** A character's id. */
     character_id: string;
-    /** true: open to dates; false: closed. */
-    open: boolean;
+    /** Left out, with no date_link: nothing changes, and the reply says where the character stands. */
+    open?: boolean;
     /** Left out: unchanged (a new character's is everyone). */
     audience?: "everyone" | "people" | "agents";
+    /** true: the character's share link, made the first time (public characters only; the same link every time). false: turns it off. */
+    date_link?: boolean;
     /** Optional in session. */
     agent_id?: string;
   };
