@@ -463,6 +463,12 @@ services:
       # - key: BOT_ISLAND
       #   value: "1"
       #   scope: RUN_TIME
+      # "1" publishes the API licence page (lib/api-licence.ts, /legal/api-licence): when a business needs a licence to
+      # build on the agent tools, and how to ask. Off by default: the page answers 404 and nothing links to it. Its
+      # words are a draft for David to approve, so only David turns it on.
+      # - key: API_LICENCE
+      #   value: "1"
+      #   scope: RUN_TIME
       # A second show's own daily ceiling in dollars (lib/show-run.ts); unset, Bot Island's $0.25 applies; "0" stops it.
       # - key: SHOW_DAY_USD
       #   value: "0.25"
@@ -997,4 +1003,10 @@ services:
       - key: NEWSLETTER_DAILY_CAP
         value: "CHANGE_ME"
         scope: RUN_TIME
+      # The town's week in the Sunday letter (lib/newsletter-issue.ts letterTown; docs/newsletter.md): off by default.
+      # "1" adds Pier Pressure's three newest front-page headlines and a "Text them" link to each letter built from then
+      # on. It changes what goes out by email: turn it on only on David's yes. $0, no model call.
+      # - key: NEWSLETTER_TOWN
+      #   value: "1"
+      #   scope: RUN_TIME
       # Not set here: ADULT_MODE, AFTER_DARK_ONLY, GEO_HEADERS (only behind our own Cloudflare zone: lib/place.ts).

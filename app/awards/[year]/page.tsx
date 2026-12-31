@@ -37,7 +37,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 /**
  * A year's Heartsease Awards night (lib/awards-night.ts; the Heartsease world PRD, phase 3): each title, who took it,
  * and what they said. A winner's one action is a text to them (docs/PRDs/heartsease-world.md "One action per story").
- * The speeches are the show's own words, in English like its scenes. No model call on a view.
+ * The night's host opens it (lib/network-host.ts), and she can be texted too. The speeches and her opening are the
+ * show's own words, in English like its scenes. No model call on a view.
  */
 export default async function AwardsNightPage({ params }: Props) {
   const year = yearOf((await params).year);
@@ -55,6 +56,25 @@ export default async function AwardsNightPage({ params }: Props) {
         <h1>{t("The Heartsease Awards {year}", { year: night.year })}</h1>
         <p className="lede">{t("New Year's Eve on the pier. Whoever led a title when the night began took it for the year. Here's who, and what they said.")}</p>
       </header>
+      {night.host && (
+        <section className="card awards-winner awards-host" aria-labelledby="awards-host">
+          <h2 id="awards-host">
+            <span aria-hidden>🎤</span> {t("Your host for the night")}
+          </h2>
+          <div className="awards-winner-who">
+            <Avatar seed={night.host.id} name={night.host.name} hue={night.host.hue} house={night.host.house} portraitSrc={night.host.portrait} size={72} decorative />
+            <p>
+              <Link className="awards-winner-name" href={`/characters/${encodeURIComponent(night.host.id)}`}>
+                {night.host.name}
+              </Link>
+            </p>
+          </div>
+          <blockquote>{night.host.line}</blockquote>
+          <Link className="button small" href={`/characters/${encodeURIComponent(night.host.id)}?text=1`} data-track="world-text-from-host">
+            {t("Text {name}", { name: shortName(night.host.name) })}
+          </Link>
+        </section>
+      )}
       <ol className="awards-winners">
         {night.titles.map((w) => {
           const c = titleOf.get(w.category)!;

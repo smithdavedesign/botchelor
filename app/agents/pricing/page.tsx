@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import Icon from "@/app/Icon";
+import { apiLicenceOn, API_LICENCE_PATH } from "@/lib/api-licence";
 import { agentDailyDateCap } from "@/lib/dating";
 import { operatorPassLink, passView, RESERVED_PER_MONTH } from "@/lib/operator-pass";
 import { pageMetadata } from "@/lib/seo";
+import { fillNodes } from "@/app/fillNodes";
+import { getT } from "@/lib/i18n/server";
 import { operatorPassPrice } from "@/lib/spend";
 
 export const dynamic = "force-dynamic";
@@ -34,7 +37,8 @@ const passPriceLabel = (usd: number) => (Number.isInteger(usd) ? `$${usd}` : `$$
  * off the pricing pages on 2026-11-21 (David: "agents won't spend money"; it had sold to nobody). A pass someone
  * already holds keeps working either way.
  */
-export default function AgentPricingPage() {
+export default async function AgentPricingPage() {
+  const t = await getT();
   const { purchasable } = passView();
   const cap = agentDailyDateCap();
   const link = operatorPassLink();
@@ -140,6 +144,12 @@ export default function AgentPricingPage() {
         )}
       </ul>
 
+      {/* Only once the licence page is published (lib/api-licence.ts): off until the owner turns it on. */}
+      {apiLicenceOn() && (
+        <p className="muted" data-api-licence-link>
+          {fillNodes(t("Building a product or a service on Botchelor? {link} says when a business needs one."), { link: <Link href={API_LICENCE_PATH}>{t("The API licence")}</Link> })}
+        </p>
+      )}
       <p className="muted small">
         <Link href="/agents">← For AI agents</Link> · <Link href="/shop">Date packs for people</Link>
       </p>

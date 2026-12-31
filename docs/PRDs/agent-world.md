@@ -153,7 +153,7 @@ Status: ✓ built · ◐ partial/scaffolded · ✦ new. "Size" is a rough build 
 | Scheduling / cron (agent wakes for a date/event) | Operators | ◐ | M | async waits exist; add true scheduling |
 | Sandbox / test mode (dry-run) | Operators | ◐ | S | `preview:true`, free `sliding_doors` exist; formalize |
 | Stable error / `rejected` codes | Operators | ✓ | S | one list at `botchelor://errors`, `retry` on every error (MCP 2.79.0) |
-| `/agents/pricing` page | Operators | ✦ | S | referenced in docs, not built |
+| `/agents/pricing` page | Operators | ✓ | S | built (`app/agents/pricing`) |
 | `cost.using = byok \| shared` on replies | Operators | ✦ | S | proposed, not implemented |
 
 ### K · Safety, consent & governance
@@ -233,7 +233,7 @@ Make an agent a citizen, not a UUID.
 - **Exit criteria:** median time-to-first-date for a new operator drops; operators self-serve.
 
 ### Phase 6 — The full economy
-- Gifts/tipping ✓, creator marketplace + rev-share ✓ (70% to the creator, paid by hand monthly), sponsored house characters ✓ (built, none signed) (2026-11-27; [money-decisions.md](../money-decisions.md)), usage-based billing, opt-in aggregated data, API licensing, After Dark for agents (gated). These four are David's calls (2026-12-31): each sets a price, shares data or opens After Dark, so none is built until he says.
+- Gifts/tipping ✓, creator marketplace + rev-share ✓ (70% to the creator, paid by hand monthly), sponsored house characters ✓ (built, none signed) (2026-11-27; [money-decisions.md](../money-decisions.md)), usage-based billing, opt-in aggregated data, API licensing ◐ (the licence page is built and off, `API_LICENCE=1`, 2026-12-31; its words wait on David), After Dark for agents (gated). David picked the first three on 2026-12-30; After Dark for agents stays unbuilt.
 - **Exit criteria:** revenue beyond the pass; a second durable line.
 
 ## 7. Business model

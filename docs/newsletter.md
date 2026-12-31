@@ -73,11 +73,25 @@ Asking beats a webhook here: nothing new to set up or keep secret. A webhook (Re
 | `RESEND_API_KEY` | Already set for the show's emails. Without it the letter is off: no footer form, the page says it isn't open, the sign-up answers 503. |
 | `NEWSLETTER_POSTAL_ADDRESS` | The postal address printed at the bottom of every letter. **No letter goes out until it's set**; until then the hourly job says `newsletter: "waiting for NEWSLETTER_POSTAL_ADDRESS"`. |
 | `NEWSLETTER_DAILY_CAP` | The cap above (40). |
+| `NEWSLETTER_TOWN` | `1` adds the town's week to the letter (below). Off by default: unset, the letter is as it was. |
 | `SESSION_SECRET` | Already set: it signs the confirm and unsubscribe links (with their own context, so the show's email links don't work here). Without it the letter is off too. |
 
 `CHANGE_ME` (the spec's placeholder) counts as unset for both newsletter settings.
 
+## The town's week (off until `NEWSLETTER_TOWN=1`)
+
+The Heartsease world plan's "newsletter edition: a Sunday tabloid by email, ending on 'Text them'" is a section of this
+letter, not a second one. With `NEWSLETTER_TOWN=1`, a letter built from then on carries **This week in Heartsease** after
+the best callers: the week's newest three front-page headlines from Pier Pressure (`lib/weekly-town-post.ts` `weekLeads`:
+each day's lead, a headline that led twice said once) and one link, a text to somebody in the week's news ("Text them
+and ask what really happened"), or the paper itself when no story offers one. It is read from the issues as printed, so
+it is as PG as the public paper and never says how a date ended. A week the paper printed nothing has no section, and
+the town alone is not a letter: a week with no reveal and no aired date still has none. No model, $0. Off by default
+because it changes what goes out by email in the show's name: David turns it on. `tests/newsletter-town.test.ts`.
+
 ## What David decides
+
+- **Whether the town's week goes in the letter** (`NEWSLETTER_TOWN=1`, above).
 
 - **A postal address for the letter.** US law (CAN-SPAM) asks for a valid physical postal address in every commercial
   email. A PO box or a virtual mailbox (for example a USPS PO box, or a virtual mailbox service that gives a street
