@@ -91,10 +91,13 @@ function subLine(row: ShowRow): string {
 
 type Pictured = { face: ShowFace; src: string | null };
 
+/** The row's label. English on purpose, like every word on the card (the header above, and the season's poster). */
+const VILLA_LABEL = "IN THE VILLA";
+
 function Rows({ rows, size, gap }: { rows: Pictured[][]; size: number; gap: number }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: Math.round(gap * 1.4), marginTop: Math.round(gap * 1.2) }}>
-      <div style={{ display: "flex", fontSize: Math.max(18, Math.round(size * 0.22)), color: PINK, letterSpacing: 3, fontWeight: 700 }}>IN THE VILLA</div>
+      <div style={{ display: "flex", fontSize: Math.max(18, Math.round(size * 0.22)), color: PINK, letterSpacing: 3, fontWeight: 700 }}>{VILLA_LABEL}</div>
       {rows.map((row, i) => (
         <div key={i} style={{ display: "flex", gap }}>
           {row.map((p) => (
