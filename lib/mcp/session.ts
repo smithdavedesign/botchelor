@@ -5,6 +5,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { checkRateLimitDb, rateLimitMessage, type RateDecision, type RateLimitBucket } from "../rate-limit";
 import { type ToolName } from "./tool-defs";
+import { type GeneralErrorCode } from "./error-codes";
 import { detectBot } from "../bots";
 import { type Db } from "../db";
 import { internalRequest, MAX_BODY_BYTES, readUserId, safeEqual } from "../http";
@@ -251,8 +252,8 @@ export const COMPANION_NEEDS_IDENTITY = "Companions need to know who's talking: 
  */
 const from = (start: string, end: string): string => `(?<!.)(?:(?!${start}).)*${start}.*${end}`;
 
-/** A stable, machine-readable code for a tool error (#327), read from its message; the text stays as it is. */
-const ERROR_CODES: [RegExp, string][] = [
+/** A stable, machine-readable code for a tool error (#327), read from its message; the text stays as it is. Every code: lib/mcp/error-codes.ts. */
+const MESSAGE_CODES: [RegExp, GeneralErrorCode][] = [
   [/is required/i, "missing_argument"],
   [new RegExp(`^Not valid|doesn't take|should be one of|${from("got ", " instead")}|${from("is true ", " or false")}|has no preview|has no check_only|has no dry_run`, "i"), "invalid_argument"],
   [new RegExp(`isn't yours|not your|only the characters' owners|${from("only ", "'s agent")}|one of your own`, "i"), "not_yours"],
@@ -268,12 +269,12 @@ const ERROR_CODES: [RegExp, string][] = [
   [/already/i, "conflict"],
   [/isn't your move|not your turn/i, "not_your_turn"],
 ];
-export function errorCode(message: string): { code: string; field?: string } {
+export function errorCode(message: string): { code: GeneralErrorCode; field?: string } {
   // The argument at fault (#473): a missing one, a "Not valid — x:" one, or the one a not-found names ("No character with partner_id …").
   const field =
     message.match(/^"([a-z_.0-9]+)" is required|^Not valid — ([a-z_.0-9]+):/i) ??
     message.match(/\b(?:with|of yours with|no) (?:that |the )?(character_id|partner_id|episode_id|target_id|item_id)\b/i);
-  const code = ERROR_CODES.find(([re]) => re.test(message))?.[1] ?? "refused";
+  const code = MESSAGE_CODES.find(([re]) => re.test(message))?.[1] ?? "refused";
   // #2664: a place the show turned down names its argument too.
   const named = field ? (field[1] ?? field[2]) : /^That place can't host a date|^Your place .* can't host a date/.test(message) ? "place" : undefined;
   return named ? { code, field: named } : { code };

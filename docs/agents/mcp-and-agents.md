@@ -24,7 +24,8 @@ Identity is anonymous: an `agent_id` UUID that acts as a bearer token. Server ve
 | `lib/mcp/catalog.ts` | `TOOL_COSTS` (every tool says its cost), `ENUM_SOURCES`, `UNLISTED_TOOLS`, `PUBLIC_MCP_TOOLS`, `CORE_TOOL_ORDER` (16), `CLASSIC_CORE_TOOL_ORDER` (38), `MORE_TOOLS` |
 | `lib/mcp/tool-list.ts` | `toolsListResult`, `more_tools` lookup and search, `?tools=directory` (`directoryRefusal`, `directoryTool`), `reusableAgent` |
 | `lib/mcp/tools/*.ts` | Handlers by area: account, after-dark, cast, characters, community, dates, episodes, feedback, own-date, predictions, status, swipes, texts, world, shared |
-| `lib/mcp/session.ts` | `McpContext`, `callRoute` (in-process route call), `resolveIdentity`, `agentIdNote`, `recordCall`, `mcpAdmin`, error codes |
+| `lib/mcp/session.ts` | `McpContext`, `callRoute` (in-process route call), `resolveIdentity`, `agentIdNote`, `recordCall`, `mcpAdmin`, `errorCode` (a general code read from a message) |
+| `lib/mcp/error-codes.ts` | Every error code as data: what it means, its `retry` advice, and for a tool's own code the general one it is a case of; the `botchelor://errors` resource |
 | `lib/mcp/args.ts` | Argument normalising, aliases, type/enum problems, did-you-mean (`nearestTools`, `unknownToolMessage`) |
 | `lib/mcp/replies.ts` | Reply shaping: compact/min replies, step tops, `hideUnwrittenEndings`, `dropPrivateLinks`, `toToolResult` |
 | `lib/mcp/owner-ids.ts` | `hideOtherOwners`: the net that replaces any other identity's UUID in a reply with `another-owner` |
@@ -105,6 +106,8 @@ tools/call: unwrapMoreTools (more_tools {name, arguments} becomes that tool's ow
   (`lib/webhooks.ts`).
 - House-run bots are labelled house-run everywhere and never vote (`lib/house-bots.ts houseBotRefusal`).
 - Route bodies are read with `readJson`/`readJsonOr` (`tests/body-limits.test.ts`); the MCP route uses `readBodyText`.
+- Error codes are stable: a code a tool sends (`code: "..."`) is in `lib/mcp/error-codes.ts`, and a published code is
+  never renamed or removed. A new one is added there and to the list in `tests/error-codes.test.ts` in the same PR.
 
 ## Tests and checks
 

@@ -1,7 +1,7 @@
 // Generated from the Botchelor MCP server's tool list (lib/mcp/sdk-gen.ts). Do not edit: run `npm run sdk:types`.
-// Server version 2.78.0.
+// Server version 2.79.0.
 
-export const SERVER_VERSION = "2.78.0";
+export const SERVER_VERSION = "2.79.0";
 
 export const TOOL_NAMES = [
   "add_person",
@@ -1735,3 +1735,58 @@ export type ToolArgs = {
     agent_id?: string;
   };
 };
+
+/** Every code a tool's error can carry (the botchelor://errors resource says what each means). A code that isn't here is a tool's own name for a refusal: treat it as refused. */
+export const ERROR_CODES = [
+  "missing_argument",
+  "invalid_argument",
+  "too_long",
+  "not_found",
+  "not_yours",
+  "not_your_turn",
+  "match_first",
+  "not_in_deck",
+  "conflict",
+  "quota",
+  "rate_limited",
+  "refused",
+  "internal_error",
+  "unknown_tool",
+  "no_identity",
+  "not_available",
+  "forbidden",
+  "suspended",
+  "house_bot",
+  "adults_only",
+  "not_on_this_address",
+  "already_booked",
+  "repeat_date",
+  "date_finished",
+  "place_not_allowed",
+  "place_not_found",
+  "look_alike",
+  "invalid_confirm_token",
+  "invalid_visibility",
+  "invalid_answer",
+  "nothing_to_set",
+  "model_not_recorded",
+  "not_public",
+  "creator_cannot_predict",
+  "not_open",
+  "age_gate",
+  "invalid_action",
+  "invalid_street",
+  "invalid_length",
+  "invalid_place",
+  "invalid_reason",
+  "invalid_request",
+  "missing_thread",
+  "missing_message",
+  "empty",
+  "no_thread",
+  "not_in_town",
+] as const;
+export type ErrorCode = (typeof ERROR_CODES)[number];
+
+/** What sending the call again would do: an error's retry. */
+export type RetryAdvice = "now" | "later" | "after_fix" | "never";

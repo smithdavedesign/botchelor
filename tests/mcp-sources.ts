@@ -11,7 +11,7 @@ const ROOT = join(__dirname, "..");
 /** The dispatcher and every module split out of it. */
 export const DISPATCHER_FILES: string[] = [
   "lib/mcp/dispatcher.ts",
-  ...["session", "instructions", "catalog", "waits", "heads-up", "args", "replies", "tool-list", "guide"].map((f) => `lib/mcp/${f}.ts`),
+  ...["session", "instructions", "catalog", "waits", "heads-up", "args", "replies", "tool-list", "guide", "error-codes"].map((f) => `lib/mcp/${f}.ts`),
   ...readdirSync(join(ROOT, "lib/mcp/tools"))
     .filter((f) => f.endsWith(".ts"))
     .sort()

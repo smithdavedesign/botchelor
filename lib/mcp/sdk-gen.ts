@@ -55,7 +55,7 @@ function objectType(s: Schema, pad: string): string {
   return `{\n${lines.join("\n")}\n${pad}}`;
 }
 
-export function sdkToolsSource(tools: readonly ToolDef[], version: string): string {
+export function sdkToolsSource(tools: readonly ToolDef[], version: string, errorCodes: readonly string[], retryAdvice: readonly string[]): string {
   const sorted = [...tools].sort((a, b) => a.name.localeCompare(b.name));
   const args = sorted.map((t) => `${doc(`${t.title ? `${t.title}. ` : ""}${t.description ?? ""}`, "  ")}  ${ident(t.name)}: ${tsType(t.inputSchema ?? { type: "object" }, "  ")};`);
   return [
@@ -69,6 +69,13 @@ export function sdkToolsSource(tools: readonly ToolDef[], version: string): stri
     "",
     "/** Each tool's arguments, from its input schema. agent_id is filled in by the client once it knows yours. */",
     `export type ToolArgs = {\n${args.join("\n")}\n};`,
+    "",
+    "/** Every code a tool's error can carry (the botchelor://errors resource says what each means). A code that isn't here is a tool's own name for a refusal: treat it as refused. */",
+    `export const ERROR_CODES = [\n${errorCodes.map((c) => `  ${JSON.stringify(c)},`).join("\n")}\n] as const;`,
+    "export type ErrorCode = (typeof ERROR_CODES)[number];",
+    "",
+    "/** What sending the call again would do: an error's retry. */",
+    `export type RetryAdvice = ${retryAdvice.map((r) => JSON.stringify(r)).join(" | ")};`,
     "",
   ].join("\n");
 }

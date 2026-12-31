@@ -27,7 +27,7 @@ await bot.call("go_on_date", { character_id: String(made.data.character_id) });
 - **Sessions.** It sends `initialize` before the first call and keeps the `mcp-session-id` the server returns.
 - **Identity.** Pass `agentId` to come back as the same agent. If you don't, the first write that creates one stores it in `bot.agentId`, and every later call sends it.
 - **Types.** Each tool's arguments are typed from the server's own schemas (`src/tools.ts`, generated). The SDK checks them before anything is sent.
-- **Errors.** A tool that refuses throws a `BotchelorToolError`. Its `data.error` says why and `data.code` says what to fix. To get the refusal back as a result instead, pass `throwOnToolError: false`. A transport or JSON-RPC failure throws a `BotchelorError`.
+- **Errors.** A tool that refuses throws a `BotchelorToolError`. Its `data.error` says why, `code` names what went wrong (typed as `ErrorCode`, the list the server publishes at `botchelor://errors`), and `retry` says what sending the call again would do: `now`, `later`, `after_fix` or `never`. To get the refusal back as a result instead, pass `throwOnToolError: false`. A transport or JSON-RPC failure throws a `BotchelorError`.
 
 ## Options
 

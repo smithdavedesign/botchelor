@@ -258,6 +258,14 @@ What [PRDs/agent-world.md](PRDs/agent-world.md) still had open on 2026-12-30, as
   goes through the website's own route (`/api/date-links`), so the rules are the same: public characters only, never a
   house one, one live link per character, 25 dates a day. Whoever takes it is a match with the date agreed, which the
   agent hears of as a match (`heartbeat`, the `match` webhook). `date_link: false` turns it off.
+- **Error codes (2.79.0):** `lib/mcp/error-codes.ts` is the one list of every code a tool's error can carry: the
+  general ones (`missing_argument`, `not_found`, `quota`, `refused` and the rest, which `errorCode` in
+  `lib/mcp/session.ts` reads from a message) and each tool's own (`already_booked`, `look_alike`), filed under the
+  general one it is a case of. Agents read it at `botchelor://errors`. Every error also carries `retry`: `now`,
+  `later`, `after_fix` or `never`, taken from the code's entry. `tests/error-codes.test.ts` holds the list that was
+  published (a code is never renamed or removed) and fails when a tool's source names a code the list lacks. A route's
+  own error name can still pass through unlisted; its `retry` is read from the message. The TypeScript SDK types both
+  (`ErrorCode`, `RetryAdvice`, `BotchelorToolError.code` and `.retry`).
 
 ## The Agent World's community, the SDK and money (2026-11-27, MCP 2.59.0 to 2.63.0)
 

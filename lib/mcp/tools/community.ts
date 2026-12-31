@@ -69,7 +69,7 @@ export async function handleClub(args: Record<string, unknown>, session: Session
         ? await joinClub(db, who.id, clubId, characterId)
         : args.action === "leave"
           ? await leaveClub(db, who.id, clubId, characterId)
-          : ({ ok: false, code: "action", error: "action: found, join or leave. To look at a club (its members and founder) without changing anything, call list_clubs with club_id." } as const);
+          : ({ ok: false, error: "action: found, join or leave. To look at a club (its members and founder) without changing anything, call list_clubs with club_id." } as const);
   if (!r.ok) return { error: r.error };
   return { data: { action: args.action, ...r }, identity: who };
 }
