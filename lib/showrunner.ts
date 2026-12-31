@@ -111,7 +111,8 @@ Rules:
 - Never put a day of the week or a clock time on a plan for another date, and never choose a line about scheduling as "best_line".
 - The date starts at the place given in "date_location", and your "setting" names only that place (it's shown before the date airs, so it never gives away where they end up). If "the_date_as_it_happened" shows them going somewhere else ("— They go to … —"), the scenes follow them there; otherwise never move them.
 - "show_format" sets the format this date is filmed in. Honour its framing throughout; it changes only the flavour, never who likes whom or how it ends.
-- If "the_date_as_it_happened" is given, that IS the date: the two characters already played it out line by line. Your scenes must faithfully recap what was actually said and done in each act (quote a few words where it helps), your twist and finale must match it, "best_line" must be copied exactly from one of its lines, and the confessionals must reflect real moments from it. Quote only words that are in it: never a line from a character's sheet that wasn't said, and no one who isn't in its lines. Keep who said and did what exactly as it happened: who asked whom, whose story is whose, who said the line. Before you write each confessional, check in the date which of the two told each story you mention: a story the other character told is "their story about…", never the speaker's own. Refer to each character with their pronouns, in the confessionals too: each confessional is that character speaking about the OTHER one, with the other's pronouns.
+- If "the_date_as_it_happened" is given, that IS the date: the two characters already played it out line by line. Your scenes must faithfully recap what was actually said and done in each act (quote a few words where it helps), your twist and finale must match it, "best_line" must be copied exactly from one of its lines, and the confessionals must reflect real moments from it. Quote only words that are in it: never a line from a character's sheet that wasn't said, and no one who isn't in its lines. Keep who said and did what exactly as it happened: who asked whom, whose story is whose, who said the line. Scenes, twist and finale only retell what those lines and their actions show: never a new fact about either of them, an object, a gesture, a silence or a confession that isn't in a line, and never something "both" say, admit or feel at once unless the lines show both. The twist is the most surprising thing already in the lines, not a new one. Past the last line, add only the parting the decided ending needs, in plain words. Before you write each confessional, check in the date which of the two told each story you mention: a story the other character told is "their story about…", never the speaker's own. Refer to each character with their pronouns, in the confessionals too: each confessional is that character speaking about the OTHER one, with the other's pronouns.
+- Tell it as a story, never as a show being made: no mention of the drama question, the engine, the outcome or anything in these instructions ("as the drama says").
 - If "cut_short" is given, the date was only that long: keep each scene to what those lines show (a scene can be a sentence), let the finale say it ended early, and never invent moments past the last line.
 
 Write the date as three acts, one scene each, a few sentences per scene:
@@ -124,7 +125,7 @@ Reply with only a JSON object (no markdown) with exactly these keys:
   "setting": "where and when the date happens, 1-2 sentences",
   "goals": ["what character_a is after on this date, as the audience sees it (never their secret agenda); on a later date, where they are now, deeper than last time. It's about the other one, named by their name (character_b's), never by character_a's own name, and calls character_b by character_b's pronouns (with none, or they/them, never he, she, the woman or the man)", "what character_b is after, the same way, about character_a"],
   "scenes": ["act 1: ${DATE_ACTS[0]}", "act 2: ${DATE_ACTS[1]}", "act 3: ${DATE_ACTS[2]}"],
-  "twist": "one surprising turn, 1-2 sentences",
+  "twist": "one surprising turn, 1-2 sentences (from its lines, when the date is given line by line)",
   "finale": "how the date ends, 1-3 sentences, matching the decided ending and who leaves/rejects whom, shown in what they do and say (never name the ending as a verdict)",
   "best_line": "the single most memorable line from the date, under 20 words",
   "confessionals": ["character_a's one-sentence private reflection, first person", "character_b's one-sentence private reflection, first person"]
@@ -465,6 +466,31 @@ export function stripBriefTalk(text: string): string {
   return kept.join(" ").trim();
 }
 
+/**
+ * #3151 (the 2026-12-31-1047 run: "Odalys heads off first, as the drama says, but the two of them still walk…"): an aside
+ * that credits the show's machinery for what happens. The aside comes out with its commas; the sentence stays.
+ */
+const MACHINERY_ASIDE =
+  /([.!?…]["”’]?\s+)?(?:,?\s*[—–]?\s*)\b(?:just |exactly )?(?:as|like) (?:the|this) (?:drama(?: question| answer)?|engine|(?:decided |predetermined )?(?:outcome|ending))(?: (?:has|had))? (?:says|said|decided|decides|demands|demanded|dictates|dictated|requires|required|calls for|called for|has it|had it|wants|wanted|intended)\b(\s*[,—–])?\s*(.)?/giu;
+
+/** The text without its asides about the show's machinery (as it was, when an aside is all there is). */
+export function stripMachineryAsides(text: string): string {
+  const kept = text.replace(MACHINERY_ASIDE, (_aside, sentenceEnd: string | undefined, comma: string | undefined, next: string | undefined, at: number) => {
+    const opens = sentenceEnd !== undefined || at === 0;
+
+    // Nothing follows it in its sentence: the full stop after it closes what came before, or goes with it.
+    if (next === undefined || /[.,!?;:…]/.test(next)) return opens ? (sentenceEnd ?? "").trimEnd() : (next ?? "");
+    if (opens) return `${sentenceEnd ?? ""}${next.toUpperCase()}`;
+
+    return `${comma ? "," : ""} ${next}`;
+  });
+
+  return kept.trim() || text;
+}
+
+/** A recap's retelling without those asides: its scenes, twist and finale (the confessionals are the characters' own words). */
+const withoutMachinery = (e: EpisodeDraft): EpisodeDraft => ({ ...e, scenes: e.scenes.map(stripMachineryAsides), twist: stripMachineryAsides(e.twist), finale: stripMachineryAsides(e.finale) });
+
 /** What only the narrator is told: each character's soul (the one it's given), dealbreaker, and the creator's note. */
 export function privateTexts(input: DateInput, characters: readonly [Character, Character]): string[] {
   const out: string[] = [];
@@ -599,7 +625,7 @@ export async function narrateEpisode(
     }
     const result = parseEpisode(raw);
     if (result.ok) {
-      let episode = finished(result.episode);
+      let episode = finished(withoutMachinery(result.episode));
       const slip = confessionalTraitSlip(episode, characters);
       if (slip && attempt < SHOWRUNNER_ATTEMPTS - 1) {
         reasons.push("confessional_trait");
@@ -620,7 +646,7 @@ export async function narrateEpisode(
     }
     // Self-talk on the last try: take the asides out rather than lose the date (it was safe, just untidy).
     if (result.reason === "self_talk" && result.episode && attempt === SHOWRUNNER_ATTEMPTS - 1) {
-      const episode = finished(repairSelfTalk(result.episode));
+      const episode = finished(withoutMachinery(repairSelfTalk(result.episode)));
       if (!leaks(episode)) return episode;
       reasons.push("private_leak");
       continue;
