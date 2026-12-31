@@ -6203,4 +6203,13 @@ alter table episodes add column if not exists both_sides jsonb;
 -- never a word of what was said; the daily job clears the time a day after the pause is over (lib/retention.ts).
 alter table companion_threads add column if not exists crisis_at timestamptz;
 alter table companion_threads add column if not exists crisis_again boolean not null default false;
+-- 2026-12-30: the Heartsease Awards night (lib/awards-night.ts; the Heartsease world PRD, phase 3): once a year, on New
+-- Year's Eve, whoever tops each title on /awards is kept as that year's winner, with what they said taking it. One row a
+-- year, claimed by the hourly job's insert, so a night is held once.
+-- winners: [{ category, id, name, count, speech, by, runners_up: [{ id, name, count }] }]; [] when nobody had voted.
+create table if not exists awards_nights (
+  year integer primary key,
+  held_at timestamptz not null default now(),
+  winners jsonb not null default '[]'::jsonb
+);
 `;

@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import Avatar from "@/app/Avatar";
+import { fillNodes } from "@/app/fillNodes";
+import When from "@/app/When";
+import { awardsNightAt, awardsNightOn, latestAwardsYear } from "@/lib/awards-night";
 import { getDb } from "@/lib/db";
 import { getMetaT, getT, urlLocale } from "@/lib/i18n/server";
 import { topRatedCharacters, type TopRated } from "@/lib/ratings";
@@ -33,17 +36,21 @@ export async function generateMetadata(): Promise<Metadata> {
  */
 export default async function AwardsPage() {
   let boards: { id: RatingCategory; top: TopRated[] }[] = [];
+  let heldYear: number | null = null;
   try {
     const db = await getDb();
-    boards = await sharedStale(
+    [boards, heldYear] = await sharedStale(
       "awards:boards",
-      () => Promise.all(RATING_CATEGORIES.map(async (c) => ({ id: c.id, top: await topRatedCharacters(db, c.id, PER_TITLE) }))),
+      () => Promise.all([Promise.all(RATING_CATEGORIES.map(async (c) => ({ id: c.id, top: await topRatedCharacters(db, c.id, PER_TITLE) }))), latestAwardsYear(db)]),
       60 * 1000,
     );
   } catch (e) {
-    boards = soft("awards: boards", [] as typeof boards)(e);
+    boards = soft("awards: boards", boards)(e);
   }
   const t = await getT();
+  // New Year's Eve, until the night is held (lib/awards-night.ts): the page says when the standings become the year's winners.
+  const today = new Date();
+  const tonight = awardsNightOn() && today.getUTCMonth() === 11 && today.getUTCDate() === 31 && heldYear !== today.getUTCFullYear() ? awardsNightAt(today.getUTCFullYear()) : null;
   const byId = new Map(boards.map((b) => [b.id, b.top]));
   return (
     <article className="page-wide awards-page">
@@ -52,6 +59,18 @@ export default async function AwardsPage() {
         <h1>{t("The Heartsease Awards")}</h1>
         <p className="lede">{t("Voting never closes. Give any character a title on their page, change your mind whenever you like, and watch the standings move.")}</p>
       </header>
+      {tonight && (
+        <p className="awards-tonight" role="note">
+          {fillNodes(t("Tonight is the awards night ({time}). Whoever leads a title when it starts takes it for {year}."), { time: <When iso={tonight.toISOString()} style="day-time" />, year: tonight.getUTCFullYear() })}
+        </p>
+      )}
+      {heldYear && (
+        <p>
+          <Link className="button small" href={`/awards/${heldYear}`} data-track="world-awards-night-open">
+            {t("See who won in {year}", { year: heldYear })}
+          </Link>
+        </p>
+      )}
       <div className="boards">
         {/* Only titles someone has voted for (the PRD's review, 2026-12-12): nine mostly blank cards read as a dead page. */}
         {RATING_CATEGORIES.filter((c) => (byId.get(c.id) ?? []).length > 0).map((c) => {
