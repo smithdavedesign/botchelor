@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useT } from "@/app/I18nProvider";
+import { useStoreApp } from "@/app/StoreApp";
 import type { CompanionAllowance } from "@/lib/companion-plan";
 import { mayResend, type TypedAddress } from "@/lib/companion-shared";
 import { WayBackBox, type SendWayBack } from "./TextMe";
@@ -35,6 +36,7 @@ export default function GuestWall({
   onSend: SendWayBack;
 }) {
   const t = useT();
+  const storeApp = useStoreApp();
   const way = allowance.way_back;
   const [changing, setChanging] = useState(false);
   const [again, setAgain] = useState<{ text: string; error: boolean } | null>(null);
@@ -56,8 +58,9 @@ export default function GuestWall({
     );
   }
 
-  // The plan, for a visitor too (lib/guest-checkout.ts): quiet, under the wall's own ways on.
-  const plan = allowance.plan_open && (
+  // The plan, for a visitor too (lib/guest-checkout.ts): quiet, under the wall's own ways on. Never in the store app,
+  // where nothing is sold and no page that sells is linked (docs/android.md).
+  const plan = allowance.plan_open && !storeApp && (
     <p className="text-me-ways">
       <Link className="linklike small" href="/companion/plan" data-track="companion-guest-plan">
         {t("or talk without a limit: the Companion Plan, {price}, no account needed", { price: allowance.price })}
