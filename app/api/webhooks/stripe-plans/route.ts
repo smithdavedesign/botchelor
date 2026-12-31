@@ -1,8 +1,9 @@
 import { z } from "zod";
 import { track } from "@/lib/analytics";
-import { getDb } from "@/lib/db";
+import { getDb, type Db } from "@/lib/db";
 import { handle, json, readBodyText } from "@/lib/http";
-import { checkoutOwner, claimPlanEvent, grantPlan, planPriceCents, PLANS, plansOn, sendPlanEmail, subscriptionOwner, type PlanOwner } from "@/lib/paid-plans";
+import { alertPayment } from "@/lib/payment-alerts";
+import { checkoutOwner, claimPlanEvent, grantPlan, planPriceCents, PLANS, plansOn, renewsUnderAnother, sendPlanEmail, subscriptionOwner, type PlanOwner } from "@/lib/paid-plans";
 import {
   invoicePeriodEnd,
   invoiceSubscription,
@@ -15,6 +16,7 @@ import {
 
 /** Subscription events are a few KB; anything this big isn't one. */
 const MAX_WEBHOOK_BYTES = 256 * 1024;
+
 const StripeEvent = z.object({
   id: z.string(),
   type: z.string(),
@@ -37,26 +39,55 @@ const str = (v: unknown): string | null => (typeof v === "string" && v ? v : nul
  * confirmation with how to cancel, to the address they paid with; a renewal invoice extends it; a cancel keeps it to the period's end, a resume undoes
  * that, and a deleted subscription ends it. Payloads from before and after Stripe's 2025-03-31 API both read.
  */
+/**
+ * A second subscription for somebody whose plan already renews under another: nothing is written, since the plan's one
+ * row belongs to the first, and the house is told to cancel and refund one in Stripe (docs/runbooks/payments.md).
+ */
+async function second(db: Db, owner: PlanOwner, subscriptionId: string | null): Promise<string> {
+  await alertPayment(
+    db,
+    {
+      subject: "One person, two running plans",
+      lines: [
+        `A new ${owner.plan} plan subscription (${subscriptionId ?? "no id"}) started for somebody whose plan already renews under another one. Nothing was changed here: their plan is the first.`,
+        `Their id: ${owner.userId}. Cancel and refund the new subscription in Stripe, unless they want it in place of the old one.`,
+      ],
+    },
+    "/api/webhooks/stripe-plans",
+  );
+
+  return "second_subscription";
+}
+
 export const POST = handle(async (req) => {
   if (!plansOn()) return json({ error: "not_found" }, 404);
   const secret = process.env.STRIPE_PLANS_WEBHOOK_SECRET;
+
   if (!secret) {
     console.error("[plans] STRIPE_PLANS_WEBHOOK_SECRET is not set; refusing the event so Stripe retries later");
+
     return json({ error: "webhook_not_configured" }, 500);
   }
+
   const payload = await readBodyText(req, MAX_WEBHOOK_BYTES);
+
   if (!verifyStripeSignature(payload, req.headers.get("stripe-signature"), secret)) return json({ error: "invalid_signature" }, 400);
 
   let parsed: unknown;
+
   try {
     parsed = JSON.parse(payload);
   } catch {
     return invalidPayload();
   }
+
   const event = StripeEvent.safeParse(parsed);
+
   if (!event.success) return invalidPayload();
+
   if (event.data.livemode === false && !testEventsGrant()) {
     console.warn(`[plans] test-mode ${event.data.type} ignored on production (event ${event.data.id})`);
+
     return json({ received: true });
   }
 
@@ -67,7 +98,9 @@ export const POST = handle(async (req) => {
   // grant runs again (grantPlan sets the plan to what the event says, the period it paid for). 2026-11-22 audit: the
   // event was marked done before the grant, so a grant that failed was answered 200 on every retry and never made.
   const claim = await claimPlanEvent(db, event.data.id, event.data.type);
+
   if (claim === "in_progress") return json({ error: "in_progress", message: "This event is being applied: try again later." }, 409);
+
   if (claim === "done") return json({ received: true });
 
   const o = event.data.data.object;
@@ -84,11 +117,15 @@ export const POST = handle(async (req) => {
     // pay yet, and the plan runs through the trial. The first charge comes as the subscription's first cycle invoice
     // (invoice.paid, subscription_cycle), which extends it like any renewal; a card that fails then lets it lapse.
     const trial = o.mode === "subscription" && o.payment_status === "no_payment_required" && o.amount_total === 0 && Boolean(checkout);
+
     if (trial) {
       owner = await checkoutOwner(db, checkout!);
       subId = str(o.subscription);
       const days = owner ? PLANS[owner.plan].trialDays : 0;
-      if (owner && days > 0) {
+
+      if (owner && (await renewsUnderAnother(db, owner.userId, owner.plan, subId))) {
+        outcome = await second(db, owner, subId);
+      } else if (owner && days > 0) {
         const email = str((o.customer_details as Record<string, unknown> | undefined)?.email);
         await grantPlan(db, owner.userId, owner.plan, "initial", { subscriptionId: subId, email, periodEnd: new Date(Date.now() + days * 86_400_000), term: owner.term });
         track("trial_started", { product: `${owner.plan}_plan` });
@@ -102,10 +139,13 @@ export const POST = handle(async (req) => {
     } else if (o.mode === "subscription" && o.payment_status === "paid" && checkout) {
       owner = await checkoutOwner(db, checkout);
       subId = str(o.subscription);
+
       if (owner && !paidAtLeast(o, planPriceCents(owner.plan, process.env, owner.term))) {
         // Another Payment Link (a cheaper one) carrying this checkout id: what it paid isn't the plan's price.
         console.error(`[plans] checkout ${str(o.id) ?? "?"} paid less than the ${owner.plan} plan's price: not granted (event ${event.data.id})`);
         outcome = "underpaid";
+      } else if (owner && (await renewsUnderAnother(db, owner.userId, owner.plan, subId))) {
+        outcome = await second(db, owner, subId);
       } else if (owner) {
         const email = str((o.customer_details as Record<string, unknown> | undefined)?.email);
         await grantPlan(db, owner.userId, owner.plan, "initial", { subscriptionId: subId, email, term: owner.term });
@@ -116,8 +156,10 @@ export const POST = handle(async (req) => {
     }
   } else if (event.data.type === "invoice.paid") {
     subId = invoiceSubscription(o);
+
     if (subId && o.billing_reason === "subscription_cycle") {
       owner = await subscriptionOwner(db, subId);
+
       if (owner) {
         await grantPlan(db, owner.userId, owner.plan, "rebill", { subscriptionId: subId, periodEnd: invoicePeriodEnd(o) });
         outcome = "rebill";
@@ -126,6 +168,7 @@ export const POST = handle(async (req) => {
   } else if (event.data.type === "customer.subscription.updated") {
     subId = str(o.id);
     owner = subId ? await subscriptionOwner(db, subId) : null;
+
     if (owner) {
       if (subscriptionEnding(o)) {
         await grantPlan(db, owner.userId, owner.plan, "cancel", { subscriptionId: subId, periodEnd: subscriptionPeriodEnd(o) });
@@ -138,6 +181,7 @@ export const POST = handle(async (req) => {
   } else if (event.data.type === "customer.subscription.deleted") {
     subId = str(o.id);
     owner = subId ? await subscriptionOwner(db, subId) : null;
+
     if (owner) {
       await grantPlan(db, owner.userId, owner.plan, "expiry", { subscriptionId: subId });
       outcome = "expiry";
@@ -151,5 +195,6 @@ export const POST = handle(async (req) => {
     subId,
     outcome,
   ]);
+
   return json({ received: true });
 });

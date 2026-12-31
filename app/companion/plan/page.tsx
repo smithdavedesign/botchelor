@@ -13,7 +13,7 @@ import { liveCallsOn } from "@/lib/companion-live";
 import { liveFaceMode } from "@/lib/live-face";
 import { COMPANION_FAIR_USE_PER_MONTH, companionAllowance, companionFreePerDay } from "@/lib/companion-plan";
 import { DEEP_TURNS, RECENT_TURNS } from "@/lib/companion-prompt";
-import { planLink, planPrice, planPriceCents, PLANS, yearSaving } from "@/lib/paid-plans";
+import { planLink, planPrice, planPriceCents, PLANS, portalLink, yearSaving } from "@/lib/paid-plans";
 import { getPublicCharacter } from "@/lib/game";
 import { shortName } from "@/lib/names";
 import { soft } from "@/lib/soft";
@@ -139,6 +139,7 @@ export default async function CompanionPlanPage({ searchParams }: { searchParams
   const visitor = auth !== null && !auth.authenticated && sessionsSignable();
   const visitorPlan = visitor && ((await boughtAsGuest(db, auth.userId))?.plan ?? false);
   const buysAsVisitor = !auth?.authenticated && sessionsSignable() && guestCheckoutOn();
+  const portal = portalLink();
   const [a, people, voiceSample] = await Promise.all([
     auth?.authenticated || visitorPlan ? companionAllowance(db, auth.userId) : null,
     listCompanions(db, auth?.userId ?? "").catch(() => ({ threads: [] as CompanionListItem[], yours: [] as CompanionListItem[], cast: [] as CompanionListItem[] })),
@@ -221,6 +222,19 @@ export default async function CompanionPlanPage({ searchParams }: { searchParams
             {year && (
               <p className="small muted">
                 {t("Paid yearly, it's {price}, charged once a year after any trial until you cancel; it runs to the end of the year you paid for, with no partial refunds.", { price: year.price })}
+              </p>
+            )}
+            {/* The way to cancel, for somebody whose plan this page can't see (bought with no account, the cookie gone):
+                the terms above say the link is on this page, so it is, for everybody. */}
+            {onSale && portal && (
+              <p className="small muted">
+                {fillNodes(t("Subscribed already, and this page doesn't show it? {link} with the email you paid with."), {
+                  link: (
+                    <a href={portal} rel="noopener">
+                      {t("Cancel or change it in Stripe's billing portal")}
+                    </a>
+                  ),
+                })}
               </p>
             )}
           </div>

@@ -15,9 +15,10 @@ import type { EmailMessage } from "@/lib/email";
 import { readLink } from "@/lib/email-links";
 import { isWebIdentity } from "@/lib/auth";
 import { boughtAsGuest, isUnkeptBuyer } from "@/lib/guest-checkout";
-import { companionAllowance } from "@/lib/companion-plan";
+import { guestOpening } from "@/lib/companion";
+import { companionAllowance, guestLeft } from "@/lib/companion-plan";
 import { closeForMinor } from "@/lib/minor-flags";
-import { grantPlan, planEmail, planState } from "@/lib/paid-plans";
+import { grantPlan, planEmail, planState, renewsUnderAnother } from "@/lib/paid-plans";
 import { bringPurchases } from "@/lib/purchases";
 import { inactiveIdentities, INACTIVE_IDENTITY_DAYS } from "@/lib/retention";
 import { api, checkoutEvent, newSessionId, openPayments, startTestDb, stripeSignature } from "./helpers";
@@ -427,6 +428,70 @@ describe("the Companion Plan with no account", () => {
     await subscribe(who.browser);
     await who.browser.read(loginRoute(who.browser.request("/api/auth/login", { handle: "clicked", password: PASSWORD })));
     expect((await t.db.query<{ user_id: string }>(`select user_id from plan_checkouts`)).rows).toEqual([{ user_id: old.id }]);
+  });
+
+  it("a visitor with a plan opens a chat with anybody new, though their free replies are spent", async () => {
+    const who = await guestWithLink(t.db, mail, "talker@example.com");
+    const someoneNew = "house-not-yet-met";
+
+    await t.db.query(`insert into companion_usage (user_id, day, replies) values ($1, current_date - 1, 50)`, [who.id]);
+    const spent = await companionAllowance(t.db, who.id, NOW, process.env, { guest: true });
+
+    expect(guestLeft(spent)).toBe(0);
+    expect((await guestOpening(t.db, who.id, someoneNew, guestLeft(spent))).out).toBe("replies");
+
+    await started(who.id);
+    const paying = await companionAllowance(t.db, who.id, NOW, process.env, { guest: true });
+
+    expect(guestLeft(paying)).toBeNull();
+    expect(await guestOpening(t.db, who.id, someoneNew, guestLeft(paying))).toEqual({ fresh: true, block: null, out: null });
+  });
+
+  it("a plan, or a Subscribe, makes an id a website visitor's: it's refused as an agent's", async () => {
+    const who = visitor();
+
+    expect(await isWebIdentity(t.db, who.id)).toBe(false);
+    await subscribe(who.browser);
+    expect(await isWebIdentity(t.db, who.id)).toBe(true);
+    const granted = visitor();
+
+    await started(granted.id);
+    expect(await isWebIdentity(t.db, granted.id)).toBe(true);
+  });
+
+  it("the account's plan gives way only when it won't bill again: a cancelled one to a renewing one, never a renewing one", async () => {
+    // Cancelled with time left on the account, renewing on the visitor: the visitor's is the plan from here on.
+    const ending = await member(t.db, "ending");
+    await grantPlan(t.db, ending.id, "companion", "initial", { periodEnd: inDays(10), subscriptionId: "sub_ending" }, NOW);
+    await grantPlan(t.db, ending.id, "companion", "cancel", { periodEnd: inDays(10) }, NOW);
+    const first = visitor();
+
+    await started(first.id, "sub_renewing");
+    await first.browser.read(loginRoute(first.browser.request("/api/auth/login", { handle: "ending", password: PASSWORD })));
+    expect((await t.db.query<{ s: string; status: string }>(`select stripe_subscription_id as s, status from plan_entitlements where user_id = $1`, [ending.id])).rows).toEqual([{ s: "sub_renewing", status: "active" }]);
+    expect((await t.db.query(`select 1 from plan_entitlements where user_id = $1`, [first.id])).rows).toEqual([]);
+
+    // Renewing on the account, though days past its date while Stripe retries the card: it is never taken away.
+    const retrying = await member(t.db, "retrying");
+    await grantPlan(t.db, retrying.id, "companion", "initial", { periodEnd: inDays(-5), subscriptionId: "sub_retrying" }, inDays(-35));
+    const second = visitor();
+
+    await started(second.id, "sub_other");
+    await second.browser.read(loginRoute(second.browser.request("/api/auth/login", { handle: "retrying", password: PASSWORD })));
+    expect((await t.db.query<{ s: string }>(`select stripe_subscription_id as s from plan_entitlements where user_id = $1`, [retrying.id])).rows).toEqual([{ s: "sub_retrying" }]);
+    expect((await t.db.query<{ s: string }>(`select stripe_subscription_id as s from plan_entitlements where user_id = $1`, [second.id])).rows).toEqual([{ s: "sub_other" }]);
+  });
+
+  it("knows a second subscription for a plan that renews under another, so the first isn't written over", async () => {
+    const has = await member(t.db, "twice");
+
+    await grantPlan(t.db, has.id, "companion", "initial", { periodEnd: inDays(20), subscriptionId: "sub_first" }, NOW);
+    expect(await renewsUnderAnother(t.db, has.id, "companion", "sub_new")).toBe(true);
+    // The same subscription again (a second delivery), no plan yet, or one that no longer renews: an ordinary start.
+    expect(await renewsUnderAnother(t.db, has.id, "companion", "sub_first")).toBe(false);
+    expect(await renewsUnderAnother(t.db, randomUUID(), "companion", "sub_new")).toBe(false);
+    await grantPlan(t.db, has.id, "companion", "cancel", { periodEnd: inDays(20) }, NOW);
+    expect(await renewsUnderAnother(t.db, has.id, "companion", "sub_new")).toBe(false);
   });
 
   it("the confirmation tells a visitor how to keep the plan, and nobody else", () => {

@@ -183,6 +183,7 @@ export default function CompanionChat({
   pushKey = null,
   discord = null,
   google = null,
+  visitor = false,
   locale = "en",
 }: {
   initial: CompanionThreadView;
@@ -223,6 +224,8 @@ export default function CompanionChat({
   discord?: { back: DiscordLinkEnd | null } | null;
   /** A guest can sign in with Google from here: where that starts, coming back to this chat (lib/auth.ts googleConfigured). */
   google?: string | null;
+  /** Nobody is signed in. A visitor whose plan is running has a member's allowance (no `guest` on it), and is still one. */
+  visitor?: boolean;
   /** The language the person reads the site in: a practice note is written in it, so it isn't offered to practise. */
   locale?: Locale;
 }) {
@@ -1662,7 +1665,7 @@ export default function CompanionChat({
               line={textMe}
               threadId={view.id}
               name={first}
-              guest={allowance.guest === true}
+              guest={visitor || allowance.guest === true}
               busy={busy}
               typed={typedAddress}
               google={google}

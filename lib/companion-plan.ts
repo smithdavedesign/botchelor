@@ -147,6 +147,12 @@ export async function companionAllowance(
   };
 }
 
+/**
+ * The replies a visitor has left for opening somebody new (lib/companion.ts guestOpening): null when they have no limit,
+ * which is a visitor whose plan is running (lib/guest-checkout.ts).
+ */
+export const guestLeft = (a: CompanionAllowance): number | null => (a.unlimited ? null : (a.left ?? 0));
+
 /** `allowance`: where they stand now that it's counted, or as they stood when it was refused. */
 export type ReplyTicket =
   | { ok: true; free: boolean; day: string; counted: boolean; allowance: CompanionAllowance }

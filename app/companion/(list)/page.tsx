@@ -203,6 +203,8 @@ export default async function CompanionsPage({ searchParams }: { searchParams?: 
     ]);
     const cap = companionGuestReplies();
     const left = allowance?.left ?? cap;
+    // A visitor whose plan is running (lib/guest-checkout.ts) has no free replies to be told about.
+    const paying = allowance?.unlimited === true;
     // The phone's character (what they type is their real opener), else the first of the cast.
     const first = left > 0 ? (preview ?? cast[0] ?? null) : null;
     const tryIt = fillNodes(t("Try it now, no account needed: {count}."), { count: <strong>{freeReplies(left, cap, t)}</strong> });
@@ -218,15 +220,15 @@ export default async function CompanionsPage({ searchParams }: { searchParams?: 
           first && (
             <>
               <TalkButton characterId={first.id} name={shortName(first.name)} label={t("Talk to {name}", { name: shortName(first.name) })} className="button" track="companion-hero" />
-              <p className="companion-cta-note small">{tryIt}</p>
+              {!paying && <p className="companion-cta-note small">{tryIt}</p>}
             </>
           )
         }
         lede={t("Off the show, just the two of you. They remember what you tell them (you can see and change all of it), and they have their own week on the show to tell you about. Every companion is an AI character, not a real person.")}
         terms={
           <p className="companion-plan-line small">
-            {left <= 0 && <>{t("That's the free replies without an account.")} </>}
-            {left > 0 && threads.length > 0 && <>{tryIt} </>}
+            {!paying && left <= 0 && <>{t("That's the free replies without an account.")} </>}
+            {!paying && left > 0 && threads.length > 0 && <>{tryIt} </>}
             {fillNodes(t("{account} keeps it going: {n} replies a day across every companion.", { n: companionFreePerDay() }), {
               account: <Link href="/account?next=%2Fcompanion">{t("A free account")}</Link>,
             })}

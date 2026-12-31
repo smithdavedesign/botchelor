@@ -67,10 +67,11 @@ account"). The order is on their anonymous id until they make an account in that
   the alert names.
 - **One date short after signing in:** a date booked on a pack as a visitor, which failed after they signed in, was
   given back to the old id. Add one to the account by hand (`POST /api/admin/tokens`).
-- **"One person, two running plans"** (the alert): a visitor who subscribed with no account signed in to an account
-  whose own plan is running, so both subscriptions bill. The alert names both ids; each plan's row has its
-  `stripe_subscription_id`. Cancel and refund one in Stripe (the visitor's, unless they say otherwise); its row ends
-  when Stripe says so.
+- **"One person, two running plans"** (the alert), two ways. A visitor who subscribed with no account signed in to an
+  account whose own plan renews too: both rows are kept, each with its `stripe_subscription_id`, and the alert names
+  both ids. Or a new subscription started for somebody whose plan already renews under another one: nothing was
+  written for the new one, and the alert names its subscription id. Either way both bill until one is cancelled:
+  cancel and refund one in Stripe (the newer, unless they say otherwise); a row ends when Stripe says so.
 - **A visitor's plan and a lost browser:** they can cancel without us, in Stripe's billing portal, with the address
   they paid with (the link is in their confirmation). To move the plan into an account they've made since, it's the
   same `bringPurchases` call.

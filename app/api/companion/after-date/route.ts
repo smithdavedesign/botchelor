@@ -3,7 +3,7 @@ import { getDb } from "@/lib/db";
 import { handle, json, parseBody, readJson, session } from "@/lib/http";
 import { overLimit, visitorKey } from "@/lib/limits";
 import { COMPANION_GUEST_OPEN_IP_LIMITS, COMPANION_OPEN_LIMITS, guestOpening } from "@/lib/companion";
-import { companionAllowance } from "@/lib/companion-plan";
+import { companionAllowance, guestLeft } from "@/lib/companion-plan";
 import { afterDateCharacter, sendAfterDateText } from "@/lib/after-date-text";
 import { getMetaLocale, getMetaT } from "@/lib/i18n/server";
 import { turnAway } from "../../refusal";
@@ -36,7 +36,7 @@ export const POST = handle(async (req: Request) => {
   // many new ones from one address. Going back to a thread they have is always fine.
   if (!sess.authenticated) {
     const allowance = await companionAllowance(db, sess.userId, new Date(), process.env, { guest: true });
-    const opening = await guestOpening(db, sess.userId, who.character_id, allowance.left ?? 0);
+    const opening = await guestOpening(db, sess.userId, who.character_id, guestLeft(allowance));
     if (opening.block) return json({ error: "sign_in", message: opening.block, allowance }, 401, sess);
     const visitor = opening.fresh ? visitorKey(req.headers) : null;
     if (visitor && (await overLimit(db, "companion_guest_open", visitor, COMPANION_GUEST_OPEN_IP_LIMITS))) {

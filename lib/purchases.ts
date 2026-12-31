@@ -21,7 +21,7 @@ import { alertPayment } from "./payment-alerts";
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const NOT_NOW = "purchases: not now";
 
-/** SQL: whether a plan's row (alias `x`) is running, as lib/paid-plans.ts planState reads it (two days' grace on a renewal). */
+/** SQL: whether a plan's row (alias `x`) gives access now, as lib/paid-plans.ts planState reads it (two days' grace on a renewal). */
 const RUNNING = (x: string) =>
   `((${x}.status = 'active' and (${x}.period_end is null or ${x}.period_end + interval '2 days' > now())) or (${x}.status = 'cancelled' and ${x}.period_end > now()))`;
 
@@ -42,11 +42,13 @@ export function moveStatements(from: string, to: string): string[] {
     `insert into pack_episode_usage (user_id, used) select ${t}, used from pack_episode_usage where user_id = ${f}
        on conflict (user_id) do update set used = pack_episode_usage.used + excluded.used`,
     `delete from pack_episode_usage where user_id = ${f}`,
-    // A plan is one a person (lib/paid-plans.ts). The visitor's comes in where the account has none, and a plan of the
-    // account's own that has run out gives way to one that is running. Two that are both running stay where they are:
-    // that is two subscriptions, and only a person can say which to cancel (leftBehind, below).
+    // A plan is one a person (lib/paid-plans.ts). What decides is whether Stripe will bill again (status 'active'), not
+    // whether there is time left: two renewing plans are two subscriptions, and only a person can say which to cancel,
+    // so both stay where they are (leftBehind, below). Otherwise the account's own row gives way when the visitor's is
+    // the one renewing, or the only one with time left, and the visitor's then moves in where the account has none.
     `delete from plan_entitlements a using plan_entitlements v
-      where a.user_id = ${t} and v.user_id = ${f} and a.plan = v.plan and ${RUNNING("v")} and not ${RUNNING("a")}`,
+      where a.user_id = ${t} and v.user_id = ${f} and a.plan = v.plan and a.status <> 'active'
+        and (v.status = 'active' or (${RUNNING("v")} and not ${RUNNING("a")}))`,
     `update plan_entitlements v set user_id = ${t}, updated_at = now()
       where v.user_id = ${f} and not exists (select 1 from plan_entitlements a where a.user_id = ${t} and a.plan = v.plan)`,
     // A Subscribe that hasn't been paid moves too, so the plan it starts is the account's.
@@ -55,9 +57,9 @@ export function moveStatements(from: string, to: string): string[] {
   ];
 }
 
-/** A plan of the visitor's that stayed behind because the account has one running too: both are being charged for. */
+/** A plan of the visitor's that stayed behind and still renews: the account has one that renews too, so both are billed. */
 export async function leftBehind(db: Db, from: string): Promise<boolean> {
-  const { rows } = await db.query(`select 1 from plan_entitlements v where v.user_id = $1 and ${RUNNING("v")} limit 1`, [from]);
+  const { rows } = await db.query(`select 1 from plan_entitlements v where v.user_id = $1 and v.status = 'active' limit 1`, [from]);
 
   return rows.length > 0;
 }
@@ -71,7 +73,7 @@ export async function alertTwoPlans(db: Db, from: string, to: string, route: str
       {
         subject: "One person, two running plans",
         lines: [
-          `Somebody who subscribed without an account signed in to an account that has a running plan of its own. Both subscriptions are being charged.`,
+          `Somebody who subscribed without an account signed in to an account whose own plan renews too. Both subscriptions are set to bill again.`,
           `The visitor's id: ${from}. The account: ${to}. Their plan rows name each subscription (plan_entitlements.stripe_subscription_id).`,
           `Cancel and refund one in Stripe: docs/runbooks/payments.md, "Bought with no account".`,
         ],

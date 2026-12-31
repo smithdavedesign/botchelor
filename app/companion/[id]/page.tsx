@@ -145,6 +145,7 @@ export default async function CompanionThreadPage({ params, searchParams }: { pa
       followUps={!access.guest && followUpTextsOn()}
       // A guest's too: the line under a chat offers this device's notifications as a place for the text they asked for.
       pushKey={pushKeys()?.publicKey ?? null}
+      visitor={access.guest}
       google={access.guest && googleConfigured() ? `/api/auth/google/start?next=${encodeURIComponent(companionThreadHref(id))}` : null}
       discord={!access.guest && discordAppOn() ? { back: discordLinkEnd((await searchParams).discord) } : null}
       locale={await getLocale()}

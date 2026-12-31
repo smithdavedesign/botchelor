@@ -135,15 +135,19 @@ export const COMPANION_GUEST_OPEN_IP_LIMITS = { perHour: 8 * 4, perDay: 20 * 4 }
 /**
  * A guest opening a conversation with this character: whether it's a new one (`fresh`), and why they can't (`block`, the
  * message to show, and `out`, what they've run out of) or null when they can. Going back to one they already have is
- * always fine; a new one needs replies left and room under COMPANION_GUEST_THREADS.
+ * always fine; a new one needs replies left and room under COMPANION_GUEST_THREADS. `left` null: no limit of either kind.
  */
-export async function guestOpening(db: Db, userId: string, characterId: string, left: number): Promise<{ fresh: boolean; block: string | null; out: "replies" | "characters" | null }> {
+export async function guestOpening(db: Db, userId: string, characterId: string, left: number | null): Promise<{ fresh: boolean; block: string | null; out: "replies" | "characters" | null }> {
   const { rows } = await db.query<{ mine: boolean; n: number }>(
     `select coalesce(bool_or(character_id = $2), false) as mine, count(*)::int as n from companion_threads t where user_id = $1 and ${knownThreadSql("t")}`,
     [userId, characterId],
   );
   const r = rows[0] ?? { mine: false, n: 0 };
   if (r.mine) return { fresh: false, block: null, out: null };
+
+  // No limit (lib/companion-plan.ts guestLeft): a visitor whose plan is running talks with anyone, as a member does.
+  if (left === null) return { fresh: true, block: null, out: null };
+
   if (left <= 0) return { fresh: true, block: "That's the free replies without an account. A free account keeps the conversation going, with anyone.", out: "replies" };
   if (r.n >= COMPANION_GUEST_THREADS) {
     return { fresh: true, block: `Without an account you can talk with ${COMPANION_GUEST_THREADS} characters. A free account opens everyone.`, out: "characters" };
