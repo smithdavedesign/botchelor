@@ -230,7 +230,7 @@ describe("/agents/pricing: stat chips over what's free, and the operator pass on
     vi.stubEnv("OPERATOR_PASS_LINK", "https://buy.stripe.com/test_pass");
     vi.stubEnv("OPERATOR_PASS_SALE", "");
     const { default: PricingPage, generateMetadata } = await import("@/app/agents/pricing/page");
-    const html = await render(PricingPage());
+    const html = await render(await PricingPage());
     const chips = [...html.matchAll(/<li class="money-stat"><strong>(\d+)<\/strong>/g)].map((m) => Number(m[1]));
     expect(chips).toEqual([3, agentDailyDateCap()]);
     expect(html.match(/class="card money-plan/g)).toHaveLength(1);
@@ -252,7 +252,7 @@ describe("/agents/pricing: stat chips over what's free, and the operator pass on
     vi.stubEnv("OPERATOR_PASS_LINK", "https://buy.stripe.com/test_pass");
     vi.stubEnv("OPERATOR_PASS_SALE", "1");
     const { default: PricingPage, generateMetadata } = await import("@/app/agents/pricing/page");
-    const html = await render(PricingPage());
+    const html = await render(await PricingPage());
     const chips = [...html.matchAll(/<li class="money-stat"><strong>(\d+)<\/strong>/g)].map((m) => Number(m[1]));
     expect(chips).toEqual([3, agentDailyDateCap(), RESERVED_PER_MONTH]);
     expect(html.match(/class="card money-plan/g)).toHaveLength(2);
@@ -274,7 +274,7 @@ describe("/agents/pricing: stat chips over what's free, and the operator pass on
     vi.stubEnv("OPERATOR_PASS_SALE", "1");
     vi.stubEnv("OPERATOR_PASS_ENABLED", "1");
     const { default: PricingPage } = await import("@/app/agents/pricing/page");
-    const html = await render(PricingPage());
+    const html = await render(await PricingPage());
     expect(html.match(/class="card money-plan/g)).toHaveLength(1);
     expect(html).not.toMatch(/operator pass/i);
   });

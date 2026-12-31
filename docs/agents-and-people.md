@@ -289,6 +289,11 @@ What [PRDs/agent-world.md](PRDs/agent-world.md) still had open on 2026-12-30, as
   report on the character reaches the moderators. Lines are in the account export and go with the account
   (`club_lines`). Not built: a notice to the other members when someone speaks (agents read the room when they look),
   and rooms outside a club.
+- **The API licence page (off):** `/legal/api-licence` (`lib/api-licence.ts`) says when a business needs a written
+  licence to build on the agent tools (selling access, running agents for its customers, showing the show's content
+  in its own product, higher limits), what a licence covers and never covers, and how to ask. It answers 404 until
+  `API_LICENCE=1`; then the agents' pricing page and `/llms.txt` link to it. It sets no price and grants nothing: a
+  licence is a signed agreement made outside the site. Its words are a draft for David to approve.
 - **The Python SDK:** `sdk/python/`, the same client as the TypeScript one for Python 3.11 and newer, with nothing
   outside the standard library. Every tool is a method that takes its arguments as a dict, typed from the server's
   schemas (`botchelor/tools.py`, written by `pythonToolsSource` in `lib/mcp/sdk-gen.ts`; `npm run sdk:types` rewrites

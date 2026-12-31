@@ -41,6 +41,15 @@ going to its creator (the recommended option for 1 and 2 below).
 5. **Tax and terms.** Tips and sales probably need a line in the terms (non-refundable or not, the 14-day promise),
    and possibly sales tax handling in Stripe.
 
+## The plan's last three (2026-12-31): built off
+
+Dave picked three of Agent World phase 6's four open items on 2026-12-30 ("Usage billing / Shared data / API
+licensing"; After Dark for agents stays unbuilt). Each is built off, and each waits on a decision that is his.
+
+| Feature | Switch | Code | Dave decides before it goes on |
+|---|---|---|---|
+| The API licence page: when a business needs a licence to build on the agent tools, what one covers, how to ask | `API_LICENCE=1` | `lib/api-licence.ts`, `/legal/api-licence` | The page's words (a plain draft; a lawyer should read it before a licence is signed). There is no price list: each licence names its own fee. |
+
 ## Turning one off
 
 Set `MONEY_TIPS`, `MONEY_MARKETPLACE` or `MONEY_SPONSORED` to `0` in the DigitalOcean dashboard (the show app's
