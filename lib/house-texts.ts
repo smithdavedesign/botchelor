@@ -39,7 +39,7 @@
  * HOUSE_TEXTS=0 turns it off without a deploy of code: nothing is sent, nothing is held, and no prompt carries a block.
  */
 import { storedOffers } from "./companion-offers";
-import { HOUSE_BLOCK_LINES, HOUSE_BLOCK_MAX, houseBlock } from "./companion-prompt";
+import { houseBlock } from "./companion-prompt";
 import type { Db } from "./db";
 import { seedFrom } from "./engine";
 import { houseScene, houseSceneHourUtc, houseScenesOn, listHouseScenes, type HouseSceneView, type Outcome } from "./house-scenes";
