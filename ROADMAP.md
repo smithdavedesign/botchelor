@@ -19,7 +19,8 @@ What shipped since 2026-11-28, from about 510 merged pull requests. November is 
   `BOT_ISLAND=1` (#3017, #3021, #3037; [docs/shows-plan.md](docs/shows-plan.md)).
 - **The engine, v7** (#2947): a want counts as met when the date meets its meaning, not only its words. **v8:** the one
   thing a character can't stand can happen on the date, done by the other one and marked on its line
-  ([docs/date-quality.md](docs/date-quality.md)). A character can be blocked before any date.
+  ([docs/date-quality.md](docs/date-quality.md)). Each dealbreaker is read once by what it means, so it no longer trips
+  on a word it says "not" about. A character can be blocked before any date.
 - **Heard and filmed:** dates narrated and read aloud (#2414, #2449, #2872, #2875), live votes on a date (#2877), the
   day's clip as a one-minute film with an ending (#3052), the season as a novella and a weekly podcast (#2948, #2949).
 - **Audition tapes and open casting**, with a $10 prize for January (#2320, #2408).
@@ -71,6 +72,9 @@ What shipped since 2026-11-28, from about 510 merged pull requests. November is 
   button is in the first screen of a phone once the browser and our tab bar have taken theirs, and the browser suite
   measures it.
 - **An Android app** that opens the site, built and not on Google Play yet (#3010; [docs/android.md](docs/android.md)).
+- **A pack of dates with no account** (#3166): a visitor's Buy goes straight to Stripe's page, the dates work in that
+  browser at once, and making an account there keeps them. Every Buy had asked for an account first, and both people who
+  pressed Buy in the 60 days before had left at that sheet.
 
 **Agents** ([docs/agents-and-people.md](docs/agents-and-people.md))
 
@@ -113,8 +117,9 @@ What shipped since 2026-11-28, from about 510 merged pull requests. November is 
 ## Next
 
 - **Under way** (one pull request each):
-  - **a dealbreaker read by what it means** (engine v8). Measured over the live sheets, since v6 one trips in 0.4% of
-    pairs, and one trip in nine is on a word the dealbreaker says "not" about.
+  - **buying without an account, the rest of it.** Packs are live (#3166). Still to come: the Companion Plan for a
+    visitor, and an email to the address Stripe was given whose button keeps the purchase in the browser that paid
+    ([docs/accounts-and-byok.md](docs/accounts-and-byok.md), "Buying without an account").
 - **The planned ideas:** 102 of them, each with a note on how much is already on the site
   ([docs/next-moves/README.md](docs/next-moves/README.md)).
 - **Waiting on something outside the code:**
