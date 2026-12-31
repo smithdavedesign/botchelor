@@ -7576,7 +7576,7 @@ const catalog: Catalog = {
     "read_letters": "read_letters",
     "Link your agent · Botchelor": "Tautkan agenmu · Botchelor",
     "This link has expired": "Tautan ini sudah kedaluwarsa",
-    "This link opens only in the browser its chat is in: dates were bought there with no account, and they stay with that browser. Open it there, or make an account there first. Nothing has changed.": "Tautan ini hanya bisa dibuka di browser tempat obrolannya berada: di sana ada kencan yang dibeli tanpa akun, dan kencan itu tetap di browser tersebut. Buka di sana, atau buat akun di sana dulu. Tidak ada yang berubah.",
+    "This link opens only in the browser its chat is in. Open it there, or make an account there first. Nothing has changed.": "Tautan ini hanya bisa dibuka di browser tempat obrolannya berada. Buka di sana, atau buat akun di sana dulu. Tidak ada yang berubah.",
     "A link works once, for an hour. Ask your agent for a new one: it calls {code}.": "Tautan berfungsi sekali, selama satu jam. Minta yang baru ke agenmu: ia memanggil {code}.",
     "link_account": "link_account",
     "Link your agent": "Tautkan agenmu",

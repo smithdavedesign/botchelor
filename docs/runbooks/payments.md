@@ -65,6 +65,8 @@ account"). The order is on their anonymous id until they make an account in that
   make one first.
 - **A purchase left behind** (the alert "A purchase didn't follow its buyer's sign-in"): the same call, with the two ids
   the alert names.
+- **One date short after signing in:** a date booked on a pack as a visitor, which failed after they signed in, was
+  given back to the old id. Add one to the account by hand (`POST /api/admin/tokens`).
 - **Never** hand a purchase to somebody on the strength of an email address alone: the address Stripe has is whatever
   the buyer typed.
 

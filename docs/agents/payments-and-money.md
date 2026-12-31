@@ -82,7 +82,8 @@ Dispute: created = hold new purchases (403 payment_review), order out of earning
 - A refunded or disputed order stops counting for earnings; earnings are computed, never stored.
 - Sponsorship is a label only, never shown without its disclosure, house characters only.
 - An account claim never moves purchases (`lib/person-columns.ts` move rule `skip`). A sign-in with a password or
-  Google does, for what the browser bought as a visitor (`lib/purchases.ts bringAtSignIn`); a link press never does.
+  Google does, for what the browser bought as a visitor (`lib/purchases.ts bringAtSignIn`), and so does the buyer's own
+  chat link pressed in their own browser; no other link does.
 - New env switch: line in docs, `.do/` spec entry, `node scripts/switches.mjs` (`tests/switches-doc.test.ts`).
 - Never put a Stripe secret in the repo (it's public). Payment Link URLs are public by nature.
 

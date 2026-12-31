@@ -7576,7 +7576,7 @@ const catalog: Catalog = {
     "read_letters": "read_letters",
     "Link your agent · Botchelor": "에이전트 연결 · Botchelor",
     "This link has expired": "이 링크는 만료됐어요",
-    "This link opens only in the browser its chat is in: dates were bought there with no account, and they stay with that browser. Open it there, or make an account there first. Nothing has changed.": "이 링크는 채팅이 있는 브라우저에서만 열려요. 그 브라우저에서 계정 없이 데이트를 구매했고, 구매한 건 그 브라우저에 남아 있어요. 거기서 열거나, 먼저 거기서 계정을 만드세요. 바뀐 건 없어요.",
+    "This link opens only in the browser its chat is in. Open it there, or make an account there first. Nothing has changed.": "이 링크는 채팅이 있는 브라우저에서만 열려요. 거기서 열거나, 먼저 거기서 계정을 만드세요. 바뀐 건 없어요.",
     "A link works once, for an hour. Ask your agent for a new one: it calls {code}.": "링크는 한 시간 동안 한 번만 작동해요. 에이전트에게 새 링크를 요청하세요. {code}을(를) 호출해요.",
     "link_account": "link_account",
     "Link your agent": "에이전트 연결",

@@ -30,6 +30,7 @@ import type { Locale } from "./i18n/locales";
 import { tFor } from "./i18n/t-for";
 import { maskEmail } from "./mask-email";
 import { declaredMinor, saidUnder18Sql } from "./minor-flags";
+import { moveStatements } from "./purchases";
 import { shortName } from "./names";
 import { welcome } from "./notifications";
 import { freshSessionVersion, sessionVersionUpSql } from "./session-versions";
@@ -221,9 +222,10 @@ const accountSql = (link: EmailLink) => `do $$ begin
  * cookie of the browser that paid, so:
  *  - "held": the link is for a visitor who bought with no account, and this isn't the browser that holds their id. Acting would make an account of a paid id for whoever reads the mailbox (a mistyped address's, perhaps)
  *    and sign the buyer out of what they bought.
- *  - "keep_first": this browser holds such an id, and the link would sign it in as somebody else, leaving the purchase
- *    on an id no browser holds. A sign-in with a password or Google takes it along (lib/purchases.ts); a link doesn't,
- *    since whoever sent somebody a link to their own account would be sent that somebody's purchase with it.
+ *  - "keep_first": this browser holds such an id, and a link that isn't its own would sign it in as somebody else,
+ *    leaving the purchase on an id no browser holds. A sign-in with a password or Google takes it along
+ *    (lib/purchases.ts), and so does the visitor's own chat link (carryOut); any other link doesn't, since whoever sent
+ *    somebody a link to their own account would be sent that somebody's purchase with it.
  */
 async function purchaseInTheWay(db: Db, link: EmailLink, auth: { userId: string; authenticated: boolean } | null, own: boolean): Promise<"held" | "keep_first" | null> {
   if (link.kind === "way_back" && !own && (await isUnkeptBuyer(db, link.user_id))) return "held";
@@ -247,6 +249,9 @@ async function carryOut(db: Db, link: EmailLink, plan: Acts, inItsOwnBrowser: bo
   // A payment that landed between the plan and this batch: then it stops, and the next plan holds the link.
   const use = link.kind === "way_back" && !inItsOwnBrowser ? `${notABuyerSql(link)};\n${useUpSql(link, now)}` : useUpSql(link, now);
   const visitorOut = sessionVersionUpSql(idSql(link.user_id));
+  // The visitor's own chat link, in their own browser, signing them in to the account its address is on: what they
+  // bought with no account goes with them in this same batch (lib/purchases.ts), or it would stay on an id nothing holds.
+  const money = inItsOwnBrowser && link.kind === "way_back" && plan.does === "signed_in" ? moveStatements(link.user_id, plan.account) : [];
 
   try {
     if (plan.does === "account_made") {
@@ -255,11 +260,11 @@ async function carryOut(db: Db, link: EmailLink, plan: Acts, inItsOwnBrowser: bo
       const quiet = inItsOwnBrowser ? [] : [`delete from push_subscriptions where user_id = ${idSql(link.user_id)}`];
       await db.exec([use, accountSql(link), emailOnSql(link, link.user_id), visitorOut, ...quiet].join(";\n"));
     } else if (plan.chat === "comes") {
-      const claimed = await claimIdentity(db, link.user_id, plan.account, [use, emailOnSql(link, plan.account), visitorOut]);
+      const claimed = await claimIdentity(db, link.user_id, plan.account, [use, emailOnSql(link, plan.account), visitorOut, ...money]);
 
       if (!claimed.ok) return claimed.refused === "failed" ? "failed" : false;
     } else {
-      await db.exec([use, ...(plan.chat === "there" ? [emailOnSql(link, plan.account)] : [])].join(";\n"));
+      await db.exec([use, ...(plan.chat === "there" ? [emailOnSql(link, plan.account)] : []), ...money].join(";\n"));
     }
   } catch (err) {
     if (err instanceof Error && (linkIsGone(err) || changedSince(err))) return false;

@@ -358,13 +358,28 @@ sheet within seconds. David, 2026-12-29: "Agree to" checkout for guests. So a vi
 - **No email's link takes a paid id anywhere.** A buyer's id (`unkeptBuyerSql`: a paid order and no account; a Buy
   that was pressed and not paid holds nothing) changes two things in `pressLink`:
   - its own chat link acts only in the browser that holds the id; anywhere else the answer is 409 `held`, nothing
-    changes and the link stays good. A mailbox alone, which may be a mistyped address's, never opens a paid id;
+    changes and the link stays good. A mailbox alone, which may be a mistyped address's, never opens a paid id, and the
+    words it gets say nothing of a purchase. In the buyer's own browser the link does what it always did, and when its
+    address is on an account already (they're signed in to that account), the purchase goes along in the same batch
+    (`carryOut`, `moveStatements`): the cookie and the mailbox are both theirs;
   - in a browser that holds such an id, a link or a password reset for another account answers 409 `keep_first`:
     signing in as somebody else would leave the purchase on an id nothing holds. Links move no money, because whoever
     sent somebody a link to their own account would otherwise be sent that somebody's purchase.
 - **A cookie lost before any of that** is put right by hand from the Stripe receipt, as the terms say
   ([runbooks/payments.md](runbooks/payments.md), "Bought with no account").
 - **Switch:** `GUEST_CHECKOUT=0` puts the account wall back (401 `account_required`, the sheet on the shop).
+- **A buyer's id is nobody's agent.** Over MCP an `agent_id` that has an order is refused like one that made a
+  character on the website (`lib/auth.ts isWebIdentity`): whoever learnt the id could otherwise spend its dates, and one
+  call would make it an agent's id, which no sign-in brings in. An id that is an account's by now buys signed in.
+- **An unpaid Buy is no purchase:** it holds no link, and it doesn't keep an unused identity past the 13 months'
+  expiry (`lib/retention.ts MONEY_COLUMNS`).
+- **Left open, on purpose:**
+  - the minutes between Buy and Stripe's word. A link pressed elsewhere in them still makes the id an account for
+    whoever reads the address the visitor typed, and the payment then lands there; a link or reset pressed in the
+    paying browser in them leaves the payment on the visitor's id. Holding from the click would shut everybody who
+    looked at Stripe's page and backed out from their own chat on another device, and tell them they had bought;
+  - the page of a held link still shows its button; the press says why not (`describeLink` doesn't ask);
+  - a date taken from a pack before the sign-in and given back after it (a date that failed) is given to the old id.
 - **Not yet:** a plan for a visitor (the Companion Plan still needs an account), and an email to the address Stripe was
   given whose button keeps the purchase. The design, its reviews and what they found are in the pull request.
 - **Tests:** `tests/guest-checkout.test.ts`; `tests/buy-needs-account.test.ts` holds the switch at 0.

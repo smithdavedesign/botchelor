@@ -43,17 +43,24 @@ export async function isUnkeptBuyer(db: Db, id: string): Promise<boolean> {
   return rows[0]?.buyer === true;
 }
 
-export type GuestRefusal = "agent" | "under_18" | "too_many";
+export type GuestRefusal = "agent" | "has_account" | "under_18" | "too_many";
 
 /**
  * Why a visitor with no account may not start a checkout, or null: an agent's id (a bearer token, never a buyer), an id
- * that said it's under 18, or more than a handful of tries from one connection in an hour (`connection`: lib/limits.ts
+ * that is an account's by now, one that said it's under 18, or more than a handful of tries from one connection in an hour (`connection`: lib/limits.ts
  * visitorKey; none, when it can't be told, shares one bucket).
  */
 export async function guestRefusal(db: Db, id: string, connection: string | null): Promise<GuestRefusal | null> {
-  const { rows } = await db.query<{ agent: boolean; minor: boolean }>(`select ${AGENT_SQL("$1")} as agent, ${saidUnder18Sql("$1::text")} as minor`, [id]);
+  const { rows } = await db.query<{ agent: boolean; account: boolean; minor: boolean }>(
+    `select ${AGENT_SQL("$1")} as agent, ${CREDENTIAL_SQL("$1")} as account, ${saidUnder18Sql("$1::text")} as minor`,
+    [id],
+  );
 
   if (rows[0]?.agent) return "agent";
+
+  // A visitor's session whose id has become an account since (a link pressed elsewhere): for up to a minute another
+  // server still takes the old cookie (lib/session-versions.ts). The account buys signed in.
+  if (rows[0]?.account) return "has_account";
 
   if (rows[0]?.minor) return "under_18";
 

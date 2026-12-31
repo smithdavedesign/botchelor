@@ -11,9 +11,11 @@ import { episodeAllowance } from "@/lib/allowance";
 import { PACKS } from "@/lib/catalog";
 import type { EmailMessage } from "@/lib/email";
 import { readLink } from "@/lib/email-links";
+import { isWebIdentity } from "@/lib/auth";
 import { boughtAsGuest, isUnkeptBuyer } from "@/lib/guest-checkout";
 import { closeForMinor } from "@/lib/minor-flags";
 import { bringPurchases } from "@/lib/purchases";
+import { inactiveIdentities, INACTIVE_IDENTITY_DAYS } from "@/lib/retention";
 import { api, checkoutEvent, newSessionId, openPayments, startTestDb, stripeSignature } from "./helpers";
 import { Browser, closeSite, guestWithLink, member, noAccounts, openSite, PASSWORD, secretIn, type Answer, type Site } from "./email-link-kit";
 
@@ -186,15 +188,57 @@ describe("keeping what was bought", () => {
     const b = await member(t.db, "second");
     await t.db.query(`insert into orders (id, user_id, sku, kind, amount_cents, currency, status, episodes, paid_at) values ($1, $2, $3, 'episode_pack', $4, 'usd', 'paid', $5, now())`, [randomUUID(), a.id, PACK.sku, PACK.price_cents, PACK.episodes]);
 
-    expect(await bringPurchases(t.db, a.id, b.id)).toBe(0);
+    expect(await bringPurchases(t.db, a.id, b.id)).toBe("refused");
     const who = await buyer();
 
-    expect(await bringPurchases(t.db, who.id, randomUUID())).toBe(0);
+    expect(await bringPurchases(t.db, who.id, randomUUID())).toBe("refused");
     expect(await bringPurchases(t.db, who.id, "not-an-id")).toBe(0);
     await t.db.query(`insert into agent_handles (agent_id, handle) values ($1, 'paidbot')`, [who.id]);
-    expect(await bringPurchases(t.db, who.id, b.id)).toBe(0);
+    expect(await bringPurchases(t.db, who.id, b.id)).toBe("refused");
     expect(await ordersOf(a.id)).toEqual(["paid"]);
     expect(await ordersOf(who.id)).toEqual(["paid"]);
+  });
+});
+
+describe("what a visitor's id is, once it has bought", () => {
+  it("is refused as an agent's id: nobody spends a buyer's dates over MCP, or turns their id into an agent's", async () => {
+    const looker = visitor();
+
+    expect(await isWebIdentity(t.db, looker.id)).toBe(false);
+    await pressBuy(looker.browser);
+    expect(await isWebIdentity(t.db, looker.id)).toBe(true);
+  });
+
+  it("buys signed in once its id is an account's: a visitor's cookie that outlived that makes no order", async () => {
+    const who = visitor();
+
+    await t.db.query(`insert into accounts (user_id, email) values ($1, 'made-elsewhere@example.com')`, [who.id]);
+    expect(await pressBuy(who.browser)).toMatchObject({ status: 401, body: { error: "account_required" } });
+    expect(await ordersOf(who.id)).toEqual([]);
+  });
+
+  it("isn't kept past the expiry by a Buy that was never paid, and is by one that was", async () => {
+    const long = `${INACTIVE_IDENTITY_DAYS + 30} days`;
+
+    const old = async () => {
+      const who = await guestWithLink(t.db, mail, `${randomUUID()}@example.com`);
+
+      await t.db.query(`update companion_threads set created_at = now() - interval '${long}', last_at = now() - interval '${long}' where user_id = $1`, [who.id]);
+      await t.db.query(`update companion_messages set created_at = now() - interval '${long}' where thread_id = $1`, [who.thread]);
+
+      return who;
+    };
+
+    const looked = await old();
+    const paid = await old();
+
+    await pressBuy(looked.browser);
+    await pay(String((await pressBuy(paid.browser)).body.url));
+    await t.db.query(`update orders set created_at = now() - interval '${long}', paid_at = paid_at - interval '${long}'`);
+    const due = await inactiveIdentities(t.db);
+
+    expect(due).toContain(looked.id);
+    expect(due).not.toContain(paid.id);
   });
 });
 
@@ -223,6 +267,24 @@ describe("no email's link takes a paid id, or a paying browser, anywhere", () =>
     expect(own.status).toBe(200);
     expect(who.browser.session).toEqual(expect.objectContaining({ uid: who.id, authenticated: true }));
     expect(await ordersOf(who.id)).toEqual(["paid"]);
+  });
+
+  it("their own link, in their own browser, to an address that already has an account: signed in to it, and the purchase goes along", async () => {
+    const theirs = await member(t.db, "hadone", "mine@example.com");
+    const who = await guestWithLink(t.db, mail, "mine@example.com");
+
+    await pay(String((await pressBuy(who.browser)).body.url));
+    await t.db.query(`insert into pack_episode_usage (user_id, used) values ($1, 2)`, [who.id]);
+
+    // Anywhere else it is held, as any buyer's link.
+    expect(await new Browser().confirm18().press(who.secret)).toMatchObject({ status: 409, body: { error: "held" } });
+    const pressed = await who.browser.press(who.secret);
+
+    expect(pressed.status).toBe(200);
+    expect(who.browser.session).toEqual(expect.objectContaining({ uid: theirs.id, authenticated: true }));
+    expect(await ordersOf(who.id)).toEqual([]);
+    expect(await ordersOf(theirs.id)).toEqual(["paid"]);
+    expect((await episodeAllowance(t.db, theirs.id)).pack_left).toBe((PACK.episodes ?? 0) - 2);
   });
 
   it("a Buy that was pressed and never paid holds nothing: the chat still opens on another device", async () => {

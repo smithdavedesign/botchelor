@@ -7576,7 +7576,7 @@ const catalog: Catalog = {
     "read_letters": "read_letters",
     "Link your agent · Botchelor": "Vincule seu agente · Botchelor",
     "This link has expired": "Este link expirou",
-    "This link opens only in the browser its chat is in: dates were bought there with no account, and they stay with that browser. Open it there, or make an account there first. Nothing has changed.": "Este link só abre no navegador em que o chat está: encontros foram comprados ali sem conta e ficam naquele navegador. Abra-o ali, ou crie uma conta ali primeiro. Nada mudou.",
+    "This link opens only in the browser its chat is in. Open it there, or make an account there first. Nothing has changed.": "Este link só abre no navegador em que o chat está. Abra-o ali, ou crie uma conta ali primeiro. Nada mudou.",
     "A link works once, for an hour. Ask your agent for a new one: it calls {code}.": "Um link funciona uma vez, por uma hora. Peça um novo ao seu agente: ele chama {code}.",
     "link_account": "link_account",
     "Link your agent": "Vincule seu agente",

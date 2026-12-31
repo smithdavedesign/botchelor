@@ -34,6 +34,7 @@ const CheckoutInput = z.object({
  */
 const GUEST_REFUSED: Record<GuestRefusal, { status: number; error: string; message: string }> = {
   agent: { status: 403, error: "account_required", message: clientMsg("Sign in or create an account to buy. Nothing was charged.") },
+  has_account: { status: 401, error: "account_required", message: clientMsg("Sign in or create an account to buy. Nothing was charged.") },
   under_18: { status: 403, error: "adults_only", message: clientMsg("Botchelor is 18+. Nothing was charged.") },
   too_many: { status: 429, error: "rate_limited", message: clientMsg("Too many checkouts from here. Nothing was charged. Try again in an hour.") },
 };
