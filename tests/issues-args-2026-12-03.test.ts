@@ -110,8 +110,9 @@ describe("through the dispatcher", () => {
     const r = await call("post_confessional", { character_id: "house-nell", text: "hello" });
     expect(r.isError).toBe(true);
     expect(r.content[0].text).toMatch(/^Error: No mcp-session-id header and no agent_id: this ran as nobody\./);
-    // details spread flat after error and code: identity_note is the first of them.
-    expect(Object.keys(r.structuredContent).filter((k) => !["error", "code", "field"].includes(k))[0]).toBe("identity_note");
+    // details spread flat after error, code and retry (2.79.0): identity_note is the first of them.
+    expect(Object.keys(r.structuredContent).filter((k) => !["error", "code", "field", "retry"].includes(k))[0]).toBe("identity_note");
+    expect(Object.keys(r.structuredContent).slice(0, 2)).toEqual(["error", "code"]);
   });
 
   it("#2475: vote_show_idea with answer: watch counts a watch", async () => {
