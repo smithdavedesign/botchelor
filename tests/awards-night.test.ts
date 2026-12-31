@@ -15,6 +15,8 @@ import AwardsNightPage from "@/app/awards/[year]/page";
 import AwardsPage from "@/app/awards/page";
 import { awardsNight, awardsNightAt, awardsYearDue, latestAwardsYear, runDueAwardsNight, templateSpeech } from "@/lib/awards-night";
 import type { Model } from "@/lib/model";
+import { awardsHost } from "@/lib/network-host";
+import { POD_HOSTS } from "@/lib/pod";
 import { RATING_CATEGORY_IDS, type RatingCategory } from "@/lib/rules";
 import { checkSheetText, checkShowText } from "@/lib/safety";
 import { ENDING_WORDS } from "@/lib/tabloid";
@@ -199,6 +201,32 @@ describe("the night's page and its share card", () => {
     expect(res.headers.get("content-type")).toContain("image/png");
   });
 
+  it("opens with the night's host, one of the house cast, her line and a text to her", async () => {
+    const ada = await character("Ada Quill");
+    await votes(ada, "messiest", 1);
+    await runDueAwardsNight(t.db, at("2026-12-31T23:20:00Z"));
+    const night = (await awardsNight(t.db, 2026))!;
+    expect(night.host).toMatchObject({ id: POD_HOSTS.gossip[0], house: true, line: awardsHost(2026, new Set([ada]))!.line });
+
+    const html = await page("2026");
+    expect(html).toContain("Your host for the night");
+    expect(html).toContain(night.host!.name);
+    expect(html).toContain(night.host!.line.replace(/'/g, "&#x27;"));
+    expect(html).toContain(`href="/characters/${POD_HOSTS.gossip[0]}?text=1"`);
+    expect(html.match(/world-text-from-host/g)).toHaveLength(1);
+    // The host comes before the first winner.
+    expect(html.indexOf("Your host for the night")).toBeLessThan(html.indexOf("Ada Quill"));
+    expect(html).not.toMatch(ENDING_WORDS);
+  });
+
+  it("a host who is up for a title that night sits it out: the next in the chair hosts", async () => {
+    await votes(POD_HOSTS.gossip[0], "messiest", 2);
+    await runDueAwardsNight(t.db, at("2026-12-31T23:20:00Z"));
+    const night = (await awardsNight(t.db, 2026))!;
+    expect(night.titles[0].winner.id).toBe(POD_HOSTS.gossip[0]);
+    expect(night.host?.id).toBe(POD_HOSTS.gossip[1]);
+  });
+
   it("reads in the visitor's language, the speeches aside", async () => {
     const [ada, bo] = [await character("Ada Quill"), await character("Bo Marsh")];
     await votes(ada, "messiest", 2);
@@ -208,6 +236,7 @@ describe("the night's page and its share card", () => {
     const html = await page("2026");
     expect(html).toContain("Los Premios Heartsease 2026");
     expect(html).toContain("Muy cerca: Bo Marsh");
+    expect(html).toContain("Quien presenta esta noche");
     expect(html).toContain(templateSpeech("messiest", ada).replace(/'/g, "&#x27;"));
   });
 

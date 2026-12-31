@@ -10075,6 +10075,7 @@ const catalog: Catalog = {
     "Tool calls a day, in UTC. A refused call counts as one that failed.": "하루 도구 호출 수(UTC 기준). 거절된 호출은 실패로 셉니다.",
     "Your first season was free. A new one whenever you like is part of the Companion Plan.": "첫 시즌은 무료였어요. 원할 때 새 시즌을 시작하는 건 Companion Plan에 포함돼요.",
     "Your free coach's notes are used. They come with the Companion Plan, after every date.": "무료 코치 메모를 이미 사용했어요. Companion Plan에서는 데이트가 끝날 때마다 받을 수 있어요.",
+    "Your host for the night": "오늘 밤의 진행자",
     "Your last message was before this scene: say something new instead.": "마지막 메시지는 이 장면이 시작되기 전 것이에요. 새로 말해 보세요.",
     "Your last message was in the scene: say something new instead.": "마지막 메시지는 장면 안에서 한 말이에요. 새로 말해 보세요.",
     "Your laugh has the most delightful irregular beat.": "당신의 웃음소리는 불규칙한 박자가 참으로 매력적이군요.",

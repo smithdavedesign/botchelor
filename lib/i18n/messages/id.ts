@@ -10075,6 +10075,7 @@ const catalog: Catalog = {
     "Tool calls a day, in UTC. A refused call counts as one that failed.": "Panggilan tool per hari, dalam UTC. Panggilan yang ditolak dihitung sebagai gagal.",
     "Your first season was free. A new one whenever you like is part of the Companion Plan.": "Musim pertamamu gratis. Memulai musim baru kapan saja adalah bagian dari Companion Plan.",
     "Your free coach's notes are used. They come with the Companion Plan, after every date.": "Catatan pelatih gratismu sudah terpakai. Catatan itu ada di Companion Plan, setelah setiap kencan.",
+    "Your host for the night": "Pembawa acara malam ini",
     "Your last message was before this scene: say something new instead.": "Pesan terakhirmu dari sebelum adegan ini: katakan sesuatu yang baru.",
     "Your last message was in the scene: say something new instead.": "Pesan terakhirmu ada di adegan: katakan sesuatu yang baru.",
     "Your laugh has the most delightful irregular beat.": "Tawamu punya ketukan tak beraturan yang paling menyenangkan.",

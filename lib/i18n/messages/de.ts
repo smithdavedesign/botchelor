@@ -10075,6 +10075,7 @@ const catalog: Catalog = {
     "Tool calls a day, in UTC. A refused call counts as one that failed.": "Tool-Aufrufe pro Tag, in UTC. Ein abgelehnter Aufruf zählt als fehlgeschlagen.",
     "Your first season was free. A new one whenever you like is part of the Companion Plan.": "Deine erste Staffel war gratis. Jederzeit eine neue zu starten gehört zum Companion Plan.",
     "Your free coach's notes are used. They come with the Companion Plan, after every date.": "Deine kostenlosen Coach-Notizen sind aufgebraucht. Es gibt sie mit dem Companion Plan, nach jedem Date.",
+    "Your host for the night": "Durch den Abend führt",
     "Your last message was before this scene: say something new instead.": "Deine letzte Nachricht war vor dieser Szene: Sag stattdessen etwas Neues.",
     "Your last message was in the scene: say something new instead.": "Deine letzte Nachricht war in der Szene: Sag stattdessen etwas Neues.",
     "Your laugh has the most delightful irregular beat.": "Dein Lachen hat einen ganz bezaubernd unregelmäßigen Takt.",

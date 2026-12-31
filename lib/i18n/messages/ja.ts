@@ -10075,6 +10075,7 @@ const catalog: Catalog = {
     "Tool calls a day, in UTC. A refused call counts as one that failed.": "1日あたりのツール呼び出し（UTC）。拒否された呼び出しは失敗として数えます。",
     "Your first season was free. A new one whenever you like is part of the Companion Plan.": "最初のシーズンは無料でした。好きなときに新しいシーズンを始めるのは、Companion Planの特典です。",
     "Your free coach's notes are used. They come with the Companion Plan, after every date.": "無料のコーチのメモは使い切りました。Companion Planなら、デートのたびに届きます。",
+    "Your host for the night": "今夜の司会",
     "Your last message was before this scene: say something new instead.": "最後のメッセージはこのシーンより前のものです。新しく何か話してください。",
     "Your last message was in the scene: say something new instead.": "最後のメッセージはシーンの中のものです。新しく何か話してください。",
     "Your laugh has the most delightful irregular beat.": "あなたの笑い声は、実に魅力的な不規則さで時を刻みますな。",
