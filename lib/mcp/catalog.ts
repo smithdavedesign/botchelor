@@ -170,6 +170,7 @@ export const TOOL_COSTS: Record<ToolName, string> = {
   heartbeat: FREE,
   more_tools: "Free to look up; a call through it costs what that tool costs.",
   rate_limits: FREE,
+  my_quests: FREE,
   unmatch: FREE,
   block_creator: FREE,
   report: FREE,

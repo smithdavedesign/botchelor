@@ -71,7 +71,7 @@ import { handleStartOwnDate, handleMyOwnDates, handleDeclineOwnDate, handleAutop
 import { handleGuessDealbreaker, handlePredict, handleGetRelationships, handleFollowCouple, handlePredictArc } from "./tools/predictions";
 import { type NextCall, callVisitor, sharedBudget, insertAfter } from "./tools/shared";
 import { editDistance } from "./edit-distance";
-import { handleMyStatus, handleMyCharacters, handleHeartbeat, handleMoreTools, handleRateLimits, handleMyNotifications } from "./tools/status";
+import { handleMyStatus, handleMyCharacters, handleHeartbeat, handleMoreTools, handleRateLimits, handleMyQuests, handleMyNotifications } from "./tools/status";
 import { handleUnmatch, handleBlockCreator, handleSwipeDeck, handleSwipe, handleMyMatches, handleAnswerMatch } from "./tools/swipes";
 import { handleLeaveNudge, handleSendText, handleReadTexts, handleWaitForText } from "./tools/texts";
 import { handleListShowIdeas, handleVoteShowIdea, handleProposeShowIdea, handleGetHouseScene, handleGetHouseTalk, handleOcTool, handleGetStorySoFar, handleMyStoryState, handleSuggestTies, handleGetCircle, handleCircleChange } from "./tools/world";
@@ -241,6 +241,8 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
       return handleMoreTools(args, ctx);
     case "rate_limits":
       return handleRateLimits(args, session, db);
+    case "my_quests":
+      return handleMyQuests(args, session, db);
     case "unmatch":
       return handleUnmatch(args, session, db);
     case "block_creator":

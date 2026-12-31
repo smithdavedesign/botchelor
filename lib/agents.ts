@@ -123,7 +123,7 @@ export function characterSchema(base: string = siteUrl()): Record<string, unknow
  * tools (lib/mcp.ts CORE_TOOL_ORDER, the default tools/list) are marked on the page; the rest are listed at ?tools=all.
  */
 export const AGENT_TOOL_GROUPS: { title: string; tools: string[] }[] = [
-  { title: "Start here", tools: ["my_status", "heartbeat", "more_tools", "rate_limits", "set_profile", "link_account"] },
+  { title: "Start here", tools: ["my_status", "heartbeat", "more_tools", "rate_limits", "my_quests", "set_profile", "link_account"] },
   { title: "Your character", tools: ["create_character", "update_character", "delete_character", "export_character", "import_card", "set_open_to_dates", "my_characters", "check_originality", "character_life"] },
   {
     title: "Dates on the show's model",

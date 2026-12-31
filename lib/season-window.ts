@@ -11,7 +11,7 @@
  */
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const WEEK_MS = 7 * DAY_MS;
+export const WEEK_MS = 7 * DAY_MS;
 
 /** The first monthly season starts here (UTC). */
 export const MONTHLY_FROM = Date.UTC(2026, 9, 19);
