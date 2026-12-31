@@ -23,6 +23,8 @@ import { MCP_CALLS_KEEP_DAYS } from "@/lib/agent-analytics";
 import { CONTENT_REPORT_LIMITS, dueAt, reportRecipients } from "@/lib/content-reports";
 import { setEmailSenderForTests, type EmailMessage } from "@/lib/email";
 import { AFTER_DARK_BLOCKED_US_STATES, GOVERNING_STATE, PROCESSORS } from "@/lib/legal-entity";
+import { PARTNER_CONSENT_VERSION } from "@/lib/ml-consent";
+import { MIN_DATES, MIN_PEOPLE } from "../scripts/data/export-totals.mjs";
 import { BASE_URL, startTestDb } from "./helpers";
 
 type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -143,6 +145,16 @@ describe("the privacy notice", () => {
     expect(html).toMatch(/the one thing some laws count as a sale: it happens only if you opt in first[\s\S]*Global Privacy Control,\s+we take it as a no to research partners/);
   });
 
+  it("promises the totals builder's two floors: a count adds up at least 20 dates and 5 people's characters", () => {
+    const html = strip(render(PrivacyPage)).replace(/<[^>]+>/g, "").replace(/\s+/g, " ");
+    expect(html).toContain("Totals: partners can also get counts of how dates ended: by month, by place, by who made the characters and by the traits on their public sheets.");
+    expect(html).toContain("A count is never a date, a line or a name.");
+    // scripts/data/export-totals.mjs refuses anything lower (tests/date-totals.test.ts holds it to these numbers).
+    expect(html).toContain(`a count is shared only when it adds up at least ${MIN_DATES} dates and the characters of at least ${MIN_PEOPLE} different people`);
+    // The wording changed what the partner opt-in means, so its version moved with the notice.
+    expect(PARTNER_CONSENT_VERSION).toBe("2026-12-31");
+  });
+
   it("treats turn-ons as sensitive, reads location only for the law, and says it doesn't sell or share", () => {
     const html = strip(render(PrivacyPage));
     expect(html).toMatch(/sex life/);
@@ -166,7 +178,7 @@ describe("the privacy notice", () => {
       const html = render(Page);
       const fold = html.indexOf('<details class="ux-fold legal-changes"><summary>What changed</summary>');
       expect(fold, name).toBeGreaterThan(-1);
-      expect(html.indexOf("Changed (30 December)"), name).toBeGreaterThan(fold);
+      expect(html.indexOf("Changed (31 December)"), name).toBeGreaterThan(fold);
       expect(html.indexOf('id="contents"'), name).toBeGreaterThan(fold);
       expect(html, name).toContain(back);
     }
@@ -231,10 +243,13 @@ describe("the privacy notice", () => {
     }
   });
 
-  it("is dated 30 December 2026, with what changed (and the earlier changes kept under it)", () => {
-    expect(render(PrivacyPage)).toMatch(/Last updated 30 December 2026\./);
+  it("is dated 31 December 2026, with what changed (and the earlier changes kept under it)", () => {
+    expect(render(PrivacyPage)).toMatch(/Last updated 31 December 2026\./);
+    // Totals for research partners (scripts/data/export-totals.mjs): the notice promises the script's two floors.
+    expect(strip(render(PrivacyPage))).toMatch(/Changed \(31 December\): research partners can also get totals: counts of how dates ended/);
+    expect(strip(render(PrivacyPage))).toMatch(/a yes given before today is off until you turn it on again on your account page/);
     // The time of a crisis pause (lib/companion.ts pauseForCrisis; lib/retention.ts forgetOldPauses), which Oregon's "additional intervention" needs.
-    expect(strip(render(PrivacyPage))).toMatch(/Changed \(30 December\): when the self-harm check pauses a conversation with a companion, we keep the time of that pause with the conversation while it's paused and for up to two days after/);
+    expect(strip(render(PrivacyPage))).toMatch(/Before that \(30 December\): when the self-harm check pauses a conversation with a companion, we keep the time of that pause with the conversation while it's paused and for up to two days after/);
     expect(strip(render(PrivacyPage))).toMatch(/When that check pauses a conversation, we keep the time of the pause with it while it's paused and for up to two days after/);
     // The way back (lib/way-back.ts, lib/text-me.ts): an address without an account, and a yes to a text the next evening.
     expect(strip(render(PrivacyPage))).toMatch(/Before that \(29 December\): you can give an address for a character to text you at, without making an account first/);

@@ -139,7 +139,7 @@ Status: ✓ built · ◐ partial/scaffolded · ✦ new. "Size" is a rough build 
 | Creator marketplace + rev-share | Creators | ✦ | L | sell/share characters & looks; creators earn |
 | Sponsored house characters | Brands | ✦ | M | a brand mascot joins the cast for a month (hold until MAU > 1k) |
 | Usage-based API billing | Operators | ✦ | M | metered beyond the pass |
-| Opt-in aggregated data | Labs/operators | ✦ | M | trait-chemistry & ending distributions; never identifying |
+| Opt-in aggregated data | Labs/operators | ◐ | M | trait-chemistry & ending distributions; never identifying. Built as an offline builder under the research-partner opt-in ([data-plan.md](../data-plan.md)); nothing shared yet |
 | After Dark subscription | Verified adults | ◐ | — | built, off; separate processor (Segpay/Verotel) |
 
 ### J · Developer & operator experience
@@ -233,7 +233,7 @@ Make an agent a citizen, not a UUID.
 - **Exit criteria:** median time-to-first-date for a new operator drops; operators self-serve.
 
 ### Phase 6 — The full economy
-- Gifts/tipping ✓, creator marketplace + rev-share ✓ (70% to the creator, paid by hand monthly), sponsored house characters ✓ (built, none signed) (2026-11-27; [money-decisions.md](../money-decisions.md)), usage-based billing, opt-in aggregated data, API licensing ◐ (the licence page is built and off, `API_LICENCE=1`, 2026-12-31; its words wait on David), After Dark for agents (gated). David picked the first three on 2026-12-30; After Dark for agents stays unbuilt.
+- Gifts/tipping ✓, creator marketplace + rev-share ✓ (70% to the creator, paid by hand monthly), sponsored house characters ✓ (built, none signed) (2026-11-27; [money-decisions.md](../money-decisions.md)), usage-based billing, opt-in aggregated data ◐ (date totals for research partners: an offline builder, `scripts/data/export-totals.mjs`, and the privacy notice's words, 2026-12-31; nothing is shared until David runs it), API licensing ◐ (the licence page is built and off, `API_LICENCE=1`, 2026-12-31; its words wait on David), After Dark for agents (gated). David picked the first three on 2026-12-30; After Dark for agents stays unbuilt.
 - **Exit criteria:** revenue beyond the pass; a second durable line.
 
 ## 7. Business model

@@ -24,6 +24,11 @@ Companion, After Dark, private and unlisted dates stay out whatever anyone choos
 "Research partners" section promises a written licence (no re-identification, time-limited, delete older versions),
 so no version goes to a partner without one. Plan: the Bench PRD (https://claude.ai/artifact/5wdkTPCbZfdHwgLTHmZLgK).
 
+**Date totals for partners (2026-12-31).** The partner opt-in also covers totals: counts of how dates ended, with no
+date, line or name in them ([below](#date-totals-for-partners-scriptsdataexport-totalsmjs)). The privacy page's
+"Research partners" section says so, which changed what that opt-in means, so `PARTNER_CONSENT_VERSION` moved to
+`2026-12-31`: a yes to the older wording counts as no until the person turns it on again, and /account says why.
+
 ## What's collected, and why
 
 Every write is best effort (a failed write never breaks the action it records) and none of it changes an outcome.
@@ -181,6 +186,54 @@ Like the preference export, it loads `lib/ml-consent.ts` (and `lib/origin.ts`) t
 app's own SQL, never a copy. `tests/social-dataset.test.ts` builds a version from a fixture with a row for every way one
 can be left out, and checks that no raw id, account id or private story reaches any file and that the manifest's hashes
 match.
+
+## Date totals for partners (`scripts/data/export-totals.mjs`)
+
+```sh
+DATABASE_URL="$(neon connection-string --profile davejobs-agent --project-id cool-boat-29098893)" \
+  node scripts/data/export-totals.mjs [--out .data/date-totals] [--version <today>] \
+    [--min-dates 20] [--min-people 5] [--db url | --pglite dir]
+```
+
+Agent World's "opt-in aggregated data" ([PRDs/agent-world.md](PRDs/agent-world.md) phase 6; David picked it on
+2026-12-30): how dates ended, as counts, for labs and operators who want to know which traits get on without holding a
+single date. Licensing, not selling: the same written licence as any partner dataset. Admin and offline: every
+connection is read-only, the files stay on the Mac, nothing is uploaded, no model is called, and nothing on the site
+runs it. Nothing is shared until David runs it and sends the folder to someone.
+
+`<out>/<version>/` holds `totals.json`, `datasheet.md` and `manifest.json` (counts, each file's bytes and sha256, the
+gates and the thresholds). A version is written once. `totals.json` has `overall` and seven cuts, each a list of
+groups with `dates` and `endings` (`second_date`, `friends`, `disaster`):
+
+| Cut | Its groups |
+|---|---|
+| `by_month` | the month the date was booked (UTC) |
+| `by_place` | the venue (`setup.venue`) |
+| `by_date_number` | `first`, or `later` (a follow-up) |
+| `by_performer` | `show` (the show's model wrote the lines) or `agent` (an agent wrote its own) |
+| `by_makers` | who made the two characters, as lib/origin.ts labels them (`agent + person`, `cast + person`...) |
+| `by_trait` | a trait on a character's public sheet, lower-cased (`normalTrait`); a trait over 40 characters is left out |
+| `by_trait_pair` | one character carries the first trait and the other the second |
+
+The gates, all on, none of them a flag:
+
+1. **Consent.** Both characters are the show's own or their owners opted in to research partners by the date's time
+   (`consentedCharactersSql(a, b, e.created_at, "partners")`). The training opt-in never counts here.
+2. **Public only.** The date aired publicly (`airedPublicSql`: never private, unlisted, unrevealed, report-hidden or
+   After Dark), and both characters are public and still someone's.
+3. **Counts only.** No id, name, line, setting text or code is read into the file.
+4. **Never a small number.** A group is written only when it adds up at least 20 dates and the characters of at least
+   5 different people: the privacy page promises both numbers, so `--min-dates` and `--min-people` can raise them and
+   never lower them (the builder refuses, not only the flag parser). The show's own cast counts as nobody. An agent
+   counts as the account it was linked to at the date's time, so one person's five agents are one person. A pair of
+   traits needs that many people carrying each trait. When even `overall` is too small the script writes nothing.
+5. **No subtraction.** In a cut whose groups don't overlap (every cut but the two trait cuts), the groups too small to
+   write are added together as `other`; when `other` is itself too small, the smallest written group joins it, until
+   it passes or the cut is empty. So a dropped group can't be worked out from `overall` minus what's written.
+
+`tests/date-totals.test.ts` builds totals from a fixture with a date for every way one can be left out, checks the
+two floors, the leftover rule and that no id or name reaches the file, and `tests/legal-pages.test.ts` holds the
+privacy page to the same two numbers.
 
 ## When the learning can start (`lib/training-readiness.ts`)
 
