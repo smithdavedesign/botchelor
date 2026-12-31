@@ -27,11 +27,15 @@ you back. The town existed in code but was invisible; phase 1 gives it a public 
 |---|---|---|
 | The town's day | `lib/town-day.ts` `townDay`, `townDayLine` | Today's weather in the season's words and what's on, dealt from the date: no table, no model. `TOWN_DAY=0` tells nobody. |
 | The calendar and the week's surprise | `lib/town-map.ts` `TOWN_EVENTS`, `TOWN_SURPRISES`, `townSurpriseOn` | Eleven fixed days a year (the February heatwave that isn't; the power out at the house on storm night) and one written surprise a week, on a day dealt from the week. Every surprise comes round once before any repeats; a calendar day outranks it. The walkable town still shows the fixed days only. |
+| The townsfolk | `lib/town-map.ts` `TOWN_LOCALS`, `lib/town-cast-looks.ts` `LOCAL_LOOKS` | Thirteen written locals. The plan's three joined the ten on 2026-12-31: Mrs Pell, the landlady above the corner café (Old Town); Kit, who teaches surfing (the Front); Aunt Coral, Pier Pressure's agony aunt (Gardenside). Each has a look, a few written lines that send you on to a cast member, and a line for walking over to meet you. No model. |
 | In the tabloid | `lib/tabloid.ts` `today`, story kind `town-day` | A calendar day, a surprise or a sea fog becomes a story right after Spotted: a local is quoted by name (`townSourceFor`), a house character between shows saw it, and the one action is a text to them. Gull is named as the photographer in Spotted. |
 | In the house and in texts | `lib/house-scenes.ts` `SceneFacts.town`, `lib/town-talk.ts` | The daily scene's writer is told what's outside as colour. A house character's texts carry the day after their three town lines. |
 
-Still to come in phase 2: the day in date prompts and winter dates indoors, the missing locals, the town strip, a page
-per place and landmarks.
+| A page per place | `lib/town-places.ts` `placePage`, `app/heartsease/[slug]` | `/heartsease/<slug>` for each of the six neighbourhoods: who lives and works there, the locals, its calendar days, the dates held there in the last 30 days and today's paper about its people. Read from the town's shared facts (`sharedTownFacts`): no table, no model. In the sitemap; `/heartsease` alone goes to `/town`. `PLACE_PAGES=0` closes them and takes their links away. |
+| Landmarks | `lib/town-places.ts` `LANDMARKS` | Nine, each at a date venue: a written legend about nobody in particular, plus how many dates the venue held lately. Never about a date that aired. |
+| The town strip | `app/TownStrip.tsx` | The six neighbourhoods in a row, each a link to its page, with how many dates are on there tonight. Under the tabloid's issue and on each place page; `/town` links each street's page. Not on home or Watch. |
+
+Still to come in phase 2: the day in date prompts and winter dates indoors, and the missing locals.
 
 ## Rules
 
@@ -42,7 +46,7 @@ per place and landmarks.
   `sharedStale`.
 - **Lead months.** The tabloid puts the lead's dates first, then the season cast's.
 - Events (`data-track`): `world-tabloid-open`, `world-text-from-story`, `world-title-vote`, `world-post-open`,
-  `world-awards-night-open`, `world-text-from-awards`.
+  `world-awards-night-open`, `world-text-from-awards`, `world-place-open`, `world-place-watch`, `world-text-from-place`.
 
 ## Phase 3: the network (in build, 2026-12-30: "Build the rest of heartsease world")
 
