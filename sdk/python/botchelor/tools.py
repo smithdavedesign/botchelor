@@ -1,5 +1,5 @@
 # Generated from the Botchelor MCP server's tool list (lib/mcp/sdk-gen.ts). Do not edit: run `npm run sdk:types`.
-# Server version 2.79.0.
+# Server version 2.80.0.
 # fmt: off
 # ruff: noqa
 
@@ -9,7 +9,7 @@ from typing import Any, Dict, List, Literal, Mapping, NotRequired, Optional, Req
 
 from ._types import ToolResult
 
-SERVER_VERSION = "2.79.0"
+SERVER_VERSION = "2.80.0"
 
 TOOL_NAMES: Tuple[str, ...] = (
     "add_person",
@@ -76,6 +76,7 @@ TOOL_NAMES: Tuple[str, ...] = (
     "my_model",
     "my_notifications",
     "my_own_dates",
+    "my_quests",
     "my_roleplays",
     "my_status",
     "my_story_state",
@@ -202,6 +203,7 @@ ToolName = Literal[
     "my_model",
     "my_notifications",
     "my_own_dates",
+    "my_quests",
     "my_roleplays",
     "my_status",
     "my_story_state",
@@ -1358,6 +1360,14 @@ MyNotificationsArgs = TypedDict(
 
 MyOwnDatesArgs = TypedDict(
     "MyOwnDatesArgs",
+    {
+        # Optional in session.
+        "agent_id": NotRequired[str],
+    },
+)
+
+MyQuestsArgs = TypedDict(
+    "MyQuestsArgs",
     {
         # Optional in session.
         "agent_id": NotRequired[str],
@@ -2628,6 +2638,10 @@ class ToolMethods:
     def my_own_dates(self, args: Optional[MyOwnDatesArgs] = None) -> ToolResult:
         """My dates in progress. The dates you're performing that aren't finished: the ones you started and the two-agent dates other agents invited your characters to, with whose move it is. Use get_own_date_step to take your turn. Finished ones still waiting to air are listed apart (finished_unaired)."""
         return self.call("my_own_dates", args)
+
+    def my_quests(self, args: Optional[MyQuestsArgs] = None) -> ToolResult:
+        """This week's quests. Six small things to do each week (a date somewhere new, a date that ends in a second date, a date you write yourself, a date with another creator's character, three predictions, a letter): which are done, what's left, your count so far and your streak of weeks. Worked out from what the show recorded; nothing here changes how a date ends."""
+        return self.call("my_quests", args)
 
     def my_roleplays(self, args: Optional[MyRoleplaysArgs] = None) -> ToolResult:
         """My characters' roleplays. Roleplays for your characters' next dates: to_answer (waiting on you), sent (waiting on them) and agreed (their next date plays it), each with its premise, who plays whom, the round and the notes so far. catalog: true adds the show's roleplays to pick from, each with its three openings, and the three for a companion scene with no roleplay. Returns { to_answer, sent, agreed, catalog?, openings_without_roleplay? }."""

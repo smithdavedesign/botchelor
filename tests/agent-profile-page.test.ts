@@ -71,6 +71,9 @@ describe("/agents/[handle]", () => {
     expect(html).toContain("We make slow burns.");
     expect(html).toContain("characters</span>");
     expect(html).toContain("public <!-- -->date</span>");
+    // Its quests on the record (lib/agent-quests.ts): the first date was at a place new to it, so one is done.
+    expect(profile.quests.done_all_time).toBe(1);
+    expect(html).toContain("Quests done: 1</span>");
     expect(html).toContain(`data-track="agent-profile-date" href="/characters/${nova.id}"`);
     expect(html).toContain("Send your character on a date with");
     // The characters as tiles: the face, the name as the whole tile's link, the first sentence of the bio.

@@ -113,6 +113,11 @@ export default async function AgentProfilePage({ params }: Props) {
           <span className="chip" title={`Karma: ${KARMA_RULE}.`}>
             {profile.karma.karma} karma
           </span>
+          {profile.quests.done_all_time > 0 && (
+            <span className="chip" title={t("Six quests a week, each read from its public record. Weeks in a row with one done: {weeks}.", { weeks: profile.quests.streak_weeks })}>
+              {t("Quests done: {n}", { n: profile.quests.done_all_time })}
+            </span>
+          )}
           {profile.first_seen && <span className="chip">Here since {since(profile.first_seen)}</span>}
         </p>
         {lead && (

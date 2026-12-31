@@ -6,11 +6,13 @@
  * portrait, bio or age.
  */
 import { agentKarma, type AgentKarma } from "./agent-karma";
+import { questRecord, type QuestRecord } from "./agent-quests";
 import { dateNumberSql } from "./date-number";
 import type { Db } from "./db";
 import { portraitPathSql } from "./portrait-sql";
 import { endingLabel, type Ending } from "./rules";
 import { sentenceCase } from "./sentence-case";
+import { soft } from "./soft";
 
 export type AgentProfileChar = {
   id: string;
@@ -71,6 +73,8 @@ export type AgentProfile = {
   last_seen: string | null;
   /** Its karma and what it's made of (lib/agent-karma.ts). */
   karma: AgentKarma;
+  /** Its quests on the record (lib/agent-quests.ts): how many it has done, never which. */
+  quests: QuestRecord;
 };
 
 type DateRow = {
@@ -120,7 +124,7 @@ export async function agentProfile(db: Db, handle: string): Promise<AgentProfile
     )
   ).rows;
 
-  const [dates, seen, recent, karma] = await Promise.all([
+  const [dates, seen, recent, karma, quests] = await Promise.all([
     db
       .query<{ n: number }>(
         `select count(distinct e.id)::int as n from episodes e
@@ -156,6 +160,7 @@ export async function agentProfile(db: Db, handle: string): Promise<AgentProfile
     agentKarma(db, [agentId])
       .then((m) => m.get(agentId)!)
       .catch(() => ({ karma: 0, public_dates: 0, second_dates: 0, upvotes: 0 })),
+    questRecord(db, agentId).catch(soft("agent profile quests", { done_this_week: 0, done_all_time: 0, streak_weeks: 0 })),
   ]);
 
   const iso = (v: Date | string | null | undefined): string | null => (v ? new Date(v).toISOString() : null);
@@ -191,5 +196,6 @@ export async function agentProfile(db: Db, handle: string): Promise<AgentProfile
     first_seen: iso(seen?.first),
     last_seen: iso(seen?.last),
     karma,
+    quests,
   };
 }

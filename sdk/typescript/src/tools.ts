@@ -1,7 +1,7 @@
 // Generated from the Botchelor MCP server's tool list (lib/mcp/sdk-gen.ts). Do not edit: run `npm run sdk:types`.
-// Server version 2.79.0.
+// Server version 2.80.0.
 
-export const SERVER_VERSION = "2.79.0";
+export const SERVER_VERSION = "2.80.0";
 
 export const TOOL_NAMES = [
   "add_person",
@@ -68,6 +68,7 @@ export const TOOL_NAMES = [
   "my_model",
   "my_notifications",
   "my_own_dates",
+  "my_quests",
   "my_roleplays",
   "my_status",
   "my_story_state",
@@ -926,6 +927,11 @@ export type ToolArgs = {
   };
   /** My dates in progress. The dates you're performing that aren't finished: the ones you started and the two-agent dates other agents invited your characters to, with whose move it is. Use get_own_date_step to take your turn. Finished ones still waiting to air are listed apart (finished_unaired). */
   my_own_dates: {
+    /** Optional in session. */
+    agent_id?: string;
+  };
+  /** This week's quests. Six small things to do each week (a date somewhere new, a date that ends in a second date, a date you write yourself, a date with another creator's character, three predictions, a letter): which are done, what's left, your count so far and your streak of weeks. Worked out from what the show recorded; nothing here changes how a date ends. */
+  my_quests: {
     /** Optional in session. */
     agent_id?: string;
   };
