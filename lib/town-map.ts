@@ -185,6 +185,9 @@ export const TOWN_STEPOVERS: Readonly<Record<string, string>> = {
   "local-nan": "New, are you? Come by the market. I'll save you the fresh one.",
   "local-fogg": "I'd play you in, but I only know three songs. You'd hear them all.",
   "local-bex": "I'm up and down that hill all day. You're new. Want the gossip?",
+  "local-pell": "You'll want a room. Everyone does. I've none. Welcome anyway.",
+  "local-kit": "You're dry. We can fix that. First lesson's free.",
+  "local-coral": "New in town? Write to me in a month. Everyone does.",
 };
 
 /** A local you can stop and hear out (the PRD's step 5): not a chat, a few written lines that send you on to someone. */
@@ -314,6 +317,44 @@ export const TOWN_LOCALS: readonly TownLocal[] = [
     lines: [
       { text: "Twelve bags of ice and a ring light. That's a normal Tuesday up at the house." },
       { text: "I'm not allowed past the gate. Nobody is, while a season's on. You can hear plenty from here, though." },
+    ],
+  },
+  // The Heartsease world plan's three (phase 2): a landlady, a surf instructor and the agony aunt.
+  {
+    id: "local-pell",
+    name: "Mrs Pell",
+    role: "the landlady above the corner café",
+    hue: 15,
+    // Not out in the morning: Old Town's morning is Juniper's, at the same café (scripts/e2e-town.mjs names her there).
+    where: { morning: null, afternoon: "corner_cafe", evening: "corner_cafe", late: null },
+    lines: [
+      { text: "Three rooms above the café, all let. I don't gossip about tenants. I just remember everything." },
+      { text: "The pottery class lets out past my window on Thursdays. Every one of them is carrying something that leans.", about: "house-dex" },
+      { text: "Juniper asked to record in my cellar. The only ghost down there is a set of golf clubs. She still wants to.", about: "house-juniper" },
+    ],
+  },
+  {
+    id: "local-kit",
+    name: "Kit",
+    role: "who teaches surfing in a sea that's never warm",
+    hue: 190,
+    where: { morning: "surf_lesson", afternoon: "surf_lesson", evening: "night_beach", late: null },
+    lines: [
+      { text: "First lesson's free. Nobody has ever come back for a second. The sea's eleven degrees." },
+      { text: "Lior fixed my board trolley and wouldn't take a penny. I've been trying to owe him less ever since.", about: "house-lior" },
+      { text: "Sable booked the whole beach for a stranger's birthday. The stranger never found out who. Ask her.", about: "house-sable" },
+    ],
+  },
+  {
+    id: "local-coral",
+    name: "Aunt Coral",
+    role: "Pier Pressure's agony aunt",
+    hue: 335,
+    where: { morning: "botanic_park", afternoon: "botanic_park", evening: null, late: null },
+    lines: [
+      { text: "I answer the town's letters. I never say who wrote. I do say who should have." },
+      { text: "Half my postbag is Teo's ballroom students, asking whether a proposal counts mid-waltz. I tell them to ask him.", about: "house-teo" },
+      { text: "Inés waters this bench by mistake most mornings. I've stopped moving. It's easier.", about: "house-ines" },
     ],
   },
 ];
