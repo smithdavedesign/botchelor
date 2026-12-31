@@ -55,10 +55,10 @@ export async function runningSeasonCard(db: Db, now: Date = new Date()): Promise
   return live?.phase === "season" ? posterCard(seasonRef(id).path, live.phase) : null;
 }
 
-const PINK = "#ff4f8b";
-const GOLD = "#f3c46b";
-const WHITE = "#fff7f2";
-const SOFT = "rgba(255,247,242,0.78)";
+export const PINK = "#ff4f8b";
+export const GOLD = "#f3c46b";
+export const WHITE = "#fff7f2";
+export const SOFT = "rgba(255,247,242,0.78)";
 
 type Pictured = { face: PosterFace; src: string | null };
 
@@ -74,7 +74,7 @@ async function roseJpeg(db: Db, characterId: string, size: { width: number; heig
   return file ? smallJpeg(file.bytes, size) : null;
 }
 
-function Tile({ face, src, size, radius, ring }: { face: PosterFace; src: string | null; size: number; radius: number; ring: string }) {
+export function Tile({ face, src, size, radius, ring }: { face: Pick<PosterFace, "id" | "name" | "hue">; src: string | null; size: number; radius: number; ring: string }) {
   return src ? (
     // eslint-disable-next-line @next/next/no-img-element -- Satori renders a plain <img>, not next/image
     <img src={src} alt="" width={size} height={size} style={{ borderRadius: radius, objectFit: "cover", border: `4px solid ${ring}` }} />
@@ -195,7 +195,7 @@ function Words({ d, title, sub, clock, scale, center = false }: { d: { number: n
   );
 }
 
-function Frame({ bg, width, height, children }: { bg: string | null; width: number; height: number; children: React.ReactNode }) {
+export function Frame({ bg, width, height, children }: { bg: string | null; width: number; height: number; children: React.ReactNode }) {
   return (
     <div style={{ display: "flex", width, height, position: "relative", background: "#140818", fontFamily: OG_BODY }}>
       {bg && (
@@ -283,7 +283,7 @@ export async function seasonPoster(db: Db, seasonId: string, format: PosterForma
 }
 
 /** next/og's PNG as a JPEG with the same headers; the PNG itself when sharp can't. */
-async function asJpeg(png: Response): Promise<Response> {
+export async function asJpeg(png: Response): Promise<Response> {
   const bytes = Buffer.from(await png.arrayBuffer());
   try {
     const { default: sharp } = await import("sharp");

@@ -1256,6 +1256,28 @@
 /* ---------------- a show's own page (app/shows/[id]/page.tsx) ---------------- */
 .show-page .show-cast-faces {
   margin: var(--space-2) 0;
+  gap: var(--space-3);
+}
+/* A show's cast by name (the premiere week, 2026-12-31): side by side, not overlapping, each first name under its face. */
+.show-page .show-cast-faces > * + * {
+  margin-left: 0;
+}
+.show-page .show-cast-faces a {
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 5.5rem;
+  color: inherit;
+  text-decoration: none;
+}
+.show-cast-name {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.show-crossover {
+  font-weight: 600;
 }
 .show-seasons-list {
   list-style: none;

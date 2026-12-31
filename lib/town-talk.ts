@@ -18,6 +18,7 @@ import { latestTabloidIssue } from "./tabloid";
 import { inTownNow, townSelfLine, townSpotOf } from "./town";
 import { townDay, townDayLine, townDayOn } from "./town-day";
 import { villaLineForTown } from "./villa-talk";
+import { throwbackLine, throwbackOf } from "./on-this-day";
 
 export const TOWN_TALK_MAX = 3;
 
@@ -28,11 +29,13 @@ export const TOWN_TALK_MAX = 3;
  */
 export async function townTalkLines(db: Db, characterId: string, now: Date = new Date(), opts: { insider?: boolean | Promise<boolean> } = {}): Promise<string[]> {
   const lines: string[] = [];
-  const [issue, follows, season, canon] = await Promise.all([
+  const [issue, follows, season, canon, then] = await Promise.all([
     latestTabloidIssue(db, now).catch(soft("town talk: tabloid", null)),
     unfollowWatch(db, now, characterId).catch(soft("town talk: swoon", [] as Awaited<ReturnType<typeof unfollowWatch>>)),
     seasonStorylines(db, now).catch(soft("town talk: storylines", null)),
     canonOf(db, characterId, 1).catch(soft("town talk: canon", [] as Awaited<ReturnType<typeof canonOf>>)),
+    // Its own date on this day of an earlier month (lib/on-this-day.ts): public, never how it went.
+    throwbackOf(db, characterId, now).catch(soft("town talk: on this day", null)),
   ]);
   const story = issue?.stories.find((s) => s.character_ids.includes(characterId));
   if (story) {
@@ -64,7 +67,13 @@ export async function townTalkLines(db: Db, characterId: string, now: Date = new
   const spot = townSpotOf(characterId);
   if (spot && inTownNow(characterId, isOnSeasonCast(characterId, now), now)) lines.push(townSelfLine(spot));
   if (canon[0]) lines.push(`On the show's record: ${canon[0].line}`);
-  // After the three: the town's day, then the villa while Bot Island is on air (lib/villa-talk.ts), unless they're in it.
+  // After the three: the town's day, its own date on this day of an earlier month, then the villa while Bot Island is
+  // on air (lib/villa-talk.ts), unless they're in it.
   const villa = isOnSeasonCast(characterId, now) ? null : villaLineForTown(characterId, now);
-  return [...lines.slice(0, TOWN_TALK_MAX), ...(townDayOn() ? [`${townDayLine(townDay(now))} You're in it like everyone else: mention it only when it fits.`] : []), ...(villa ? [villa] : [])];
+  return [
+    ...lines.slice(0, TOWN_TALK_MAX),
+    ...(townDayOn() ? [`${townDayLine(townDay(now))} You're in it like everyone else: mention it only when it fits.`] : []),
+    ...(then ? [throwbackLine(then, characterId)] : []),
+    ...(villa ? [villa] : []),
+  ];
 }

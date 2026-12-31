@@ -7,20 +7,22 @@ import CastChat from "@/app/CastChat";
 import JsonLd from "@/app/JsonLd";
 import ShowTabs from "@/app/ShowTabs";
 import RecouplingCard from "@/app/watch/RecouplingCard";
-import { showSwitchedOn } from "@/lib/bot-island-config";
+import { BOT_ISLAND, BOT_ISLAND_ID, showSwitchedOn } from "@/lib/bot-island-config";
 import { latestShowChat } from "@/lib/cast-chat";
 import { getDb } from "@/lib/db";
 import { userIdFromCookieStore } from "@/lib/http";
 import { getT } from "@/lib/i18n/server";
 import { recouplingBoard } from "@/lib/recoupling";
-import { seasonFormat, SEASON_FORMAT_SLUGS, type SeasonFormatSlug } from "@/lib/season-format";
+import { recouplingNightDays, seasonFormat, SEASON_FORMAT_SLUGS, type SeasonFormatSlug } from "@/lib/season-format";
 import { breadcrumbJsonLd, pageMetadata } from "@/lib/seo";
+import { shortName } from "@/lib/names";
 import { shared } from "@/lib/shared-cache";
 import { soft } from "@/lib/soft";
 import { showDay, showLastDay, showRows } from "@/lib/show-rows";
 import { liveShowRun } from "@/lib/show-run";
 import { storyLines } from "@/lib/show-story";
 import { getShow, showSeasons } from "@/lib/show-seasons";
+import { showPosterCard } from "@/app/shows/show-poster";
 
 export const dynamic = "force-dynamic";
 
@@ -40,10 +42,17 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   // No such show: the not-found page's title and robots, as the page itself turns it away (app/not-found.tsx).
   if (!show) notFound();
   const t = await getT();
+  // Its poster as the link preview (app/shows/show-poster.tsx), at an address naming the phase, so a kept preview is
+  // asked for again at the premiere. Same shared read as the page's own.
+  const row = await shared("watch:show-rows", async () => showRows(await getDb())).then(
+    (rows) => rows.find((r) => r.id === show.id) ?? null,
+    () => null,
+  );
   return pageMetadata({
     title: t("{title}: the show, its seasons and its cast", { title: show.title }),
     description: t("{title} is a blind-date show for original characters: every season it has run, the format of each, and who is on the cast now.", { title: show.title }),
     path: `/shows/${show.id}`,
+    image: showPosterCard(show.id, row?.state ?? "past"),
   });
 }
 
@@ -73,6 +82,11 @@ export default async function ShowPage({ params }: Props) {
   const span = (s: { starts_at: string; ends_at: string }) => t("{from} to {to}", { from: showDay(s.starts_at), to: showLastDay(s.ends_at) });
   const format = (f: string | null) => (isSlug(f) ? seasonFormat(f) : null);
   const def = format(seasons.find((s) => Date.parse(s.ends_at) > now)?.format ?? seasons[seasons.length - 1]?.format ?? null);
+  // Before the premiere: the day it opens and its first recoupling night (weekly formats), so "Coming up" has a date.
+  const firstNight = row ? recouplingNightDays(seasonFormat(row.format), new Date(row.season.starts_at), { start: new Date(row.season.starts_at), end: new Date(row.season.ends_at) })[0] : undefined;
+  // The interruption (the format playbook's move 2): Bot Island's crossover walks in halfway. Teased by when, never by
+  // who, until the day: the name is the reveal.
+  const crossover = show.id === BOT_ISLAND_ID && row && BOT_ISLAND.bombshell && now < BOT_ISLAND.bombshell.joins.getTime() ? BOT_ISLAND.bombshell.joins.toISOString() : null;
   return (
     <article className="shows-page show-page page-wide">
       <JsonLd
@@ -102,6 +116,14 @@ export default async function ShowPage({ params }: Props) {
           <h2 id="show-now">{t("Season {n}", { n: row.season.number ?? 1 })}</h2>
           {row.story && storyLines(row.story, t).previously && <p className="muted">{storyLines(row.story, t).previously}</p>}
           {row.story && <p>{storyLines(row.story, t).tonight}</p>}
+          {row.state === "next" && (
+            <p>
+              {firstNight
+                ? t("The villa opens {day}. The first recoupling is {night}.", { day: showDay(row.season.starts_at), night: showDay(`${firstNight}T00:00:00Z`) })
+                : t("It opens {day}.", { day: showDay(row.season.starts_at) })}
+            </p>
+          )}
+          {crossover && <p className="show-crossover">{t("On {day}, somebody from Botchelor's December season walks into the villa.", { day: showDay(crossover) })}</p>}
           <p className="cta-row">
             {row.room && (
               <Link className="button" href={row.room} data-track="show-latest-date">
@@ -126,8 +148,8 @@ export default async function ShowPage({ params }: Props) {
             {row.cast.map((c) => (
               <li key={c.id}>
                 <Link href={`/characters/${c.id}`} title={c.name} data-track="show-cast">
-                  <Avatar seed={c.id} name={c.name} hue={c.hue} portraitSrc={c.portrait} size={48} decorative />
-                  <span className="sr-only">{c.name}</span>
+                  <Avatar seed={c.id} name={c.name} hue={c.hue} portraitSrc={c.portrait} size={56} decorative />
+                  <span className="show-cast-name">{shortName(c.name) || c.name}</span>
                 </Link>
               </li>
             ))}

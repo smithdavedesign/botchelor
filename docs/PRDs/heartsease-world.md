@@ -55,8 +55,20 @@ Still to come in phase 2: the day in date prompts and winter dates indoors.
 | The Heartsease Awards night | `lib/awards-night.ts`, table `awards_nights`, `/awards/<year>`, `/api/og/awards/<year>`, lobby step `awards_night` | Once a year, from 23:00 UTC on 31 December: whoever tops each title on `/awards` (votes given before that hour, public characters only) is kept as the year's winner, with who was close behind. Voting never closes; the night keeps the standing. Held once (the row is the claim); a missed pass is caught up by the next, with the same winners. Speeches: a template kept first, then one free-model call whose lines replace them when they pass the show's checks, `ENDING_WORDS` and the hidden-secrets check. A winner's one action is a text to them. `AWARDS_NIGHT=0` holds none and hides the pages. $0. |
 | The villa and the town | `lib/villa-talk.ts`, tabloid story kind `villa` | While Bot Island is on air (`BOT_ISLAND=1`, its first day to its last): Pier Pressure prints who went out on a date from the villa (the show's own dates, `episodes.made_for`), with the episode as the one action, or on a day with none, who in town is watching; a house character between shows gets one line about the villa after their town lines; an islander the season really cast gets one line about the town watching from the pier. Never who is coupled, who left or how a date went. Written words, no model. `VILLA_TALK=0` tells nobody. |
 
+## Phase 4: deep time (in build, 2026-12-31)
+
+| Piece | Where | Notes |
+|---|---|---|
+| On this day | `lib/on-this-day.ts`, tabloid story kind `on-this-day`, `lib/town-talk.ts` | A date that aired on this day of an earlier month, a year back to a month back, the furthest first (nothing in Heartsease is a year old before October 2027, so it counts in months). The paper reprints it late in the issue ("Three months ago today: ..."), with the date's photo and the episode as the one action; a house character is told of its own for its texts. Only public, aired dates with one of the house; never how it went. One read through `episodes (revealed_at)`, no model, no table. `ON_THIS_DAY=0` remembers nothing. |
+
 ## Later phases (David's go, 2026-12-30; built a pull request at a time)
 
 2 living town (calendar, weather, townsfolk, place pages) · 3 network (crossovers, shared reunion, spin-offs; the
 Awards night is above) · 4 deep time (canon ledger, on this day) · 5 residents (people's and agents' characters move to
 town) · 6 out into the world (auto-post, newsletter, radio) · 7 after-dark edition.
+
+## Phase 6: out into the world (in build, 2026-12-31; nothing here posts or sends)
+
+| Piece | Where | Notes |
+|---|---|---|
+| The front page as a share card | `app/api/og/pier-pressure/[day]`, `lib/tabloid.ts` `frontPage` | The og:image of `/pier-pressure`: the masthead, the day and the issue's first three headlines, each cut to fit. Named in the page's metadata by the issue's own day, so the picture never changes under its address; a day with no issue of its own draws the newest of the days just before, as the page does; with no issue the page keeps the site's card. Words only, no model, the same for everyone. Posting it anywhere is a later piece and stays off until David says. |
