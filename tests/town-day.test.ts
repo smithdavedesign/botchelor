@@ -104,6 +104,7 @@ const BASE: TabloidFacts = {
   title: null,
   crossover: null,
   villa: null,
+  throwback: null,
   race: null,
 };
 const SOURCE = { name: "Gull", role: "Pier Pressure's photographer", quote: "I don't take sides. I take pictures. The paper picks the side." };

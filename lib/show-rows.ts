@@ -18,6 +18,8 @@ export type ShowRow = {
   title: string;
   emoji: string;
   pitch: string;
+  /** Its season's format (classic when the row has none), for what follows from it: its recoupling nights. */
+  format: SeasonFormatSlug;
   state: "now" | "next";
   season: { number: number | null; starts_at: string; ends_at: string };
   cast: ShowFace[];
@@ -41,7 +43,8 @@ export async function showRows(db: Db, now: Date = new Date(), env: Env = proces
   const out = await Promise.all(
     on.map(async (r): Promise<ShowRow> => {
       const state = Date.parse(r.starts_at) <= now.getTime() ? "now" : "next";
-      const def = seasonFormat(isSlug(r.format) ? r.format : "classic");
+      const format: SeasonFormatSlug = isSlug(r.format) ? r.format : "classic";
+      const def = seasonFormat(format);
       const [cast, room, run] = await Promise.all([
         db.query<ShowFace>(
           `select c.id, c.name, c.avatar_hue as hue, ${portraitPathSql("c")} as portrait
@@ -64,6 +67,7 @@ export async function showRows(db: Db, now: Date = new Date(), env: Env = proces
         title: r.title,
         emoji: def.emoji,
         pitch: def.pitch,
+        format,
         state,
         season: { number: r.number, starts_at: r.starts_at, ends_at: r.ends_at },
         cast: cast.rows,

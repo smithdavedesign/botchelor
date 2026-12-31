@@ -17,13 +17,34 @@ export const dynamic = "force-dynamic";
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 type Props = { searchParams: Promise<{ day?: string }> };
 
+/** The issue for a day (or the newest), and the days with one: one read, kept a minute, shared by the page and its metadata. */
+async function issueFor(day: string | null): Promise<{ issue: TabloidIssue | null; days: string[] }> {
+  try {
+    const db = await getDb();
+    const [issue, days] = await sharedStale(
+      `pier-pressure:${day ?? "latest"}`,
+      () => Promise.all([day ? tabloidIssue(db, day) : latestTabloidIssue(db), tabloidDays(db, new Date(), 14)]),
+      60 * 1000,
+    );
+    return { issue, days };
+  } catch (e) {
+    soft("pier pressure: issue")(e);
+    return { issue: null, days: [] };
+  }
+}
+
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
   const t = await getMetaT();
   const { day } = await searchParams;
+  const title = t("Pier Pressure: the Botchelor cast's daily town tabloid");
+  // The issue's front page as its share card (app/api/og/pier-pressure), named by the issue's own day so the picture
+  // never changes under its address. With no issue to show, the site's own card.
+  const { issue } = await issueFor(day && DAY.test(day) ? day : null);
   const meta = pageMetadata({
-    title: t("Pier Pressure: the Botchelor cast's daily town tabloid"),
+    title,
     description: t("Who was spotted where, who unfollowed whom and the blind item everyone's guessing: the Botchelor cast's town gossip, fresh every day."),
     path: "/pier-pressure",
+    ...(issue ? { image: { url: `/api/og/pier-pressure/${issue.day}`, width: 1200, height: 630, alt: title } } : {}),
     lang: await urlLocale(),
   });
   // An old issue stays readable from the archive, out of search (the PRD: older than 14 days is noindex).
@@ -37,20 +58,13 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
 export default async function PierPressurePage({ searchParams }: Props) {
   const { day: asked } = await searchParams;
   const day = asked && DAY.test(asked) ? asked : null;
-  let issue: TabloidIssue | null = null;
-  let days: string[] = [];
+  const { issue, days } = await issueFor(day);
   // Where the dates are on tonight, for the town strip under the issue (lib/town-places.ts): the town's shared facts.
   let tonight: Record<string, number> | undefined;
   try {
-    const db = await getDb();
-    if (placePagesOn()) tonight = await sharedTownFacts(db).then(tonightBySlug, (e) => (soft("pier pressure: tonight")(e), undefined));
-    [issue, days] = await sharedStale(
-      `pier-pressure:${day ?? "latest"}`,
-      () => Promise.all([day ? tabloidIssue(db, day) : latestTabloidIssue(db), tabloidDays(db, new Date(), 14)]),
-      60 * 1000,
-    );
+    if (placePagesOn()) tonight = await sharedTownFacts(await getDb()).then(tonightBySlug, (e) => (soft("pier pressure: tonight")(e), undefined));
   } catch (e) {
-    soft("pier pressure: issue")(e);
+    soft("pier pressure: tonight")(e);
   }
   const t = await getT();
   return (
