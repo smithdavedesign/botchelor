@@ -76,6 +76,15 @@ export type PlacePage = {
 const stripped = (name: string): string => name.replace(/\s*\(.*?\)/g, "").split(",")[0].trim();
 /** A venue's short name, as a list says it. */
 const placeName = (venue: string): string => stripped(venueName(venue));
+/** The same name inside a sentence ("at a laundromat at midnight"): a venue's name brings its own article, capital and all. */
+const placeInline = (venue: string): string => {
+  const name = placeName(venue);
+  return name.charAt(0).toLowerCase() + name.slice(1);
+};
+
+/** How many of a place's people a page names, and of a street's: the walkable town's own limits (lib/town-now.ts RESIDENTS_PER_PLACE, RESIDENTS_PER_STREET). */
+export const PLACE_RESIDENTS_PER_VENUE = 2;
+export const PLACE_RESIDENTS_MAX = 8;
 
 /** What a place's page reads of the town's facts. */
 export type PlaceFacts = Pick<TownFacts, "cast" | "onSeason" | "history" | "residents" | "dates" | "stories">;
@@ -96,6 +105,16 @@ export function placePage(f: PlaceFacts, slug: string, now: Date, env: Env = pro
     return spot && here(spot.venue) ? [{ id: c.id, name: c.name, portrait: c.portrait, hue: c.hue, short: shortName(c.name), line: spot.line, away: f.onSeason.includes(c.id) }] : [];
   });
   const ids = new Set(cast.map((c) => c.id));
+  // People's characters with a place here, the newest first as the town's facts have them: as many as the street itself
+  // would draw (two to a venue, eight in all), so a busy bar's regulars don't run down the page.
+  const residents: PlacePage["residents"] = [];
+  const perVenue = new Map<string, number>();
+  for (const r of f.residents) {
+    const id = here(r.venue);
+    if (!id || residents.length >= PLACE_RESIDENTS_MAX || (perVenue.get(id) ?? 0) >= PLACE_RESIDENTS_PER_VENUE) continue;
+    perVenue.set(id, (perVenue.get(id) ?? 0) + 1);
+    residents.push({ id: r.id, name: r.name, portrait: r.portrait, hue: r.hue, role: r.role, place: placeInline(r.venue) });
+  }
   // The town's memory is kept by the venue as the date wrote it ("karaoke_booth@the back booth"): added up by the venue itself.
   const held = new Map<string, { dates: number; recent: { episode_id: string; names: string }[] }>();
   for (const [venue, h] of Object.entries(f.history)) {
@@ -113,12 +132,12 @@ export function placePage(f: PlaceFacts, slug: string, now: Date, env: Env = pro
     today: day ? { sky: day.sky, happening: day.happening?.slug === slug ? { name: day.happening.name, line: day.happening.line } : null } : null,
     cast,
     house: slug === HOUSE_SLUG ? f.cast.flatMap((c) => (f.onSeason.includes(c.id) ? [{ id: c.id, name: c.name, portrait: c.portrait, hue: c.hue }] : [])) : [],
-    residents: f.residents.flatMap((r) => (here(r.venue) ? [{ id: r.id, name: r.name, portrait: r.portrait, hue: r.hue, role: r.role, place: placeName(r.venue) }] : [])),
+    residents,
     locals: TOWN_LOCALS.flatMap((l) => (Object.values(l.where).some((v) => here(v)) ? [{ id: l.id, name: l.name, role: l.role, line: l.lines[0].text }] : [])),
     calendar: TOWN_EVENTS.flatMap((e) => (e.slug === slug ? [{ id: e.id, name: e.name, line: e.line, from: e.from, to: e.to }] : [])),
     landmarks: LANDMARKS.flatMap((l) => (l.slug === slug ? [{ id: l.id, name: l.name, lore: l.lore, place: placeName(l.venue), dates: held.get(l.venue)?.dates ?? 0 }] : [])),
     venues: [...held.entries()].map(([id, v]) => ({ id, name: placeName(id), ...v })).sort((a, b) => b.dates - a.dates || a.name.localeCompare(b.name)),
-    tonight: f.dates.flatMap((d) => (here(d.venue) ? [{ episode_id: d.episode_id, names: `${shortName(d.a.name)} and ${shortName(d.b.name)}`, place: placeName(d.venue), aired: d.aired }] : [])),
+    tonight: f.dates.flatMap((d) => (here(d.venue) ? [{ episode_id: d.episode_id, names: `${shortName(d.a.name)} and ${shortName(d.b.name)}`, place: placeInline(d.venue), aired: d.aired }] : [])),
     gossip: f.stories.filter((s) => s.character_ids.some((id) => ids.has(id))).map((s) => ({ headline: s.headline, action: s.action })),
     walk: townOn(env),
     others: TOWN_SLUGS.flatMap((s) => (s === slug ? [] : [{ slug: s, name: neighbourhoodOfSlug(s)!.name }])),
