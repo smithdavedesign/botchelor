@@ -6,7 +6,8 @@
 # schema there itself (lib/db.ts ensureSchema). Before it, scripts/schema-upgrade-check.mjs applies the base commit's
 # schema, seeds rows in every table and applies this commit's on top, so a unique index, NOT NULL or CHECK that existing
 # rows break fails here and not at production's boot. A minute or two in all. One of main's required checks; a failure on
-# a push to main opens (or adds to) the "Main is red" issue, like ci.yml's main-red job.
+# a push to main opens (or adds to) the issue "Main is red (PG races)", and the next pass closes it, like ci.yml's
+# main-red and main-green jobs. Merges wait for either issue.
 name: PG races
 
 on:
@@ -101,4 +102,31 @@ jobs:
         run: |
           body=$(printf 'The PG race suite or the schema upgrade check failed on main at %s (%s).\n\nRun: %s/%s/actions/runs/%s\n\nThis commit is deployed already: check the live site, then fix or revert.\n' \
             "${GITHUB_SHA:0:7}" "$(git log -1 --format=%s 2>/dev/null || echo push)" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID")
-          bash .github/scripts/alert-issue.sh open "Main is red" "$body"
+          bash .github/scripts/alert-issue.sh open "Main is red (PG races)" "$body"
+
+  # And the next pass closes it, as ci.yml's main-green does. Its own title, so a pass of ci.yml can't close it.
+  pg-races-green:
+    needs: [pg-races]
+    if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        id: clone
+        timeout-minutes: 2
+        continue-on-error: true
+        with:
+          sparse-checkout: .github/scripts
+      - if: steps.clone.outcome != 'success'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 3
+        with:
+          sparse-checkout: .github/scripts
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          bash .github/scripts/alert-issue.sh close "Main is red (PG races)" \
+            "Passing again on main at ${GITHUB_SHA:0:7}. Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"

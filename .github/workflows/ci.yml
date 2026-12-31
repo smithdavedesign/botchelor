@@ -303,7 +303,7 @@ jobs:
 
   # A red main reaches someone: DigitalOcean deploys every push to main whatever CI says, so two green PRs that break each
   # other would otherwise ship with no signal. Runs only when a job above failed on a push to main (skipped on PRs, which
-  # counts as passing). The next green main doesn't close the issue: whoever fixes it does, with the fix linked.
+  # counts as passing). main-green below closes the issue on the next pass.
   main-red:
     needs: [typecheck, test, build, e2e, e2e-companion-plan]
     if: failure() && github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -330,3 +330,31 @@ jobs:
           body=$(printf 'CI failed on main at %s (%s).\n\nRun: %s/%s/actions/runs/%s\n\nThis commit is deployed already: check the live site, then fix or revert.\n' \
             "${GITHUB_SHA:0:7}" "$(git log -1 --format=%s 2>/dev/null || echo push)" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID")
           bash .github/scripts/alert-issue.sh open "Main is red" "$body"
+
+  # Closes that issue when every job above passes on main, since merges wait while it's open: #3128, one flaky test, held
+  # them for a day after main had passed (2026-12-31). Only this workflow's own: the race suite's has its own title.
+  main-green:
+    needs: [typecheck, test, build, e2e, e2e-companion-plan]
+    if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        id: clone
+        timeout-minutes: 2
+        continue-on-error: true
+        with:
+          sparse-checkout: .github/scripts
+      - if: steps.clone.outcome != 'success'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 3
+        with:
+          sparse-checkout: .github/scripts
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          bash .github/scripts/alert-issue.sh close "Main is red" \
+            "Passing again on main at ${GITHUB_SHA:0:7}. Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"

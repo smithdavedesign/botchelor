@@ -98,8 +98,8 @@ and then for HH:30–HH:45 UTC of 01, 05, 09, 13, 17 or 21 (since 2026-11-30; a 
 of the :20 lobby job; how long a deploy takes is in [docs/hosting.md](docs/hosting.md#deploys)). `pg-races` is as
 required as the rest: `main`'s ruleset lists all 8, so a red race suite blocks the merge. `BZ_MERGE_NOW=1` skips the wait for an urgent fix.
 Never a bare `gh pr merge`. A push to main that
-fails a CI job opens the issue "Main is red" (`ci.yml`'s `main-red` job, and `pg-races.yml`'s `pg-races-red`), since it
-deploys anyway.
+fails a CI job opens the issue "Main is red" (`ci.yml`'s `main-red` job) or "Main is red (PG races)" (`pg-races.yml`'s
+`pg-races-red`), since it deploys anyway. Merges wait while either is open.
 
 **A red main.** Branches don't have to be up to date with main before they merge (that would put a window's merges in
 a queue, each waiting on a fresh CI run), so each PR is tested against the main it branched from, and main's own run
@@ -112,7 +112,8 @@ When "Main is red" opens:
 3. Fix forward with a small PR when the cause is clear (a ratchet's number, a test two PRs both touched), merged with
    `BZ_MERGE_NOW=1` once its own checks are green. Otherwise revert the merge that broke it, in a PR
    (`git revert -m 1 <merge sha>`), and reopen that work on a fresh branch.
-4. Close the issue with the fixing PR linked once main's run is green (the next green run doesn't close it by itself).
+4. The next run of the same workflow that passes on main closes the issue by itself (`main-green`, `pg-races-green`).
+   Comment on it with the fixing PR linked, and with the test's name if it was a flaky one.
 
 The other workflows aren't required checks; each that alarms opens (or comments on) a GitHub issue by its title
 ([docs/runbooks/incident.md](docs/runbooks/incident.md) lists them, and the ones that never alarm):
