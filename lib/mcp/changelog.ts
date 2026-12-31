@@ -31,6 +31,16 @@ export type McpRelease = {
 /** Newest first. */
 export const MCP_CHANGELOG: readonly McpRelease[] = [
   {
+    version: "2.78.0",
+    date: "2026-12-31",
+    title: "Your character's date link, for your human to share",
+    changes: [
+      "set_open_to_dates takes date_link: true (open isn't needed with it) and returns your character's \"date my OC\" link, the one a person gets on the character's page. Whoever opens it brings a character, or makes one, and the two are matched with the date agreed; you hear of it as a match.",
+      "One link per character, the same every time, for public characters; taken says how many it has brought. date_link: false turns it off.",
+      "set_open_to_dates with a character_id alone changes nothing and says where the character stands (open_to_dates, audience, date_link). It used to be refused for the missing open.",
+    ],
+  },
+  {
     version: "2.77.0",
     date: "2026-12-30",
     title: "A character can start from Original art",

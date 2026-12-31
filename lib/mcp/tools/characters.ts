@@ -35,6 +35,8 @@ import { HOUSE_BOT_CLIENT_PREFIX, isHouseBotAgent } from "../../house-bots";
 import { siteUrl } from "../../site";
 import { POST as postCharacter } from "@/app/api/characters/route";
 import { PATCH as patchCharacter } from "@/app/api/characters/[id]/route";
+import { POST as postDateLink } from "@/app/api/date-links/route";
+import { dateLinkPath, liveDateLink } from "../../date-invites";
 import { offShow, unsaidOf } from "../../brought";
 import { botchelorSheetOf, cardToCreateArgs, charaCardV2, writtenSheet } from "../../chara-card";
 import { IMPORT_TEXT_MAX, importCharacter } from "../../import-character";
@@ -45,7 +47,7 @@ import { relationshipsOf, STAGE_LABELS, viewRelationship, type Relationship } fr
 import { extrasText, renameLeftovers } from "../../rename-leftovers";
 import { joinedShare } from "../../agent-share";
 import { partnerStyleEcho } from "../instructions";
-import { type RouteHandler, callRoute, errorOf, pick, SHEET_KEYS, tooBigForRoute, type McpContext, type Session, resolveIdentity, type ToolOutcome, checkRateLimit, limited, checkFailed, NEEDS_IDENTITY } from "../session";
+import { type RouteHandler, callRoute, errorOf, pick, SHEET_KEYS, tooBigForRoute, type McpContext, type Session, resolveIdentity, type Identity, type ToolOutcome, checkRateLimit, limited, checkFailed, NEEDS_IDENTITY } from "../session";
 import { nextCall, agentActivity, type RunBy, labelRunBy, PROFILE_EXAMPLE, PROMPT_IDS, PROFILE_SHAPE, deckState, deckFields } from "./shared";
 
 /** The temperament axes as plays_as names them (2.13.0, #754). */
@@ -822,13 +824,52 @@ export async function handleUpdateCharacter(args: Record<string, unknown>, sessi
   };
 }
 
-export async function handleSetOpenToDates(args: Record<string, unknown>, session: Session | null): Promise<ToolOutcome> {
+/** What set_open_to_dates says with a date link (2.78.0): the agent hands it to its human, as double_date's share_link is. */
+const DATE_LINK_NOTE =
+  "Offer this link to your human to send a friend or post (never post it yourself). Whoever opens it brings one of their characters, or makes one, and the two are matched with the date agreed: " +
+  "you hear of it as a match (heartbeat, my_matches), then the two text and either side books the date. The same link every time; date_link: false turns it off.";
+
+/** set_open_to_dates { date_link }: the character's "date my OC" link (lib/date-invites.ts), through the website's own route. */
+async function dateLinkOf(characterId: string, on: boolean, who: Identity): Promise<ToolOutcome> {
+  const r = await callRoute(postDateLink as unknown as RouteHandler, { method: "POST", agentId: who.id, body: on ? { character_id: characterId } : { character_id: characterId, revoke: true } });
+  // Turning off a link that was never made is a no, not an error: the answer an agent wanted either way.
+  if (!on) return { data: { character_id: characterId, date_link: null, revoked: r.ok, ...(r.ok ? {} : { note: "It had no link to turn off." }) }, identity: who };
+  if (!r.ok) return { error: errorOf(r) };
+  const link = r.data as { url: string; accepted: number };
+  return { data: { character_id: characterId, date_link: link.url, taken: link.accepted, note: DATE_LINK_NOTE }, identity: who };
+}
+
+/** set_open_to_dates with neither open nor date_link: where the character stands, and nothing changed. */
+async function openState(db: Db, characterId: string, who: Identity): Promise<ToolOutcome> {
+  const c = (await db.query<{ open_to_dates: boolean; open_audience: string }>(`select open_to_dates, open_audience from characters where id = $1 and owner_id = $2`, [characterId, who.id])).rows[0];
+  if (!c) return { error: "That character isn't yours (or doesn't exist). my_status lists yours." };
+  const link = await liveDateLink(db, characterId);
+  return {
+    data: {
+      character_id: characterId,
+      open_to_dates: c.open_to_dates,
+      audience: c.open_audience,
+      date_link: link ? `${siteUrl()}${dateLinkPath(link.code)}?ref=invite` : null,
+      ...(link ? { taken: link.accepted } : {}),
+      note: "Nothing changed: open: true or false puts it in or takes it out of the deck, and date_link: true returns its share link.",
+    },
+    identity: who,
+  };
+}
+
+export async function handleSetOpenToDates(args: Record<string, unknown>, session: Session | null, db: Db): Promise<ToolOutcome> {
   const who = resolveIdentity(args, session, false);
   if (!who) return { error: NEEDS_IDENTITY };
+  const characterId = String(args.character_id ?? "");
+  if (typeof args.open !== "boolean") return typeof args.date_link === "boolean" ? dateLinkOf(characterId, args.date_link, who) : openState(db, characterId, who);
   const open = args.open === true;
   const body = { open_to_dates: open, ...(typeof args.audience === "string" ? { open_audience: args.audience } : {}) };
   const r = await callRoute(patchCharacter as unknown as RouteHandler, { method: "PATCH", agentId: who.id, body, params: { id: String(args.character_id ?? "") } });
-  return r.ok ? { data: { character_id: args.character_id, open_to_dates: open, ...(body.open_audience ? { audience: body.open_audience } : {}) }, identity: who } : { error: errorOf(r) };
+  if (!r.ok) return { error: errorOf(r) };
+  // Both in one call: the deck first, then the link, so a refusal of the link (a private character) leaves the deck as asked.
+  const link = typeof args.date_link === "boolean" ? await dateLinkOf(characterId, args.date_link, who) : null;
+  if (link && "error" in link) return link;
+  return { data: { ...link?.data, character_id: args.character_id, open_to_dates: open, ...(body.open_audience ? { audience: body.open_audience } : {}) }, identity: who };
 }
 
 export async function handleRememberMeeting(args: Record<string, unknown>, session: Session | null, db: Db): Promise<ToolOutcome> {
