@@ -81,7 +81,7 @@ describe("the story (pure)", () => {
     }
   });
 
-  it("is printed after the show's own race and ahead of the gossip, so a full paper keeps it", () => {
+  it("is front-page news, ahead of the show's own race, so a full paper's cut keeps it", () => {
     const aired = [1, 2].map((n) => ({ episode_id: `e${n}`, a: "a", b: "b", a_name: "Ada Quill", b_name: "Bo Marsh", venue: VENUE }));
     const full: TabloidFacts = {
       ...BASE,
@@ -94,10 +94,10 @@ describe("the story (pure)", () => {
       blind: null,
       title: { id: "t", name: "Tam", label: "Messiest", count: 3 },
     };
-    const kinds = buildIssue(full).stories.map((s) => s.kind);
-    expect(kinds).toHaveLength(TABLOID_MAX_STORIES);
-    expect(kinds.indexOf("resident")).toBe(kinds.indexOf("quote") + 1);
-    expect(kinds).not.toContain("title");
+    // Eight front-page stories and two for the back: the back pages keep their two slots (lib/tabloid.ts layOut), and
+    // it is the race's last two stories that give way, never the resident.
+    expect(buildIssue(full).stories.map((s) => s.kind)).toEqual(["spotted", "spotted", "town-day", "villa", "resident", "danger", "unfollow", "title"]);
+    expect(buildIssue(full).stories).toHaveLength(TABLOID_MAX_STORIES);
     expect(buildIssue(BASE).stories).toEqual([]);
   });
 });
