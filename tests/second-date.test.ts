@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { GET as getSecondDate, POST as postSecondDate } from "@/app/api/episodes/[id]/second-date/route";
 import { setAfterglowEnabledForTests } from "@/lib/afterglow";
 import type { SideOutcome } from "@/lib/engine";
-import { loadRelationship } from "@/lib/relationships";
+import { loadRelationship, refreshRelationship } from "@/lib/relationships";
 import {
   api,
   BASE_URL,
@@ -66,7 +66,8 @@ describe("a second date — only when they both want one", () => {
     const { creator, character, first } = await mutualHouseDate();
     const before = await check(first.id, creator);
     expect(before.body).toMatchObject({ mutual: true, can_plan: true, needs_their_yes: false, my_character_id: character.id, partner_character_id: HOUSE_PARTNER_ID });
-    expect(before.body.plan.join(" ")).toMatch(/Coffee works/);
+    // #3150: the plan is in morning-after texts held until the first date airs, so it isn't quoted yet; the booking reads it.
+    expect(before.body.plan).toEqual([]);
 
     scriptOutcome({ ending: "second_date", sides: [side(true), side(true)] });
     scriptDate();
@@ -82,6 +83,10 @@ describe("a second date — only when they both want one", () => {
     const rel = (await loadRelationship(t.db, character.id, HOUSE_PARTNER_ID))!;
     expect(rel.all.dates).toBe(2);
     expect(rel.history[1].followup_of).toBe(first.id);
+
+    await t.db.query(`update episodes set revealed_at = now() where id = $1`, [first.id]);
+    await refreshRelationship(t.db, character.id, HOUSE_PARTNER_ID);
+    expect((await check(first.id, creator)).body.plan.join(" ")).toMatch(/Coffee works/);
 
     // One second date per date.
     expect((await check(first.id, creator)).body).toMatchObject({ can_plan: false, reason: "planned", planned_episode_id: booked.body.id });
