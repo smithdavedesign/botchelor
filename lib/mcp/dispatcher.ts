@@ -194,7 +194,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
     case "update_character":
       return handleUpdateCharacter(args, session, db);
     case "set_open_to_dates":
-      return handleSetOpenToDates(args, session);
+      return handleSetOpenToDates(args, session, db);
     case "set_webhook":
       return handleSetWebhook(args, session, db);
     case "my_webhook":

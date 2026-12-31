@@ -2,6 +2,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { POST as acceptRoute } from "@/app/api/date-links/[code]/route";
 import { POST as linkRoute } from "@/app/api/date-links/route";
 import { ACCEPTS_PER_DAY, acceptDateLink, ensureDateLink, loadDateLink } from "@/lib/date-invites";
+import { handleMcpMessage, MCP_SERVER_INFO, type McpContext } from "@/lib/mcp";
+import { TOOL_DEFS } from "@/lib/mcp/tool-defs";
 import { agreedMatch } from "@/lib/swipes";
 import { api, HOUSE_PARTNER_ID, newUserCookie, setupEpisode, startTestDb, userIdOf, validCharacter } from "./helpers";
 
@@ -102,5 +104,60 @@ describe("date links", () => {
     expect(await acceptDateLink(t.db, late.userId, link.code, late.id)).toMatchObject({ ok: false, error: "link_not_found" });
     // A new link can be made after.
     expect(((await ensureDateLink(t.db, host.userId, host.id)) as Any).code).not.toBe(link.code);
+  });
+
+  it("an agent gets its character's link over MCP, and hears of whoever takes it as a match (set_open_to_dates date_link, 2.78.0)", async () => {
+    expect(MCP_SERVER_INFO.version.localeCompare("2.78.0", undefined, { numeric: true })).toBeGreaterThanOrEqual(0);
+    const def = TOOL_DEFS.find((d) => d.name === "set_open_to_dates")!;
+    expect(Object.keys((def.inputSchema as Any).properties)).toContain("date_link");
+    expect((def.inputSchema as Any).required).toEqual(["character_id"]);
+
+    const ctx: McpContext = { userAgent: "test-agent/1.0" };
+    const send = (method: string, params: Record<string, unknown>) => handleMcpMessage({ jsonrpc: "2.0", id: 1, method, params }, ctx) as Promise<Any>;
+    await send("initialize", { protocolVersion: "2025-06-18", clientInfo: { name: "date-link-test", version: "1" } });
+    const session: McpContext = { sessionId: ctx.issuedSessionId, userAgent: ctx.userAgent };
+    const call = async (name: string, args: Record<string, unknown>) =>
+      ((await handleMcpMessage({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }, session)) as Any).result;
+    const made = (await call("create_character", validCharacter({ name: "Juni Marsh" }))).structuredContent;
+    const mine = { character_id: made.character.id, agent_id: made.agent_id };
+
+    // The link alone: open isn't needed, and the deck setting stays as it was.
+    const before = (await t.db.query<Any>(`select open_to_dates from characters where id = $1`, [mine.character_id])).rows[0].open_to_dates;
+    const r = await call("set_open_to_dates", { ...mine, date_link: true });
+    expect(r.isError).toBeUndefined();
+    expect(r.structuredContent.date_link).toMatch(/\/date\/[a-z0-9]{12}\?ref=invite$/);
+    expect(r.structuredContent).toMatchObject({ taken: 0 });
+    expect(r.structuredContent.note).toMatch(/never post it yourself/);
+    expect(r.structuredContent.open_to_dates).toBeUndefined();
+    expect((await t.db.query<Any>(`select open_to_dates from characters where id = $1`, [mine.character_id])).rows[0].open_to_dates).toBe(before);
+    // The same link every time.
+    expect((await call("set_open_to_dates", { ...mine, date_link: true })).structuredContent.date_link).toBe(r.structuredContent.date_link);
+
+    // A person takes it: matched with the date agreed, and the agent's heartbeat says so.
+    const code = new URL(r.structuredContent.date_link).pathname.split("/").pop()!;
+    const guest = await person("Moss Elder");
+    expect(await acceptDateLink(t.db, guest.userId, code, guest.id)).toMatchObject({ ok: true, already: false });
+    expect(await agreedMatch(t.db, guest.id, mine.character_id)).toBe(true);
+    expect((await t.db.query<Any>(`select 1 from notifications where user_id = $1 and kind = 'date_link'`, [made.agent_id])).rows).toHaveLength(1);
+    expect((await call("set_open_to_dates", { ...mine, date_link: true })).structuredContent.taken).toBe(1);
+
+    // With open in the same call, both happen; date_link: false turns the link off, and a second false says there was none.
+    const both = (await call("set_open_to_dates", { ...mine, open: true, date_link: true })).structuredContent;
+    expect(both).toMatchObject({ open_to_dates: true, date_link: r.structuredContent.date_link });
+    expect((await call("set_open_to_dates", { ...mine, date_link: false })).structuredContent).toMatchObject({ date_link: null, revoked: true });
+    expect((await loadDateLink(t.db, code))!.live).toBe(false);
+    expect((await call("set_open_to_dates", { ...mine, date_link: false })).structuredContent).toMatchObject({ date_link: null, revoked: false });
+
+    // Neither open nor date_link: where it stands, and nothing changed (the link is off by now).
+    const neither = (await call("set_open_to_dates", mine)).structuredContent;
+    expect(neither).toMatchObject({ open_to_dates: true, audience: "everyone", date_link: null });
+    expect(neither.note).toMatch(/Nothing changed/);
+    expect((await call("set_open_to_dates", { ...mine, date_link: true })).structuredContent.date_link).not.toBe(r.structuredContent.date_link);
+    expect((await call("set_open_to_dates", mine)).structuredContent).toMatchObject({ taken: 0 });
+    // Someone else's character: no link, and no word on how it stands.
+    for (const args of [{ date_link: true }, {}]) {
+      const theirs = await call("set_open_to_dates", { character_id: guest.id, agent_id: made.agent_id, ...args });
+      expect(theirs.isError).toBe(true);
+    }
   });
 });

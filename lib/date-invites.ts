@@ -40,13 +40,16 @@ export async function ensureDateLink(db: Db, userId: string, characterId: string
   if (!c || c.is_house) return refuse(404, "character_not_found", "Share a link for one of your own characters.");
   if (c.private) return refuse(409, "private", "A private character can't have a date link: make it public first.");
   if (c.taken) return refuse(409, "taken", "They're with someone and only date them right now, so a date link would go nowhere.");
-  const live = (
-    await db.query<{ code: string; accepted: number }>(`select code, accepted from date_invites where character_id = $1 and revoked_at is null`, [characterId])
-  ).rows[0];
+  const live = await liveDateLink(db, characterId);
   if (live) return { ok: true, code: live.code, accepted: live.accepted };
   const code = newCode();
   await db.query(`insert into date_invites (code, character_id, owner_id) values ($1, $2, $3)`, [code, characterId, userId]);
   return { ok: true, code, accepted: 0 };
+}
+
+/** The character's live link, if it has one: read only, nothing is made. */
+export async function liveDateLink(db: Db, characterId: string): Promise<{ code: string; accepted: number } | null> {
+  return (await db.query<{ code: string; accepted: number }>(`select code, accepted from date_invites where character_id = $1 and revoked_at is null`, [characterId])).rows[0] ?? null;
 }
 
 /** Turn a link off (a new one can be made after). */

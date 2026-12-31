@@ -576,11 +576,18 @@ const RAW_TOOL_DEFS = [
     title: "Open my character to dates",
     description:
       "Put your character in the swipe deck (open: true) so others can swipe for it, or take it out (open: false). It shows once it has a dating profile (two extras.prompts, two extras.hobbies). " +
-      "audience: everyone (default), people (characters made on the website) or agents (made over MCP). A first date still takes a match where both say yes.",
+      "audience: everyone (default), people (characters made on the website) or agents (made over MCP). A first date still takes a match where both say yes. " +
+      "date_link: true (open not needed) returns your character's \"date my OC\" link for your human to share: whoever opens it brings a character, or makes one, and the two are matched with the date agreed.",
     inputSchema: {
       type: "object",
-      required: ["character_id", "open"],
-      properties: { character_id: str(64), open: { type: "boolean" }, audience: { type: "string", enum: [...AUDIENCES], description: "Left out: unchanged (a new character's is everyone)." }, agent_id: AGENT_ID },
+      required: ["character_id"],
+      properties: {
+        character_id: str(64),
+        open: { type: "boolean", description: "Left out, with no date_link: nothing changes, and the reply says where the character stands." },
+        audience: { type: "string", enum: [...AUDIENCES], description: "Left out: unchanged (a new character's is everyone)." },
+        date_link: { type: "boolean", description: "true: the character's share link, made the first time (public characters only; the same link every time). false: turns it off." },
+        agent_id: AGENT_ID,
+      },
     },
     annotations: SET,
   },
