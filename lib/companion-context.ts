@@ -41,6 +41,7 @@ import { soft } from "./soft";
 import { companionStory } from "./story-state";
 import { townMeetLines } from "./town-meet";
 import { townTalkLines } from "./town-talk";
+import { islanderLines } from "./villa-talk";
 import { storedWorldWords } from "./world-words";
 import { hasDepth } from "./writing-style";
 
@@ -269,7 +270,8 @@ export async function replyContext(db: Db, t: ThreadRow, character: Character, n
     // Standing with them in the walkable town, or where the two last met (lib/town-meet.ts); then the town today
     // (lib/town-talk.ts): where it lives between shows, what the tabloid printed, its Swoon unfollows. Public.
     typed ? townMeetLines(db, t, now).catch(soft<string[]>("companion: town meeting", [])) : NONE,
-    typed && character.house ? townTalkLines(db, character.id, now, { insider: depth }).catch(soft<string[]>("companion: town", [])) : NONE,
+    // A house character's town (lib/town-talk.ts); an islander's villa, while Bot Island is on air (lib/villa-talk.ts).
+    typed ? (character.house ? townTalkLines(db, character.id, now, { insider: depth }) : islanderLines(db, character.id, now)).catch(soft<string[]>("companion: town", [])) : NONE,
     // In a scene, whether it's told as prose: their own pick of the narrated style, or today's taste of it.
     typed && t.scene && companionStoryMode() ? sceneTold(db, t.user_id, now).catch(soft("companion: told or script", false)) : false,
   ]);

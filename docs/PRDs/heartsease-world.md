@@ -35,7 +35,7 @@ you back. The town existed in code but was invisible; phase 1 gives it a public 
 | Landmarks | `lib/town-places.ts` `LANDMARKS` | Nine, each at a date venue: a written legend about nobody in particular, plus how many dates the venue held lately. Never about a date that aired. |
 | The town strip | `app/TownStrip.tsx` | The six neighbourhoods in a row, each a link to its page, with how many dates are on there tonight. Under the tabloid's issue and on each place page; `/town` links each street's page. Not on home or Watch. |
 
-Still to come in phase 2: the day in date prompts and winter dates indoors, and the missing locals.
+Still to come in phase 2: the day in date prompts and winter dates indoors.
 
 ## Rules
 
@@ -53,6 +53,7 @@ Still to come in phase 2: the day in date prompts and winter dates indoors, and 
 | Piece | Where | Notes |
 |---|---|---|
 | The Heartsease Awards night | `lib/awards-night.ts`, table `awards_nights`, `/awards/<year>`, `/api/og/awards/<year>`, lobby step `awards_night` | Once a year, from 23:00 UTC on 31 December: whoever tops each title on `/awards` (votes given before that hour, public characters only) is kept as the year's winner, with who was close behind. Voting never closes; the night keeps the standing. Held once (the row is the claim); a missed pass is caught up by the next, with the same winners. Speeches: a template kept first, then one free-model call whose lines replace them when they pass the show's checks, `ENDING_WORDS` and the hidden-secrets check. A winner's one action is a text to them. `AWARDS_NIGHT=0` holds none and hides the pages. $0. |
+| The villa and the town | `lib/villa-talk.ts`, tabloid story kind `villa` | While Bot Island is on air (`BOT_ISLAND=1`, its first day to its last): Pier Pressure prints who went out on a date from the villa (the show's own dates, `episodes.made_for`), with the episode as the one action, or on a day with none, who in town is watching; a house character between shows gets one line about the villa after their town lines; an islander the season really cast gets one line about the town watching from the pier. Never who is coupled, who left or how a date went. Written words, no model. `VILLA_TALK=0` tells nobody. |
 
 ## Later phases (David's go, 2026-12-30; built a pull request at a time)
 

@@ -32,7 +32,8 @@ import { SHOW_WORD_REDIRECTS } from "@/lib/site-redirects";
 import { NEIGHBOURHOODS } from "@/lib/social/world";
 import { ENDING_WORDS } from "@/lib/tabloid";
 import { TOWN_EVENTS, TOWN_LOCALS, TOWN_SLUGS } from "@/lib/town-map";
-import { LANDMARKS, NO_FACTS, PLACE_PATHS, placePage, placePagesOn, placePath, tonightBySlug, type PlaceFacts } from "@/lib/town-places";
+import { RESIDENTS_PER_PLACE, RESIDENTS_PER_STREET } from "@/lib/town-now";
+import { LANDMARKS, NO_FACTS, PLACE_PATHS, PLACE_RESIDENTS_MAX, PLACE_RESIDENTS_PER_VENUE, placePage, placePagesOn, placePath, tonightBySlug, type PlaceFacts } from "@/lib/town-places";
 import { proxy } from "@/proxy";
 import { startTestDb } from "./helpers";
 
@@ -101,7 +102,8 @@ describe("a place's page, from the town's facts", () => {
       ["house-wally", true],
     ]);
     expect(p.cast[0].line).toBeTruthy();
-    expect(p.residents).toEqual([expect.objectContaining({ id: "oc-1", role: "works" })]);
+    // Named inside a sentence, so the venue's own article is lower case: "works at a sticky dive bar...".
+    expect(p.residents).toEqual([expect.objectContaining({ id: "oc-1", role: "works", place: expect.stringMatching(/^a sticky dive bar/) })]);
     expect(p.house).toEqual([]);
     // The town's memory, added up by the venue itself however a date wrote its corner of it; busiest first.
     expect(p.venues.map((v) => [v.id, v.dates])).toEqual([
@@ -112,15 +114,30 @@ describe("a place's page, from the town's facts", () => {
     expect(p.landmarks.find((l) => l.id === "booth-four")!.dates).toBe(3);
     expect(p.landmarks.find((l) => l.id === "corner-booth")!.dates).toBe(0);
     expect(p.tonight).toEqual([
-      { episode_id: "ep-9", names: "Teo and Nell", place: expect.any(String), aired: true },
-      { episode_id: "ep-10", names: "Orin and Wally", place: expect.any(String), aired: false },
+      { episode_id: "ep-9", names: "Teo and Nell", place: "a karaoke booth", aired: true },
+      { episode_id: "ep-10", names: "Orin and Wally", place: "the trivia corner", aired: false },
     ]);
+    // A venue as a heading keeps its capital.
+    expect(p.venues[0].name).toBe("A karaoke booth");
     expect(p.gossip.map((s) => s.headline)).toEqual(["Orin was seen at the arcade"]);
     expect(p.locals.map((l) => l.id)).toEqual(expect.arrayContaining(["local-dot", "local-sal"]));
     expect(p.calendar.map((e) => e.id)).toEqual(TOWN_EVENTS.filter((e) => e.slug === "neon-mile").map((e) => e.id));
     expect(p.today).toEqual({ sky: expect.any(String), happening: { name: "The Valentine's lock-in", line: expect.any(String) } });
     expect(p.walk).toBe(true);
     expect(p.others.map((o) => o.slug)).toEqual(TOWN_SLUGS.filter((s) => s !== "neon-mile"));
+  });
+
+  it("names as many of a street's people as the town itself draws: two to a venue, eight in all, the newest first", () => {
+    expect([PLACE_RESIDENTS_PER_VENUE, PLACE_RESIDENTS_MAX]).toEqual([RESIDENTS_PER_PLACE, RESIDENTS_PER_STREET]);
+    const regular = (n: number, venue: string) => ({ ...face(`oc-${venue}-${n}`, `Regular ${n}`), venue, role: "regular" as const, companion: false });
+    const venues = ["dive_bar", "karaoke_booth", "late_night_diner", "bowling_alley", "retro_arcade"];
+    const crowd = { ...FACTS, residents: [...Array.from({ length: 10 }, (_, i) => regular(i, "dive_bar")), ...venues.slice(1).flatMap((v) => [regular(0, v), regular(1, v), regular(2, v)]), regular(0, "swan_pedalo")] };
+    const p = placePage(crowd, "neon-mile", NOW, ENV)!;
+    expect(p.residents).toHaveLength(8);
+    expect(p.residents.slice(0, 2).map((r) => r.id)).toEqual(["oc-dive_bar-0", "oc-dive_bar-1"]);
+    for (const v of venues.slice(0, 4)) expect(p.residents.filter((r) => r.id.startsWith(`oc-${v}-`)), v).toHaveLength(2);
+    // Nobody from another street, however few are here.
+    expect(p.residents.some((r) => r.id.startsWith("oc-swan_pedalo"))).toBe(false);
   });
 
   it("says what's on only on the street it's on, and follows the town's own switches", () => {
