@@ -415,6 +415,12 @@ services:
       # - key: VILLA_TALK
       #   value: "0"
       #   scope: RUN_AND_BUILD_TIME
+      # On this day (lib/on-this-day.ts; docs/PRDs/heartsease-world.md, phase 4): on by default, $0, no model call. The
+      # tabloid reprints a date from this day of an earlier month and a house character's texts remember its own. "0"
+      # remembers nothing.
+      # - key: ON_THIS_DAY
+      #   value: "0"
+      #   scope: RUN_AND_BUILD_TIME
       # The town's day (lib/town-day.ts; docs/PRDs/heartsease-world.md, phase 2): on by default, $0, no model call. The
       # weather and what's on reach the tabloid, the house's daily scene and house characters' texts. "0" tells nobody.
       # - key: TOWN_DAY

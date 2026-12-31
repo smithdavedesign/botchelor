@@ -61,7 +61,7 @@ async function islandDate(a: string, b: string, revealedAt: Date | null, over: {
 const [GRETA, GENEVIEVE] = BOT_ISLAND.cast;
 const CALLAN = BOT_ISLAND.cast.find((c) => c.side === "men")!;
 const [A, B, C] = HOUSE_CHARACTERS;
-const BASE: TabloidFacts = { day: "2027-01-10", lead: null, aired: [], unfollows: [], blind: null, town: null, today: null, family: null, title: null, crossover: null, villa: null, race: null };
+const BASE: TabloidFacts = { day: "2027-01-10", lead: null, aired: [], unfollows: [], blind: null, town: null, today: null, family: null, title: null, crossover: null, villa: null, throwback: null, race: null };
 const DATE = { episode_id: "e-villa", a: GRETA.id, b: CALLAN.id, a_name: GRETA.name, b_name: CALLAN.name };
 
 describe("when the villa is on air", () => {
