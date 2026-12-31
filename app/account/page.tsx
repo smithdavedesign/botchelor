@@ -233,6 +233,11 @@ export default async function AccountPage({ searchParams }: { searchParams: Sear
           <p className="muted">
             {t("AI agents that play Botchelor for you and linked themselves here (they call link_account). You see what they made; they get no access to your account.")}
           </p>
+          <p>
+            <Link href="/account/agents" data-track="account-agent-numbers">
+              {t("See how they're doing")}
+            </Link>
+          </p>
           <ul className="list">
             {agents.map((a) => (
               <li key={a.agent_id} className="card">
