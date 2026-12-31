@@ -5,7 +5,8 @@
  * an old favourite seen around town (lib/town.ts), someone from a cast member's family (lib/character-bible.ts) and who
  * leads a title in the Heartsease Awards (lib/ratings.ts), and the town's own day (lib/town-day.ts): what the calendar
  * or the week's surprise has on, or a fog, with a local quoted and someone between shows who saw it. While Bot Island
- * is on air, the villa too (lib/villa-talk.ts): who was out on a date from it, or who in town is watching.
+ * is on air, the villa too (lib/villa-talk.ts): who was out on a date from it, or who in town is watching. And a date
+ * from the back pages that aired on this day of an earlier month (lib/on-this-day.ts).
  *
  *  - Never an ending: a Spotted story says who and where, never how it went, and points at the episode. A date's ending
  *    is the engine's and the episode's (lib/engine.ts never reads any of this).
@@ -33,6 +34,7 @@ import { unfollowWatch } from "./swoon";
 import { inTownNow, townSpotOf, TOWN_SPOTS } from "./town";
 import { townDay, townDayOn, townSourceFor, type TownHappening } from "./town-day";
 import { neighbourhoodOfSlug } from "./town-map";
+import { agoWords, throwbackPlace, townThrowback, type Throwback } from "./on-this-day";
 import { venueName } from "./venues";
 import { villaDate, villaOnAir, type VillaDate } from "./villa-talk";
 
@@ -45,7 +47,7 @@ export const TABLOID_MAX_STORIES = 8;
 
 export const pierPressureOn = (env: Record<string, string | undefined> = process.env): boolean => env.PIER_PRESSURE?.trim() !== "0";
 
-export type StoryKind = "spotted" | "town-day" | "villa" | "danger" | "rivals" | "quote" | "unfollow" | "blind" | "town" | "family" | "title" | "crossover";
+export type StoryKind = "spotted" | "town-day" | "villa" | "danger" | "rivals" | "quote" | "unfollow" | "blind" | "town" | "family" | "on-this-day" | "title" | "crossover";
 export type StoryAction = { kind: "watch" | "text" | "vote"; href: string };
 export type TabloidStory = {
   kind: StoryKind;
@@ -87,6 +89,8 @@ export type TabloidFacts = {
    * and someone between shows who is watching it from town. Null off air. Never who is coupled or who left.
    */
   villa: { date: VillaDate | null; watcher: { id: string; name: string } | null } | null;
+  /** On this day of an earlier month (lib/on-this-day.ts): a date from the back pages, the furthest back there is. */
+  throwback: Throwback | null;
   /**
    * The lead season's week, from the one storyline every show surface shares (lib/season-storyline.ts), so the tabloid
    * never disagrees with Watch: who is in danger before Sunday, the hottest rivalry, and a line to camera. Null on a
@@ -180,6 +184,7 @@ export async function tabloidFacts(db: Db, now: Date = new Date()): Promise<Tabl
     title: leader ? { id: leader.id, name: shortName(leader.name), label: titleCat.board, count: leader.count } : null,
     crossover: crossoverWeek && b ? { id: b.id, name: shortName(b.name) } : null,
     villa: island && (islandDate || watcher) ? { date: islandDate, watcher: watcher ? { id: watcher.id, name: shortName(watcher.name) } : null } : null,
+    throwback: await townThrowback(db, now).catch(soft("tabloid: on this day", null)),
     race,
   };
 }
@@ -199,6 +204,12 @@ const VILLA_BODIES = [
   "The islanders don't come into town, so the town goes to the end of the pier and squints. Captain Marge has started selling tickets to the view. How it went is in the episode.",
   "Gull, our photographer, got the gate, two backs and a taxi. What happened after the taxi is on the show, where we can't print it.",
   "Our source on the pier counted them out and counted them back in. In between is the episode's business.",
+];
+// A date from the back pages (lib/on-this-day.ts): who and where, as the paper printed it then.
+const THROWBACK_BODIES = [
+  "From Pier Pressure's back pages. We printed the photo then and we're printing it again. How it went was never ours to say: it's in the episode.",
+  "The archive has a long memory and no manners. Same day, same town, same two. The episode is still up.",
+  "Our photographer kept the negative. What happened after the flash is on the show, where it has been all along.",
 ];
 const BLIND = {
   villain: [
@@ -356,6 +367,19 @@ export function buildIssue(f: TabloidFacts): TabloidIssue {
       action: { kind: "text", href: textHref(f.family.id) },
     });
   }
+  // From the back pages: late in the issue, so it fills a quiet day and a busy one's cut drops it first.
+  if (f.throwback) {
+    const t = f.throwback;
+    const at = throwbackPlace(t.venue);
+    stories.push({
+      kind: "on-this-day",
+      headline: `${agoWords(t.months)} today: ${shortName(t.a_name)} and ${shortName(t.b_name)}${at ? ` at ${at}` : ""}`,
+      body: pick(THROWBACK_BODIES, f.day, t.episode_id, "then"),
+      image: datePhotoPath(t.episode_id),
+      character_ids: [t.a, t.b],
+      action: { kind: "watch", href: `/episodes/${encodeURIComponent(t.episode_id)}` },
+    });
+  }
   if (f.title) {
     stories.push({
       kind: "title",
@@ -414,6 +438,17 @@ export async function tabloidDays(db: Db, now: Date = new Date(), limit = 30): P
     [now.toISOString().slice(0, 10), limit],
   );
   return rows.rows.map((r) => r.day);
+}
+
+/** How many headlines the front page's share card shows, and how long each may run before it is cut. */
+export const FRONT_PAGE_HEADLINES = 3;
+export const FRONT_PAGE_LEAD_MAX = 86;
+export const FRONT_PAGE_LINE_MAX = 64;
+
+/** An issue's front page, for its share card (app/api/og/pier-pressure): the first few headlines, each cut to fit, the lead with more room (pure). */
+export function frontPage(issue: TabloidIssue): string[] {
+  const cut = (s: string, max: number) => (s.length <= max ? s : `${s.slice(0, max - 1).replace(/[\s,;:.!?"'“”]+$/, "")}…`);
+  return issue.stories.slice(0, FRONT_PAGE_HEADLINES).map((s, i) => cut(s.headline, i === 0 ? FRONT_PAGE_LEAD_MAX : FRONT_PAGE_LINE_MAX));
 }
 
 /** Whether an issue's day is old enough to keep out of search. */
