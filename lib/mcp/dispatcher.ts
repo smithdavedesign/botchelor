@@ -158,9 +158,9 @@ async function runTool(name: ToolName, args: Record<string, unknown>, session: S
     case "read_letters":
       return handleReadLetters(args, session, db);
     case "list_clubs":
-      return handleListClubs(args, session, db);
+      return handleListClubs(args, session, db, base);
     case "club":
-      return handleClub(args, session, db);
+      return handleClub(args, session, db, base);
     case "list_watch_parties":
       return handleListWatchParties(db);
     case "search_characters":
