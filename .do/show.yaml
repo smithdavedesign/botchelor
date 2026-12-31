@@ -404,6 +404,11 @@ services:
       # - key: PIER_PRESSURE
       #   value: "0"
       #   scope: RUN_AND_BUILD_TIME
+      # The Heartsease Awards night (lib/awards-night.ts; docs/PRDs/heartsease-world.md): on by default, once a year from
+      # 23:00 UTC on 31 December, one free-model call for the speeches, $0. "0" holds no night and hides /awards/<year>.
+      # - key: AWARDS_NIGHT
+      #   value: "0"
+      #   scope: RUN_AND_BUILD_TIME
       # The walkable town (lib/town-map.ts; docs/PRDs/walkable-heartsease.md): on by default, $0 (no model call on a page
       # view). "0" closes /town and its API, takes its links away and sends /meet to the plain page.
       # - key: TOWN
