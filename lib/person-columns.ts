@@ -264,6 +264,7 @@ export const PERSON_COLUMNS: readonly PersonColumn[] = [
   { table: "ceremony_votes", column: "user_id", export: at("ceremony_votes"), delete: ROWS, move: ONE_VOTE },
   { table: "bombshell_votes", column: "user_id", export: at("bombshell_votes"), delete: ROWS, move: ONE_VOTE },
   { table: "tell_all_votes", column: "user_id", export: at("tell_all_votes"), delete: ROWS, move: ONE_VOTE },
+  { table: "shared_reunion_votes", column: "user_id", export: at("shared_reunion_votes"), delete: ROWS, move: ONE_VOTE },
   { table: "advice_votes", column: "user_id", export: at("advice_votes"), delete: ROWS, move: ONE_VOTE },
   { table: "fantasy_picks", column: "user_id", export: at("fantasy_picks"), delete: ROWS, move: ONE_VOTE },
   { table: "audition_votes", column: "voter_id", export: at("audition_votes"), delete: ROWS, move: ONE_VOTE },

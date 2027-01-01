@@ -10,6 +10,7 @@ import { seasonFormatNow } from "@/lib/season-format-store";
 import { seasonRef } from "@/lib/season-ref";
 import { seasonIdOf } from "@/lib/season-window";
 import { breadcrumbJsonLd, pageMetadata } from "@/lib/seo";
+import { sharedReunionLink } from "@/lib/shared-reunion";
 import { listShowIdeas, showIdeasOn, showProposalsOn } from "@/lib/show-ideas";
 import ShowTabs from "@/app/ShowTabs";
 import { SHOW_ID } from "@/lib/show-id";
@@ -17,6 +18,7 @@ import { showRows } from "@/lib/show-rows";
 import { shared } from "@/lib/shared-cache";
 import { soft } from "@/lib/soft";
 import ShowRows from "@/app/watch/ShowRows";
+import ReunionLine from "./ReunionLine";
 import ShowIdeas from "./ShowIdeas";
 import { getT, getMetaT } from "@/lib/i18n/server";
 import { fillNodes } from "@/app/fillNodes";
@@ -45,11 +47,13 @@ export default async function ShowsPage() {
   const auth = authFromCookieStore(await cookies());
   const viewerId = auth?.userId ?? null;
   const now = new Date();
-  const [ideas, insider, format, others] = await Promise.all([
+  const [ideas, insider, format, others, reunion] = await Promise.all([
     listShowIdeas(db, viewerId),
     isInsider(db, viewerId),
     seasonFormatNow(db, now).catch(() => null),
     shared("watch:show-rows", () => showRows(db)).catch(soft("shows: other shows", [])),
+    // The shared reunion (lib/shared-reunion.ts), while its vote is open and for a while after it airs.
+    sharedReunionLink(db, now).catch(soft("shows: reunion", null)),
   ]);
   const running = seasonRef(seasonIdOf(now));
   return (
@@ -95,6 +99,7 @@ export default async function ShowsPage() {
         </p>
       </section>
 
+      <ReunionLine link={reunion} t={t} />
       <ShowRows rows={others} t={t} />
 
       <section aria-labelledby="next-shows">

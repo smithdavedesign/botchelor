@@ -165,7 +165,8 @@ export default async function TimelinePage({ params }: Props) {
               )}
               {(e.show.length > 0 || e.honours.length > 0) && (
                 <details className="timeline-spoilers">
-                  <summary data-track="timeline-spoilers">{t("Spoilers inside: what the rose ceremonies decided")}</summary>
+                  {/* A season without ceremonies (Open Season) still has honours to fold: its awards. */}
+                  <summary data-track="timeline-spoilers">{e.show.length > 0 ? t("Spoilers inside: what the rose ceremonies decided") : t("Spoilers inside: the season's honours")}</summary>
                   <ul className="timeline-moments" data-moments="show">
                     {e.show.map((m, i) => (
                       <li key={`${m.kind}-${m.at}-${i}`} data-moment={m.kind}>
