@@ -59,6 +59,7 @@ const FACTS: TabloidFacts = {
   resident: null,
   leak: null,
   reunion: null,
+  anniversary: null,
   race: {
     danger: { id: C.id, name: "Cee", dates: 0 },
     rivals: { a: A.id, a_name: "Ann", b: B.id, b_name: "Bo" },

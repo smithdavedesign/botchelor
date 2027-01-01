@@ -8,6 +8,7 @@
  * is on air, the villa too (lib/villa-talk.ts): who was out on a date from it, or who in town is watching. And a date
  * from the back pages that aired on this day of an earlier month (lib/on-this-day.ts). While the shared reunion's vote
  * is open, a pair who will face each other on it, with the ballot (lib/reunion-story.ts).
+ * And a couple's first-date anniversary, with who remembered it (lib/anniversaries.ts).
  *
  *  - Never an ending: a Spotted story says who and where, never how it went, and points at the episode. A date's ending
  *    is the engine's and the episode's (lib/engine.ts never reads any of this).
@@ -16,13 +17,14 @@
  *  - Written ahead, read from a row: a page view never builds an issue. Template words, $0, no model call (a model voice
  *    is a later phase, behind the PRD's keep-if number). A day's row is claimed first, so two passes can't both write.
  *  - Eight stories at most, and the back pages take turns (layOut; David, 2026-12-31, "Take turns"): the front page
- *    (dates, the town's day, the villa, the reunion, a resident, the race) keeps its order, and when there is more than fits, the
+ *    (dates, the town's day, the villa, the reunion, a resident, an anniversary, the race) keeps its order, and when there is more than fits, the
  *    back pages (unfollows, the blind item, the producer's leak, the crossover, seen around town, family, on this day,
  *    a title's leader) print a different run each day, never fewer than TABLOID_BACK_SLOTS of them.
  *  - PIER_PRESSURE=0 stops new issues; pages then show the last one while it's recent.
  *
  * Headlines are in-world words in English, like the leaked cast chat (lib/cast-chat.ts); the page around them is translated.
  */
+import { anniversaryStory, townAnniversary, type Anniversary } from "./anniversaries";
 import { bombshellCanJoin } from "./bot-island";
 import { BOT_ISLAND } from "./bot-island-config";
 import { bibleFor } from "./character-bible";
@@ -62,7 +64,7 @@ export const TABLOID_BACK_SLOTS = 2;
 
 export const pierPressureOn = (env: Record<string, string | undefined> = process.env): boolean => env.PIER_PRESSURE?.trim() !== "0";
 
-export type StoryKind = "spotted" | "town-day" | "villa" | "reunion" | "danger" | "rivals" | "quote" | "resident" | "unfollow" | "blind" | "leak" | "town" | "family" | "on-this-day" | "title" | "crossover";
+export type StoryKind = "spotted" | "town-day" | "villa" | "reunion" | "anniversary" | "danger" | "rivals" | "quote" | "resident" | "unfollow" | "blind" | "leak" | "town" | "family" | "on-this-day" | "title" | "crossover";
 export type StoryAction = { kind: "watch" | "text" | "vote"; href: string };
 export type TabloidStory = {
   kind: StoryKind;
@@ -110,6 +112,8 @@ export type TabloidFacts = {
   throwback: Throwback | null;
   /** Somebody's own character with a public place in town (lib/paper-residents.ts): the newest the paper hasn't had lately. */
   resident: ResidentFact | null;
+  /** A couple's first date, a month to a year ago today (lib/anniversaries.ts): the longest-standing there is. */
+  anniversary: Anniversary | null;
   /** The producer's leak (lib/producer-leak.ts): the next thing on the calendar, and someone between shows who has heard. */
   leak: { coming: Coming; contact: { id: string; name: string } } | null;
   /**
@@ -212,6 +216,7 @@ export async function tabloidFacts(db: Db, now: Date = new Date()): Promise<Tabl
     reunion: await reunionFact(db, now).catch(soft("tabloid: reunion", null)),
     throwback: await townThrowback(db, now).catch(soft("tabloid: on this day", null)),
     resident: await residentFact(db, now).catch(soft("tabloid: resident", null)),
+    anniversary: await townAnniversary(db, now).catch(soft("tabloid: anniversary", null)),
     leak: coming && insider ? { coming, contact: { id: insider.id, name: shortName(insider.name) } } : null,
     race,
   };
@@ -313,6 +318,8 @@ export function buildIssue(f: TabloidFacts): TabloidIssue {
   // A resident (lib/paper-residents.ts): somebody's own character is rarer news than the race, so it goes ahead of it
   // and a full paper's cut (layOut) reaches the race's last story first.
   if (f.resident) stories.push(residentStory(f.resident, f.day));
+  // A couple's first-date anniversary (lib/anniversaries.ts): one day a month for them, so it goes ahead of the race too.
+  if (f.anniversary) stories.push(anniversaryStory(f.anniversary, f.day));
   if (f.race?.danger) {
     const d = f.race.danger;
     stories.push({
@@ -404,8 +411,9 @@ export function buildIssue(f: TabloidFacts): TabloidIssue {
       action: { kind: "text", href: textHref(f.family.id) },
     });
   }
-  // From the back pages: late in the issue, so it fills a quiet day and a busy one's cut drops it first.
-  if (f.throwback) {
+  // From the back pages: late in the issue, so it fills a quiet day and a busy one's cut drops it first. Not the date
+  // the anniversary story is already about.
+  if (f.throwback && f.throwback.episode_id !== f.anniversary?.episode_id) {
     const t = f.throwback;
     const at = throwbackPlace(t.venue);
     stories.push({
