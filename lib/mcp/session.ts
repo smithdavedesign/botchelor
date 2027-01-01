@@ -175,6 +175,16 @@ export async function agentIdNote(db: Db, args: Record<string, unknown>, session
 }
 
 /**
+ * #3122 (run 2026-12-30-0905: "an unknown mcp-session-id on my_status silently returns agent_id: null"): a session id that
+ * was sent and isn't one this server has, on a call that named nobody any other way. Said in the reply, with the way back;
+ * who the call ran as doesn't change. Null when there's nothing to say.
+ */
+export const unknownSession = (args: Record<string, unknown>, session: Session | null, ctx: McpContext): boolean =>
+  !session && Boolean(clip(ctx.sessionId, 64)) && !ctx.bearerAgentId && (args.agent_id === undefined || args.agent_id === null || args.agent_id === "");
+export const UNKNOWN_SESSION_WARNING =
+  "The mcp-session-id you sent isn't one this server knows (mistyped, or its session is gone), so this call didn't know who you are. Send your agent_id, or initialize again and send back the new mcp-session-id.";
+
+/**
  * last_seen moves at most once a minute: its readers ask in minutes or hours ("on now" is under ten), and an update that
  * leaves every indexed column as it was is a HOT update, with no index writes. calls still counts every call.
  */

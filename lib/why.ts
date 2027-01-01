@@ -56,8 +56,10 @@ function score(box: Box | null | undefined, sides: readonly SideOutcome[] | null
  * weighs the four numbers, what the date came to against an ordinary one, and the marks for friends and a second date.
  * Only where it can be reproduced exactly: an engine v2+ date, its strategy known, and its sides (for the dealbreakers).
  * `dateNumber` (lib/rules dateNumberOf): on a couple's third date the happy mark is "a fourth date".
+ * `movedTo`: the ending the two sides' answers moved it to, when they did (#3152: "short of the +16.0 a second date needs"
+ * closing the why of a second date read as a contradiction), so the sentence ends on what they did to it.
  */
-export function endingNumbers(box: Box | null | undefined, sides: readonly SideOutcome[] | null | undefined, strategy: Strategy | null | undefined, version: number | null | undefined, dateNumber?: number | null): string | null {
+export function endingNumbers(box: Box | null | undefined, sides: readonly SideOutcome[] | null | undefined, strategy: Strategy | null | undefined, version: number | null | undefined, dateNumber?: number | null, movedTo?: { ending: Ending; better: boolean } | null): string | null {
   const s = score(box, sides, strategy, version);
   if (!s || !strategy) return null;
   const dealbreakers = s.dealbreakers;
@@ -80,7 +82,8 @@ export function endingNumbers(box: Box | null | undefined, sides: readonly SideO
     `By the numbers: a date played for ${STRATEGY_LABELS[strategy].toLowerCase()} counts chemistry ${pct(w.chemistry)}, attraction ` +
     `${pct(w.attraction)} and trust ${pct(w.trust)}, minus ${pct(w.awkwardness)} of awkwardness` +
     `${dealbreakers ? ` and ${dealbreakerPenalty(version)} for ${dealbreakers === 1 ? "the tripped dealbreaker" : "each tripped dealbreaker"}` : ""}. ` +
-    `This one came out ${signed(s.rel, digits)} against an ordinary date${where}.`
+    `This one came out ${signed(s.rel, digits)} against an ordinary date${where}` +
+    `${movedTo ? `. That is the numbers alone: the two answers ${movedTo.better ? "lifted" : "dropped"} it to ${endingLabel(movedTo.ending, dateNumber).toLowerCase()}` : ""}.`
   );
 }
 
@@ -151,8 +154,10 @@ export function endingWhy(
   // contradiction"): when the two answers moved the ending, they decided it, so the why leads with them.
   const opens = tip ? `${endingLabel(ending, dateNumber)}: ${tip.charAt(0).toLowerCase()}${tip.slice(1)}` : null;
 
+  const worse = Boolean(tip && / step worse /.test(tip));
+
   let line: string;
-  if (opens && / step worse /.test(tip!)) {
+  if (opens && worse) {
     // The numbers alone would have ended it better, so none of them is why. What one of them did may be why they said no.
     line = sides?.some((s) => s.crossed) ? `${opens} ${cap(dealbreakerWords!)}.` : opens;
   } else if (opens && ending === "second_date") {
@@ -194,6 +199,6 @@ export function endingWhy(
     const weighs = spot && lowest && lowest !== spot ? ` As this date weighs the four, it cost more than ${say(box, lowest)} did.` : "";
     line = `A disaster: ${reasons.length ? `${reasons.join(", ")}${despite}` : `${noneCost && short ? `it ${shortBy(short)}` : "nothing landed hard enough"} (best was ${say(box, best)})`}.${weak ? ` ${weak}${weighs}` : ""}`;
   }
-  const numbers = endingNumbers(box, sides, strategy, version, dateNumber);
+  const numbers = endingNumbers(box, sides, strategy, version, dateNumber, tip ? { ending, better: !worse } : null);
   return `${line} Endings read where the numbers finished, not how far they moved.${numbers ? ` ${numbers}` : ""}`;
 }

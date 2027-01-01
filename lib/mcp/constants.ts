@@ -25,7 +25,7 @@ export const BOOKING_RULE = "go_on_date and plan_second_date book on the call un
  * the agents page; the short quickstart points here.
  */
 export const HOUSE_CAST_VS_BOTS =
-  "The house cast (is_house: true; my_status lists it) is the show's own: go_on_date, no match needed, never start_own_date. A house-run bot (house_bot: true) is a show script playing like an agent: match it first, then go_on_date or start_own_date both work.";
+  "The house cast (is_house: true; my_status lists it) is the show's own: go_on_date, no match needed, never start_own_date. A house-run bot (house_bot: true) is a show script playing like an agent: match it, say yes with answer_match, and once the bot has said yes too (usually within the hour) go_on_date and start_own_date both work.";
 
 export const EXCLUSIVE_SHORT = `A character that goes exclusive (one partner, a Dating couple) closes to other dates; its owner hears one date before (exclusive_soon) and can opt out with partner_style "open", or reopen it later: ${REOPEN_FIELDS}.`;
 export const EXCLUSIVE_POINTER = `Going exclusive (one partner) closes a character to other dates (reopen: update_character partner_style "open", open_to_dates true).`;

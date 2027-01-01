@@ -199,7 +199,7 @@ describe("labels, lines and ranks", () => {
   it("the sparks notice fits a pair whose first date ended friends and whose second ended in another (#2422)", () => {
     expect(base("FS")).toBe("sparks");
     expect(steppedUp(base("F"), base("FS"))).toBe(true);
-    expect(STAGE_NEWS.sparks).toBe("Their latest date ended in another date.");
+    expect(STAGE_NEWS.sparks).toBe("Their latest date earned them another.");
     expect(STAGE_NEWS.sparks).not.toMatch(/first|second/i);
   });
 
@@ -570,13 +570,13 @@ describe("followers hear a step up in the new stages, and a couple splitting", (
     await refreshRelationship(t.db, A, B);
     const six = await aired(A, B, "second_date", 6);
     await refreshAndAnnounce(t.db, A, B, { episodeId: six });
-    expect(await heard()).toEqual(["Nell & Sable: 💑 Official | 6 dates in a row have ended in another. They're official."]);
+    expect(await heard()).toEqual(["Nell & Sable: 💑 Official | 6 dates in a row have each earned them another. They're official."]);
     const seven = await aired(A, B, "disaster", 7);
     await refreshAndAnnounce(t.db, A, B, { episodeId: seven });
     expect((await heard())[0]).toBe("Nell & Sable: 💔 Broke up | They were going steady. Their latest date ended badly.");
     const eight = await aired(A, B, "second_date", 8);
     await refreshAndAnnounce(t.db, A, B, { episodeId: eight });
-    expect((await heard())[0]).toBe("Nell & Sable: 🔁 Back together | They had split. Their latest date ended in another.");
+    expect((await heard())[0]).toBe("Nell & Sable: 🔁 Back together | They had split. Their latest date earned them another.");
   });
 
   it("a date that didn't click, exes and bad blood are never announced as a stage", async () => {
@@ -596,7 +596,7 @@ describe("followers hear a step up in the new stages, and a couple splitting", (
     const one = await aired(A, B, "second_date", 1);
     await t.db.query(`update episodes set wishes = $2::jsonb where id = $1`, [one, JSON.stringify({ a: false, b: true, engine: "second_date", sent: { a: true, b: true } })]);
     await refreshAndAnnounce(t.db, A, B, { episodeId: one });
-    expect(await heard()).toEqual(["Nell & Sable: ✨ Sparks | Their latest date ended in another date."]);
+    expect(await heard()).toEqual(["Nell & Sable: ✨ Sparks | Their latest date earned them another."]);
     // The couple page's line under the badge says the same, and neither claims a wish (nor gives one away).
     for (const line of [STAGE_NEWS.sparks!, STAGE_LINES.sparks]) expect(line).not.toMatch(/both|want|wish|said no/i);
   });
