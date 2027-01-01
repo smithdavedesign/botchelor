@@ -178,7 +178,7 @@ describe("the privacy notice", () => {
       const html = render(Page);
       const fold = html.indexOf('<details class="ux-fold legal-changes"><summary>What changed</summary>');
       expect(fold, name).toBeGreaterThan(-1);
-      expect(html.indexOf("Changed (31 December)"), name).toBeGreaterThan(fold);
+      expect(html.indexOf("Changed (1 January)"), name).toBeGreaterThan(fold);
       expect(html.indexOf('id="contents"'), name).toBeGreaterThan(fold);
       expect(html, name).toContain(back);
     }
@@ -243,11 +243,15 @@ describe("the privacy notice", () => {
     }
   });
 
-  it("is dated 31 December 2026, with what changed (and the earlier changes kept under it)", () => {
-    expect(render(PrivacyPage)).toMatch(/Last updated 31 December 2026\./);
+  it("is dated 1 January 2027, with what changed (and the earlier changes kept under it)", () => {
+    expect(render(PrivacyPage)).toMatch(/Last updated 1 January 2027\./);
+    // A pack's confirmation to a buyer with no account (lib/pack-email.ts): the address is used once and kept by the
+    // email provider only, said in the change line and where purchases are listed.
+    expect(strip(render(PrivacyPage))).toMatch(/Changed \(1 January\): when you buy a pack of dates with no account, Stripe tells us the email you gave it and we use it once/);
+    expect(strip(render(PrivacyPage))).toMatch(/When you buy a pack with no account, Stripe tells us the email you gave it, and we use it once: to send you a confirmation that says how to keep what you bought\. We don't keep it ourselves; Resend, which sends our email, has its record of the message\./);
     // Totals for research partners (scripts/data/export-totals.mjs): the notice promises the script's two floors.
-    expect(strip(render(PrivacyPage))).toMatch(/Changed \(31 December\): research partners can also get totals: counts of how dates ended/);
-    expect(strip(render(PrivacyPage))).toMatch(/a yes given before today is off until you turn it on again on your account page/);
+    expect(strip(render(PrivacyPage))).toMatch(/Before that \(31 December\): research partners can also get totals: counts of how dates ended/);
+    expect(strip(render(PrivacyPage))).toMatch(/a yes given before 31 December is off until you turn it on again on your account page/);
     // The time of a crisis pause (lib/companion.ts pauseForCrisis; lib/retention.ts forgetOldPauses), which Oregon's "additional intervention" needs.
     expect(strip(render(PrivacyPage))).toMatch(/Before that \(30 December\): when the self-harm check pauses a conversation with a companion, we keep the time of that pause with the conversation while it's paused and for up to two days after/);
     expect(strip(render(PrivacyPage))).toMatch(/When that check pauses a conversation, we keep the time of the pause with it while it's paused and for up to two days after/);
