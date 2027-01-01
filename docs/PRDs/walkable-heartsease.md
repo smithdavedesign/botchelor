@@ -1,5 +1,11 @@
 # Walkable Heartsease
 
+**Status (checked against the code, 2027-01-01):** mostly shipped. The town is on (`TOWN`, on unless `0`): one map you
+walk around (#2967), the whole window (#2977), pixel art (#2988), strolling (#3024), show nights (#3028), and two rooms
+you walk into with an arcade game, a short errand and a journal (#3043, #3045, #3046). Not built: rooms behind the other
+doors, painted art, people who walk about, sound, share pictures and a count of other visitors. `TOWN_HOME` and
+`TOWN_AFTER_HOURS` are off: neither is set in `.do/`.
+
 _2026-12-13. The full PRD and roadmap is the doc "Walkable Heartsease: PRD and roadmap"; this is the repo's summary of
 what was built from it and the rules it keeps._
 
@@ -77,6 +83,15 @@ follows best practices").** The first build was a street seen from the side that
   characters, the first local you walk up to on a visit greets that character by name (on a show night, with a spot
   saved at the gate or the villa), once a tab's visit. The page is told only yes or no, from the plan
   (`lib/paid-plans.ts` `planState`); no account name or address reaches it.
+- **Rooms** (`lib/town-rooms.ts`, `lib/town-room.ts`, #3043, 2026-12-27). The arcade and the late-night diner on Neon
+  Mile are rooms you walk into, at `/town/neon-mile/in/arcade` and `/in/diner` (`app/town/[slug]/in/[room]/page.tsx`):
+  a small map each, drawn by the same street component, with whoever the hour puts at that venue standing in it and a
+  mat by the door that takes you back out. Every other door still opens the place's panel. `tests/town-rooms.test.ts`.
+- **Keep the Light** (`lib/town-cabinet.ts`, `app/town/Cabinet.tsx`, #3045). The arcade's one lit cabinet is a game
+  you can play: pure and seeded, with the best score kept on the device only (`bz_town_cabinet_best`).
+- **The Last Token and the Journal** (`lib/town-last-token.ts`, `lib/town-journal.ts`, `app/town/TownJournal.tsx`,
+  #3046). A four-step errand across town with no chat and no model call, and a list of everyone you have walked up to.
+  Both are kept on the device only (`bz_town_quest`, `bz_town_journal`), and nothing is unlocked by either.
 - **Talking beside the map** (`app/town/TownPanel.tsx`). From 900 px wide the chat stands down the right-hand side, the
   town stays live next to it, and the camera keeps you in the middle of what is left; below that it is the same bottom
   sheet as the town's other panels.
@@ -100,7 +115,7 @@ follows best practices").** The first build was a street seen from the side that
 | Who is where | `lib/town-now.ts` `townFacts` (reads) and `townNow` (pure) | One read, shared for a minute (`sharedTownFacts`). Rules below. |
 | The art | `scripts/town-art/`, `lib/town-art.json`, `public/town/art/`, `lib/town-things.ts`, `lib/town-light.ts` | [docs/town-art.md](../town-art.md): how a picture is drawn, named, placed and baked. Never edit a PNG by hand. |
 | How people look | `lib/town-sprite.ts`, `lib/town-cast-looks.ts`, `lib/town-looks.ts`, `lib/town-look-words.ts`, `lib/town-look-tongues.ts` | Only what anyone may see of a sheet is read; skin nobody has said is one middle tone, never dealt. |
-| The pages | `/town` (six neighbourhoods and who's out), `/town/<neighbourhood>` (the whole map, arriving there; `app/town/TownStreet.tsx`), `GET /api/town/<neighbourhood>?phase=` (`townWorld`) | Open without the 18+ gate (PG words and pictures); talking asks for the 18+ answer, as the Companion does. |
+| The pages | `/town` (six neighbourhoods and who's out), `/town/<neighbourhood>` (the whole map, arriving there; `app/town/TownStreet.tsx`), `/town/neon-mile/in/<room>` (a room, since #3043), `GET /api/town/<neighbourhood>?phase=` (`townWorld`; with `?room=`, `townRoom`) | Open without the 18+ gate (PG words and pictures); talking asks for the 18+ answer, as the Companion does. |
 | Talking | `app/town/TownChat.tsx`, `POST /api/companion { character_id, met }`, `lib/town-meet.ts` | The same thread, limits, plan, AI notice and self-harm protocol. `met` is checked against where the character really is. The thread keeps `met_venue`, `met_phase`, `met_as`, `met_at`. The opener is written (`TOWN_OPENERS`), no model call. Crisis referrals from the panel count as `town_companion`. |
 | The newsstand, markers, today's story | `townNow`'s `paper`, `quest`, markers | Today's Pier Pressure headlines; a marker on tonight's date; one thread a day: the paper, then the person it's about, then one thing to do. |
 | Places remember | `TownFacts.history` | The dates that aired at a venue in the last 30 days, by the two names, each a link. Never how they ended. |
@@ -140,7 +155,8 @@ follows best practices").** The first build was a street seen from the side that
 - **No coins, streaks, random rewards or pressure to stay.**
 - **Everything in 8 languages** except what the characters and locals say, which stays English like the rest of the show.
 - Events: `town_open`, `town_first_move`, `town_talk_open`, `town_first_reply`, `town_marker_open`, `town_plan_offer`,
-  `town_walk_as`, and the `data-track` names in `app/town`. The plain door's match for the front-door test, on the
+  `town_walk_as`, `town_room_enter`, `town_cabinet_play`, `town_quest_step` (the last three since #3043 to #3046), and
+  the `data-track` names in `app/town`. The plain door's match for the front-door test, on the
   Companion page: `companion_first_reply` (the first message sent on the page) and `companion_plan_offer` (the plan
   first offered where the free replies ran out), through the same consented beacon. `/meet` logs `meet_split` with the
   arm, the source and whose address. A town chat opened from the day's story says so (`from_story`); a visitor sent by
@@ -148,7 +164,9 @@ follows best practices").** The first build was a street seen from the side that
 
 ## Not built
 
-- Rooms you walk around inside a building: a door opens the place's panel (who's there, what happened, tonight's date).
+- Rooms you walk around inside a building, except two: the arcade and the diner on Neon Mile were built on 2026-12-27
+  (`lib/town-rooms.ts` `ROOM_IDS`, #3043). Every other door opens the place's panel (who's there, what happened,
+  tonight's date).
 - Pictures painted by a model in the show's own look: the town is pixel art drawn by code
   ([docs/town-art.md](../town-art.md)). The approved $25 was for painted pictures, once the Mac that holds the picture
   key is on.
@@ -156,4 +174,5 @@ follows best practices").** The first build was a street seen from the side that
   simulation, by design); nobody strolls near you, before your first step, on the plain map or with less motion asked for.
 - Sound, share pictures for a character in town, and a "3 others here now" counter.
 - A town line in the daily numbers email, and the town visit in the morning agent loop's script (both live on the Mac).
-- Holding Bot Island's January launch is David's call; nothing here changes that show.
+- Bot Island's January launch was David's call, and he said go on 2026-12-18 ([shows-plan.md](../shows-plan.md));
+  nothing here changes that show.
