@@ -30,7 +30,8 @@ import { boughtAsGuest } from "@/lib/guest-checkout";
 import { english } from "@/lib/i18n/translate";
 import { setObjectStoreForTests, type ObjectStore } from "@/lib/object-store";
 import { refundForPayment } from "@/lib/payments";
-import { filmPosterArgs, makeBoughtFilms } from "../scripts/clips/bought-films.mjs";
+import { filmPosterArgs, fitToSell, makeBoughtFilms } from "../scripts/clips/bought-films.mjs";
+import { voicesBy } from "../scripts/clips/short-film.mjs";
 import { api, BASE_URL, checkoutEvent, newSessionId, openPayments, startTestDb, stripeSignature } from "./helpers";
 import { Browser, closeSite, member, noAccounts, openSite, PASSWORD, type Answer } from "./email-link-kit";
 
@@ -520,4 +521,12 @@ describe("the pages", () => {
     expect(html).toContain(`/episodes/${d}?play=1`);
     expect(html).not.toContain("download=1");
   });
+});
+
+it("sells no film with a line in the Mac's own voice, as when Venice stops halfway", () => {
+  expect(fitToSell(voicesBy(["/t/v0.mp3", null, "/t/v1.mp3"]))).toBe(true);
+  expect(voicesBy(["/t/v0.mp3", "/t/v1.m4a", "/t/v2.m4a"])).toBe("Kokoro (Venice), 2 of 3 lines on macOS say");
+  expect(fitToSell(voicesBy(["/t/v0.mp3", "/t/v1.m4a"]))).toBe(false);
+  expect(fitToSell(voicesBy(["/t/v0.m4a"]))).toBe(false);
+  expect(fitToSell(null)).toBe(false);
 });

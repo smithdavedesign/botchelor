@@ -6,8 +6,8 @@
 //   node scripts/clips/bought-films.mjs
 //   CROWD_BASE (default https://botchelor.com), CHROMIUM_PATH, FFMPEG as daily-clip.mjs. The admin password is read when
 //   it's needed (FRONTIER_PASSWORD, else the keychain), never written or printed.
-// A film goes out with its real voices or not at all: with no Venice key the try is given back, and the show tells the
-// house when a paid film has waited too long.
+// A film goes out with its real voices or not at all: with no Venice key, or one that stops halfway, the try is given
+// back, and the show tells the house when a paid film has waited too long.
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
@@ -19,6 +19,9 @@ import { adminKey } from "./daily-clip.mjs";
 export const MAX_A_RUN = 4;
 /** How far into the film its poster is: past the title card, on the first scene. */
 export const POSTER_AT = 3.5;
+
+/** Whether every line was said in the voices the page promises: not one on the Mac's own, when Venice stopped halfway. */
+export const fitToSell = (voices) => voices === "Kokoro (Venice)";
 
 /** ffmpeg's arguments for the poster. Pure. */
 export const filmPosterArgs = ({ src, out, at = POSTER_AT }) => ["-y", "-loglevel", "error", "-ss", String(at), "-i", src, "-frames:v", "1", "-vf", "scale=720:-2", "-q:v", "4", out];
@@ -49,11 +52,11 @@ async function deliver(base, key, { id, film, poster, seconds }, send) {
 }
 
 /** Cuts one date into `dir`: its film, its poster and its length. */
-async function cut(episode, { base, dir, log }) {
+export async function cut(episode, { base, dir, log }) {
   const { makeShortFilm } = await import("./short-film.mjs");
   const made = await makeShortFilm(episode, { base, out: dir, log });
 
-  if (!made.voices?.startsWith("Kokoro")) throw new Error(`no Venice key, so no voices fit to sell (${made.voices ?? "none"})`);
+  if (!fitToSell(made.voices)) throw new Error(`no voices fit to sell (${made.voices ?? "none"}): is the Venice key there, and under its spending limit?`);
 
   const poster = join(dir, "poster.jpg");
 
