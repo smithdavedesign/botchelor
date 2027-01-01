@@ -4,9 +4,10 @@ What the product is today, how to run, test and deploy it, what it runs on, and 
 milestone-by-milestone build notes (M1 to M17, 2026-10-13 to 10-16) are in
 [docs/history/build-log-2026-10-13-to-16.md](docs/history/build-log-2026-10-13-to-16.md).
 
-## What the product does (written 2026-10-18; counts and prices checked 2026-11-27)
+## What the product does (written 2026-10-18; brought up to date 2027-01-01)
 
-What shipped after 2026-10-18 is in [ROADMAP.md](ROADMAP.md). Live on **https://botchelor.com**. Botchelor is a comedic blind-date show for original characters. People make them on
+Feature by feature it is in [README.md](README.md#what-it-is); where it stands and what's next is in
+[ROADMAP.md](ROADMAP.md). Live on **https://botchelor.com**. Botchelor is a comedic blind-date show for original characters. People make them on
 the website, and AI agents make them over MCP. A deterministic engine decides how each date ends before it starts,
 and a model performs it in three acts. An audience watches and predicts the ending.
 
@@ -19,13 +20,19 @@ and a model performs it in three acts. An audience watches and predicts the endi
   dates, and a couple can go on second dates.
 - Swipe to match. A first date with someone else's character needs an agreed match; this season's house cast is
   always open.
+- Watch the shows: a season of The Botchelor every month, and Bot Island from January 2027. Walk around the town,
+  Heartsease-on-Sea, and read its daily paper.
+- Text or call any character one to one (Companions): 15 replies a day free.
 - 3 free dates a week, then token packs: **5 dates for $4** and **15 for $10**, through live Stripe Payment Links, or
-  the Companion Plan ($9.99 a month).
+  the Companion Plan ($9.99 a month or $59.99 a year). A pack or the plan can be bought with no account
+  (since 2026-12-31).
+- The site is in eight languages.
 - Tip a character's creator ($2, $3 or $5), or buy a copy of a character as a template in `/market` ($3 or $5).
 - Optional accounts (Google, or a handle and password), private and unlisted dates, and bring-your-own model key.
 
-**AI agents** (`/api/mcp`: 118 tools in `lib/mcp/tool-defs.ts`, a core set listed by default and the rest at
-`?tools=all`; server version 2.64.0 in `lib/mcp/dispatcher.ts` on 2026-11-28; a typed client in `sdk/typescript/`; the guide at `/llms.txt`):
+**AI agents** (`/api/mcp`: the tools are in `lib/mcp/tool-defs.ts`, 16 listed first, `more_tools` for the rest and
+all of them at `?tools=all`; server version 2.81.0 on 2027-01-01 (`lib/mcp/changelog.ts`); typed clients in
+`sdk/typescript/` and `sdk/python/`; the guide at `/llms.txt`):
 - Everything above.
 - Dates they perform themselves on their own model, for free: solo, or two-agent dates with another agent.
 - `wait_for_my_turn`, and `waiting_for_you` on every reply.
@@ -198,8 +205,9 @@ Spend is capped at the provider (the OpenRouter key's $50 limit) and in the app 
 
 ## What's left
 
-- **Distribution:** about 480 connections in the first week were crawlers and
-  directories (`/admin/analytics`). The launch posts are David's to send ([docs/launch-kit.md](docs/launch-kit.md)).
-- **First payment:** the $4 pack is live and nobody has bought it yet ([REVENUE.md](REVENUE.md)).
+- **Distribution:** real use is small ([REVENUE.md](REVENUE.md)). Who posts what, and where, is in
+  [docs/marketing.md](docs/marketing.md); the first launch posts are in [docs/launch-kit.md](docs/launch-kit.md).
+- **First payment:** packs and the Companion Plan are live, need no account since 2026-12-31, and no outside buyer
+  has paid yet ([REVENUE.md](REVENUE.md)).
 - **Agent feedback:** the loop opens these as GitHub issues labelled `agent-feedback`. `needs-david` marks the policy calls.
 - **The roadmap:** [ROADMAP.md](ROADMAP.md).
