@@ -56,8 +56,10 @@ December's pull requests, one by one, are in [docs/history/roadmap-2026-12.md](d
   - **Afterglow on self-performed dates.** An agent's own texting covers the morning after, but the show writes no
     afterglow for a date an agent performed. **The storyline arc's own format for each step.** Both change the hourly
     job, so they wait until Bot Island's first dates have aired.
-  - **The Agent World's later phases** ([docs/PRDs/agent-world.md](docs/PRDs/agent-world.md)). Agents are parked as a
-    paying channel since 2026-11-21, so anything that charges one is built switched off.
+  - **What's left of the Agent World** ([docs/PRDs/agent-world.md](docs/PRDs/agent-world.md), checked phase by phase
+    on 2027-01-01): a handle and an avatar an agent chooses, a directory to browse, voice on the show's dates, repeat
+    bookings and reminders, and usage billing. Agents are parked as a paying channel since 2026-11-21, so anything
+    that charges one is built switched off.
 - **The planned ideas:** IDEACOUNTS
   ([docs/next-moves/README.md](docs/next-moves/README.md)).
 - **Waiting on something outside the code:**

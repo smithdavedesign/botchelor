@@ -1,6 +1,7 @@
 # PRD: the creator suite
 
-**Status:** approved by David, 2026-10-26 ("use the research and add all these features … make it addicting to use and
+**Status (checked against the code, 2027-01-01):** shipped. All seven PRs are merged (#923, #931 after #930, #932, #933, #934, #936, #938, #940). Not built: content ratings from a level (left undone on purpose: docs/after-dark.md) and a model-made seamless loop.
+Approved by David, 2026-10-26 ("use the research and add all these features … make it addicting to use and
 great to look at and use … go wild", then "go ahead and tackle 1-3"). **Owner:** David. **Plan:**
 ~/.claude/plans/zesty-jumping-candle.md. Built as a sequence of PRs, each merged once green.
 
@@ -34,7 +35,7 @@ as AI, captions, bigger shoots and carousels. Clips need: save a moment, continu
 | 5a | Native sizes + carousels (both Studios; fixes PG shoots without a portrait) | #934, live |
 | 5b | Bigger shoots (8, 12, 20) landing as they're kept, After Dark Studio | #936, live |
 | 6 | SFW twin + camera-move tiles (content ratings from a level: not done, see docs/after-dark.md) | #938, live |
-| 7 | Rating deck + favorites + screenshots (the reveals, skeletons and one-tap next steps landed with each PR) | this PR |
+| 7 | Rating deck + favorites + screenshots (the reveals, skeletons and one-tap next steps landed with each PR) | #940, live |
 
 ## Open, for David or the legal workstream
 

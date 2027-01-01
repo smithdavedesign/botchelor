@@ -1,5 +1,7 @@
 # Styles, show kit and storylines
 
+**Status (checked against the code, 2027-01-01):** mostly shipped. Phases 1–7 are merged: free pictures (#1790), art style, sets and the show kit (#1792), the house look (#1804), originals only (#1793), storylines (#1797), profile depth (#1798) and the demand facets (#1799); drawn styles have been open in After Dark since 2026-11-30 (#2351, #2354), without phase 8's gates. Not built: an arc's own format per step, a setback from outside, a server-side franchise check on typed After Dark text, a second read of characters switched in before, and anything ordered by the demand facets.
+
 David, 2026-11-17: "Read the Botchelor Asset Brief Themes & Prompt Library and pair with your findings. update and
 create a PRD to bring all styles, storylines, roleplay, themes, asset styles, etc to Botchelor." His calls the same day:
 
@@ -116,7 +118,11 @@ rich but controlled color, clean linework on faces, expressive eyes, reality-sho
 - `lib/art-style.ts` defines `realistic | anime | semi_real` ("Realistic", "Anime", "2.5D", the labels the builder and
   the filters already used) and `artStyleOf(character)`, read from `extras.looks.style`. Each style carries its own
   prompt words, negatives and age cues. The drawn styles keep every age word in the negatives and add "adult
-  proportions, mature features". The 2.5D words are look A's (the brief's tokens) until David picks.
+  proportions, mature features". The 2.5D words are look A's (the brief's tokens), the look David picked (section 3,
+  #1804).
+  - **Since then:** `ART_STYLES` has eight more (oil painting, 3D, comic, ink and pixel art in #1821; detailed anime,
+    watercolour and flat illustration in #2444), for agents, the API and the house cast. The builder's tiles are still
+    these three (`BUILDER_ART_STYLES`).
 - Every `isAnime` check reads `artStyleOf` instead: portraits, recast, PG Studio, identity views, the face kit,
   companions and After Dark. PG Studio's shoots and carousels follow the style too (they were always photographs).
 - ~~After Dark refuses both drawn styles until phase 8~~ (lifted 2026-11-30, docs/after-dark.md "Every art style").
@@ -143,7 +149,8 @@ rich but controlled color, clean linework on faces, expressive eyes, reality-sho
       filter and the demand counts treat them as 2.5D.
     - **After Dark doesn't change.** Their own style stays unset, so its gate still lets them in, and it keeps starting
       their pictures from the portrait before the house look (`afterDarkPortrait`; ledger rows of the house look are
-      skipped), until phase 8's gates.
+      skipped), until phase 8's gates. *Changed 2026-11-30 (#2354): After Dark starts them from their house-look
+      portrait (`lib/portraits.ts` `afterDarkPortrait`) and draws them in 2.5D (`lib/art-style.ts` `promptStyleOf`).*
     - **Newcomers:** season-gen draws each one's photograph on Venice as before, then redraws it in the house look on the
       Worker (`lib/house-look.ts`). The house-look one is their face and the one the admin reviews; approving a
       candidate approves both. With no free pictures left, the photograph stays their face until a redraw.
@@ -186,7 +193,8 @@ rich but controlled color, clean linework on faces, expressive eyes, reality-sho
     - each confessional line shows the confessional shot;
     - the rose ceremony card shows the lead holding out their rose;
     - a character's page has an "On the show" strip with all nine shots.
-  - **Not yet:** the closed season pages read a frozen snapshot, so the reveal and rose aren't on them.
+  - **Not yet:** the closed season pages read a frozen snapshot, so the reveal and rose aren't on them. Since #2205 a
+    lead season's poster shows the lead's rose shot (`app/seasons/season-poster.tsx` `roseJpeg`).
   - **Cost:** about 990 neurons a contestant, all free. The batch takes 12 shots an hour, so 48 an evening, about five
     contestants. The 17 house characters take three to four evenings.
 
@@ -271,7 +279,9 @@ rich but controlled color, clean linework on faces, expressive eyes, reality-sho
     work").
   - The table is server-only. The words for the picture prompts live in their own small file
     (`lib/franchise-words.ts`), because the prompts are bundled into the browser.
-- **People's characters are warned, never refused.**
+- **People's characters are warned, never refused.** *Changed 2026-11-28 (#2224): a save whose words name a franchise
+  is refused (`lib/sheet-check.ts` `sheetRejection`, `lib/franchises.ts` `characterCopy`). The originality report
+  still carries the warning.*
   - The originality report gains `franchise`, a warning that leads the tips.
   - It costs 20 points, as a look-alike on the show does, and the verdict reads "consider changing".
   - The create flow's panel shows it first, and MCP `create_character` returns it as `franchise_warning`, on
@@ -355,6 +365,12 @@ rich but controlled color, clean linework on faces, expressive eyes, reality-sho
   the cast, not by demand.
 
 ## Later: drawn styles in After Dark (phase 8)
+
+**Opened 2026-11-30, on David's call and without these gates** ("I want any style to be open in after dark"; #2351,
+#2354). Every drawn style switches on and is drawn in its own style (`lib/art-style.ts` `styledPrompt`). What holds
+them: the switch-on age check (`lib/adult/switch-check.ts`), the base-age flag (`lib/adult/base-age.ts`) and the output
+check's age question on every picture (docs/after-dark.md "Every art style"). The list below is the plan as it stood
+before that call.
 
 Gates before any drawn After Dark picture:
 1. the processor's rules allow it;

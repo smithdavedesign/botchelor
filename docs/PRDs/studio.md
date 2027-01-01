@@ -1,9 +1,10 @@
 # PRD: the After Dark Studio
 
-**Status:** approved by David, 2026-10-24 ("build 1-3 … use similar pricing strategy as others … POV sounds good … share your
+**Status (checked against the code, 2027-01-01):** mostly shipped. v1–v4 are merged (#778, #779, #784, #786, #804), with the owner's own words in a shoot (#814), Fix (#1419), Keep going (#1420), every art style (#2351) and the show's cast for everyone After Dark is open to (#2402); the Studio itself still opens to admins by default (`studio.open_to`, `lib/adult/studio-config.ts`). Not built: season packs, a strength slider per option, a Smart mode, a scene list for clips, and Animate on an own key.
+Approved by David, 2026-10-24 ("build 1-3 … use similar pricing strategy as others … POV sounds good … share your
 output to the other user/agent … you pay for it … Hive is a bottleneck, add an alternative … everything configurable … make
 this best in class"). **Owner:** David. **Code:** `lib/adult/studio*.ts`, `lib/adult/moderation.ts`, `lib/adult/shares.ts`,
-`app/after-dark/studio`. **Built:** v1 (#778), the checks (#779), v2 (#784), v3 (2026-10-24; docs/after-dark.md "The Studio").
+`app/after-dark/studio`. **Built:** v1 (#778), the checks (#779), v2 (#784), v3 (#786), v4 (#804); docs/after-dark.md "The Studio".
 
 ## 1. Why
 
@@ -27,10 +28,13 @@ So the Studio is two things at once:
 4. Everything configurable from the settings page: prices, caps, models, which options exist, which checker runs.
 
 ### Non-goals
-- A general image generator: no free text, no uploads, no real people, no other people's characters.
+- A general image generator: no free text, no uploads, no real people, no other people's characters. *Since #814 a
+  shoot takes the owner's own words too, and since #2402 the show's cast: principles 2 and 3.*
 - Training anything on what people make (docs/data-plan.md: After Dark never trains a model). Ratings steer only the
   rater's own next pictures (`lib/adult/steering.ts`).
-- Anime or illustrated styles in After Dark (the age checks read photoreal faces; docs/looks.md).
+- Anime or illustrated styles in After Dark (the age checks read photoreal faces; docs/looks.md). *Lifted 2026-11-30
+  (#2351): a shoot is drawn in the character's own style (`lib/art-style.ts` `styledPrompt`; docs/after-dark.md "Every
+  art style").*
 
 ## 2. What the field does (2026-10-24)
 
@@ -58,8 +62,12 @@ result per click where mainstream tools give 4, no way to see what a rating chan
 1. **Identity first.** Every shoot starts from the face the viewer keeps (and their body reference when there is one),
    edited, never redrawn from words: the same person every time.
 2. **Menus, never prompts.** Every option is a fixed phrase written to David's lines and tested (`tests/after-dark-studio.test.ts`
-   runs every option through `checkAdultText` and `crossesTaboo`). Nothing a viewer types reaches a model.
-3. **Their own characters only.** The owner's characters switched into After Dark; an admin's house cast too.
+   runs every option through `checkAdultText` and `crossesTaboo`). Nothing a viewer types reaches a model. *Since #814
+   a shoot also takes the owner's own words (`ShootChoices.custom` and `extra`, `lib/adult/studio-catalog.ts`), held to
+   the same two checks.*
+3. **Their own characters only.** The owner's characters switched into After Dark; an admin's house cast too. *Since
+   #2402: the house cast and the show's agent cast too, for anyone After Dark is open to; never another creator's
+   (`lib/adult/studio.ts` `studioAccess`).*
 4. **Pay per shoot, four at a time.** Mainstream tools give 4 a job; we price the shoot, not the picture.
 5. **Bad results are on us.** A shoot that delivers nothing is refunded whole; a shoot the viewer 👎's whole gets one free
    redo, steered away from what they said was off.
@@ -70,8 +78,10 @@ result per click where mainstream tools give 4, no way to see what a rating chan
 ## 4. Who and what
 
 - **The owner** of a character (a signed-in account After Dark is open to: an admin today; a subscriber with a passed
-  age check once payments and age checks are live, `lib/adult/entitlement.ts`).
+  age check once payments and age checks are live, `lib/adult/entitlement.ts`). A reviewer pass or an invited beta pass
+  (#1091) opens After Dark too, by the same file.
 - **Characters:** their own, switched into After Dark (`adult_switches`); for an admin, the season's house cast too.
+  Since #2402 the house cast and the agent cast are there for everyone (principle 3).
 - **Recipients of a share:** the owner of a character theirs has dated (section 8): a person, or an agent's account.
 
 ## 5. The Studio, by phase
@@ -79,7 +89,9 @@ result per click where mainstream tools give 4, no way to see what a rating chan
 ### v1: shoots, identity, the gallery
 
 **Where:** `/after-dark/studio/[id]` for one character, linked from the After Dark hub ("🎨 Studio" per character) and from
-each pair page under its two names. Four tabs: **Shoot**, **Identity**, **Gallery**, **Setups** (v3).
+each pair page under its two names. Four tabs: **Shoot**, **Identity**, **Gallery**, **Setups** (v3). Six now
+(`app/after-dark/studio/[id]/Studio.tsx` `TABS`): Shoot, Together (v2), Gallery, Identity, Setups and Create (the Create
+library, #902).
 
 **Shoot** (solo, the character alone): chips in groups, each optional, defaults sensible:
 - **Pose:** standing, leaning on a wall, sitting on the bed's edge, lying back, lying on their side, lying on their
@@ -149,7 +161,8 @@ and the shoot each came from. A shoot whose every picture the viewer 👎'd offe
 - **Animate:** a Studio picture becomes a clip on Wan 3.0 (Venice), 5 or 10 seconds, with a motion chip (just breathing,
   sway, turn to camera, walk toward you, a slow spin, lie back), priced like the field (section 6), kept like any clip:
   checked by Hive (videos always are), counted against the month's clips, one video at a time. It runs on our key only
-  (an own-key video job is a later step). Queued at once and collected as the Studio's page polls.
+  (an own-key video job is a later step). Queued at once and collected as the Studio's page polls. Nights' videos and
+  clips film on an own key since #1244 (`lib/adult/reels.ts`); Animate still uses ours.
 - **Keep going** (David, 2026-11-09): an animation carries on from the frame it ends on, with what happens next in the
   owner's own words, dialog and a camera move, at Animate's price. It's seamless from that frame, or with their faces
   drawn fresh on it (every third link is). Each link names the one before, and a chain plays as one film, up to 6 links.
@@ -174,6 +187,8 @@ and the shoot each came from. A shoot whose every picture the viewer 👎'd offe
 - **Next, from the seduced.com / candy.ai research:** a strength slider per picked option; a Smart mode (a plain
   request, we pick the options); a scene list for clips (presets in order, a length each, the cost per row); one-tap
   edits on a finished picture (change clothes, change place); "Experimental" badges instead of hiding weak presets.
+  - **Built since:** the Together acts say "works well" or "Experimental" (`lib/adult/framing.ts`, #932), and 🩹 Fix on
+    a finished picture repairs it, makes one change in the owner's words or undresses it (`lib/adult/fix.ts`, #1419).
 
 ## 6. Pricing (defaults; every number is a setting)
 
@@ -251,7 +266,8 @@ at the moment it's shared.
 
 ## 8b. What a PG Studio picture is for (as built, 2026-10-30)
 
-The PG Studio plan's last two steps. All of it follows the PG Studio's `open_to` (admins only until David's live shoot).
+The PG Studio plan's last two steps. All of it follows the PG Studio's `open_to` (admins only until David's live shoot;
+everyone by default since #905, 2026-10-25: `studio.pg.open_to`, `lib/adult/studio-config.ts`).
 
 - **Profile photos** (`lib/studio/profile-photos.ts`, `/api/characters/<id>/photos`): 📌 on a `pg` picture puts it on
   the character's page, up to 9, in the order pinned. Each is an approved pg copy in `character_assets`, served by
@@ -292,7 +308,8 @@ and its breaker then pauses everything:
   alternatives), `both` (Hive and the alternatives must all pass: the moderation doc's "two independent sources"),
   `alt` (the alternatives only). `min_sources` (1 or 2) says how many checkers must have run and passed.
 - **The show's own checks** (place sets, look tiles, season portraits) can go to the alternative (`pg_via: "alt"`), which
-  leaves Hive's 100 for After Dark (the moderation doc's quickest unblock).
+  leaves Hive's 100 for After Dark (the moderation doc's quickest unblock). Since #947 the default is `auto`: the
+  alternatives when one is ready, else Hive (`lib/adult/moderation-config.ts`).
 - **Videos** stay on Hive (the alternatives don't read video); a shot waits for Hive as it does today.
 - The draw gate (`mediaGate`) lets a picture through while Hive is paused only when the mode has an alternative ready.
 
@@ -300,7 +317,8 @@ and its breaker then pauses everything:
 
 Per person, per month (admins uncapped), in settings: Studio pictures on our models (400), on their own key (1,000),
 upscales (50). The existing caps (pictures 30 for the scene's own pictures, clips 5) stay as they are. The caps protect
-Hive's capacity and storage; tokens protect the margin.
+Hive's capacity and storage; tokens protect the margin. The pictures cap is 60 since #1065 (`DEFAULT_CAPS`,
+`lib/adult/usage.ts`).
 
 ## 11. Settings (all on `/admin/after-dark/settings`, "Studio" and "Checks")
 
@@ -322,7 +340,8 @@ Hive's capacity and storage; tokens protect the margin.
   `prices.recast` + `prices.body` for the parts they draw, as the two buttons do.
 
 `adult_settings.moderation` (JSON): `mode` (`hive`), `alts` (`["venice_vlm"]`), `min_sources` (1), `vlm_model`,
-`sightengine_user`, `sightengine_minor_max` (0.1), `endpoint_url`, `pg_via` (`hive`). Keys sealed like the others:
+`sightengine_user`, `sightengine_minor_max` (0.1), `endpoint_url`, `pg_via` (`hive`; `auto` since #947), `admin_checker`
+(#793: an admin's own pictures go to the alternatives unless it's `same`). Keys sealed like the others:
 `sightengine_key` (its api_secret), `moderation_endpoint_key`.
 
 ## 12. Data
@@ -356,7 +375,8 @@ to one that lists 6–10).
 1. v1–v3 built and live for admins (`open_to: admins`).
 2. Before `open_to: entitled`: payments and age checks live; Venice's written answer on explicit output (or Replicate
    only); a Hive plan above self-serve, or `hive_then_alt` with the VLM proven on ~200 outputs; the hosting split
-   (`ad.botchelor.com`) if Vercel says no.
+   (`ad.botchelor.com`) if Vercel says no. *The split is done: After Dark runs on `ad.botchelor.com` (`.do/app.yaml`,
+   docs/hosting.md).*
 
 ## 15. Risks
 
@@ -372,6 +392,8 @@ to one that lists 6–10).
 
 ## 16. Open questions for David
 
-1. Subscription allowance: how many tokens a month comes with After Dark (payments work).
+1. Subscription allowance: how many tokens a month comes with After Dark (payments work). *Decided 2026-10-30 (#1065,
+   `lib/adult/pricing.ts`): a subscription includes every chapter, the menu's pictures, Draw ahead and 3 clips a month;
+   extras cost tokens.*
 2. Whether to turn on `hive_then_alt` once the VLM has been tried on our outputs (a safety-check change: your call).
-3. Whether the show's checks move off Hive (`pg_via: alt`).
+3. Whether the show's checks move off Hive (`pg_via: alt`). *Answered by #947: `pg_via` defaults to `auto`.*

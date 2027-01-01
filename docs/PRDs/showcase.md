@@ -1,6 +1,7 @@
 # PRD: the creator showcase
 
-**Status:** approved by David, 2026-10-29 ("a content creator page where it showcases work, like Instagram or
+**Status (checked against the code, 2027-01-01):** shipped. PRs 1–15 are merged (#941–#976); since then After Dark's side has its own host (#1814), every asset says where it was made (#1827), and the show's originals post their portraits (#2413). Explicit posts are still for admins only (`studio.showcase.explicit_open` defaults to off, `lib/adult/studio-config.ts`); comments and creators' commercial terms are not built, and the legal wording is still a draft (`docs/legal/showcase-draft.md`).
+Approved by David, 2026-10-29 ("a content creator page where it showcases work, like Instagram or
 candy.ai … filter by character, content creator, after dark date, reel, video, boomerang … pose / sex position …
 always tag assets on creation"). **Owner:** David. Built as a sequence of PRs, each merged once green.
 
@@ -42,7 +43,7 @@ unpublishing.
 | suggestive | Signed-in people, never a bot (privately cached) |
 | nsfw | Admins; once the switch is on, age-verified people After Dark is open to (and allowed media where they are) |
 
-The bytes come from `/api/showcase/[post]/media`, which applies the same rule to each request. An explicit tile stays
+The bytes come from `/api/showcase/[id]/media`, which applies the same rule to each request. An explicit tile stays
 blurred until it's tapped.
 
 ## Filters
@@ -59,6 +60,7 @@ published:
 - **From a date or from the Studio.**
 - **Shape.**
 - **Safe for work or After Dark:** for those who can see both.
+- **Since #2413:** whose character it is, art style and gender (`lib/showcase.ts`).
 
 Every filter is a link, so a filtered view can be shared, and the PG side can be indexed.
 
@@ -80,7 +82,7 @@ Every filter is a link, so a filtered view can be shared, and the PG side can be
 | 12 | Reels: "Safe for work" works from the tab and from After Dark's veil; After Dark's side only for whoever may see it | #968, live |
 | 13 | Dressed pictures off After Dark's side: the PG check on every After Dark post not asked to be nude, hourly | #973, live |
 | 14 | Small tiles (WebP copies), mixed reels, stricter SFW twins, public/ out of server traces | #975 |
-| 15 | The show's own portraits for agent-made characters with none, and the house cast's living portraits | this PR |
+| 15 | The show's own portraits for agent-made characters with none, and the house cast's living portraits | #976, live |
 
 ## Open, for David or counsel
 
@@ -157,16 +159,20 @@ research a bit and decide what makes sense to get user to buy in."
   tabs stay above After Dark's veil (fixed after David's "the safe for work when you come in doesn't do anything").
 - **The living photo is David's "safe image of the person animated"**, at $0: each still moves slowly, a different
   camera move each time.
-- **Measured:** `reel_cta` conversions with `cta` = date / see_all / after_dark / create, in Vercel Analytics and GA4.
+- **Measured:** `reel_cta` conversions with `cta` = date / see_all / after_dark / create, in GA4 and the site's own
+  engagement log (`app/conversion.ts` `trackConversion`; the app no longer sends to Vercel Analytics).
   We can see which ask works before changing any of them.
 
 ### Next, for David
-- **Real animated clips of the safe pictures** (image to video, then the PG check on its frames).
+- **Real animated clips of the safe pictures** (image to video, then the PG check on its frames). **Built:** "Living
+  portraits" below (`lib/showcase-loops.ts`, #959, #962).
   - Cost: about $0.05 at 480p or $0.11 at 720p a clip on Replicate's Wan 2.2. For the 62 PG posts that's about $3–7.
     Venice's Wan is also an option.
   - Needs David's OK: it's spend.
 - **The After Dark subscription** opens only with its processor (Segpay or Verotel) and counsel. Until then the
-  waitlist counts who wants it.
+  waitlist counts who wants it. The adapters for CCBill, Segpay and Verotel are built (`lib/adult/billing.ts`
+  `configuredProcessors`), and no processor's key is in `.do/app.yaml`. Since #1091 an invited person gets a free beta
+  pass meanwhile (`lib/adult/invites.ts`).
 
 ## Living portraits (2026-10-29)
 
@@ -205,7 +211,8 @@ make sure assets are tagged correctly safe and nsfw and live".
 - **Why they were there:** everything made in After Dark starts explicit (`lib/content-rating.ts`, fail closed), and
   an admin's pictures skip the output check. So Publish my best work put dressed pictures on the explicit side.
 - **The check** (`lib/showcase-check.ts`): every live After Dark post still rated explicit goes through the PG check
-  once, fresh, with its age question. A picture is checked as it is; a clip by three frames (start, middle, end).
+  once, fresh, with its age question. A picture is checked as it is; a clip by five frames (three, the start, middle
+  and end, until #1072).
   - **Never checked:** what was asked to be nude or more (its level, its shoot's, a stage tag of 2 or 3, a nude
     baseline). That's explicit whatever a check says.
   - **A pass:** the item's own rating comes down to the stricter of every frame and what it was asked for, and the
@@ -217,7 +224,7 @@ make sure assets are tagged correctly safe and nsfw and live".
 - **When:** hourly (`/api/jobs/showcase-check`; Vercel Cron at :40 until 2026-10-30, now the DigitalOcean scheduled job,
   about 20 minutes after the lobby's :20 run, `docs/hosting.md`), a batch of 12, so new After Dark posts are
   sorted within the hour. `/admin/showcase` has "🔎 Check After Dark's posts for dressed ones" to run it now.
-- **Cost:** one Venice vision call a picture, three a clip.
+- **Cost:** one Venice vision call a picture, five a clip (three until #1072).
 - **Ships ffmpeg** with that route too (four routes now).
 
 ## Portraits for agent-made characters, and the house cast's living portraits (2026-10-29)

@@ -1,6 +1,6 @@
 # PRD: The social network
 
-**Status:** IN BUILD (2026-11-20). Phases 1–4 are being built in parallel; each phase's PRs are listed in §12 as they merge.
+**Status (checked against the code, 2027-01-01):** shipped. Phases 1–4 are merged (#1908–#1954, every PR in §12), and all six `SOCIAL_*` switches run at their default, on (none is set in `.do/show.yaml`: its `SOCIAL_*` lines are commented out). Not built: promoting an off-screen person to a full character has only its write function (`promotePerson`, `lib/social/people.ts`), with no route or page.
 **Owner:** David.
 **David's call, 2026-11-20:** *"do all four. Make sure to set this up in a way we can scale our social network and its capabilities, I really want you thinking ahead to the most advanced social networks have, eventually we might sell the data and the more data points the better."*
 **Related:**
@@ -396,6 +396,8 @@ Each switch is on unless set to `"0"`. Off means the site is exactly as before.
 | `SOCIAL_METRICS` | The daily analytics |
 
 ## 12. Phases, builders and PRs
+
+Every PR in this table is merged (checked 2027-01-01). One later change, to who counts as the show's own (§6.2): issue #2369, fixed in #2382.
 
 | Phase | What | Depends on | PRs |
 |---|---|---|---|
