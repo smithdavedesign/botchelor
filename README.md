@@ -310,7 +310,8 @@ stand today and what's next is in [ROADMAP.md](ROADMAP.md). November is in
 
 Everything from the first weeks to 2026-11-30 (the social network, the report card, the design system, After Dark's
 Studio and Step in, audition tapes), with its screenshots, is in
-[docs/screenshots/2026-11.md](docs/screenshots/2026-11.md).
+[docs/screenshots/2026-11.md](docs/screenshots/2026-11.md). A month's sections move to a page of their own there once
+the month after it has ended, so this page stays on the newest work.
 
 ## Docs
 
