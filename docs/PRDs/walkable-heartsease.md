@@ -116,7 +116,7 @@ follows best practices").** The first build was a street seen from the side that
 | Who is where | `lib/town-now.ts` `townFacts` (reads) and `townNow` (pure) | One read, shared for a minute (`sharedTownFacts`). Rules below. |
 | The art | `scripts/town-art/`, `lib/town-art.json`, `public/town/art/`, `lib/town-things.ts`, `lib/town-light.ts` | [docs/town-art.md](../town-art.md): how a picture is drawn, named, placed and baked. Never edit a PNG by hand. |
 | How people look | `lib/town-sprite.ts`, `lib/town-cast-looks.ts`, `lib/town-looks.ts`, `lib/town-look-words.ts`, `lib/town-look-tongues.ts` | Only what anyone may see of a sheet is read; skin nobody has said is one middle tone, never dealt. |
-| The pages | `/town` (six neighbourhoods and who's out), `/town/<neighbourhood>` (the whole map, arriving there; `app/town/TownStreet.tsx`), `/town/neon-mile/in/<room>` (a room, since #3043), `GET /api/town/<neighbourhood>?phase=` (`townWorld`; with `?room=`, `townRoom`) | Open without the 18+ gate (PG words and pictures); talking asks for the 18+ answer, as the Companion does. |
+| The pages | `/town` (six neighbourhoods and who's out by the visitor's own clock: the page is sent all four times of day and `app/town/TownHour.tsx` shows theirs), `/town/<neighbourhood>` (the whole map, arriving there; `app/town/TownStreet.tsx`), `/town/neon-mile/in/<room>` (a room, since #3043), `GET /api/town/<neighbourhood>?phase=` (`townWorld`; with `?room=`, `townRoom`) | Open without the 18+ gate (PG words and pictures); talking asks for the 18+ answer, as the Companion does. |
 | Sound | `lib/town-sound.ts` (what is heard, as numbers), `app/town/TownSound.ts` (makes it, Web Audio), the Sound button in `app/town/TownStreet.tsx`, `scripts/town-sound-check.mjs` | Off until pressed; made in the browser, no sound files. Rules below. |
 | Talking | `app/town/TownChat.tsx`, `POST /api/companion { character_id, met }`, `lib/town-meet.ts` | The same thread, limits, plan, AI notice and self-harm protocol. `met` is checked against where the character really is. The thread keeps `met_venue`, `met_phase`, `met_as`, `met_at`. The opener is written (`TOWN_OPENERS`), no model call. Crisis referrals from the panel count as `town_companion`. |
 | The newsstand, markers, today's story | `townNow`'s `paper`, `quest`, markers | Today's Pier Pressure headlines; a marker on tonight's date; one thread a day: the paper, then the person it's about, then one thing to do. |
@@ -171,7 +171,7 @@ follows best practices").** The first build was a street seen from the side that
   foot a tile, nothing near full scale. It measures; it can't say whether the town sounds good, which takes ears.
 - **No coins, streaks, random rewards or pressure to stay.**
 - **Everything in 8 languages** except what the characters and locals say, which stays English like the rest of the show.
-- Events: `town_open`, `town_first_move`, `town_talk_open`, `town_first_reply`, `town_marker_open`, `town_plan_offer`,
+- Events: `town_open` (with the time of day the visitor sees: their own clock's since 2027-01-01, the evening for nearly everybody before), `town_first_move`, `town_talk_open`, `town_first_reply`, `town_marker_open`, `town_plan_offer`,
   `town_walk_as`, `town_room_enter`, `town_cabinet_play`, `town_quest_step` (the last three since #3043 to #3046), and
   the `data-track` names in `app/town`. The plain door's match for the front-door test, on the
   Companion page: `companion_first_reply` (the first message sent on the page) and `companion_plan_offer` (the plan
@@ -189,6 +189,12 @@ follows best practices").** The first build was a street seen from the side that
   key is on.
 - People who walk about town: everyone stands where the hour puts them and strolls a tile from it at most (no
   simulation, by design); nobody strolls near you, before your first step, on the plain map or with less motion asked for.
+  Looked at again on 2027-01-01 (approved on 2026-12-29) and not built: whoever is out has to be back where they stand
+  before you can reach them, and they walk at under half your pace, so a three-tile walk could only start with you
+  about 10 tiles off and a five-tile one about 15: off a phone's screen and at the edge of a wide one. People walking
+  where you can see them means the loop going by where people are instead of where they stand (who is in reach,
+  walking up to someone, your own way round them), which is most of what `scripts/e2e-town.mjs` holds still. What
+  moves where you can't walk (a boat on the lake, gulls on the pier) needs none of that.
 - Share pictures for a character in town, and a "3 others here now" counter.
 - Recorded sound or music: what is heard is made in the browser (see "Sound" under Rules). Nobody speaks aloud.
 - A town line in the daily numbers email, and the town visit in the morning agent loop's script (both live on the Mac).

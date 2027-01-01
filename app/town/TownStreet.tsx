@@ -475,7 +475,11 @@ export default function TownStreet({
 
   // The town as the visitor's own clock has it, once; the choices they made last time.
   useEffect(() => {
-    queueEvent("town_open", { street: slug, phase: initial.phase });
+    // The time of day the visitor sees the town at: their own clock's, unless the address pins one (?t=). Before
+    // 2027-01-01 this sent the hour the page was first laid out for, the evening for nearly everybody.
+    const local = townPhase(new Date().getHours());
+
+    queueEvent("town_open", { street: slug, phase: pinned ? initial.phase : local });
 
     try {
       const l = localStorage.getItem(LOOK_KEY);
@@ -494,8 +498,6 @@ export default function TownStreet({
     } catch {
       /* storage blocked: the default look */
     }
-
-    const local = townPhase(new Date().getHours());
 
     if (pinned || local === initial.phase) {
       setSettled(true);

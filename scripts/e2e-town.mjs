@@ -3,7 +3,8 @@
  * npm run e2e:town: the walkable town (app/town, lib/town-now.ts; docs/PRDs/walkable-heartsease.md) in a real browser,
  * on a phone-sized screen and on a wide one, against the production build with a local stub for the model:
  *
- *   the town's front page lists six streets, with the site's header, footer and phone bar round it → a street draws
+ *   the town's front page lists six streets, with the site's header, footer and phone bar round it, and names who is
+ *   out at the visitor's own time of day → a street draws
  *   from above with everyone on it and has the keys at once, and whoever greets you is read out with what they say;
  *   held keys, a tap (by the open way round buildings) and the phone's pad walk, letting go stops you, two fingers on
  *   the pad walk the way of the one still down, its buttons keep their frame under the pointer, and the map's edge
@@ -920,6 +921,47 @@ async function main() {
       await page.getByRole("link", { name: "Walk in at Neon Mile" }).click();
       await page.waitForURL(/\/town\/neon-mile/, { timeout: 15_000 });
       await page.getByTestId("town-world").waitFor({ timeout: 15_000 });
+    });
+
+    await step("the front page names who is out at the visitor's own time of day, and the town has them out then", async () => {
+      // The server can't know the visitor's hour: the page is sent all four times of day and shows the visitor's.
+      for (const [hour, phase] of [
+        [8, "morning"],
+        [1, "late"],
+      ]) {
+        const ctx = await visitor({ screen: WIDE });
+
+        await ctx.addInitScript((h) => {
+          Date.prototype.getHours = () => h;
+        }, hour);
+        const p = await ctx.newPage();
+        const res = await p.goto(`${base}/town`);
+
+        assert(res.status() === 200, `/town should open (HTTP ${res.status()})`);
+        await p.locator(`.town-streets[data-hour="${phase}"]`).waitFor({ timeout: 10_000 });
+
+        const cards = await p.locator(".town-street-card").evaluateAll((els) =>
+          els.map((card) => {
+            const shown = [...card.querySelectorAll(".town-hour")].filter((el) => el.checkVisibility());
+
+            return { hours: shown.map((el) => el.dataset.hourOf), names: shown.flatMap((el) => [...el.querySelectorAll("li a")].map((a) => a.textContent.trim())), lists: card.querySelectorAll(".town-hour").length };
+          }),
+        );
+
+        assert(cards.length === STREETS.length, `a card for each street (${cards.length})`);
+        assert(cards.every((c) => c.lists === 4), `each card is sent the four times of day (${cards.map((c) => c.lists).join(", ")})`);
+        assert(cards.every((c) => c.hours.length === 1 && c.hours[0] === phase), `at ${hour}:00 each card shows the ${phase}'s list and no other (${cards.map((c) => c.hours.join("+") || "none").join(", ")})`);
+        // The town as a street is sent it at that hour: everybody the front page names is out in it.
+        const town = await (await ctx.request.get(`${base}/api/town/${STREETS[0]}?phase=${phase}`)).json();
+        const out = new Set((town.figures ?? []).map((f) => f.name));
+        const named = cards.flatMap((c) => c.names);
+        const missing = named.filter((n) => !out.has(n));
+
+        assert(named.length > 0, `the front page names somebody in the ${phase}`);
+        assert(missing.length === 0, `everybody named for the ${phase} is out in town then (not out: ${missing.join(", ") || "nobody"})`);
+        assert((await sideways(p)) <= 1, `the front page scrolls sideways by ${await sideways(p)}px`);
+        await shot(p, `town-front-${phase}`);
+      }
     });
 
     await step("the town draws from above with the cast, the locals, every place and you; keys, a tap and the pad walk, and walls stop you", async () => {
