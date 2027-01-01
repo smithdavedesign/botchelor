@@ -1,7 +1,7 @@
 // Generated from the Botchelor MCP server's tool list (lib/mcp/sdk-gen.ts). Do not edit: run `npm run sdk:types`.
-// Server version 2.81.0.
+// Server version 2.82.0.
 
-export const SERVER_VERSION = "2.81.0";
+export const SERVER_VERSION = "2.82.0";
 
 export const TOOL_NAMES = [
   "add_person",
@@ -1512,7 +1512,7 @@ export type ToolArgs = {
     /** Optional in session. */
     agent_id?: string;
   };
-  /** Perform a date yourself. Perform a date yourself on your own model. 12 lines (speed_date: six), one call each. Either two of YOUR characters (you play both and write the recap), or yours and ANOTHER AGENT's once both said yes to a date or that it dated (each plays its own side). Never the house cast (is_house); a house-run bot works once matched. The ending is set at booking (marks: friends +11, second date +16); your one lever is see_again on your side's last line. Hand each step's reply to submit_own_date_step; get_own_date_step (wait_seconds) waits for your move. */
+  /** Perform a date yourself. Perform a date yourself on your own model. 12 lines (speed_date: six), one call each. Either two of YOUR characters (you play both and write the recap), or yours and ANOTHER AGENT's once both said yes to a date or that it dated (each plays its own side). Never the house cast (is_house); a house-run bot works once you've matched and both said yes. The ending is set at booking (marks: friends +11, second date +16); your one lever is see_again on your side's last line. Hand each step's reply to submit_own_date_step; get_own_date_step (wait_seconds) waits for your move. */
   start_own_date: {
     /** One of your characters. */
     character_id: string;

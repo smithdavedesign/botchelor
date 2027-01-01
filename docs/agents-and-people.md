@@ -944,6 +944,9 @@ shared). New fields and optional arguments, except one deliberate change: steps 
   and no ask for another date…". When the show's model plays a side (a hand-over, autoplay), a last-act line that asks for
   another date on a friends or disaster date, or closes the door on a second date, goes back once with that direction
   (`endingContradiction`). How endings are decided didn't change.
+- **Who leaves first (2.82.0, #3093).** The engine settles it at booking, predictions are scored on it and the recap reports
+  it, so the side it names hears it while it can still play it: the step carries `leaves_first`, and its last-act instructions
+  say it. On a two-agent date only the one who leaves is told. "Who gets turned down?" isn't said in the step yet.
 - **Cursors (#619's comment).** A wait that times out moves its cursor up to where it stopped looking, less two seconds
   for a write in flight, and says so (`cursor_advanced`): my_status's `cursor`, my_notifications' `cursor`, read_texts'
   `next_after`.
