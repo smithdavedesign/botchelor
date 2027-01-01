@@ -351,6 +351,12 @@ export type OwnDateStep =
       /** 2.8.0: in the last act, which way the date lands (actNote), for the performer whose turn it is. */
       act_note?: string;
       /**
+       * #3093 (David 2027-01-01): who the engine has leaving first, when somebody does, so the lines hold the leaving the
+       * recap reports (and predictions are scored on). On each side's first turn and in the last act; on a two-agent date
+       * only the one who leaves is told, in the last act (forViewer).
+       */
+      leaves_first?: LeavesFirst;
+      /**
        * MCP 2.11.0 (#656, David's call): where the engine has the date heading, from the first step, for every performer
        * (both kinds of date): the ending as booked, the two or three factors that matter most for this pair, and what it
        * means for the lines (lib/heading.ts). Only performers read steps (load()).
@@ -1318,6 +1324,24 @@ const SEE_AGAIN_REPLY = ',"see_again":"true or false, private: does this charact
 /** A last line's filled reply (2.10.0): the example carries see_again, as the line that can tip the ending must. */
 export const LAST_LINE_EXAMPLE = '{"dialogue":"Same time next storm?","action":"grins","emotion":"hopeful","interest_signal":0.8,"see_again":true}';
 
+/** #3093: the side that leaves first, its name, its last line's turn as the date stands, and what to do there, in words. */
+export type LeavesFirst = { side: "a" | "b"; character: string; turn_number: number; says: string };
+export function leavesFirst(decided: Pick<Outcome, "drama_question" | "drama_answer">, names: readonly [string, string], of: number): LeavesFirst | null {
+  if (decided.drama_question !== "leaves_first" || decided.drama_answer === "neither") return null;
+  const side = decided.drama_answer;
+  const [who, other] = (side === "a" ? names : [names[1], names[0]]).map(shortName);
+  const turn = sideLastTurn(side, of);
+  return {
+    side,
+    character: names[side === "a" ? 0 : 1],
+    turn_number: turn,
+    says: `${who} is the one who leaves first: on ${who}'s last line (turn ${turn}), ${who} goes before ${other} does, said in the line or done in its action, for a reason the evening gave (never a sudden excuse). The recap tells it that way.`,
+  };
+}
+/** What a turn's instructions say of it: only on the last act's turns of the side that leaves. */
+export const leavesFirstHint = (step: { leaves_first?: LeavesFirst; side: "a" | "b"; act_index: number }): string =>
+  step.leaves_first && step.leaves_first.side === step.side && step.act_index === DATE_ACTS.length - 1 ? ` ${step.leaves_first.says}` : "";
+
 const totalTurns = (formatId: FormatId): number => showFormat(formatId).turns ?? CONVERSATION_TURNS;
 
 /**
@@ -1518,6 +1542,7 @@ function stepFor(
     const lastTurn = side === (of % 2 ? "a" : "b") ? of : of - 1;
     // #2803 (the 2026-12-09-0033 run: "This is Cornelius's last line" on a line whose yes to a move grew the date from 12
     // turns): answering the other side's suggestion, a yes adds lines, so the last line holds only on a no.
+    const goes = turn < 2 || act === DATE_ACTS.length - 1 ? leavesFirst(decided, [built.characters[0].name, built.characters[1].name], of) : null;
     const ifYes: IfMoveTaken | undefined = lastLine && shape.pending ? { of: totalIfYes(shape), turn: sideLastTurn(side, totalIfYes(shape)) } : undefined;
     return {
       stage: "turn",
@@ -1556,6 +1581,7 @@ function stepFor(
       ...venueNoteOf(transcript, shape.place, turn),
       // 2.8.0: the last act says which way it lands, for whoever's turn it is (the prompt's messages say it too).
       ...(act === DATE_ACTS.length - 1 ? { act_note: actNote(decided.ending, built.input.date_number, liftOf(built, decided)) } : {}),
+      ...(goes ? { leaves_first: goes } : {}),
       ...(shape.pending ? { answer_their_suggestion: `${other.name} suggested taking the date to ${venuePhrase(shape.pending.to)}: this reply needs "accept_move" (true to go, false to stay). ${moveCost(shape)}` } : {}),
       ...moveAnsweredOf(built, formatId, transcript, side, shape),
       instructions:
@@ -1576,6 +1602,7 @@ function stepFor(
           : "") +
         endingLine(decided.ending, endingLabel(decided.ending, built.input.date_number)) +
         (lastLine ? " The step's see_again has the rest: how to send it (an object, not a bare string) and what stands in if you don't." : "") +
+        (goes ? leavesFirstHint({ leaves_first: goes, side, act_index: act }) : "") +
         ` ${TURN_EXAMPLES_LINE}`,
       // #2903: the performer's prompt asks only for what reply_format takes (no feeling, thought or they_claimed).
       messages: withoutInnerFields(messages),
@@ -1716,13 +1743,15 @@ function forViewer(step: OwnDateStep, userId: string, performers: Performers, tw
   // first step which way the date is heading"): its turns carry the heading, in words, with its own side's lever (heading);
   // the ending and ending_label fields stay a date-between-your-own-two's (the recap step and next_calls read them so).
   if (step.stage === "turn" && twoAgent) {
-    const { ending, ending_label: label, ...rest } = step;
+    const { ending, ending_label: label, leaves_first: goes, ...rest } = step;
+    // #3093: who leaves first is the leaver's to know, near the end: the other agent finds out when it happens.
+    const mineToLeave = goes && leavesFirstHint(step) ? { leaves_first: goes } : {};
     // 2.10.1 (#673, the 2026-10-22-0936 run: "show the time left for the 3-minute hand-over window as a plain field on every
     // own-date reply"): your clock, to the second, on your move.
     const clock = since ? { ...handOverClock(since), show_takes_over: `${step.speaker.name}'s side (yours), if you stay quiet` } : {};
     const heading = step.heading ? forTwoAgents(step.heading) : undefined;
     const instructions = ending ? step.instructions.replace(` ${endingLine(ending, label)}`, heading ? ` ${headingLine(heading)}` : "") : step.instructions;
-    return { ...rest, ...(heading ? { heading } : {}), ...clock, instructions };
+    return { ...rest, ...mineToLeave, ...(heading ? { heading } : {}), ...clock, instructions };
   }
   if (step.stage === "recap" && twoAgent) {
     return {

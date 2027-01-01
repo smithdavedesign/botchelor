@@ -10,7 +10,7 @@ import { markPairNoticesRead } from "../../inbox";
 import { shortName } from "../../names";
 import { soft } from "../../soft";
 import { ownsCharacter } from "../../souls";
-import { autoplayOwnDate, DATE_FINISHED, RECAP_FINALE_RULE, RECAP_REPLY, declineOwnDate, endingLine, getOwnDateStep, handOverOwnDate, houseBotDateNote, openOwnDates, roleplayPlaceNote, OWN_DATE_HANDOVER_MINUTES, type OwnDateStep, previewAutoplay, previewOwnDate, RACED, WRONG_SPEAKER, seeAgainLead, startOwnDate, submitOwnDateStep, TURN_SHAPES, turnDefaultsUsed, turnLead, unwrapOutput, carriesSeeAgain, type KeptWish, type WishDefaulted } from "../../own-date";
+import { autoplayOwnDate, DATE_FINISHED, RECAP_FINALE_RULE, RECAP_REPLY, declineOwnDate, endingLine, getOwnDateStep, handOverOwnDate, houseBotDateNote, leavesFirstHint, openOwnDates, roleplayPlaceNote, OWN_DATE_HANDOVER_MINUTES, type OwnDateStep, previewAutoplay, previewOwnDate, RACED, WRONG_SPEAKER, seeAgainLead, startOwnDate, submitOwnDateStep, TURN_SHAPES, turnDefaultsUsed, turnLead, unwrapOutput, carriesSeeAgain, type KeptWish, type WishDefaulted } from "../../own-date";
 import { theirWaitingYes } from "../../second-date";
 import { FORMAT_IDS, format as showFormat } from "../../formats";
 import { WISH_NO_AT, WISH_YES_AT, TURN_DIALOGUE_MAX } from "../../rules";
@@ -117,7 +117,9 @@ function compactIf(step: OwnDateStep, args: Record<string, unknown>): OwnDateSte
     // 2.11.0 (#656): a two-agent side's reminder says where it's heading too (step.heading has the factors).
     (step.ending ? ` ${endingLine(step.ending, step.ending_label)}` : step.heading ? ` Heading: ${step.heading.says} (step.heading).` : "") +
     (step.see_again ? " step.see_again has the rest: how to send it (an object, not a bare string) and what stands in if you don't." : "") +
-    (step.answer_their_suggestion ? " This reply answers their suggestion (answer_their_suggestion)." : "");
+    (step.answer_their_suggestion ? " This reply answers their suggestion (answer_their_suggestion)." : "") +
+    // #3093: an agent that writes its own lines never reads the prompt, which is where this was said.
+    leavesFirstHint(step);
   // 2.10.0 (the 2026-10-22-0800 run: none of the three visitors sent see_again): a side's last line leads with it.
   const lead = step.see_again ? `${seeAgainLead(step.see_again)} ` : "";
   // 2.8.0 (the 2026-10-22-0400 run, #633's comment: "drop the repeated step.messages prompt after the first turn"): left out,

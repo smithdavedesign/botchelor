@@ -905,6 +905,8 @@ export function replyMessages({ kind, me, partner, history = [], extra = {}, ref
     kind === "turn" && extra.closing && extra.seeAgain !== undefined && extra.seeAgain !== true
       ? `You aren't asking to see ${them} again: say a warm goodbye, but make no plan or promise to meet again (no "next time", no "I'll bring", no day or place).`
       : "",
+    // #3093: the recap says who left first, so the one who does leaves in its own lines.
+    kind === "turn" && extra.closing && extra.leavesFirst ? `You are the one who leaves first tonight: say you're heading off, for a reason the evening gave, while ${them} is still here.` : "",
     extra.suggestion ? `${them} just suggested going somewhere else: say kindly that you'd rather stay here a little longer.` : "",
     // #2534 (the 2026-12-03-1651 run: a meet-the-parents date's chaperone was only ever in the setting): the format, from
     // the step (show_format), so the lines can play it.
@@ -1869,6 +1871,8 @@ export async function playStep(agent, step, them) {
         closing: Number(step.turn) >= Number(step.of) - 2,
         // #2613: this bot's own see_again, so its goodbye doesn't promise what its wish denies.
         seeAgain: botSeeAgain(step),
+        // #3093: only the side that leaves first is told, on its own last line.
+        leavesFirst: Boolean(step.leaves_first) && step.leaves_first.side === step.side && step.leaves_first.turn_number === step.turn_number,
         suggestion: Boolean(step.answer_their_suggestion),
         // #2534: a meet-the-parents or ex-returns date's format (the chaperone or the ex), from the step.
         ...(mem.format ? { format: mem.format } : {}),
