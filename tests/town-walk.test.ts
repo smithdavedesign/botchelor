@@ -381,6 +381,42 @@ describe("the town's game core: camera, reach and the clock", () => {
     expect(inReach(you, [{ ...gate, inside: true }], [])).toEqual({ kind: "person", id: "gate" });
   });
 
+  it("on a doorstep with people round it, what you face has the button: the door when you are turned to it, somebody in reach any other way", () => {
+    const at = { tx: 4, ty: 4 };
+    const step = [{ key: "jazz_bar", ...at }];
+    const you = (facing: Walker["facing"]): Walker => ({ ...centreOf(at), facing, moving: false });
+    // Three of the bar's people, as a street stands them: beside the door on each side, and a tile down the street.
+
+    const crowd = [
+      { id: "left", ...centreOf({ tx: 3, ty: 4 }) },
+      { id: "right", ...centreOf({ tx: 5, ty: 3 }) },
+      { id: "below", ...centreOf({ tx: 4, ty: 5 }) },
+    ];
+
+    // Out of the door you face the street, and whoever is nearest that way has the button, as before.
+    expect(inReach(you("down"), crowd, step)).toEqual({ kind: "person", id: "below" });
+    expect(inReach(you("left"), crowd, step)).toEqual({ kind: "person", id: "left" });
+    expect(inReach(you("right"), crowd, step)).toEqual({ kind: "person", id: "right" });
+    // Turned to the door (walking up to it, or pressing toward it where you stand), it is the door's.
+    expect(inReach(you("up"), crowd, step)).toEqual({ kind: "door", key: "jazz_bar" });
+    // Off the doorstep, facing the same way, nothing has changed: there is no door where you stand.
+    expect(inReach({ ...centreOf({ tx: 4, ty: 5 }), facing: "up", moving: false }, [crowd[0], crowd[1]], step)).toEqual({ kind: "person", id: "left" });
+    // Somebody inside the place, seen through its gate, is who you came to that door for: facing it is facing them.
+    const inside = { id: "inside", x: centreOf(at).x, y: centreOf(at).y - 2.4 * TILE, inside: true };
+    expect(inReach(you("up"), [inside, ...crowd], step)).toEqual({ kind: "person", id: "inside" });
+
+    // A room's mat is a door the other way: its doorway is below it. You arrive facing down, as everybody stands, so
+    // the mat has the button though somebody stands within reach; turned up into the room, they have it.
+    const mat = [{ key: "out", ...at, toward: "down" as const }];
+    const near = [{ id: "near", ...centreOf({ tx: 5, ty: 3 }) }];
+    expect(inReach(you("down"), near, mat)).toEqual({ kind: "door", key: "out" });
+    expect(inReach(you("up"), near, mat)).toEqual({ kind: "person", id: "near" });
+    expect(inReach(you("right"), near, mat)).toEqual({ kind: "person", id: "near" });
+    // With nobody about, a doorstep is the door's whichever way you look.
+
+    for (const facing of ["up", "down", "left", "right"] as const) expect(inReach(you(facing), [], step)).toEqual({ kind: "door", key: "jazz_bar" });
+  });
+
   it("runs whole fixed steps for the time that passed, carries the rest, and never tries to catch up a long absence", () => {
     const a = stepsFor(0, FIXED_STEP * 2.5);
     expect(a.steps).toBe(2);

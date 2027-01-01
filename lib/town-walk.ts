@@ -408,15 +408,22 @@ export function easeCamera(cam: { x: number; y: number }, want: { x: number; y: 
 }
 
 export type Reachable = { id: string; x: number; y: number; inside?: boolean };
-export type DoorSpot = { key: string; tx: number; ty: number };
+
+/** A doorstep, and which way its door is from it: up the street (the default), down from a room's mat. */
+export type DoorSpot = { key: string; tx: number; ty: number; toward?: Facing };
 
 /**
  * What the action button does where you stand: talk to the nearest person in reach (the one you face wins a tie), or
- * go into the place whose doorstep you are on. Null when there is nothing in reach.
+ * go into the place whose doorstep you are on. On a doorstep with somebody in reach, what you face has the button:
+ * turned to the door it is the door's, unless they are inside it (the show's house, seen through its gate), and
+ * turned any other way it is theirs. A place's people stand round its door, so without this a busy door never offered
+ * the way in. Null when there is nothing in reach.
  */
 export function inReach(w: Walker, people: readonly Reachable[], doors: readonly DoorSpot[]): { kind: "person"; id: string } | { kind: "door"; key: string } | null {
   const ahead = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[w.facing];
   let best: { id: string; score: number } | null = null;
+  // The nearest of those inside a place: who you are looking at through its door.
+  let within: { id: string; score: number } | null = null;
   for (const p of people) {
     const dx = (p.x - w.x) / TILE;
     const dy = (p.y - w.y) / TILE;
@@ -425,10 +432,16 @@ export function inReach(w: Walker, people: readonly Reachable[], doors: readonly
     // Facing them counts for a lot: of two people in reach, the one you look at, even if the other is a little nearer.
     const score = d - 0.9 * ((dx * ahead[0] + dy * ahead[1]) / (d || 1));
     if (!best || score < best.score) best = { id: p.id, score };
+
+    if (p.inside && (!within || score < within.score)) within = { id: p.id, score };
   }
-  if (best) return { kind: "person", id: best.id };
   const here = tileOf(w.x, w.y);
   const door = doors.find((d) => d.tx === here.tx && d.ty === here.ty);
+
+  if (door && w.facing === (door.toward ?? "up")) return within ? { kind: "person", id: within.id } : { kind: "door", key: door.key };
+
+  if (best) return { kind: "person", id: best.id };
+
   return door ? { kind: "door", key: door.key } : null;
 }
 

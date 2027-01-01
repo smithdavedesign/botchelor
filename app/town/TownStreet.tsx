@@ -291,7 +291,7 @@ const gameWorld = (v: TownWorldView, pictures: Readonly<Record<string, Picture>>
   people: v.figures.map((f) => ({ id: f.id, x: f.x, y: f.y, tx: f.tx, ty: f.ty, inside: f.inside, stroll: f.stroll })),
   mood: { phase: v.phase, weather: v.weather },
   doors: v.room
-    ? [{ key: ROOM_OUT, tx: v.room.mat.tx, ty: v.room.mat.ty, front: null }, ...(v.room.cabinet ? [{ key: ROOM_CABINET, tx: v.room.cabinet.front.tx, ty: v.room.cabinet.front.ty, front: null }] : [])]
+    ? [{ key: ROOM_OUT, tx: v.room.mat.tx, ty: v.room.mat.ty, front: null, toward: "down" as const }, ...(v.room.cabinet ? [{ key: ROOM_CABINET, tx: v.room.cabinet.front.tx, ty: v.room.cabinet.front.ty, front: null }] : [])]
     : [
         ...v.places.map((p) => ({ key: p.key, tx: p.door.tx, ty: p.door.ty, front: frontOf(p, pictures) })),
         ...(scope ? v.map.decor.filter((d) => d.kind === TELESCOPE).map((d) => ({ key: THING_TELESCOPE, tx: d.tx, ty: d.ty + d.h, front: null })) : []),

@@ -109,8 +109,8 @@ follows best practices").** The first build was a street seen from the side that
   hello as you come down, and the floor across the bar from her is nobody's place, so you can talk to her from there.
   Everybody else the hour puts there has one of nine places. The browser suite walks in and out of it (`npm run
   e2e:town`), and a real browser did the same on the live town on 2027-01-01 (28 checks passed). Seen there: people
-  stand by the bar's door on the street, and whoever you are next to comes before the door on the action button, so
-  after Leave it can say "Talk to Marisol"; Go in is still on the bar's sheet.
+  stand by the bar's door on the street, and whoever you were next to came before the door on the action button, so
+  after Leave it said "Talk to Marisol" (since changed: see "At a door, what you face has the button" below).
 - **The dive bar is a room** (2027-01-01; `/town/neon-mile/in/dive`), the fifth. Outside it is a barrel on its side;
   inside, its walls are staves under an iron hoop. Trivia night: the scores in chalk, the answer sheet that came
   fourth in a frame, the cup, a dartboard, a bar against the wall with a neon mug over its taps and nobody serving, a
@@ -121,9 +121,15 @@ follows best practices").** The first build was a street seen from the side that
   everybody else. The browser suite walks in and out of it, and `scripts/town-room-check.mjs` does the same on a town
   that is already running (`BASE=https://botchelor.com ROOMS=dive node scripts/town-room-check.mjs`; it only reads):
   37 checks passed on the live dive bar on 2027-01-01, and 90 on the arcade, the diner and the jazz bar. On all four
-  the button at the door was for a person after Leave, never "Go in": anybody within about two tiles has the button
-  before the doorstep does (`lib/town-walk.ts` `inReach`), and a place's people stand round its door. Go in is on the
-  place's sheet. Not changed yet.
+  the button at the door was for a person after Leave, never "Go in": anybody within about two tiles had the button
+  before the doorstep did, and a place's people stand round its door.
+- **At a door, what you face has the button** (2027-01-01; `lib/town-walk.ts` `inReach`). On a doorstep with somebody
+  in reach, turned to the door the button is the door's (Go in, or the place's sheet), and turned any other way it is
+  theirs, as before. So walking up to a busy door offers the way in, and out of a room (you face the street) a press
+  toward the door turns you to it. Somebody inside the place, seen through its gate (the show's house), still has the
+  button when you face their door. A room's mat is a door the other way (`toward: "down"`): you arrive facing it, so
+  it says Leave though somebody stands near. Off a doorstep nothing changed. The browser suite leaves the jazz bar in
+  the evening, finds the button is Pilar's, turns to the door and goes back in with the action key.
 - **No weather indoors** (2027-01-01). A room's picture draws no rain, fog, leaves or lightning and takes a clear
   day's light, whatever the street outside is doing; the sound still has the rain, past the walls. Before this every
   room was rained in on a wet day (since #3043). The browser suite gives the jazz bar a storm and counts nothing

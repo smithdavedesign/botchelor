@@ -3290,6 +3290,59 @@ async function main() {
       await there.close();
     });
 
+    await step("at a door with somebody standing by it, what you face has the button: out of the jazz bar in the evening it is theirs, and turned to the door it goes in again", async () => {
+      const there = await visitor({ screen: LAPTOP });
+      // The evening on every page of this visitor: the hour Pilar stands in reach of the jazz bar's doorstep.
+      const town = await atHour(there, 20, (view) => view);
+      const p = await there.newPage();
+      await p.goto(`${base}/town/old-town/in/jazz`);
+      await p.locator('[data-town][data-phase="evening"]').waitFor({ timeout: 30_000 });
+      await p.locator('[data-testid="town-you"][data-x]').waitFor({ state: "attached", timeout: 15_000 });
+      await drawn(p);
+      const act = p.getByTestId("town-act");
+      const main = act.locator(".town-act-main");
+
+      const says = (want) =>
+        main.filter({ hasText: want }).waitFor({ timeout: 10_000 }).then(
+          () => true,
+          () => false,
+        );
+
+      // In the room you arrive on the mat facing its doorway, so the mat has the button whoever stands near.
+      assert(await says(/^\s*Leave\s*$/), `you come in on the mat, and its button says Leave (it says "${(await main.allInnerTexts()).join()}")`);
+      await act.click();
+      await p.waitForURL((url) => url.pathname === "/town/old-town" && url.search === "?at=jazz_bar", { timeout: 30_000 });
+      await p.locator('[data-town][data-phase="evening"]').waitFor({ timeout: 30_000 });
+      assert(!town.failed, `the evening's town reached the page (${town.failed})`);
+      const you = p.getByTestId("town-you");
+      await p.locator('[data-testid="town-you"][data-x]').waitFor({ state: "attached", timeout: 15_000 });
+
+      // Out of the door you face the street: whoever stands by it has the button.
+      assert(await says(/^\s*(Talk|Listen) to /), `out on the doorstep, facing the street, the button is for somebody standing there (it says "${(await main.allInnerTexts()).join()}")`);
+      // The doorstep you stand on, as a tile of 48 of the map's pixels: you may shuffle within it.
+      const tile = async () => [await you.getAttribute("data-x"), await you.getAttribute("data-y")].map((v) => Math.floor(Number(v) / 48)).join();
+      const stood = await tile();
+
+      // Turn to the door: the bar is in the way, so the key turns you where you stand, and the door has the button.
+      await hold(p, "ArrowUp", 200);
+      assert(await says(/^\s*Go in\s*$/), `turned to the door, the button goes in (it says "${(await main.allInnerTexts()).join()}")`);
+      assert((await tile()) === stood, `and you are still on the doorstep (tile ${await tile()}, it was ${stood})`);
+
+      // Turn back to the street and it is theirs again; to the door, and the action key takes you in.
+      await hold(p, "ArrowDown", 40);
+      await hold(p, "ArrowUp", 200);
+
+      if (await says(/^\s*Go in\s*$/)) await p.keyboard.press("Enter");
+
+      const inAgain = await p.waitForURL((url) => url.pathname === "/town/old-town/in/jazz", { timeout: 30_000 }).then(
+        () => true,
+        () => false,
+      );
+
+      assert(inAgain, `and the action key takes you back in (${new URL(p.url()).pathname})`);
+      await there.close();
+    });
+
     await step("whoever you walk up to goes in your Journal; with The Last Token two steps in, a token hangs over the telescope on the Heights and the Journal says to look through it", async () => {
       const there = await visitor({ screen: LAPTOP });
       const p = await there.newPage();
