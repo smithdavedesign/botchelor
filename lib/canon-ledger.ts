@@ -64,6 +64,15 @@ export function awardsCanon(night: { year: number; held_at: string; winners: rea
   });
 }
 
+/** How a `secret_out` line leads in to the secret itself. */
+const SECRET_LEAD = "a secret of theirs came out. ";
+
+/** The secret in a `secret_out` row's line, in its own words: the line without its season and its lead-in. */
+export const secretWords = (line: string): string => {
+  const i = line.indexOf(SECRET_LEAD);
+  return i < 0 ? line : line.slice(i + SECRET_LEAD.length);
+};
+
 /** The secrets of one cast member that are out (pure): a row each, dated when it came out. */
 export function secretsCanon(characterId: string, seasonId: string, out: readonly { secret: string; at: string }[]): CanonRow[] {
   return out.map((o) => ({
@@ -71,7 +80,7 @@ export function secretsCanon(characterId: string, seasonId: string, out: readonl
     season_id: seasonId,
     at: o.at,
     kind: "secret_out",
-    line: `${seasonWord(seasonId)}: a secret of theirs came out. ${o.secret}`,
+    line: `${seasonWord(seasonId)}: ${SECRET_LEAD}${o.secret}`,
     effect: {},
     // By the secret's own words: the order they come out in can change (a slip, a vote), the secret can't.
     source: `secret:${seasonId}:${seedFrom("canon-secret", o.secret).toString(36)}`,

@@ -47,8 +47,8 @@ These would make it more of a company, and each costs money or needs his name on
    then `OPERATOR` in `lib/legal-entity.ts` is the LLC, so the terms, the privacy notice, /contact, /2257, the press
    facts, the footer © and the JSON-LD `legalName` all name it; the founder is still David Smith. The franchise tax is
    $800 a year (docs/after-dark-business-setup.md has the dates).
-2. **A business postal address** (a PO box or a virtual mailbox). The newsletter can't send issues without one
-   (CAN-SPAM), and it would go on /contact and the legal pages.
+2. **A business postal address.** Done for the newsletter: `NEWSLETTER_POSTAL_ADDRESS` is set on the show's app. Whether it
+   also goes on /contact and the legal pages is still open.
 3. **The DMCA agent**, registered with the US Copyright Office ($6, renewed every three years). `DMCA_AGENT` in
    `lib/legal-entity.ts` says it isn't registered yet.
 4. **A trademark** on "Botchelor" (USPTO, from $350 a class). Optional.

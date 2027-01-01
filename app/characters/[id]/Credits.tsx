@@ -19,9 +19,9 @@ function tally(c: CharacterCredit): string {
 /**
  * On the show (lib/profile/credits.ts): every season this character has been in, as what, and what came of it. The
  * public record for everyone; its owner also reads how an audition stands. Nothing to press: each season links to its
- * own page. Absent when there is nothing to say.
+ * own page, and `timeline` to the character's timeline page when that is on. Absent when there is nothing to say.
  */
-export default function Credits({ credits, first, t = english }: { credits: CharacterCredit[]; first: string; t?: T }) {
+export default function Credits({ credits, first, timeline = null, t = english }: { credits: CharacterCredit[]; first: string; timeline?: string | null; t?: T }) {
   if (!credits.length) return null;
   return (
     <section className="card character-credits" id="credits" aria-labelledby="credits-title">
@@ -52,7 +52,18 @@ export default function Credits({ credits, first, t = english }: { credits: Char
           );
         })}
       </ul>
-      <p className="muted small">{t("What {name} has been in, from dates that aired.", { name: first })}</p>
+      <p className="muted small">
+        {t("What {name} has been in, from dates that aired.", { name: first })}
+        {/* The same seasons as eras, with what the town has on record (lib/character-timeline.ts). */}
+        {timeline && (
+          <>
+            {" "}
+            <Link href={timeline} data-track="credit-timeline">
+              {t("See their timeline")} →
+            </Link>
+          </>
+        )}
+      </p>
     </section>
   );
 }

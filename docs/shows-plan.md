@@ -92,8 +92,8 @@ Greta Harlow, Genevieve Tiercel, Brig Ransom, Marlo Sable, Callan Skye, Felix De
 house-run crowd characters (so the house keeps its own for Botchelor), with four reserves (nine since 2026-12-26: five of the twelve were closed to dates that day, each in a
 relationship, which left the men a place short). Its day is $0.25 (about $2
 for the season, $7 at most; `SHOW_DAY_USD` overrides it, 0 stops it). Off, nothing is written and nothing runs. On, the
-hourly job opens and casts the season once; turned off again, it stops running and leaves the site. It goes on only
-when David says go.
+hourly job opens and casts the season once; turned off again, it stops running and leaves the site. David said go on
+2026-12-18, and it is on (checked 2026-12-31).
 
 Before it opened (2026-12-26): four of the eight had settled on one partner in December and closed to dates, so a
 house-run islander's sheet is set to "open" while the show is on (lib/bot-island.ts `openTheVilla`). The switch went

@@ -11,8 +11,14 @@
  * how they come across (`emotion`), else how interested they are by then, and a walk-out is heartbreak. A line that
  * reads as none of the six shows their portrait, as before.
  */
+import type { msg as Msg } from "./i18n/translate";
 
-import { msg } from "./i18n/translate";
+/**
+ * Marks a text for the catalogs, as lib/i18n/translate.ts's own does. Only its type is imported: the Mac's clip scripts
+ * load this file in plain Node (scripts/clips/short-film.mjs), which drops a type import and can't follow this repo's
+ * others, written with no extension. Importing the function stopped the daily clip on 2026-12-29.
+ */
+const msg: typeof Msg = (english) => english;
 
 export const EXPRESSIONS = ["smitten", "laughing", "flustered", "smug", "unimpressed", "heartbroken"] as const;
 export type Expression = (typeof EXPRESSIONS)[number];
