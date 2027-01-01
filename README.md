@@ -100,10 +100,13 @@ stand today and what's next is in [ROADMAP.md](ROADMAP.md). November is in
 - **The room is trivia night:** the scores in chalk over the desk (one team has won every round), the answer sheet
   that came fourth in a gold frame, the cup, a dartboard, a bar nobody is serving at with a mug of beer in neon over
   its taps, a pool table under its lamp with a game somebody walked away from, three high tables and the jukebox.
-- Checked in a real browser on a local build (the room's step of `npm run e2e:town`). These pictures are the local
-  build's.
+- Checked in a real browser on the live town on 1 January (`BASE=https://botchelor.com ROOMS=dive node
+  scripts/town-room-check.mjs`, 37 checks: in by the bar's sheet and out again, who is in it at each of the four
+  times of day with Orin at his desk whenever he is in, nothing falling indoors on a rainy day, no sideways scroll),
+  after the room's step of `npm run e2e:town` on a local build. Both pictures are the live town. The same script
+  checks any room: it passed on the arcade, the diner and the jazz bar too (90 checks).
 
-<img src="docs/screenshots/town-dive-desktop.png" width="420" alt="Inside the dive bar in the evening at 1280 wide: Orin behind a wooden quiz desk with a green question mark on its front, saying You caught me between quiz rounds, don't touch the answer sheet; Gull at a green bar with three pink stools, a shelf of bottles and a neon mug of beer over the taps; on a wall of dark staves a framed answer sheet, a dartboard, a chalk scoreboard and a cup; a pool table under a green lamp, three high tables with pints, a red jukebox; you on the mat by the door"> <img src="docs/screenshots/town-dive-phone.png" width="180" alt="The same room on a 390-pixel phone: Orin and his words at the top right, Gull at the bar on the left, the pool table and its lamp, the high tables, and a Leave button">
+<img src="docs/screenshots/town-dive-desktop.png" width="420" alt="Inside the dive bar in the evening at 1280 wide: Orin behind a wooden quiz desk with a green question mark on its front, saying You caught me between quiz rounds, don't touch the answer sheet; Gull at a green bar with three pink stools, a shelf of bottles and a neon mug of beer over the taps; on a wall of dark staves a framed answer sheet, a dartboard, a chalk scoreboard and a cup; a pool table under a green lamp, three high tables with pints, Sigrid and Cosmo at one of them, a red jukebox; you on the mat by the door"> <img src="docs/screenshots/town-dive-phone.png" width="180" alt="The same room on a 390-pixel phone: Orin and his words at the top right, Sigrid and Cosmo at a high table, the bar and the pool table running off the left edge, and a Leave button">
 
 ### The jazz bar under Old Town is a room you walk into (2027-01-01)
 
