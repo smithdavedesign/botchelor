@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { TOWN_SPOTS } from "@/lib/town";
-import { townRoom } from "@/lib/town-room";
+import { townRoom, villaRoomPath } from "@/lib/town-room";
 import { townWorld, type TownFacts } from "@/lib/town-now";
 import { VILLA_SPOT } from "@/lib/town-map";
 import { ROOM_FIELD, ROOM_FLOOR, ROOM_IDS, buildRoom, roomOfVenue } from "@/lib/town-rooms";
@@ -193,6 +193,16 @@ describe("a room's view (lib/town-room.ts)", () => {
     const v = townRoom(f, "villa", "evening")!;
     expect(v.figures.map((g) => g.id).sort()).toEqual(ISLANDERS.map((i) => i.id).sort());
     expect(v.figures.some((g) => g.kind === "local")).toBe(false);
+  });
+
+  it("the villa's room has an address only while the town is on and Bot Island is running", () => {
+    const on = { BOT_ISLAND: "1" };
+    expect(villaRoomPath(new Date("2027-01-03T00:00:00Z"), on)).toBe("/town/the-front/in/villa");
+    expect(villaRoomPath(new Date("2027-01-30T23:59:59Z"), on)).toBe("/town/the-front/in/villa");
+    expect(villaRoomPath(new Date("2027-01-02T23:59:59Z"), on)).toBeNull();
+    expect(villaRoomPath(new Date("2027-01-31T00:00:00Z"), on)).toBeNull();
+    expect(villaRoomPath(new Date("2027-01-10T12:00:00Z"), {})).toBeNull();
+    expect(villaRoomPath(new Date("2027-01-10T12:00:00Z"), { ...on, TOWN: "0" })).toBeNull();
   });
 
   it("finds the arcade's keeper in it at every hour, even when the street would send him to meet you at the newsstand", () => {

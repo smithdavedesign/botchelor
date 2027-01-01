@@ -8562,6 +8562,7 @@ const catalog: Catalog = {
     "Ask them what really happened": "Tanya apa yang sebenarnya terjadi",
     "Walk the town": "Jalan-jalan di kota",
     "Walk into Heartsease": "Masuk ke Heartsease",
+    "Walk into the villa": "Masuk ke vila",
     "The cast live in one seaside town. Walk down the street, find someone and talk to them. No account needed.": "Para pemeran tinggal di satu kota tepi laut. Susuri jalannya, temukan seseorang, dan ajak ngobrol. Tidak perlu akun.",
     "Walk in at Neon Mile": "Masuk lewat Neon Mile",
     "Heartsease-on-Sea · Botchelor": "Heartsease-on-Sea · Botchelor",
