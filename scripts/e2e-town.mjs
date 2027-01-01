@@ -86,6 +86,9 @@
  * browser that draws the town without WebGL fails the checks that need it: elsewhere they are skipped, and the run's
  * last line counts them. Nothing paid: the model is a stub, and nothing leaves the machine.
  *
+ * Every visitor's clock says eight in the evening (VISITOR_HOUR) unless a step sets another: who is where in town goes by
+ * the visitor's hour, and a run must not read differently in the morning than at night.
+ *
  * A failed step says, for each page it had open, what the town was doing (the picture, the hour, its scale, where you
  * stood, the canvas's size) with the last warnings and errors that page wrote, and leaves a picture of it in
  * .data/e2e-town/failed-<step>-<page>.png. CI keeps that folder for a week when its job fails (ci.yml,
@@ -107,6 +110,14 @@ const DATA_DIR = join(ROOT, ".data", "e2e-town");
 const DB_DIR = join(DATA_DIR, "db");
 const SHOTS_DIR = process.env.SHOTS ? join(ROOT, "docs", "screenshots") : DATA_DIR;
 const GUEST_REPLIES = 2;
+
+/**
+ * The hour on every visitor's clock unless a step says another: the evening, which street() asks for by name. A page
+ * opened with no ?t= is drawn at the visitor's own hour, and who stands where in town goes by the hour. On 2027-01-01 a
+ * step that left a room onto such a page passed in the afternoon, on its pull request, and failed that evening on main:
+ * somebody stood by the door then. A run reads the same at any hour of the machine's day now, and on any machine.
+ */
+const VISITOR_HOUR = 20;
 const REPLY = "Pull up a stool, then.";
 const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
 const PHONE_SIDEWAYS = { ...PHONE, viewport: { width: 844, height: 390 } };
@@ -371,10 +382,23 @@ async function main() {
     });
     return ctx;
   };
-  /** A browser of its own, as a visitor with this screen comes: closed when the step that made it ends. */
-  const visitor = async ({ adult = true, screen = PHONE, ...opts } = {}) => {
+
+  /**
+   * A browser of its own, as a visitor with this screen comes: closed when the step that made it ends.
+   *
+   * Its clock says VISITOR_HOUR on every page unless the step says another (`hour`, or atHour and afternoon below, which
+   * set it later and so win); `hour: null` leaves the machine's own clock, for a step that is about it.
+   */
+  const visitor = async ({ adult = true, screen = PHONE, hour = VISITOR_HOUR, ...opts } = {}) => {
     const ctx = watched(await browser.newContext({ ...screen, ...opts }));
     running?.contexts.push(ctx);
+
+    if (hour !== null) {
+      await ctx.addInitScript((h) => {
+        Date.prototype.getHours = () => h;
+      }, hour);
+    }
+
     if (SLOW_FRAMES) await ctx.addInitScript(slowFrames, SLOW_FRAMES);
     if (adult) await ctx.addCookies([{ name: "bz_adult", value: "1", url: base }]);
     return ctx;
@@ -939,6 +963,24 @@ async function main() {
       await page.getByRole("link", { name: "Walk in at Neon Mile" }).click();
       await page.waitForURL(/\/town\/neon-mile/, { timeout: 15_000 });
       await page.getByTestId("town-world").waitFor({ timeout: 15_000 });
+    });
+
+    await step("every visitor's clock says eight in the evening unless a step sets another, so a run reads the same at any hour of the machine's day", async () => {
+      const hourOn = async (ctx) => {
+        const p = await ctx.newPage();
+        await p.goto(`${base}/town`);
+
+        return p.evaluate(() => new Date().getHours());
+      };
+
+      assert((await hourOn(await visitor())) === VISITOR_HOUR, `a visitor's clock says ${VISITOR_HOUR}`);
+      // A step that sets an hour of its own does so after, and its hour is the one the page reads.
+      const two = await visitor();
+      await afternoon(two, (view) => view);
+      assert((await hourOn(two)) === 14, "afternoon() still makes it two in the afternoon");
+      assert((await hourOn(await visitor({ hour: 3 }))) === 3, "a step may ask for its own hour");
+      // And one that is about the machine's own clock can have it.
+      assert((await hourOn(await visitor({ hour: null }))) === new Date().getHours(), "hour: null is the machine's clock");
     });
 
     await step("the front page names who is out at the visitor's own time of day, and the town has them out then", async () => {
