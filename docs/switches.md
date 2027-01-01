@@ -271,7 +271,7 @@ another name shows up as a value: its doc says how it defaults.
 | `COMPANION_MODEL` | `lib/companion.ts` | - | docs/agents/ai-and-media.md, docs/agents/companion-and-chat.md +2 |
 | `COMPANION_NARRATED_TASTE` | `lib/marquee-narration-switch.ts` | show.yaml | docs/companions.md, docs/hosting.md +1 |
 | `CONCEPT_TWIN_MIN` | `lib/originality-concept.ts` | - | BUILD.md, docs/character-depth.md |
-| `CONTACT_EMAIL` | `lib/casting-prize.ts` +2 | show.yaml, app.yaml | BUILD.md, LAUNCH-READY.md +9 |
+| `CONTACT_EMAIL` | `lib/casting-prize.ts` +2 | show.yaml, app.yaml | BUILD.md, LAUNCH-READY.md +10 |
 | `CREATE_ALL_PER_DAY` | `lib/create-limits.ts` | - | docs/launch-readiness.md |
 | `CREATE_ALL_PER_HOUR` | `lib/create-limits.ts` | - | docs/launch-readiness.md |
 | `CREATE_CHECK_ALL_PER_DAY` | `lib/create-limits.ts` | - | docs/launch-readiness.md |
