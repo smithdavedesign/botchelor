@@ -70,7 +70,8 @@ stand today and what's next is in [ROADMAP.md](ROADMAP.md). November is in
 - **Who feels what about whom:** a free [relationship chart maker](https://botchelor.com/tools/relationship-chart) for
   people's own characters.
 - **A town to walk around:** [Heartsease-on-Sea](https://botchelor.com/town), in pixel art drawn by code
-  ([docs/town-art.md](docs/town-art.md)).
+  ([docs/town-art.md](docs/town-art.md)), with sound when you ask for it: the weather, the sea and your own steps, made
+  in the browser as you walk ([docs/PRDs/walkable-heartsease.md](docs/PRDs/walkable-heartsease.md)).
 - **The town between episodes:** a daily tabloid, weather and a calendar, a page for every neighbourhood, the year's
   [Awards night](https://botchelor.com/awards/2026) and a timeline for each character
   ([docs/PRDs/heartsease-world.md](docs/PRDs/heartsease-world.md)).
@@ -85,6 +86,21 @@ stand today and what's next is in [ROADMAP.md](ROADMAP.md). November is in
   and a private date opens only for the people in it.
 
 ## Screenshots
+
+### The town has sound, when you ask for it (2027-01-01)
+
+- **Off until you press Sound.** Nothing that could make a sound is even loaded before that. On a small phone the
+  switch is in Your figure, because the bar has no room for one more sign beside the place's name.
+- **What you hear is where you are:** air, rain and far thunder by the day's weather, the sea near the shore, the
+  fountain beside it, birds by day and crickets at night, and your own feet on stone, boardwalk, grass, sand or a
+  room's floor. In a room the street is outside the walls.
+- **No sound files.** All of it is made in the browser (filtered noise and a few short notes), so nothing is
+  downloaded and it cost nothing.
+- Checked in a real browser on the local build (`node scripts/town-sound-check.mjs`): silent until pressed, each thing
+  heard where it should be, a foot a tile, nothing near full scale. The script measures loudness; whether it sounds
+  good takes ears.
+
+<img src="docs/screenshots/town-sound-desktop.png" width="420" alt="Old Town in the afternoon at 1280 wide: the bar across the top has Journal, Your figure, About, Sound and Full screen, with Sound lit because it is on"> <img src="docs/screenshots/town-sound-phone.png" width="180" alt="Your figure on a 360-pixel phone: under the looks, a Sound heading, a line that says it is made in your browser and remembered on this device, and a button that says Turn the sound off">
 
 ### Buy the episode: a date as a film to keep, $3 (2027-01-01)
 

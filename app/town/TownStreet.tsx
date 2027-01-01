@@ -14,13 +14,16 @@ import { TOWN_LOOKS, townPhase } from "@/lib/town-shared";
 import type { TownWorldView, WorldFigure, WorldPlaceView } from "@/lib/town-now";
 import { aboutDot, foldLater, listedInAbout, nextHi, type Hi, type News } from "@/lib/town-news";
 import { okJson } from "@/lib/ok-json";
+import { soft } from "@/lib/soft";
 import { TOWN_SIGNS, doorLabel, layNames, placeWords, signLetter, wordsBetween, type ScreenBox } from "@/lib/town-signs";
 import { JOURNAL_KEY, journalForget, journalMeet, readJournal, type JournalEntry } from "@/lib/town-journal";
 import { TELESCOPE, TOKEN_KEY, TOKEN_STORY, readToken, tokenDone, tokenLook, tokenMeet, tokenNext, tokenSpeaker, type TokenState } from "@/lib/town-last-token";
 import { roomOfVenue, roomSize } from "@/lib/town-rooms";
+import { STANDING, footfallOn, mixFor, walkOn } from "@/lib/town-sound";
 import type { Look } from "@/lib/town-sprite";
 import { HALF_BODY, TILE, UNDER_FEET, centreOf, districtAt, letterScale, padLift, padPoints, padPress, tileOf, viewScale, type Front, type Over, type PadHold } from "@/lib/town-walk";
 import { createGame, type GameHandle, type GameWorld, type Reach, type Speech } from "./TownGame";
+import type { TownSoundHandle } from "./TownSound";
 import type { Board, Picture, WorldSceneHandle, YouLook } from "./TownWorldScene";
 import Cabinet from "./Cabinet";
 import TownChat from "./TownChat";
@@ -38,6 +41,28 @@ const HI_KEY = "bz_town_hi";
 
 /** Where you last stood, kept on this device only, so coming back to a neighbourhood puts you where you were. */
 const AT_KEY = "bz_town_at";
+
+/** "1" once the visitor has turned the town's sound on, kept on this device: the town is silent until somebody asks. */
+const SOUND_KEY = "bz_town_sound";
+
+/**
+ * What carries the sound (an AudioContext, the browser's own): one for the page, made the first time the sound is
+ * wanted and never before. Made here and not by the sound's code (TownSound.ts), because that is only loaded after the
+ * press, and some browsers let sound start only from inside the press that asked for it. Null where a browser has none.
+ */
+let carrier: AudioContext | null = null;
+
+function soundCarrier(): AudioContext | null {
+  if (carrier || !("AudioContext" in window)) return carrier;
+
+  try {
+    carrier = new AudioContext();
+  } catch {
+    carrier = null;
+  }
+
+  return carrier;
+}
 
 /** A room's mat as a door (TownGame's doors): standing on it, the action button takes you back out onto the street. */
 const ROOM_OUT = "room:out";
@@ -175,6 +200,8 @@ const GLYPHS = {
   about: ["..########..", ".#........#.", "#....##....#", "#....##....#", "#..........#", "#...###....#", "#....##....#", "#....##....#", "#...####...#", ".#........#.", "..########.."],
   full: ["####....####", "#..........#", "#..........#", "#..........#", "............", "............", "............", "............", "#..........#", "#..........#", "#..........#", "####....####"],
   journal: [".##########.", ".#..#.....#.", ".#..#.###.#.", ".#..#.....#.", ".#..#.###.#.", ".#..#.....#.", ".#..#.###.#.", ".#..#.....#.", ".#..#.....#.", ".##########.", "............"],
+  sound: ["............", ".....#......", "....##...#..", "...###....#.", "######.#..#.", "######..#.#.", "######..#.#.", "######.#..#.", "...###....#.", "....##...#..", ".....#......"],
+  mute: ["............", ".....#......", "....##......", "...###......", "######.#...#", "######..#.#.", "######...#..", "######..#.#.", "...###.#...#", "....##......", ".....#......"],
   window: ["...#....#...", "...#....#...", "...#....#...", "####....####", "............", "............", "............", "............", "####....####", "...#....#...", "...#....#...", "...#....#..."],
 } as const;
 
@@ -372,6 +399,10 @@ export default function TownStreet({
   const [longFor, setLongFor] = useState<string | null>(null);
   const [canFull, setCanFull] = useState(false);
   const [full, setFull] = useState(false);
+  /** The town's sound (TownSound.ts): off until the visitor turns it on, and then on again next time. */
+  const [sound, setSound] = useState(false);
+  /** The sound was on from last time and you came in by a door: its bell rings once, as the page opens. */
+  const ringIn = useRef(false);
   /** Somebody has pressed Tab since the page opened: from then on the map shows when it has focus (below). */
   const [tabbed, setTabbed] = useState(false);
   const [look, setLook] = useState<string>(TOWN_LOOKS[0].id);
@@ -455,6 +486,11 @@ export default function TownStreet({
       if (as && mine.some((c) => c.id === as)) setWalkingAs(as);
       setJournal(readJournal(localStorage.getItem(JOURNAL_KEY)));
       setToken(readToken(localStorage.getItem(TOKEN_KEY)));
+
+      if (localStorage.getItem(SOUND_KEY) === "1") {
+        ringIn.current = !!initial.room || back;
+        setSound(true);
+      }
     } catch {
       /* storage blocked: the default look */
     }
@@ -611,6 +647,29 @@ export default function TownStreet({
       // Left on the button, the arrows would be dead and the talk keys (Enter, Space) would press it again.
       toMap();
     }
+  }
+
+  /**
+   * The sound on or off, kept for next time. What carries it is opened here, inside the press (soundCarrier says why).
+   * `bar` is the bar's button when it was pressed there: pressed with the keyboard it has the keys, and hands them back
+   * to the map; a mouse leaves them where they were (the chat beside the map).
+   */
+  function toggleSound(bar?: HTMLElement) {
+    const on = !sound;
+
+    ringIn.current = false;
+
+    if (on) void soundCarrier()?.resume().catch(soft("town: sound"));
+    setSound(on);
+
+    try {
+      if (on) localStorage.setItem(SOUND_KEY, "1");
+      else localStorage.removeItem(SOUND_KEY);
+    } catch {
+      /* storage blocked: on for this visit */
+    }
+
+    if (bar && document.activeElement === bar) toMap();
   }
 
   // When whatever was over the map closes, the map takes the keys again, so the arrows walk at once.
@@ -805,6 +864,67 @@ export default function TownStreet({
     };
     // Mounted once; a new view or look reaches it through its handle.
   }, []);
+
+  // The sound (TownSound.ts), loaded when somebody turns it on and never before. Each frame it is told what is heard
+  // from where the loop has you (lib/town-sound.ts mixFor, only when that changes) and when a foot of yours comes down.
+  // It reads the loop and never writes to it: with the sound broken or off, the town is the same town.
+  useEffect(() => {
+    if (!sound) return;
+    let handle: TownSoundHandle | null = null;
+    let dead = false;
+    let raf = 0;
+    let last = 0;
+    let at: { x: number; y: number } | null = null;
+    let gait = STANDING;
+    let heard = "";
+
+    const listen = (now: number) => {
+      raf = requestAnimationFrame(listen);
+      const s = game.current?.state();
+
+      if (!s || !handle) return;
+      const v = viewNow.current;
+      const { tx, ty } = tileOf(s.x, s.y);
+      const here = `${tx},${ty},${v.phase},${v.weather}`;
+
+      if (here !== heard) {
+        heard = here;
+        handle.setMix(mixFor({ phase: v.phase, weather: v.weather, map: v.map, decor: v.map.decor, tx, ty, indoors: !!v.room }));
+      }
+
+      const walked = at ? Math.hypot(s.x - at.x, s.y - at.y) : 0;
+      const stride = walkOn(gait, walked, last ? (now - last) / 1000 : 0);
+
+      last = now;
+      at = { x: s.x, y: s.y };
+      gait = stride.gait;
+
+      if (stride.steps) handle.footfall(footfallOn(v.map.grid[ty]?.[tx] ?? ""));
+    };
+
+    // If the sound's code doesn't load (offline, a deploy in between) the town is as it was, and the button goes back to off.
+    import("./TownSound")
+      .then((m) => m.startTownSound, soft("town: sound", null))
+      .then((start) => {
+        if (dead) return;
+        const ctx = soundCarrier();
+
+        handle = start && ctx ? start(ctx) : null;
+
+        // A browser that can't make sound: off as well.
+        if (!handle) return setSound(false);
+
+        if (ringIn.current) handle.door();
+        ringIn.current = false;
+        raf = requestAnimationFrame(listen);
+      });
+
+    return () => {
+      dead = true;
+      cancelAnimationFrame(raf);
+      handle?.stop();
+    };
+  }, [sound]);
 
   function onGround(e: MouseEvent<HTMLDivElement>) {
     const world = e.currentTarget.getBoundingClientRect();
@@ -1582,6 +1702,12 @@ export default function TownStreet({
               <span className="town-hud-label">{t("About")}</span>
               {aboutUnread && <span className="town-dot" aria-hidden="true" />}
             </button>
+            {/* Off until pressed: nobody's town makes a sound they didn't ask for. Pressed with the mouse it takes no focus, like the
+                story's. A small phone's bar has no room for it beside the place's name (app/ux/town.css): there it is in Your figure. */}
+            <button type="button" className="town-hud-btn town-hud-sound" aria-label={t("Sound")} title={t("Sound")} aria-pressed={sound} onMouseDown={(e) => e.preventDefault()} onClick={(e) => toggleSound(e.currentTarget)} data-track="town-sound" data-sound={sound ? "on" : "off"}>
+              <Glyph name={sound ? "sound" : "mute"} />
+              <span className="town-hud-label">{t("Sound")}</span>
+            </button>
             {canFull && (
               <button type="button" className="town-hud-btn" aria-label={fullLabel} title={fullLabel} onClick={() => void toggleFull()} data-track="town-fullscreen">
                 <Glyph name={full ? "window" : "full"} />
@@ -2090,6 +2216,14 @@ export default function TownStreet({
       <Sheet open={open?.kind === "you"} onClose={() => setOpen(null)} title={t("Your figure")}>
         <div ref={dress} className="town-sheet">
           <TownLooks look={look} walkingAs={walkingAs} mine={mine} signedIn={signedIn} slug={slug} onLook={chooseLook} onAs={chooseAs} />
+          {/* The same switch as the bar's, for a phone, whose bar has no room for it: the words say what a press does. */}
+          <h3 className="kicker">{t("Sound")}</h3>
+          <p className="muted small">{t("The weather, the sea, and your own steps. It is made in your browser as you walk, and whether it is on is remembered on this device.")}</p>
+          <p className="town-sheet-actions">
+            <button type="button" className="button secondary" onClick={() => toggleSound()} data-track="town-sound-sheet" data-sound={sound ? "on" : "off"}>
+              {sound ? t("Turn the sound off") : t("Turn the sound on")}
+            </button>
+          </p>
         </div>
       </Sheet>
     </div>
