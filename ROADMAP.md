@@ -43,8 +43,9 @@ December's pull requests, one by one, are in [docs/history/roadmap-2026-12.md](d
 ## Next
 
 - **Under way:**
-  - **Buying without an account, the last piece:** an email to the address Stripe was given, whose button keeps the
-    purchase for somebody who has lost the browser that paid. Until then that is done by hand from the receipt
+  - **Buying without an account, the last piece:** an email to the address Stripe was given, whose button, pressed in
+    the browser that paid, makes that address the account, so the purchase is there on any device. A browser lost
+    before that is put right by hand from the receipt, now and after
     ([docs/runbooks/payments.md](docs/runbooks/payments.md)).
   - **The Heartsease world**, a pull request at a time. Still to come: the town's day in date prompts, winter dates
     indoors, the host at the Tell All, and an After Dark edition
