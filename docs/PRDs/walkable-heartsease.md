@@ -118,7 +118,12 @@ follows best practices").** The first build was a street seen from the side that
   `Room.staff` the tile): Orin, who runs the quiz, stands behind the quiz desk whenever the town has him at the bar
   and says the hello, and the floor across the desk is nobody's place. Before this the keeper was the first local in
   the room, which would have put Gull, the paper's photographer, behind the desk in the evening. Eight places for
-  everybody else. The browser suite walks in and out of it.
+  everybody else. The browser suite walks in and out of it, and `scripts/town-room-check.mjs` does the same on a town
+  that is already running (`BASE=https://botchelor.com ROOMS=dive node scripts/town-room-check.mjs`; it only reads):
+  37 checks passed on the live dive bar on 2027-01-01, and 90 on the arcade, the diner and the jazz bar. On all four
+  the button at the door was for a person after Leave, never "Go in": anybody within about two tiles has the button
+  before the doorstep does (`lib/town-walk.ts` `inReach`), and a place's people stand round its door. Go in is on the
+  place's sheet. Not changed yet.
 - **No weather indoors** (2027-01-01). A room's picture draws no rain, fog, leaves or lightning and takes a clear
   day's light, whatever the street outside is doing; the sound still has the rain, past the walls. Before this every
   room was rained in on a wet day (since #3043). The browser suite gives the jazz bar a storm and counts nothing
