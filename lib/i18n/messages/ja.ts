@@ -8562,6 +8562,7 @@ const catalog: Catalog = {
     "Ask them what really happened": "本当は何があったのか聞いてみる",
     "Walk the town": "街を歩く",
     "Walk into Heartsease": "Heartsease を歩こう",
+    "Walk into the villa": "ヴィラに入る",
     "The cast live in one seaside town. Walk down the street, find someone and talk to them. No account needed.": "キャストは海辺の小さな街で暮らしています。通りを歩いて、誰かを見つけて話しかけましょう。アカウントは不要です。",
     "Walk in at Neon Mile": "Neon Mile から入る",
     "Heartsease-on-Sea · Botchelor": "Heartsease-on-Sea · Botchelor",

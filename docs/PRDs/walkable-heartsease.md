@@ -92,7 +92,8 @@ follows best practices").** The first build was a street seen from the side that
   shows behind the villa's gate stand inside it with you, each on a place of their own (ten places: eight islanders,
   whoever walks in later, one over), and can be walked up to like anybody in town. It is reached from the villa's
   sheet on the Front ("Go in", beside the link to the show's page), so the sheet and its show-night words stay the way
-  in; an islander out on a date that evening is at the date, not in the room. Outside the show's run the villa isn't
+  in; an islander out on a date that evening is at the date, not in the room. Bot Island's own page has "Walk into
+  the villa" while its season is on (`lib/town-room.ts` `villaRoomPath`), since most people meet the show there. Outside the show's run the villa isn't
   on the Front and the room's address answers 404. Its look is the villa's own from outside (white and blue) and no
   other show's set: pale boards, a pink rug, the sea through two windows, a board on the wall that says who is with
   whom, and three lights at night (the bar's lamp, a candle on the low table, the bulbs over the daybed).

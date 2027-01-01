@@ -96,6 +96,7 @@ stand today and what's next is in [ROADMAP.md](ROADMAP.md). November is in
 - **The room is the villa's own:** white and blue like its outside, pale boards, a pink rug, the sea through two
   windows, a board on the wall that says who is with whom, and somebody asleep on the daybed. At night it is lit by the
   bar's lamp, a candle and a string of bulbs. On a recoupling night the town gathers at the gate and stays there.
+- **[Bot Island's page](https://botchelor.com/shows/bot-island) says Walk into the villa** while the season is on.
 - Before the 3rd and after the 30th the villa isn't on the Front and the room's address answers 404.
 - Checked in a real browser on a local build (`node scripts/town-villa-check.mjs`, which makes a season of its own:
   **the eight in these pictures are the test harness's characters, not the islanders**). The same script reads the

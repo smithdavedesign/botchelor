@@ -8562,6 +8562,7 @@ const catalog: Catalog = {
     "Ask them what really happened": "Pergunte o que realmente aconteceu",
     "Walk the town": "Passeie pela cidade",
     "Walk into Heartsease": "Entre em Heartsease",
+    "Walk into the villa": "Entre na villa",
     "The cast live in one seaside town. Walk down the street, find someone and talk to them. No account needed.": "O elenco mora numa cidadezinha à beira-mar. Ande pela rua, encontre alguém e puxe conversa. Não precisa de conta.",
     "Walk in at Neon Mile": "Entre pela Neon Mile",
     "Heartsease-on-Sea · Botchelor": "Heartsease-on-Sea · Botchelor",

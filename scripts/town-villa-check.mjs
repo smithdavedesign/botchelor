@@ -6,7 +6,7 @@
  *   with no show running the room is no page at all → with the show on, the town's data has the islanders in the room,
  *   each on a place of their own → on the Front, the villa's sheet has Go in → in, the room is drawn on its own ground
  *   with everybody in it, and you come in on the mat, which says Leave → walk up the room and somebody can be talked
- *   to → Leave puts you back on the villa's doorstep → by day, late at night and on a phone it opens too, with no
+ *   to → the show's own page leads into the room → Leave puts you back on the villa's doorstep → by day, late at night and on a phone it opens too, with no
  *   sideways scroll → nothing throws.
  *
  *   CHROMIUM_PATH=… node scripts/town-villa-check.mjs            # SKIP_BUILD=1 to reuse .next; SAMPLES=<folder> keeps pictures
@@ -175,6 +175,18 @@ async function main() {
     }
 
     assert(met !== "", `walking up the room, somebody is within reach (${met || "nobody"})`);
+
+    console.log("\nFrom the show's page");
+    const s = await visitor(WIDE);
+    const res = await s.goto(`${app.base}/shows/bot-island`);
+    const walk = s.locator('a[data-track="show-villa-room"]');
+
+    assert(res.status() === 200 && (await walk.count()) === 1 && (await walk.getAttribute("href")) === ROOM, `Bot Island's page, while it runs, has Walk into the villa (${(await walk.allInnerTexts()).join() || "no such link"})`);
+    await walk.click();
+    await s.waitForURL((u) => u.pathname === ROOM, { timeout: 30_000 });
+    await s.locator('[data-town][data-scene="drawn"]').waitFor({ timeout: 60_000 });
+    assert(true, "and it leads into the room");
+    await s.context().close();
 
     console.log("\nBack out");
     const q = await visitor(WIDE);

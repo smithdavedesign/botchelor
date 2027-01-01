@@ -17,6 +17,7 @@ import { recouplingNightDays, seasonFormat, SEASON_FORMAT_SLUGS, type SeasonForm
 import { breadcrumbJsonLd, pageMetadata } from "@/lib/seo";
 import { shortName } from "@/lib/names";
 import { shared } from "@/lib/shared-cache";
+import { villaRoomPath } from "@/lib/town-room";
 import { sharedReunionLink } from "@/lib/shared-reunion";
 import { soft } from "@/lib/soft";
 import { showDay, showLastDay, showRows } from "@/lib/show-rows";
@@ -93,6 +94,8 @@ export default async function ShowPage({ params }: Props) {
   // The interruption (the format playbook's move 2): Bot Island's crossover walks in halfway. Teased by when, never by
   // who, until the day: the name is the reveal.
   const crossover = show.id === BOT_ISLAND_ID && row && BOT_ISLAND.bombshell && now < BOT_ISLAND.bombshell.joins.getTime() ? BOT_ISLAND.bombshell.joins.toISOString() : null;
+  // The villa's room in the town, while the season on this page is the one that is running.
+  const villaRoom = show.id === BOT_ISLAND_ID && row?.state === "now" ? villaRoomPath(new Date(now)) : null;
   return (
     <article className="shows-page show-page page-wide">
       <JsonLd
@@ -140,6 +143,12 @@ export default async function ShowPage({ params }: Props) {
             <Link className={row.room ? "button-ghost" : "button"} href="/watch" data-track="show-watch">
               {t("Watch")}
             </Link>
+            {/* While Bot Island runs, its villa is a room in the town (lib/town-room.ts): the islanders are standing in it. */}
+            {villaRoom && (
+              <Link className="button-ghost" href={villaRoom} data-track="show-villa-room">
+                {t("Walk into the villa")}
+              </Link>
+            )}
           </p>
         </section>
       )}

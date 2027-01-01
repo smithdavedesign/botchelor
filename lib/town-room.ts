@@ -5,9 +5,10 @@
  * stood among in here. Everything else (the hour, the weather, the day's story, the paper) is the street's, so the
  * page draws a room with the same component as a street (app/town/TownStreet.tsx).
  */
+import { BOT_ISLAND, botIslandOn } from "./bot-island-config";
 import { buildRoom, type RoomId } from "./town-rooms";
 import { HELLOS, townWorld, type TownFacts, type TownWorldView, type WorldFigure } from "./town-now";
-import type { TownPhase } from "./town-map";
+import { townOn, type TownPhase } from "./town-map";
 import { TILE, WALKABLE, tileAt, tileKey, type Tile } from "./town-walk";
 import { tooClose } from "./town-world";
 
@@ -82,3 +83,11 @@ export function townRoom(f: TownFacts, id: RoomId, phase: TownPhase): TownWorldV
     room: { id, venue: room.venue, name: place.name, mat: room.mat, cabinet: room.cabinet },
   };
 }
+
+/**
+ * The address of the villa's room while it has one: the town is on and Bot Island is running, the rule the town reads
+ * the villa's people by (lib/town-now.ts townFacts). Null the rest of the year, when the address answers 404. For a
+ * page outside the town that wants to send people in (the show's own page).
+ */
+export const villaRoomPath = (now: Date = new Date(), env: Record<string, string | undefined> = process.env): string | null =>
+  townOn(env) && botIslandOn(env) && now >= BOT_ISLAND.starts && now < BOT_ISLAND.ends ? `/town/${buildRoom("villa").slug}/in/villa` : null;
