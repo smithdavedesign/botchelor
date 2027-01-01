@@ -55,6 +55,7 @@ import * as alternative from "@/app/alternatives/[slug]/page";
 import * as characterEdit from "@/app/characters/[id]/edit/page";
 import * as character from "@/app/characters/[id]/page";
 import * as relationships from "@/app/characters/[id]/relationships/page";
+import * as timeline from "@/app/characters/[id]/timeline/page";
 import * as wrapped from "@/app/characters/[id]/wrapped/page";
 import * as couple from "@/app/couples/[a]/[b]/page";
 import * as creator from "@/app/creators/[handle]/page";
@@ -109,6 +110,7 @@ describe("every page under a layout with an early check", () => {
     ["characters/[id]/relationships", relationships.generateMetadata as Meta, { id: "c1" }, "character:c1"],
     ["characters/[id]/edit", characterEdit.generateMetadata as Meta, { id: "c1" }, "character:c1"],
     ["characters/[id]/wrapped", wrapped.generateMetadata as Meta, { id: "c1" }, "character:c1"],
+    ["characters/[id]/timeline", timeline.generateMetadata as Meta, { id: "c1" }, "character:c1"],
     ["episodes/[id]", episode.generateMetadata as Meta, { id: "e1" }, "episode:e1"],
     ["episodes/[id]/report-card", reportCard.generateMetadata as Meta, { id: "e1" }, "episode:e1"],
     ["episodes/[id]/both-sides", bothSides.generateMetadata as Meta, { id: "e1" }, "episode:e1"],

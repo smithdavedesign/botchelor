@@ -57,6 +57,7 @@ import PageTabs from "./PageTabs";
 import { describeTemperament } from "@/lib/temperament";
 import { describeDrift, describeForgets, loadCharacterMemory, loadForgets, stageFor } from "@/lib/memory";
 import { loadLessons } from "@/lib/character-lessons";
+import { characterTimelineOn, timelinePath } from "@/lib/character-timeline";
 import { getCharacterRatings } from "@/lib/ratings";
 import { loadOvernightMarks, OvernightMarksList } from "./OvernightMarks";
 import { relationshipsOf, viewRelationship } from "@/lib/relationships";
@@ -1391,7 +1392,7 @@ export default async function CharacterPage({ params, searchParams }: Props) {
       <div data-panel="dates" data-track-area="character-dates" id="panel-dates" role="tabpanel" aria-labelledby="tab-dates" hidden>
       {/* One card for their dates (2026-10-31 UX audit, A6: "Relationships" and "Date record" told the same dates
           twice): the totals, one row per person, and every date folded under them. */}
-      <Credits t={t} credits={credits} first={shortName(c.name)} />
+      <Credits t={t} credits={credits} first={shortName(c.name)} timeline={characterTimelineOn() ? timelinePath(c.id) : null} />
       <section className="card" id="date-record">
         <div className="section-head">
           <h2>{t("Dates")}</h2>

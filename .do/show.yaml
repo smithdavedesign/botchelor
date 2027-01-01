@@ -426,6 +426,10 @@ services:
       # sits across from its cast at /shows/reunion and viewers pick what each pair is asked; it airs when that season
       # ends. Nothing opens without a second show (BOT_ISLAND). "0" opens none, airs none and hides the page.
       # - key: SHARED_REUNION
+      # A character's timeline (lib/character-timeline.ts; docs/PRDs/heartsease-world.md, phase 4): on by default, $0,
+      # no model call. /characters/<id>/timeline shows its seasons as eras with the town's record, and keeps what the
+      # rose ceremonies decided folded. "0" turns the page and its link off.
+      # - key: CHARACTER_TIMELINE
       #   value: "0"
       #   scope: RUN_AND_BUILD_TIME
       # Residents invited to the town's days (lib/resident-invites.ts; docs/PRDs/heartsease-world.md, phase 5): on by
