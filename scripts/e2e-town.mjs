@@ -3239,7 +3239,7 @@ async function main() {
       await dry.close();
     });
 
-    await step("the dive bar on Neon Mile is a room too: Go in from its sheet, its own ground, whoever the hour puts there each on a place of their own with Orin behind his quiz desk saying the hello, and Leave brings you back out at its door", async () => {
+    await step("the dive bar on Neon Mile is a room too: Go in from its sheet, its own ground, whoever the hour puts there each on a place of their own with Orin behind his quiz desk saying the hello, and Leave brings you back out on its doorstep", async () => {
       const there = await visitor({ screen: LAPTOP });
       const p = await there.newPage();
       const grounds = [];
@@ -3259,7 +3259,6 @@ async function main() {
 
       // The town as the room's page is sent it: at every hour the room is the dive bar's and nobody shares a tile, and
       // whenever Orin is in he is three tiles right of the mat and six up (behind the quiz desk) and the only one who greets.
-      const regulars = new Set();
       let hosted = 0;
 
       for (const phase of ["morning", "afternoon", "evening", "late"]) {
@@ -3279,8 +3278,6 @@ async function main() {
           hosted += 1;
           assert(`${orin.tx},${orin.ty}` === desk && figures.filter((f) => f.greets).map((f) => f.id).join() === "house-orin", `in the ${phase} Orin is behind his desk and the one who says hello (${orin.tx},${orin.ty}; greets: ${figures.filter((f) => f.greets).map((f) => f.name).join(", ")})`);
         }
-
-        for (const f of figures) regulars.add(f.short ?? f.name.split(" ")[0]);
       }
 
       assert(hosted > 0, "Orin runs the quiz at some hour of the day");
@@ -3289,15 +3286,7 @@ async function main() {
       await act.waitFor({ timeout: 10_000 });
       assert((await act.locator(".town-act-main").innerText()).trim() === "Leave", "you come in on the mat, and its button says Leave");
       await shot(p, "town-room-dive");
-      await act.click();
-      await p.waitForURL(/\/town\/neon-mile\?at=dive_bar$/, { timeout: 30_000 });
-      await p.locator('[data-testid="town-you"][data-x]').waitFor({ state: "attached", timeout: 15_000 });
-      const back = p.getByTestId("town-act");
-      await back.waitFor({ timeout: 10_000 });
-      // Whoever you are next to comes before a door on the button, and the bar's people stand by its door: one of the
-      // cast or a resident is talked to, a local is listened to. This street is at the machine's own hour.
-      const offered = (await back.locator(".town-act-main").innerText()).trim();
-      assert(offered === "Go in" || [...regulars].some((name) => offered === `Talk to ${name}` || offered === `Listen to ${name}`), `back out at the dive bar's door, where the button goes in again or is for one of its people (${offered}; its people: ${[...regulars].join(", ")})`);
+      await leaveToDoorstep(there, p, act, "neon-mile", "dive_bar");
       await there.close();
     });
 
