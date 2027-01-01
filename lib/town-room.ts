@@ -47,8 +47,8 @@ export function townRoom(f: TownFacts, id: RoomId, phase: TownPhase): TownWorldV
 
   // Behind a gate (the villa), only whoever the street shows inside it: a show night's crowd at the gate stays there.
   const here = street.figures.filter((o) => o.slug === room.slug && o.place === room.venue && (!room.gated || o.inside));
-  // Whoever keeps the place, a local, stands where the room has them work (behind the jazz bar's bar).
-  const keeper = room.staff ? here.find((o) => o.kind === "local") : undefined;
+  // Whoever keeps the place stands where the room has them work (behind the jazz bar's bar, at the dive bar's quiz desk).
+  const keeper = room.staff && room.keeper ? here.find((o) => o.id === room.keeper) : undefined;
 
   for (const g of here) {
     const s = (g === keeper ? room.staff : null) ?? room.spots.find((o) => !figures.some((p) => p.tx === o.tx && p.ty === o.ty)) ?? spare();

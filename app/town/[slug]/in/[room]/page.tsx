@@ -34,8 +34,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 /**
- * A room you walk into (the town-art lab's SPEC-F): the arcade or the late-night diner off Neon Mile, the jazz bar
- * under Old Town, or Bot Island's villa off the Front while that show runs (no page the rest of the year), drawn by
+ * A room you walk into (the town-art lab's SPEC-F): the arcade, the late-night diner or the dive bar off Neon Mile,
+ * the jazz bar under Old Town, or Bot Island's villa off the Front while that show runs (no page the rest of the year), drawn by
  * the same component as a street (TownStreet) with the room's view (lib/town-room.ts). Whoever the hour puts at that
  * place is standing in it; the mat by the door takes you back out onto the street, on its doorstep. ?t=<phase> pins
  * the hour.
