@@ -421,6 +421,11 @@ services:
       # - key: ON_THIS_DAY
       #   value: "0"
       #   scope: RUN_AND_BUILD_TIME
+      # The shared reunion (lib/shared-reunion.ts; docs/PRDs/heartsease-world.md, phase 3): on by default, $0 (written
+      # lines, then one call on the show's free model). Three days before a villa show's season ends, Botchelor's cast
+      # sits across from its cast at /shows/reunion and viewers pick what each pair is asked; it airs when that season
+      # ends. Nothing opens without a second show (BOT_ISLAND). "0" opens none, airs none and hides the page.
+      # - key: SHARED_REUNION
       # A character's timeline (lib/character-timeline.ts; docs/PRDs/heartsease-world.md, phase 4): on by default, $0,
       # no model call. /characters/<id>/timeline shows its seasons as eras with the town's record, and keeps what the
       # rose ceremonies decided folded. "0" turns the page and its link off.

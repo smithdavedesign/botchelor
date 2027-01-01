@@ -17,11 +17,13 @@ import { recouplingNightDays, seasonFormat, SEASON_FORMAT_SLUGS, type SeasonForm
 import { breadcrumbJsonLd, pageMetadata } from "@/lib/seo";
 import { shortName } from "@/lib/names";
 import { shared } from "@/lib/shared-cache";
+import { sharedReunionLink } from "@/lib/shared-reunion";
 import { soft } from "@/lib/soft";
 import { showDay, showLastDay, showRows } from "@/lib/show-rows";
 import { liveShowRun } from "@/lib/show-run";
 import { storyLines } from "@/lib/show-story";
 import { getShow, showSeasons } from "@/lib/show-seasons";
+import ReunionLine from "@/app/shows/ReunionLine";
 import { showPosterCard } from "@/app/shows/show-poster";
 
 export const dynamic = "force-dynamic";
@@ -67,7 +69,7 @@ export default async function ShowPage({ params }: Props) {
   const db = await getDb();
   const t = await getT();
   const viewerId = userIdFromCookieStore(await cookies());
-  const [seasons, rows, chat, recoupling] = await Promise.all([
+  const [seasons, rows, chat, recoupling, reunion] = await Promise.all([
     shared(`show:${show.id}:seasons`, () => showSeasons(db, show.id, { numbered: true })).catch(() => []),
     shared("watch:show-rows", () => showRows(db)).catch(() => []),
     // The cast's own group chat about what aired on this show (lib/cast-chat.ts), when a recent one was written.
@@ -76,6 +78,10 @@ export default async function ShowPage({ params }: Props) {
     liveShowRun(db, show.id)
       .then((run) => (run ? recouplingBoard(db, viewerId, new Date(), run) : null))
       .catch(soft("show page: recoupling", null)),
+    // The shared reunion with Botchelor's cast (lib/shared-reunion.ts), when it is this show's.
+    sharedReunionLink(db)
+      .then((r) => (r?.show_id === show.id ? r : null))
+      .catch(soft("show page: reunion", null)),
   ]);
   const row = rows.find((r) => r.id === show.id) ?? null;
   const now = Date.now();
@@ -107,6 +113,7 @@ export default async function ShowPage({ params }: Props) {
         {show.title}
       </h1>
       {def && <p className="lede muted">{t(def.pitch)}</p>}
+      <ReunionLine link={reunion} t={t} />
 
       {row && (
         <section className="card show-on-air" aria-labelledby="show-now">

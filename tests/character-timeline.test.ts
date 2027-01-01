@@ -24,7 +24,7 @@ import { ceremonyCanon, keepCanon } from "@/lib/character-canon";
 import { buildTimeline, characterTimeline, characterTimelineOn, momentOf, SHOW_KINDS, timelinePath, type CanonIn } from "@/lib/character-timeline";
 import { HOUSE_CHARACTERS } from "@/lib/house";
 import { shortName } from "@/lib/names";
-import type { CharacterCredit } from "@/lib/profile/credits";
+import { saveSeasonAwards, type CharacterCredit } from "@/lib/profile/credits";
 import { setSeasonFormat } from "@/lib/season-format-store";
 import { ensureShowSeasons } from "@/lib/show-seasons";
 import { api, newUserCookie, setupEpisode, startTestDb, userIdOf, validCharacter } from "./helpers";
@@ -110,6 +110,14 @@ describe("the timeline from its parts", () => {
     expect(tl.eras[0]).toMatchObject({ role: "cast", dates: 9, when: "past" });
   });
 
+  it("never says a suitor left the cast, since a ceremony does that; anyone else's leaving is said", () => {
+    const tl = buildTimeline([credit({ withdrawn: true }), credit({ season_id: NOV, number: 2, label: "November 2026", when: "past", role: "cast", withdrawn: true })], [], [], null, NOW);
+    expect(tl.eras.map((e) => [e.role, e.withdrawn])).toEqual([
+      ["cast", true],
+      ["suitor", false],
+    ]);
+  });
+
   it("puts what the ceremonies decided in `show` and the town's record in `town`, each oldest first", () => {
     const tl = buildTimeline(
       [credit({ honours: [{ key: "final_rose", label: "🌹 The final rose" }, { key: "fan-favourite", label: "💗 Fan favourite" }] })],
@@ -168,6 +176,8 @@ async function december() {
     await t.db.query(`insert into ceremonies (season_id, held_on, week, lead_id, choices, finale, held_at) values ($1, $2, $3, $4, '{}'::jsonb, false, $5)`, [DEC, n.held_on, n.week, LEAD.id, held_at]);
     await keepCanon(t.db, ceremonyCanon({ season_id: DEC, season_word: "Season 3", held_on: n.held_on, held_at, week: n.week, finale: false, lead_name: LEAD.name, remaining: n.remaining, eliminated: n.eliminated, saved: null, date_rose: null, final_rose: null }));
   }
+  // As the ceremony does it (lib/ceremony.ts): the one sent home is off the cast from that night.
+  await t.db.query(`update season_casts set withdrawn_at = '2026-12-13T23:00:00Z' where season_id = $1 and character_id = $2`, [DEC, SUITOR.id]);
   await keepCanon(t.db, awardsCanon({ year: 2026, held_at: "2026-12-19T23:00:00.000Z", winners: [{ id: SUITOR.id, category: "messiest" }] }));
   await keepCanon(t.db, secretsCanon(SUITOR.id, DEC, [{ secret: "Once sold the lighthouse keys.", at: "2026-12-10T20:00:00.000Z" }]));
 }
@@ -178,7 +188,8 @@ describe("a character's timeline from the database", () => {
     const tl = await characterTimeline(t.db, SUITOR.id, { now: NOW });
     expect(tl?.eras).toHaveLength(1);
     const [era] = tl!.eras;
-    expect(era).toMatchObject({ season_id: DEC, number: 3, role: "suitor", when: "now", lead: LEAD_FIRST });
+    // Sent home, so off the cast in the show's books; the era doesn't say so outside what the ceremonies decided.
+    expect(era).toMatchObject({ season_id: DEC, number: 3, role: "suitor", when: "now", lead: LEAD_FIRST, withdrawn: false });
     expect(era.show.map((m) => [m.kind, m.week, m.lead])).toEqual([
       ["rose", 1, LEAD_FIRST],
       ["sent_home", 2, LEAD_FIRST],
@@ -244,7 +255,20 @@ describe("the page and the way to it", () => {
     const [fold, after = ""] = inside.split("</details>");
     expect(text(fold)).toContain(`Week 1: kept a rose from ${LEAD_FIRST}.`);
     expect(text(fold)).toContain(`Week 2: sent home by ${LEAD_FIRST} at the rose ceremony.`);
-    expect(text(before + after)).not.toMatch(/sent home|kept a rose|final rose/i);
+    expect(text(before + after)).not.toMatch(/sent home|kept a rose|final rose|left the cast/i);
+  });
+
+  it("folds a season's honours under their own words when it had no ceremonies, and says who left by choice", async () => {
+    await registry();
+    await t.db.query(`insert into season_casts (season_id, character_id, slot, source, withdrawn_at) values ($1, $2, 1, 'dealt', '2026-11-20T12:00:00Z')`, [NOV, SUITOR.id]);
+    await saveSeasonAwards(t.db, NOV, [{ title: "🏆 The golden couple", chars: [{ id: SUITOR.id }] }]);
+    const html = await render(TimelinePage({ params: Promise.resolve({ id: SUITOR.id }) }));
+    const [before, inside = ""] = html.split('<details class="timeline-spoilers">');
+    expect(text(inside)).toContain("Spoilers inside: the season's honours");
+    expect(text(inside)).toContain("The golden couple");
+    expect(text(before)).not.toContain("The golden couple");
+    // On the cast of an Open Season, taken off it by their creator: no ceremony's secret, so it is said.
+    expect(text(before)).toContain("On the cast (left the cast)");
   });
 
   it("is a 404 with the switch off or for nobody, and only a name for a stranger to a private character", async () => {

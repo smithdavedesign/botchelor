@@ -794,6 +794,18 @@
 .tell-all-seat blockquote {
   margin: 0;
 }
+/* The shared reunion (app/shows/reunion/SharedReunion.tsx): the two of a pair side by side, one under the other on a phone. */
+.shared-reunion-sides {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--space-2) var(--space-4);
+}
+.shared-reunion-sides p {
+  margin: 0;
+}
+.shared-reunion-pair .tell-all-comeback {
+  margin: var(--space-2) 0 0;
+}
 /* A closed season's episode asks for a call on each ending, then says how it went (lib/season-guide.ts). */
 /* Brought into the window when it comes up (EpisodePlayer.tsx): clear of the bottom edge, and of a phone's tab bar. */
 .week-call {
