@@ -349,7 +349,8 @@ describe("sending", () => {
          ('ag-ours', 'tools/call', 'x', true, $1)`,
       [`${DAY}T11:00:00Z`],
     );
-    const b = await loadBusiness(t.db, DAY, ["ag-ours"], {});
+    // The rows above are laid out for a guest's allowance of five, whatever the show gives now.
+    const b = await loadBusiness(t.db, DAY, ["ag-ours"], { COMPANION_GUEST_REPLIES: "5" });
     expect(b.paywall).toEqual({ limit_hit: 2, guests: 1, offer_seen: 1, checkouts: 0, started: 0 });
     expect(b.cancels).toEqual({ trial: 1, paid: 1, ended: 1 });
     expect(b.cost.fixed_usd).toBeCloseTo(1.1, 2);

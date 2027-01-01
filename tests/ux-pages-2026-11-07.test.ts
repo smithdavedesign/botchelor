@@ -18,6 +18,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { CompanionThreads } from "@/app/companion/CompanionBrowser";
 import { deleteAccount, exportAccount } from "@/lib/account";
 import type { CompanionListItem } from "@/lib/companion";
+import { COMPANION_GUEST_REPLIES } from "@/lib/companion-shared";
 import { HOUSE_CHARACTERS } from "@/lib/house";
 import { setMuted } from "@/lib/notification-mutes";
 import { countNotifications, notify } from "@/lib/notifications";
@@ -140,7 +141,7 @@ describe("/companion (the list's own rules: tests/companion-list.test.ts)", () =
     as(null);
     const CompanionsPage = (await import("@/app/companion/(list)/page")).default;
     const html = renderToStaticMarkup(await CompanionsPage({ searchParams: Promise.resolve({ who: "house" }) }));
-    expect(html).toContain("Try it now, no account needed: <strong>5 free replies</strong>");
+    expect(html).toContain(`Try it now, no account needed: <strong>${COMPANION_GUEST_REPLIES} free replies</strong>`);
     expect(html).toContain('href="/account?next=%2Fcompanion"');
     expect(html).toContain(HOUSE_CHARACTERS[0].name);
     expect(html).not.toContain("Sign in to talk");

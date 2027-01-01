@@ -625,7 +625,9 @@ David, 2026-11-04: "open it up to the public and add the paywall with stripe".
   (`COMPANION_FREE_ALL_PER_DAY`, about $3), the most it can cost. Admins aren't counted; agents over MCP keep their own
   limits.
 - **Before an account (guests, 2026-11-07 audit item 6):** "Sign in to talk" used to come before a single line. Now a
-  visitor without an account gets 5 replies in all (`COMPANION_GUEST_REPLIES`, 0 turns guests off) in up to 3
+  visitor without an account gets 10 replies in all (`COMPANION_GUEST_REPLIES`, 0 turns guests off; 5 until
+  2027-01-01, when nobody had sent a sixth message in 60 days and the three who used all five had left; no more than
+  10, so an account made at the wall still has replies left that day) in up to 3
   conversations (`COMPANION_GUEST_THREADS`), then a free account keeps going: registering adopts the visitor's id, so
   the conversation and what the character remembers carry over. An address for the character to text them at brings 5
   more, one time ("The way back", below). Only on a signed session (`bz_sess`, or a new one the
@@ -1530,7 +1532,7 @@ nothing new; live calls (P6, below) are the always-listening version.
     (`lib/companion-call-voice.ts`) voices the stored, checked reply (re-checked, *actions* off, at most 600
     characters) as a WAV: only the character's messages marked `on_call` in the caller's own thread, each at most
     twice; 60 an hour and 200 a day per person, a guest's address held to `COMPANION_GUEST_IP_LIMITS`, and 1,000 a
-    day across everyone (about $6 of Aura at the most; a guest's 5 replies are about 3¢). Off, down, busy or blocked
+    day across everyone (about $6 of Aura at the most; a guest's 10 replies are about 6¢). Off, down, busy or blocked
     by the phone, the device's voice says it. Counted as `companion_call` stage `voice` with `aura_chars`; no audio
     is kept or logged.
   - **The device's voice**, when it's the device's, is the most natural one there (names with Natural, Neural,

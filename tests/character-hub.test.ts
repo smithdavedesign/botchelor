@@ -70,10 +70,14 @@ describe("Play and paying, one place each", () => {
 });
 
 describe("home's first screen", () => {
-  it("offers texting with the trial under the main button", () => {
+  it("offers texting under the main button, with what is free in the Companions page's own words", () => {
     const home = readFileSync("app/page.tsx", "utf8");
     expect(home).toContain('track="home-open-text"');
-    expect(home).toContain("First replies free, then a {n}-day free trial");
+    // One sentence for what is free, wherever it is said: the guest's replies, by their number (2027-01-01). It used
+    // to be "First replies free, then a 1-day free trial", which the Companions page and the chat never said.
+    expect(home).toContain('t("Try it now, no account needed: {count}.", { count: t("{n} free replies", { n: companionGuestReplies() }) })');
+    expect(home).not.toContain("free trial");
+    expect(readFileSync("app/companion/(list)/page.tsx", "utf8")).toContain('t("Try it now, no account needed: {count}.")');
     expect(readFileSync("app/HomeOpen.tsx", "utf8")).toContain("{textCta}");
   });
 });
