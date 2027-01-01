@@ -46,8 +46,12 @@ export function townRoom(f: TownFacts, id: RoomId, phase: TownPhase): TownWorldV
   };
 
   // Behind a gate (the villa), only whoever the street shows inside it: a show night's crowd at the gate stays there.
-  for (const g of street.figures.filter((o) => o.slug === room.slug && o.place === room.venue && (!room.gated || o.inside))) {
-    const s = room.spots.find((o) => !figures.some((p) => p.tx === o.tx && p.ty === o.ty)) ?? spare();
+  const here = street.figures.filter((o) => o.slug === room.slug && o.place === room.venue && (!room.gated || o.inside));
+  // Whoever keeps the place, a local, stands where the room has them work (behind the jazz bar's bar).
+  const keeper = room.staff ? here.find((o) => o.kind === "local") : undefined;
+
+  for (const g of here) {
+    const s = (g === keeper ? room.staff : null) ?? room.spots.find((o) => !figures.some((p) => p.tx === o.tx && p.ty === o.ty)) ?? spare();
 
     if (!s) continue;
     // In here nobody strolls: the room is small, and the spots are where people stand in it. Whoever the street shows
@@ -55,8 +59,8 @@ export function townRoom(f: TownFacts, id: RoomId, phase: TownPhase): TownWorldV
     figures.push({ ...g, greets: false, inside: false, stroll: undefined, tx: s.tx, ty: s.ty, x: (s.tx + 0.5) * TILE, y: (s.ty + 0.5) * TILE });
   }
 
-  // Whoever is nearest the door says hello as you come in, as on the street.
-  const greeter = [...figures].sort((a, b) => Math.hypot(a.tx - room.mat.tx, a.ty - room.mat.ty) - Math.hypot(b.tx - room.mat.tx, b.ty - room.mat.ty))[0];
+  // Whoever keeps the place says hello as you come in; where nobody does, whoever is nearest the door, as on the street.
+  const greeter = figures.find((o) => o.id === keeper?.id) ?? [...figures].sort((a, b) => Math.hypot(a.tx - room.mat.tx, a.ty - room.mat.ty) - Math.hypot(b.tx - room.mat.tx, b.ty - room.mat.ty))[0];
   const hello = greeter ? HELLOS[phase][greeter.id.length % HELLOS[phase].length] : null;
 
   if (greeter) {

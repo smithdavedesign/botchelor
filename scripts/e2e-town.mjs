@@ -3167,6 +3167,70 @@ async function main() {
       await there.close();
     });
 
+    await step("the jazz bar in Old Town is a room too: Go in from its sheet, its own ground and title, whoever the hour puts there each on a place of their own, and Leave brings you back out on its doorstep", async () => {
+      const there = await visitor({ screen: LAPTOP });
+      const p = await there.newPage();
+      const grounds = [];
+      p.on("request", (r) => /\/town\/art\/room-jazz-/.test(r.url()) && grounds.push(new URL(r.url()).pathname));
+      await street(p, "old-town");
+      await drawn(p);
+      await choose(p.locator('button[data-place="jazz_bar"]'));
+      const goIn = p.locator("dialog[open] .town-place-sheet a.button", { hasText: "Go in" });
+      await goIn.waitFor({ timeout: 60_000 });
+      assert((await goIn.getAttribute("href")) === "/town/old-town/in/jazz", `the jazz bar's sheet leads in (${await goIn.getAttribute("href")})`);
+      await goIn.click();
+      await p.waitForURL(/\/town\/old-town\/in\/jazz$/, { timeout: 30_000 });
+      await p.locator('[data-testid="town-you"][data-x]').waitFor({ state: "attached", timeout: 15_000 });
+      await drawn(p);
+      assert(grounds.length > 0, "the room is drawn on its own ground");
+      assert((await p.title()).startsWith("Inside the jazz bar"), `the page says where you are (${await p.title()})`);
+
+      // The town as the room's page is sent it: at every hour the room is the jazz bar's, and nobody shares a tile.
+      for (const phase of ["morning", "afternoon", "evening", "late"]) {
+        const res = await there.request.get(`${base}/api/town/old-town?room=jazz&phase=${phase}`);
+        const v = await res.json();
+        const tiles = (v.figures ?? []).map((f) => `${f.tx},${f.ty}`);
+
+        assert(res.status() === 200 && v.room?.id === "jazz" && v.room?.venue === "jazz_bar", `the ${phase}'s room is the jazz bar's (HTTP ${res.status()}, ${v.room?.id})`);
+        assert(new Set(tiles).size === tiles.length, `in the ${phase} each of the ${tiles.length} in it has a place of their own`);
+        assert((v.figures ?? []).every((f) => f.slug === "old-town" && f.place === "jazz_bar"), `and each is somebody the street has at the jazz bar`);
+      }
+
+      assert((await (await there.request.get(`${base}/api/town/neon-mile?room=jazz`)).json()).room == null, "the jazz bar is not a room of Neon Mile's");
+      const act = p.getByTestId("town-act");
+      await act.waitFor({ timeout: 10_000 });
+      assert((await act.locator(".town-act-main").innerText()).trim() === "Leave", "you come in on the mat, and its button says Leave");
+      await shot(p, "town-room-jazz");
+      await act.click();
+      await p.waitForURL(/\/town\/old-town\?at=jazz_bar$/, { timeout: 30_000 });
+      await p.locator('[data-testid="town-you"][data-x]').waitFor({ state: "attached", timeout: 15_000 });
+      const back = p.getByTestId("town-act");
+      await back.waitFor({ timeout: 10_000 });
+      assert((await back.locator(".town-act-main").innerText()).trim() === "Go in", "back out on the jazz bar's doorstep, where the button goes in again");
+      await there.close();
+    });
+
+    await step("in a room nothing falls, whatever the weather is doing outside: a storm over Old Town is not drawn in the jazz bar", async () => {
+      const dry = await visitor({ screen: LAPTOP });
+      const town = await afternoon(dry, (view) => ({ ...view, weather: "storm" }));
+      const p = await dry.newPage();
+      await p.goto(`${base}/town/old-town/in/jazz`);
+      await p.locator('[data-town][data-phase="afternoon"].town-weather-storm').waitFor({ timeout: 30_000 });
+      assert(!town.failed, `the afternoon's room was given a storm on its way to the page (${town.failed})`);
+      await drawn(p);
+
+      const dryIn = await p
+        .waitForFunction(() => document.querySelector("canvas.town-scene")?.dataset.weather === "none:0", null, { timeout: 10_000 })
+        .then(
+          () => true,
+          () => false,
+        );
+
+      assert(dryIn, `the picture draws nothing falling in the room (data-weather ${await p.locator("canvas.town-scene").getAttribute("data-weather")})`);
+      await shot(p, "town-room-jazz-storm");
+      await dry.close();
+    });
+
     await step("whoever you walk up to goes in your Journal; with The Last Token two steps in, a token hangs over the telescope on the Heights and the Journal says to look through it", async () => {
       const there = await visitor({ screen: LAPTOP });
       const p = await there.newPage();

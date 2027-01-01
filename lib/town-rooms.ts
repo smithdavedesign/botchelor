@@ -1,8 +1,8 @@
 /**
  * The rooms you walk into (the town-art lab's SPEC-F, roadmap step 5): the arcade and the late-night diner on Neon
- * Mile, and Bot Island's villa at the end of the Front while that show runs. Each is a small map of its own, in the
- * street's own letters (lib/town-walk.ts) plus a floor and a wall, laid out by hand here and baked into a ground picture
- * of its own like the street's. Pure: no database, no clock.
+ * Mile, the jazz bar under Old Town, and Bot Island's villa at the end of the Front while that show runs. Each is a
+ * small map of its own, in the street's own letters (lib/town-walk.ts) plus a floor and a wall, laid out by hand here
+ * and baked into a ground picture of its own like the street's. Pure: no database, no clock.
  *
  * A room's page is drawn by the same street component (app/town/TownStreet.tsx) with the room's view: the people the
  * hour puts at that place stand on its spots, the lit cabinet is a place you walk up to, and the mat is the way out.
@@ -15,7 +15,7 @@ import type { Tile, WorldMap } from "./town-walk";
 export const ROOM_FLOOR = "i";
 export const ROOM_WALL = "W";
 
-export type RoomId = "arcade" | "diner" | "villa";
+export type RoomId = "arcade" | "diner" | "jazz" | "villa";
 export type Room = WorldMap & {
   id: RoomId;
   /** The room itself, its walls included, inside the map: the rest of the map is the dark outside. */
@@ -31,6 +31,8 @@ export type Room = WorldMap & {
   cabinet: { tx: number; ty: number; front: Tile } | null;
   /** Where the people the hour puts at this venue stand, in the order they are filled. */
   spots: Tile[];
+  /** Where whoever keeps the place stands, a local (the jazz bar's Pilar, behind her bar). Null where nobody does. */
+  staff: Tile | null;
   /**
    * The street shows this place's own people behind a gate (the villa's islanders): only they are in the room, and
    * whoever the town has stood outside it (a show night's crowd) stays outside.
@@ -42,7 +44,7 @@ export type Room = WorldMap & {
  * Each room drawn as letters, a tile each, with what each letter stands for. A run of one letter (across, then down as
  * far as the same run repeats) is one thing of that size: "TT" is one counter two tiles wide.
  */
-const PLANS: Record<RoomId, { venue: string; slug: string; gated?: true; plan: readonly string[]; key: Record<string, string>; spots: readonly [number, number][] }> = {
+const PLANS: Record<RoomId, { venue: string; slug: string; gated?: true; plan: readonly string[]; key: Record<string, string>; spots: readonly [number, number][]; staff?: readonly [number, number] }> = {
   arcade: {
     venue: "retro_arcade",
     slug: "neon-mile",
@@ -88,6 +90,39 @@ const PLANS: Record<RoomId, { venue: string; slug: string; gated?: true; plan: r
       [6, 4],
       [4, 6],
     ],
+  },
+  // The jazz bar, down the steps under Old Town: the bar with room behind it for whoever keeps it, its stools, the
+  // little stage set for a band that isn't on yet (a piano, a microphone, a double bass, a saxophone), and four round
+  // tables with a candle on each. Nine places to stand: the town sends it four or five people at its busiest.
+  jazz: {
+    venue: "jazz_bar",
+    slug: "old-town",
+    plan: [
+      "WWWWWWWWWWWWWWW", //
+      "WWWWWWWWWWWWWWW",
+      "WiiiiiiiEEEEEEW",
+      "WGGGGiiiEEEEEEW",
+      "WiqiqiiiiiiiiiW",
+      "WiiiiiiiiiriiiW",
+      "WiiriiiiiiiiiiW",
+      "WiiiiriiiiiriiW",
+      "WiiiiiiMiiiiiiW",
+      "WWWWWWWDWWWWWWW",
+    ],
+    key: { G: "in.jazzbar", q: "in.stool", E: "in.stage", r: "in.round", D: "doorway" },
+    // The floor straight in front of whoever is behind the bar is nobody's place: it is where you stand to talk to them.
+    spots: [
+      [5, 4],
+      [9, 5],
+      [11, 5],
+      [4, 6],
+      [7, 3],
+      [12, 7],
+      [2, 6],
+      [8, 7],
+      [1, 4],
+    ],
+    staff: [3, 2],
   },
   // The villa's one big room: the breakfast bar and its stools, the sofa everybody ends up on with the low table in
   // front of it, the daybed somebody is always asleep on, two palms, and a suitcase nobody has unpacked. Ten places to
@@ -164,7 +199,7 @@ function boxes(plan: readonly string[], letter: string): { tx: number; ty: numbe
 }
 
 export function buildRoom(id: RoomId): Room {
-  const { venue, slug, gated, plan, key, spots } = PLANS[id];
+  const { venue, slug, gated, plan, key, spots, staff } = PLANS[id];
   const rows = plan.length;
   const cols = plan[0].length;
   if (plan.some((r) => r.length !== cols)) throw new Error(`town rooms: ${id}'s plan isn't square`);
@@ -198,6 +233,7 @@ export function buildRoom(id: RoomId): Room {
     mat,
     cabinet: lit ? { ...lit, front: { tx: lit.tx, ty: lit.ty + 1 } } : null,
     spots: spots.map(([tx, ty]) => ({ tx: tx + ox, ty: ty + oy })),
+    staff: staff ? { tx: staff[0] + ox, ty: staff[1] + oy } : null,
     gated: gated ?? false,
   };
 }

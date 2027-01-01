@@ -4,7 +4,7 @@ import { townRoom, villaRoomPath } from "@/lib/town-room";
 import { townWorld, type TownFacts } from "@/lib/town-now";
 import { VILLA_SPOT } from "@/lib/town-map";
 import { ROOM_FIELD, ROOM_FLOOR, ROOM_IDS, buildRoom, roomOfVenue } from "@/lib/town-rooms";
-import { WALKABLE, findPath, tileAt, tileKey, viewScale } from "@/lib/town-walk";
+import { TALK_REACH, WALKABLE, findPath, tileAt, tileKey, viewScale } from "@/lib/town-walk";
 import { tooClose } from "@/lib/town-world";
 
 const walkable = (c: string) => WALKABLE.includes(c);
@@ -63,13 +63,44 @@ describe("the rooms you walk into (lib/town-rooms.ts)", () => {
   it("knows which places open onto a room, and which street each room is on", () => {
     expect(roomOfVenue("retro_arcade")).toBe("arcade");
     expect(roomOfVenue("late_night_diner")).toBe("diner");
+    expect(roomOfVenue("jazz_bar")).toBe("jazz");
     expect(roomOfVenue(VILLA_SPOT)).toBe("villa");
     expect(roomOfVenue("karaoke_booth")).toBeNull();
     expect(ROOM_IDS.map((id) => [id, buildRoom(id).slug])).toEqual([
       ["arcade", "neon-mile"],
       ["diner", "neon-mile"],
+      ["jazz", "old-town"],
       ["villa", "the-front"],
     ]);
+  });
+
+  it("the jazz bar has a bar a tile out from the wall with a place behind it for whoever keeps it, a stage in the corner, four tables and nine places to stand", () => {
+    const jazz = buildRoom("jazz");
+    const { tx: ox, ty: oy } = jazz.inner;
+    expect(jazz.spots).toHaveLength(9);
+    expect([jazz.cabinet, jazz.gated]).toEqual([null, false]);
+
+    for (const [i, a] of jazz.spots.entries()) for (const b of jazz.spots.slice(i + 1)) expect(tooClose(a, b), `${a.tx - ox},${a.ty - oy} and ${b.tx - ox},${b.ty - oy}`).toBe(false);
+    expect(jazz.spots.some((s) => s.tx === jazz.mat.tx && s.ty === jazz.mat.ty - 1)).toBe(false);
+    expect(jazz.decor.map((d) => d.kind).sort()).toEqual(["doorway", "in.jazzbar", "in.round", "in.round", "in.round", "in.round", "in.stage", "in.stool", "in.stool"]);
+    expect(jazz.decor.find((d) => d.kind === "in.stage")).toMatchObject({ tx: ox + 8, ty: oy + 2, w: 6, h: 2 });
+    const bar = jazz.decor.find((d) => d.kind === "in.jazzbar")!;
+    expect(bar).toMatchObject({ tx: ox + 1, ty: oy + 3, w: 4, h: 1 });
+    // Whoever keeps it stands straight behind the bar, on floor that can be walked to, apart from everybody's places.
+    const staff = jazz.staff!;
+    expect([staff.ty, staff.tx >= bar.tx && staff.tx < bar.tx + bar.w]).toEqual([bar.ty - 1, true]);
+    expect(walkable(tileAt(jazz, staff.tx, staff.ty))).toBe(true);
+    expect(reachable(jazz).has(tileKey(staff.tx, staff.ty))).toBe(true);
+    expect(jazz.spots.some((s) => tooClose(s, staff))).toBe(false);
+    // The floor in front of them, across the bar, is kept free: from there you are near enough to talk (lib/town-walk.ts).
+    const front = { tx: staff.tx, ty: staff.ty + 2 };
+    expect(walkable(tileAt(jazz, front.tx, front.ty))).toBe(true);
+    expect(jazz.spots.some((s) => s.tx === front.tx && s.ty === front.ty)).toBe(false);
+    expect(Math.hypot(front.tx - staff.tx, front.ty - staff.ty)).toBeLessThanOrEqual(TALK_REACH);
+    // Nobody stands in the row under the stage: the piano, the bass and the saxophone are what you came down to see.
+    expect(jazz.spots.filter((s) => s.ty === oy + 4 && s.tx >= ox + 8)).toEqual([]);
+    // No other room has anybody working in it.
+    expect(ROOM_IDS.filter((id) => buildRoom(id).staff)).toEqual(["jazz"]);
   });
 
   it("the villa has a place to stand for eight islanders, whoever walks in later and one over, none of them two abreast in the doorway", () => {
@@ -203,6 +234,31 @@ describe("a room's view (lib/town-room.ts)", () => {
     expect(villaRoomPath(new Date("2027-01-31T00:00:00Z"), on)).toBeNull();
     expect(villaRoomPath(new Date("2027-01-10T12:00:00Z"), {})).toBeNull();
     expect(villaRoomPath(new Date("2027-01-10T12:00:00Z"), { ...on, TOWN: "0" })).toBeNull();
+  });
+
+  it("the jazz bar is Old Town's: in the evening and late Pilar is behind her bar, and everybody else is on a place of their own in front of it", () => {
+    const jazz = buildRoom("jazz");
+
+    for (const p of ["evening", "late"] as const) {
+      const v = townRoom(facts(), "jazz", p)!;
+      expect(v.room).toMatchObject({ id: "jazz", venue: "jazz_bar", cabinet: null });
+      expect(v.room!.name).toMatch(/jazz bar/i);
+      expect(v.map.districts[0]).toMatchObject({ slug: "old-town" });
+      const pilar = v.figures.find((g) => g.id === "local-pilar")!;
+      expect([pilar.kind, pilar.tx, pilar.ty]).toEqual(["local", jazz.staff!.tx, jazz.staff!.ty]);
+      // She keeps the place, so she is the one who says hello, in her own words, though others stand nearer the door.
+      expect(v.figures.filter((g) => g.greets).map((g) => g.id)).toEqual(["local-pilar"]);
+      expect(pilar.bubble).toBe("First set's at nine. The trumpet's late.");
+      const others = v.figures.filter((g) => g !== pilar);
+      expect(others.length).toBeGreaterThan(0);
+
+      for (const g of others) expect(jazz.spots.some((s) => s.tx === g.tx && s.ty === g.ty)).toBe(true);
+      expect(new Set(v.figures.map((g) => tileKey(g.tx, g.ty))).size).toBe(v.figures.length);
+    }
+
+    // By day she isn't in: nobody stands behind the bar.
+    const day = townRoom(facts(), "jazz", "afternoon")!;
+    expect(day.figures.some((g) => g.tx === jazz.staff!.tx && g.ty === jazz.staff!.ty)).toBe(false);
   });
 
   it("finds the arcade's keeper in it at every hour, even when the street would send him to meet you at the newsstand", () => {

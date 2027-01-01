@@ -15,6 +15,8 @@ const LOOK = {
   diner: { floor: "checker", base: "cream", fleck: ["stone1"], wall: "sea3", wallDark: "sea2", trim: "slate4", hang: "chrome" },
   // White and blue like its outside (buildings/the_villa.mjs), on pale boards, with the sea through its windows.
   villa: { floor: "boards", base: "stone3", fleck: ["stone2"], wall: "cream", wallDark: "stone3", trim: "blue", hang: "sea" },
+  // A basement: dark boards, a wall the night blue of its outside (buildings/jazz_bar.mjs), a brass rail, gold records.
+  jazz: { floor: "boards", base: "s2", fleck: ["s1"], wall: "navy", wallDark: "ink", trim: "honey", hang: "records" },
 };
 
 /** An arcade's carpet: a dark ground with small bright shapes scattered over it, never two touching. */
@@ -118,6 +120,36 @@ function couplesBoard(s, x) {
   }
 }
 
+/** A gold record in a dark frame, a tile wide, with a brass plate under it saying whose it was. */
+function goldRecord(s, x, label) {
+  s.rect(x - 1, 7, 14, 18, K.ink);
+  s.rect(x, 8, 12, 16, K.plum1);
+  // the disc: six rows of gold, rounder than square, with its label and the hole
+
+  for (const [j, from, n] of [[10, 3, 6], [11, 2, 8], [12, 1, 10], [13, 1, 10], [14, 1, 10], [15, 1, 10], [16, 2, 8], [17, 3, 6]]) s.rect(x + from, j, n, 1, K.honey);
+  s.rect(x + 3, 11, 3, 1, K.yellow);
+  s.rect(x + 2, 12, 2, 1, K.yellow);
+  s.rect(x + 5, 13, 2, 2, K[label]);
+  s.rect(x + 3, 21, 6, 1, K.honey);
+}
+
+/** A shelf of bottles on the wall, `w` pixels long from `x`: thirteen of them, no two alike, and a brass strip under the board. */
+function bottleShelf(s, x, w) {
+  const glass = ["leaf2", "honey", "berry", "sea3", "white", "terra2", "leaf1", "yellow", "violet", "sea2", "pinkL", "honey", "leaf2"];
+
+  for (const [n, k] of glass.entries()) {
+    const bx = x + 3 + Math.round((n * (w - 8)) / (glass.length - 1));
+    const h = 8 + ((n * 5) % 3);
+    s.rect(bx, 21 - (h - 2), 3, h - 2, K[k]);
+    s.rect(bx + 1, 21 - h, 1, 2, K[k]);
+    s.put(bx, 21 - (h - 3), K.white);
+  }
+
+  s.rect(x + 1, 21, w - 2, 1, K.s5);
+  s.rect(x + 1, 22, w - 2, 1, K.s3);
+  s.rect(x + 1, 23, w - 2, 1, K.honey);
+}
+
 /** The back wall, two rows tall: a dark band at the top, the wall, a trim line, a skirting board, and what hangs on it. */
 function backWall(s, look, room) {
   const w = room.cols * T;
@@ -156,6 +188,17 @@ function backWall(s, look, room) {
       seaWindow(s, clear[0] * T + 2, true);
       seaWindow(s, (clear.at(-1) - 1) * T + 2, false);
       couplesBoard(s, Math.round(((clear[0] + clear.at(-1) + 1) * T) / 2) - 14);
+    }
+  } else if (look.hang === "records") {
+    // The bottles on the wall behind the bar, and a gold record on each clear tile of wall beside them.
+    const bar = room.decor.find((d) => d.kind === "in.jazzbar");
+    const labels = ["berry", "sea2", "violet"];
+    let n = 0;
+
+    if (bar) bottleShelf(s, bar.tx * T, bar.w * T);
+
+    for (let tx = 1; tx < room.cols - 1; tx++) {
+      if (room.grid[2][tx] === "i" && !(bar && tx >= bar.tx && tx < bar.tx + bar.w)) goldRecord(s, tx * T + 2, labels[n++ % labels.length]);
     }
   } else {
     // A chrome strip along the wall, and a clock over the counter.
