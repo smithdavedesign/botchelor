@@ -410,8 +410,20 @@ the Companion Plan.
   - **Left open:** with `COMPANION_GUEST_REPLIES=0` (visitors can't chat at all) a visitor's plan is no use until they
     make an account; nothing remembers a free trial, for accounts either, so it can be taken again with a new cookie,
     bounded by 6 checkouts an hour a connection and Stripe's card step.
-- **Not yet:** an email to the address Stripe was given whose button keeps the purchase. The design, its reviews and
-  what they found are in the pull requests.
+- **A confirmation by email** (`lib/pack-email.ts`, 2027-01-01). The webhook delivery that grants a visitor's pack
+  sends one email to the address they gave Stripe: what was bought, that it is in the browser that paid, that an
+  account made there keeps it, and to reply with the Stripe receipt if that browser is gone. The Companion Plan's
+  confirmation has said the same for a plan since 2026-12-31 (`planEmail`).
+  - The address is read off Stripe's event and used for that one email. It is not stored: `email_sends` gets the
+    buyer's id and the kind, `pack_confirmation`, as for every email.
+  - Nothing is sent to somebody who bought signed in, to an address whose owner turned our email off, or when Stripe
+    gives no address. A repeat delivery sends nothing; a second payment on the same link gets its own.
+  - The payment comes first: whatever the event's `customer_details` looks like, and whether or not the email can be
+    sent, the order is granted and Stripe is answered 200.
+- **Parked: a button in that email that keeps the purchase in one press.** It needs a link kind of its own and a rule
+  for an address that is already somebody's account; the design and what its reviews found are in the pull requests
+  of 2026-12-31. Build it when buyers don't keep: the count of buyers with no account a week after paying is in
+  [runbooks/payments.md](runbooks/payments.md).
 - **Tests:** `tests/guest-checkout.test.ts`; `tests/buy-needs-account.test.ts` holds the switch at 0.
 
 ## Ownership: your characters are yours (`app/api/characters/[id]`)

@@ -57,6 +57,15 @@ Gap: a template copy the buyer already made isn't taken back on a refund (`refun
 A visitor may buy a pack with no account ([accounts-and-byok.md](../accounts-and-byok.md), "Buying without an
 account"). The order is on their anonymous id until they make an account in that browser.
 
+- **What the buyer was told.** A buyer with no account gets one email at the address they gave Stripe, "Your dates on
+  Botchelor" (`lib/pack-email.ts`; `email_sends.kind = 'pack_confirmation'`): the dates are in the browser that paid,
+  an account made there keeps them, and to reply with the Stripe receipt if that browser is gone. A reply to it is the
+  next case. When none went, the show's log says why: `[stripe] no pack confirmation for session <cs_…>: <why>`
+  (`no_address`, `address_off`, `capped`, `failed`, `unavailable`).
+- **How many bought and haven't kept.** Buyers with no account a week after paying:
+  `select count(distinct o.user_id) from orders o where o.status = 'paid' and o.paid_at between '2026-12-31' and now() - interval '7 days' and not exists (select 1 from accounts a where a.user_id = o.user_id and coalesce(a.handle, a.email, a.google_sub, a.password_hash) is not null)`.
+  While it stays at 0 or 1, by hand is enough; past that, build the one-press keep button
+  ([accounts-and-byok.md](../accounts-and-byok.md), "Buying without an account").
 - **"I bought dates and they're gone" (cleared cookies, another device).** Ask for the Stripe receipt. Find the order by
   its payment: `select id, user_id, status, episodes from orders where stripe_payment_intent = '<pi_…>'` (the receipt's
   payment id, in Stripe's dashboard). If they have an account now, move it: in a session that may write,

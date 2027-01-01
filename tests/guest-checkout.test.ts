@@ -11,13 +11,14 @@ import { POST as planCheckoutRoute } from "@/app/api/plans/checkout/route";
 import { GET as plansRoute } from "@/app/api/plans/route";
 import { episodeAllowance } from "@/lib/allowance";
 import { PACKS } from "@/lib/catalog";
-import type { EmailMessage } from "@/lib/email";
+import { setEmailSenderForTests, type EmailMessage } from "@/lib/email";
 import { readLink } from "@/lib/email-links";
 import { isWebIdentity } from "@/lib/auth";
 import { boughtAsGuest, isUnkeptBuyer } from "@/lib/guest-checkout";
 import { guestOpening } from "@/lib/companion";
 import { companionAllowance, guestLeft } from "@/lib/companion-plan";
 import { closeForMinor } from "@/lib/minor-flags";
+import { confirmGuestPack, PACK_CONFIRMATION, packEmail } from "@/lib/pack-email";
 import { grantPlan, planEmail, planState, renewsUnderAnother } from "@/lib/paid-plans";
 import { bringPurchases } from "@/lib/purchases";
 import { inactiveIdentities, INACTIVE_IDENTITY_DAYS } from "@/lib/retention";
@@ -325,6 +326,151 @@ describe("no email's link takes a paid id, or a paying browser, anywhere", () =>
 
     expect(answer).toMatchObject({ status: 409, body: { error: "keep_first" } });
     expect(who.browser.session).toEqual(expect.objectContaining({ uid: who.id, authenticated: false }));
+  });
+});
+
+describe("a pack's confirmation, to the address a buyer with no account gave Stripe", () => {
+  const ADDRESS = "buyer@example.com";
+
+  /** Stripe saying this checkout was paid, with the address typed on its page (`absent`: no customer_details at all). */
+  async function payAs(url: string, email: string | number | null, sessionId = newSessionId()): Promise<string> {
+    const paid = { id: sessionId, client_reference_id: new URL(url).searchParams.get("client_reference_id"), amount_total: PACK.price_cents };
+    const payload = checkoutEvent(email === "absent" ? paid : { ...paid, customer_details: { email } });
+    const res = await api.stripeWebhook(payload, await stripeSignature(payload));
+
+    expect(res.status).toBe(200);
+
+    return payload;
+  }
+
+  const confirmations = () => mail.filter((m) => m.subject === "Your dates on Botchelor");
+  const rows = async (sql: string, params: string[]) => (await t.db.query<{ n: number }>(`select count(*)::int as n from ${sql}`, params)).rows[0].n;
+  const logged = (id: string) => rows(`email_sends where user_id = $1 and kind = $2`, [id, PACK_CONFIRMATION]);
+
+  it("says where the dates are and how to keep them, once, and keeps the address nowhere", async () => {
+    const who = visitor();
+    const asked = await pressBuy(who.browser);
+    const payload = await payAs(String(asked.body.url), ` ${ADDRESS.toUpperCase()} `);
+
+    expect(confirmations()).toHaveLength(1);
+    const [sent] = confirmations();
+
+    expect(sent.to).toBe(ADDRESS);
+    expect(sent.text).toContain(`${PACK.episodes} more dates`);
+    expect(sent.text).toContain("for $4.00");
+    expect(sent.text).toContain("the browser you paid in");
+    expect(sent.text).toContain("/account");
+    expect(sent.text).toContain("/terms#buy");
+    expect(sent.html).toContain("/account");
+    expect(await logged(who.id)).toBe(1);
+
+    // Stripe delivers the same event again: nothing more is granted, and nothing more is sent.
+    expect((await api.stripeWebhook(payload, await stripeSignature(payload))).status).toBe(200);
+    expect(confirmations()).toHaveLength(1);
+    expect((await episodeAllowance(t.db, who.id)).pack_left).toBe(PACK.episodes);
+
+    // The address is used and not kept: no account, no email setting, no row of any table the buyer has holds it.
+    expect(await rows(`accounts where lower(email) = $1`, [ADDRESS])).toBe(0);
+    expect(await rows(`email_prefs where lower(email) = $1`, [ADDRESS])).toBe(0);
+    expect(await isUnkeptBuyer(t.db, who.id)).toBe(true);
+  });
+
+  it("sends a second confirmation for a second payment on the same link", async () => {
+    const who = visitor();
+    const asked = await pressBuy(who.browser);
+
+    await payAs(String(asked.body.url), ADDRESS);
+    await payAs(String(asked.body.url), ADDRESS);
+
+    expect(confirmations()).toHaveLength(2);
+    expect((await episodeAllowance(t.db, who.id)).pack_left).toBe(2 * (PACK.episodes ?? 0));
+  });
+
+  it("sends nothing to somebody who bought signed in: their dates follow them already", async () => {
+    const who = await member(t.db, "paying_member");
+    const asked = await pressBuy(who.browser);
+
+    await payAs(String(asked.body.url), ADDRESS);
+
+    expect(confirmations()).toHaveLength(0);
+    expect((await episodeAllowance(t.db, who.id)).pack_left).toBe(PACK.episodes);
+  });
+
+  it("grants the dates and sends nothing when Stripe gives no address, or one that isn't an address", async () => {
+    for (const email of ["absent", null, "", "not an address", 42]) {
+      const who = visitor();
+      const asked = await pressBuy(who.browser);
+
+      await payAs(String(asked.body.url), email);
+
+      expect((await episodeAllowance(t.db, who.id)).pack_left).toBe(PACK.episodes);
+    }
+
+    expect(confirmations()).toHaveLength(0);
+  });
+
+  it("grants the dates whatever Stripe's customer_details looks like: the address is for an email, never a reason to refuse a payment", async () => {
+    for (const details of ["text", 7, [], [ADDRESS], { email: { nested: ADDRESS } }, null]) {
+      const who = visitor();
+      const asked = await pressBuy(who.browser);
+      const orderId = new URL(String(asked.body.url)).searchParams.get("client_reference_id");
+      const payload = checkoutEvent({ id: newSessionId(), client_reference_id: orderId, amount_total: PACK.price_cents, customer_details: details });
+
+      expect((await api.stripeWebhook(payload, await stripeSignature(payload))).status, JSON.stringify(details)).toBe(200);
+      expect((await episodeAllowance(t.db, who.id)).pack_left, JSON.stringify(details)).toBe(PACK.episodes);
+    }
+
+    expect(confirmations()).toHaveLength(0);
+  });
+
+  it("never writes to an address whose owner turned our email off", async () => {
+    await t.db.query(`insert into email_prefs (user_id, email, status, confirmed_at) values ($1, $2, 'off', now())`, [randomUUID(), ADDRESS]);
+    const who = visitor();
+    const asked = await pressBuy(who.browser);
+
+    await payAs(String(asked.body.url), ADDRESS);
+
+    expect(confirmations()).toHaveLength(0);
+    expect(await logged(who.id)).toBe(0);
+    expect((await episodeAllowance(t.db, who.id)).pack_left).toBe(PACK.episodes);
+  });
+
+  it("still grants, and still answers Stripe 200, when the email can't be sent", async () => {
+    setEmailSenderForTests(async () => {
+      throw new Error("the mail provider is down");
+    });
+    const silenced = vi.spyOn(console, "error").mockImplementation(() => {});
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const who = visitor();
+    const asked = await pressBuy(who.browser);
+
+    await payAs(String(asked.body.url), ADDRESS);
+
+    expect((await episodeAllowance(t.db, who.id)).pack_left).toBe(PACK.episodes);
+    expect(await logged(who.id)).toBe(0);
+    expect(warned.mock.calls.flat().join(" ")).toContain("no pack confirmation");
+    silenced.mockRestore();
+    warned.mockRestore();
+  });
+
+  it("is only about packs: another kind of order, or a session that paid for nothing, sends nothing", async () => {
+    const who = visitor();
+
+    expect(await confirmGuestPack(t.db, { sessionId: newSessionId(), email: ADDRESS, amountTotal: 400, currency: "usd" })).toBe("no_pack");
+    await t.db.query(
+      `insert into orders (id, user_id, sku, kind, amount_cents, currency, status, stripe_session_id, paid_at) values ($1, $2, 'frame_gold', 'frame', 300, 'usd', 'paid', 'cs_test_frame', now())`,
+      [randomUUID(), who.id],
+    );
+    expect(await confirmGuestPack(t.db, { sessionId: "cs_test_frame", email: ADDRESS, amountTotal: 300, currency: "usd" })).toBe("no_pack");
+    expect(confirmations()).toHaveLength(0);
+  });
+
+  it("reads right for one date and with no price", () => {
+    const one = packEmail({ dates: 1, price: null, base: "https://example.test" });
+
+    expect(one.text).toContain("This confirms 1 more date on Botchelor.");
+    expect(one.html).not.toContain("<script");
+    expect(one.html).toContain('href="https://example.test/account"');
   });
 });
 
