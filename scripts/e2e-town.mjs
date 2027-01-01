@@ -3290,6 +3290,53 @@ async function main() {
       await there.close();
     });
 
+    await step("gulls cross the sky by day: three over the Front on a clear afternoon, and they move; none late at night, none in a room, and none for a visitor who asked for less motion, for whom no boat rides the swell either", async () => {
+      const birds = (p) => p.locator("canvas.town-scene").getAttribute("data-birds");
+      const riding = async (p) => Number(await p.locator("canvas.town-scene").getAttribute("data-riding"));
+      const day = await visitor({ screen: LAPTOP });
+      const town = await afternoon(day, (view) => ({ ...view, weather: "clear" }));
+      const p = await day.newPage();
+      await p.goto(`${base}/town/the-front`);
+      await p.locator('[data-town][data-phase="afternoon"]').waitFor({ timeout: 30_000 });
+      assert(!town.failed, `the afternoon's clear day reached the page (${town.failed})`);
+      await drawn(p);
+      assert((await birds(p)) === "3", `three gulls over the Front on a clear afternoon (data-birds ${await birds(p)})`);
+      const was = await p.locator("canvas.town-scene").getAttribute("data-gull");
+
+      const flew = await p
+        .waitForFunction((at) => (document.querySelector("canvas.town-scene")?.dataset.gull ?? at) !== at, was, { timeout: 10_000 })
+        .then(
+          () => true,
+          () => false,
+        );
+
+      assert(flew, `and they fly: the first one has moved from ${was} (now ${await p.locator("canvas.town-scene").getAttribute("data-gull")})`);
+      assert((await riding(p)) >= 4, `the boats at their moorings and the swans on the lake ride the swell (data-riding ${await riding(p)})`);
+      await shot(p, "town-gulls");
+      // Nothing flies in a room: the same visitor, the same afternoon, in the arcade.
+      await p.goto(`${base}/town/neon-mile/in/arcade`);
+      await p.locator('[data-town][data-phase="afternoon"]').waitFor({ timeout: 30_000 });
+      await drawn(p);
+      assert((await birds(p)) === "0", `none in a room (data-birds ${await birds(p)})`);
+      await day.close();
+
+      for (const [who, opts, hour, want] of [
+        ["late at night", {}, 1, "0"],
+        ["for a visitor who asked for less motion, by day", { reducedMotion: "reduce" }, 14, "0"],
+      ]) {
+        const ctx = await visitor({ screen: LAPTOP, ...opts });
+        const sent = await atHour(ctx, hour, (view) => ({ ...view, weather: "clear" }));
+        const q = await ctx.newPage();
+        await q.goto(`${base}/town/the-front`);
+        await q.locator(`[data-town][data-phase="${hour === 1 ? "late" : "afternoon"}"]`).waitFor({ timeout: 30_000 });
+        assert(!sent.failed, `the clear ${hour === 1 ? "night" : "day"} reached the page (${sent.failed})`);
+        await drawn(q);
+        assert((await birds(q)) === want, `none ${who} (data-birds ${await birds(q)})`);
+        assert(((await riding(q)) === 0) === ("reducedMotion" in opts), `and the boats ${"reducedMotion" in opts ? "lie still" : "ride the swell at any hour"} (data-riding ${await riding(q)})`);
+        await ctx.close();
+      }
+    });
+
     await step("at a door with somebody standing by it, what you face has the button: out of the jazz bar in the evening it is theirs, and turned to the door it goes in again", async () => {
       const there = await visitor({ screen: LAPTOP });
       // The evening on every page of this visitor: the hour Pilar stands in reach of the jazz bar's doorstep.

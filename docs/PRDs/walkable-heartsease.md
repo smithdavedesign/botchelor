@@ -5,7 +5,8 @@ walk around (#2967), the whole window (#2977), pixel art (#2988), strolling (#30
 you walk into (two on Neon Mile with an arcade game, a short errand and a journal, #3043, #3045, #3046; Bot Island's
 villa while that show runs, the jazz bar in Old Town and the dive bar on Neon Mile, all 2027-01-01), and sound you
 turn on (2027-01-01). Not
-built: rooms behind the other doors, painted art, people who walk about, share pictures and a count of other visitors.
+built: rooms behind the other doors, painted art, townspeople who walk between places, share pictures and a count of
+other visitors. Gulls overhead and boats on the swell since 2027-01-01.
 `TOWN_HOME` and `TOWN_AFTER_HOURS` are off: neither is set in `.do/`.
 
 _2026-12-13. The full PRD and roadmap is the doc "Walkable Heartsease: PRD and roadmap"; this is the repo's summary of
@@ -67,6 +68,14 @@ follows best practices").** The first build was a street seen from the side that
 - **Walking up.** Next to someone, a ring shows under them, a card shows them as they really look (their painted
   portrait, their name and what they are doing) and one button offers "Talk to Wally" (Enter, Space or E do the same);
   on a doorstep it offers the way in. Choosing a person or a place anywhere on the map walks you there first.
+- **Things that move where nobody walks** (2027-01-01; `lib/town-scene-plan.ts` `sceneBirds` and `afloat`, drawn in
+  `app/town/TownWorldScene.ts`). Gulls cross the sky: four in the morning, three in the afternoon, two in the evening,
+  none late at night; one in the rain, none in fog or a storm. Each flies one way, a few pixels on each of four
+  beats a second (standing still, the flock costs the picture at most four more draws a second, which
+  `tests/town-scene.test.ts` holds), and is left behind as you walk, like the weather. The boats at their moorings and the swans on the lake rise
+  and fall a pixel on the swell, each in its own time. None of it in a room, and none with less motion asked for. No
+  request, no model, and nothing you can bump into. This is what was built for "people who walk about": David left
+  the choice to me on 2027-01-01, and townspeople walking between places stays unbuilt (below).
 - **Strolling** (`lib/town-stroll.ts`, roadmap step 4). From your first step, people more than six tiles away now and
   then step a tile from where they stand, look at a shop window or a stall (after dark, a lamp) and step back, each at
   their own pace: mornings are busier, late evenings slower, fog and rain slower, and nobody strolls in a storm. The
@@ -244,7 +253,8 @@ follows best practices").** The first build was a street seen from the side that
   about 10 tiles off and a five-tile one about 15: off a phone's screen and at the edge of a wide one. People walking
   where you can see them means the loop going by where people are instead of where they stand (who is in reach,
   walking up to someone, your own way round them), which is most of what `scripts/e2e-town.mjs` holds still. What
-  moves where you can't walk (a boat on the lake, gulls on the pier) needs none of that.
+  moves where you can't walk (a boat on the lake, gulls on the pier) needs none of that, and was built on 2027-01-01
+  ("Things that move where nobody walks", above).
 - Share pictures for a character in town, and a "3 others here now" counter.
 - Recorded sound or music: what is heard is made in the browser (see "Sound" under Rules). Nobody speaks aloud.
 - A town line in the daily numbers email, and the town visit in the morning agent loop's script (both live on the Mac).

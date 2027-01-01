@@ -284,7 +284,7 @@ describe("the town's picture (app/town/TownWorldScene.ts)", () => {
     expect([...alphas].sort()).toEqual([0.6, 1]);
   });
 
-  it("draws no more often after dark than by day, standing still away from the water and the Mile", async () => {
+  it("draws no more often after dark than by day, standing still away from the water and the Mile, and by day the gulls cost at most four draws a second", async () => {
     const idle = async (phase: string) => {
       const { draw, screen } = await town(phase, false);
 
@@ -296,7 +296,11 @@ describe("the town's picture (app/town/TownWorldScene.ts)", () => {
       return screen.drawn - from;
     };
 
-    expect(await idle("late")).toBe(await idle("afternoon"));
+    const [late, day] = [await idle("late"), await idle("afternoon")];
+
+    // Ten seconds of standing still. Nothing flies at night; by day the flock moves on four beats a second, all at once.
+    expect(late).toBeLessThanOrEqual(day);
+    expect(day - late).toBeLessThanOrEqual(10 * 4);
   });
 
   it("lights the lantern on every street lamp after dark, and none by day", async () => {

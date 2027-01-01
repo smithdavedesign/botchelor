@@ -7,7 +7,7 @@
  *   on the ground    ui.ring.0/1  ui.goal  ui.shadow      anchored at their middle
  *   over a head      ui.you.0/1  ui.talk.0/1  ui.news  ui.date   at the top of a picture with HEADROOM clear pixels
  *                                                         under them, anchored between the feet
- *   weather, light   fx.rain  fx.leaf.0..2  fx.glow    anchored at their middle
+ *   weather, light   fx.rain  fx.leaf.0..2  fx.gull.0..1  fx.glow    anchored at their middle
  */
 import { P } from "./palette.mjs";
 import { Pix } from "./pix.mjs";
@@ -177,6 +177,12 @@ const LEAF = [
   ["s........", ".soo.....", "..oOOO...", "..oOYYO..", "...OYYYO.", "....OYYO.", "......OO.", "........."],
 ];
 
+/** A gull overhead, eleven by five: its wings up, and its wings down. Dark at the tips, as a gull's are. */
+const GULL = [
+  ["k.........k", ".w.......w.", "..ww...ww..", "....wgw....", ".....w....."],
+  ["...........", "...........", "kww.....wwk", "...wwgww...", ".....w....."],
+];
+
 /**
  * The light round a lamp's glass, of see-through white that the game gives its colour. Two steps and no more: a bright
  * middle, and a weaker reach that ends in a few uneven lobes, because clean rings paint a target on the wall behind.
@@ -208,6 +214,8 @@ export function sprites() {
     overHead("ui.date", television()),
     onGround("fx.rain", drawn(RAIN, { a: P.sea2, b: P.sea3, c: P.white })),
     ...LEAF.map((rows, i) => onGround(`fx.leaf.${i}`, drawn(rows, { Y: P.yellow, O: P.orange, o: P.terra2, s: P.s1 }))),
+    // A dark line round it: a white bird has to read over pale paving and sand as well as over the road.
+    ...GULL.map((rows, i) => onGround(`fx.gull.${i}`, drawn(rows, { w: P.white, g: P.slate4, k: P.slate1 }, 1).outline(P.ink))),
     onGround("fx.glow", glow()),
   ];
 }
