@@ -1253,6 +1253,56 @@
   gap: var(--space-1) var(--space-2);
 }
 
+/* ---------------- a character's timeline (app/characters/[id]/timeline/page.tsx, lib/character-timeline.ts) ---------------- */
+.timeline-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.timeline-head h1 {
+  margin: 0;
+}
+.timeline-eras {
+  list-style: none;
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-3);
+}
+.timeline-era {
+  border-left: 3px solid var(--line);
+}
+.timeline-era[data-era-role="lead"],
+.timeline-era[data-era-role="suitor"] {
+  border-left-color: var(--accent);
+}
+.timeline-era p {
+  margin: var(--space-1) 0 0;
+}
+.timeline-era-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  margin: 0;
+  font-size: var(--text-lg);
+}
+.timeline-era-name {
+  font-style: italic;
+}
+.timeline-moments {
+  margin: var(--space-2) 0 0;
+  padding-left: var(--space-4);
+  display: grid;
+  gap: var(--space-1);
+}
+.timeline-spoilers {
+  margin-top: var(--space-2);
+}
+.timeline-spoilers summary {
+  cursor: pointer;
+}
+
 /* ---------------- a show's own page (app/shows/[id]/page.tsx) ---------------- */
 .show-page .show-cast-faces {
   margin: var(--space-2) 0;
