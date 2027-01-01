@@ -4,11 +4,11 @@
  * already running. It only reads: nothing is built, started or written.
  *
  *   for each room: on its street, the place's sheet has Go in → in, the room is drawn on its own ground, the page says
- *   you are inside, and you come in on the mat, which says Leave → Leave puts you back at its door → at each of the
- *   four times of day the town's data has whoever the street has at that place in the room, each on a tile of their
- *   own, and whoever keeps it (lib/town-rooms.ts `keeper`) on their own place and the one who says hello → nothing
- *   falls in it, on a desk and on a phone, whatever today's weather is → a storm given to the page falls on the street
- *   and not in the room → nothing throws.
+ *   you are inside, and you come in on the mat, which says Leave → Leave puts you back at its door, and turned to the
+ *   door the button goes in again whoever stands by it → at each of the four times of day the town's data has whoever
+ *   the street has at that place in the room, each on a tile of their own, and whoever keeps it (lib/town-rooms.ts
+ *   `keeper`) on their own place and the one who says hello → nothing falls in it, on a desk and on a phone, whatever
+ *   today's weather is → a storm given to the page falls on the street and not in the room → nothing throws.
  *
  *   BASE=https://botchelor.com CHROMIUM_PATH=… node scripts/town-room-check.mjs            # every room but the villa
  *   BASE=… ROOMS=dive,jazz SAMPLES=<folder> CHROMIUM_PATH=… node scripts/town-room-check.mjs   # these, keeping pictures
@@ -149,6 +149,21 @@ async function check(id, first) {
     offered === "Go in" || atDoor.some((name) => offered === `Talk to ${name}` || offered === `Listen to ${name}`),
     `Leave puts you back at its door: the button goes in again, or is for one of those standing there ("${offered}"; there: ${atDoor.join(", ") || "nobody"})`,
   );
+  // What you face has the button (lib/town-walk.ts inReach): a press toward the door turns you to it where you stand.
+  await p.keyboard.down("ArrowUp");
+  await p.waitForTimeout(250);
+  await p.keyboard.up("ArrowUp");
+
+  const turned = await back
+    .locator(".town-act-main")
+    .filter({ hasText: /^\s*Go in\s*$/ })
+    .waitFor({ timeout: 10_000 })
+    .then(
+      () => true,
+      () => false,
+    );
+
+  assert(turned, `turned to the door, the button goes in, whoever stands by it ("${(await back.locator(".town-act-main").innerText()).trim()}")`);
 
   let outside = "";
 
