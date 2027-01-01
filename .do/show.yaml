@@ -426,6 +426,14 @@ services:
       # sits across from its cast at /shows/reunion and viewers pick what each pair is asked; it airs when that season
       # ends. Nothing opens without a second show (BOT_ISLAND). "0" opens none, airs none and hides the page.
       # - key: SHARED_REUNION
+      #   value: "0"
+      #   scope: RUN_AND_BUILD_TIME
+      # The shared reunion in the paper (lib/reunion-story.ts; docs/PRDs/heartsease-world.md, phase 3): on by default,
+      # $0, no model call. While the reunion's vote is open, Pier Pressure names a pair a day and links the ballot.
+      # "0" prints none; the reunion itself is SHARED_REUNION above.
+      # - key: REUNION_STORIES
+      #   value: "0"
+      #   scope: RUN_AND_BUILD_TIME
       # A character's timeline (lib/character-timeline.ts; docs/PRDs/heartsease-world.md, phase 4): on by default, $0,
       # no model call. /characters/<id>/timeline shows its seasons as eras with the town's record, and keeps what the
       # rose ceremonies decided folded. "0" turns the page and its link off.

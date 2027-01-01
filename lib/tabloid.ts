@@ -6,15 +6,17 @@
  * leads a title in the Heartsease Awards (lib/ratings.ts), and the town's own day (lib/town-day.ts): what the calendar
  * or the week's surprise has on, or a fog, with a local quoted and someone between shows who saw it. While Bot Island
  * is on air, the villa too (lib/villa-talk.ts): who was out on a date from it, or who in town is watching. And a date
- * from the back pages that aired on this day of an earlier month (lib/on-this-day.ts).
+ * from the back pages that aired on this day of an earlier month (lib/on-this-day.ts). While the shared reunion's vote
+ * is open, a pair who will face each other on it, with the ballot (lib/reunion-story.ts).
  *
  *  - Never an ending: a Spotted story says who and where, never how it went, and points at the episode. A date's ending
  *    is the engine's and the episode's (lib/engine.ts never reads any of this).
- *  - Every story ends on ONE action: watch the date it teases, text the person it's about, or vote on them.
+ *  - Every story ends on ONE action: watch the date it teases, text the person it's about, or vote (a title for them, or
+ *    what a pair is asked at the reunion).
  *  - Written ahead, read from a row: a page view never builds an issue. Template words, $0, no model call (a model voice
  *    is a later phase, behind the PRD's keep-if number). A day's row is claimed first, so two passes can't both write.
  *  - Eight stories at most, and the back pages take turns (layOut; David, 2026-12-31, "Take turns"): the front page
- *    (dates, the town's day, the villa, a resident, the race) keeps its order, and when there is more than fits, the
+ *    (dates, the town's day, the villa, the reunion, a resident, the race) keeps its order, and when there is more than fits, the
  *    back pages (unfollows, the blind item, the producer's leak, the crossover, seen around town, family, on this day,
  *    a title's leader) print a different run each day, never fewer than TABLOID_BACK_SLOTS of them.
  *  - PIER_PRESSURE=0 stops new issues; pages then show the last one while it's recent.
@@ -40,6 +42,7 @@ import { townDay, townDayOn, townSourceFor, type TownHappening } from "./town-da
 import { neighbourhoodOfSlug } from "./town-map";
 import { agoWords, throwbackPlace, townThrowback, type Throwback } from "./on-this-day";
 import { residentFact, residentStory, tellResidentOwner, type ResidentFact } from "./paper-residents";
+import { reunionFact, reunionStory, type ReunionFact } from "./reunion-story";
 import { comingUp, leakStory, producerLeaksOn, type Coming } from "./producer-leak";
 import { venueName } from "./venues";
 import { villaDate, villaOnAir, type VillaDate } from "./villa-talk";
@@ -59,7 +62,7 @@ export const TABLOID_BACK_SLOTS = 2;
 
 export const pierPressureOn = (env: Record<string, string | undefined> = process.env): boolean => env.PIER_PRESSURE?.trim() !== "0";
 
-export type StoryKind = "spotted" | "town-day" | "villa" | "danger" | "rivals" | "quote" | "resident" | "unfollow" | "blind" | "leak" | "town" | "family" | "on-this-day" | "title" | "crossover";
+export type StoryKind = "spotted" | "town-day" | "villa" | "reunion" | "danger" | "rivals" | "quote" | "resident" | "unfollow" | "blind" | "leak" | "town" | "family" | "on-this-day" | "title" | "crossover";
 export type StoryAction = { kind: "watch" | "text" | "vote"; href: string };
 export type TabloidStory = {
   kind: StoryKind;
@@ -101,6 +104,8 @@ export type TabloidFacts = {
    * and someone between shows who is watching it from town. Null off air. Never who is coupled or who left.
    */
   villa: { date: VillaDate | null; watcher: { id: string; name: string } | null } | null;
+  /** The shared reunion while its vote is open (lib/reunion-story.ts): the day's pair and how many nights away it is. */
+  reunion: ReunionFact | null;
   /** On this day of an earlier month (lib/on-this-day.ts): a date from the back pages, the furthest back there is. */
   throwback: Throwback | null;
   /** Somebody's own character with a public place in town (lib/paper-residents.ts): the newest the paper hasn't had lately. */
@@ -204,6 +209,7 @@ export async function tabloidFacts(db: Db, now: Date = new Date()): Promise<Tabl
     title: leader ? { id: leader.id, name: shortName(leader.name), label: titleCat.board, count: leader.count } : null,
     crossover: crossoverWeek && b ? { id: b.id, name: shortName(b.name) } : null,
     villa: island && (islandDate || watcher) ? { date: islandDate, watcher: watcher ? { id: watcher.id, name: shortName(watcher.name) } : null } : null,
+    reunion: await reunionFact(db, now).catch(soft("tabloid: reunion", null)),
     throwback: await townThrowback(db, now).catch(soft("tabloid: on this day", null)),
     resident: await residentFact(db, now).catch(soft("tabloid: resident", null)),
     leak: coming && insider ? { coming, contact: { id: insider.id, name: shortName(insider.name) } } : null,
@@ -301,6 +307,8 @@ export function buildIssue(f: TabloidFacts): TabloidIssue {
       action: { kind: "text", href: textHref(w.id) },
     });
   }
+  // The shared reunion while its vote is open (lib/reunion-story.ts): a few days a season, so it keeps a front-page place.
+  if (f.reunion) stories.push(reunionStory(f.reunion, f.day));
   const lead = f.lead?.name ?? "the lead";
   // A resident (lib/paper-residents.ts): somebody's own character is rarer news than the race, so it goes ahead of it
   // and a full paper's cut (layOut) reaches the race's last story first.

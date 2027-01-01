@@ -9,7 +9,7 @@ import { startTestDb } from "./helpers";
 const at = (iso: string) => new Date(iso);
 const ISLAND = { BOT_ISLAND: "1" };
 const CONTACT = { id: "house-x", name: "Nell" };
-const BASE: TabloidFacts = { day: "2027-02-10", lead: null, aired: [], unfollows: [], blind: null, town: null, today: null, family: null, title: null, crossover: null, villa: null, throwback: null, resident: null, leak: null, race: null };
+const BASE: TabloidFacts = { day: "2027-02-10", lead: null, aired: [], unfollows: [], blind: null, town: null, today: null, family: null, title: null, crossover: null, villa: null, throwback: null, resident: null, leak: null, reunion: null, race: null };
 
 describe("what's coming (pure)", () => {
   it("is the soonest fixed thing on the calendar, a day to a week ahead", () => {
