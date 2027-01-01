@@ -2,8 +2,9 @@
 
 **Status (checked against the code, 2027-01-01):** mostly shipped. The town is on (`TOWN`, on unless `0`): one map you
 walk around (#2967), the whole window (#2977), pixel art (#2988), strolling (#3024), show nights (#3028), and two rooms
-you walk into with an arcade game, a short errand and a journal (#3043, #3045, #3046). Not built: rooms behind the other
-doors, painted art, people who walk about, sound, share pictures and a count of other visitors. `TOWN_HOME` and
+you walk into with an arcade game, a short errand and a journal (#3043, #3045, #3046), and sound you turn on
+(2027-01-01). Not built: rooms behind the other doors, painted art, people who walk about, share pictures and a count
+of other visitors. `TOWN_HOME` and
 `TOWN_AFTER_HOURS` are off: neither is set in `.do/`.
 
 _2026-12-13. The full PRD and roadmap is the doc "Walkable Heartsease: PRD and roadmap"; this is the repo's summary of
@@ -116,6 +117,7 @@ follows best practices").** The first build was a street seen from the side that
 | The art | `scripts/town-art/`, `lib/town-art.json`, `public/town/art/`, `lib/town-things.ts`, `lib/town-light.ts` | [docs/town-art.md](../town-art.md): how a picture is drawn, named, placed and baked. Never edit a PNG by hand. |
 | How people look | `lib/town-sprite.ts`, `lib/town-cast-looks.ts`, `lib/town-looks.ts`, `lib/town-look-words.ts`, `lib/town-look-tongues.ts` | Only what anyone may see of a sheet is read; skin nobody has said is one middle tone, never dealt. |
 | The pages | `/town` (six neighbourhoods and who's out), `/town/<neighbourhood>` (the whole map, arriving there; `app/town/TownStreet.tsx`), `/town/neon-mile/in/<room>` (a room, since #3043), `GET /api/town/<neighbourhood>?phase=` (`townWorld`; with `?room=`, `townRoom`) | Open without the 18+ gate (PG words and pictures); talking asks for the 18+ answer, as the Companion does. |
+| Sound | `lib/town-sound.ts` (what is heard, as numbers), `app/town/TownSound.ts` (makes it, Web Audio), the Sound button in `app/town/TownStreet.tsx`, `scripts/town-sound-check.mjs` | Off until pressed; made in the browser, no sound files. Rules below. |
 | Talking | `app/town/TownChat.tsx`, `POST /api/companion { character_id, met }`, `lib/town-meet.ts` | The same thread, limits, plan, AI notice and self-harm protocol. `met` is checked against where the character really is. The thread keeps `met_venue`, `met_phase`, `met_as`, `met_at`. The opener is written (`TOWN_OPENERS`), no model call. Crisis referrals from the panel count as `town_companion`. |
 | The newsstand, markers, today's story | `townNow`'s `paper`, `quest`, markers | Today's Pier Pressure headlines; a marker on tonight's date; one thread a day: the paper, then the person it's about, then one thing to do. |
 | Places remember | `TownFacts.history` | The dates that aired at a venue in the last 30 days, by the two names, each a link. Never how they ended. |
@@ -152,6 +154,19 @@ follows best practices").** The first build was a street seen from the side that
 - **Where someone walks is not kept by the site.** A visitor's position lives in the page and, so that coming back
   puts them where they stood, on their own device (`bz_town_at`), with the figure they picked (`bz_town_look`). The
   server sees the events below and the one place a thread was opened at.
+- **Sound is off until somebody asks.** The bar's Sound button turns it on (`aria-pressed`; on a small phone, whose bar
+  has no room for one more sign beside the place's name, the switch is in Your figure). The choice is kept on the
+  device (`bz_town_sound`), and a browser lets it start on the next visit's first key or tap. Until then nothing that
+  could make a sound exists: `app/town/TownSound.ts` is loaded by the press. What is heard is decided in
+  `lib/town-sound.ts` from the hour, the sky and the tile you stand on: air, rain and far thunder by the weather, the
+  sea within 11 tiles of it (a lake within 6), the fountain within 8, birds by day and crickets at night (more where it
+  is green, none in the rain), your own feet once a tile by the ground under them (stone, boardwalk, grass, sand, a
+  room's floor), and two notes as you come through a door. In a room the street is outside the walls. All of it is
+  made in the browser (Web Audio: filtered noise and a few short notes): there are no sound files, nothing is
+  downloaded, and it cost nothing. The sound reads the loop and never writes to it, so the town walks the same with
+  it on, off or broken (`tests/town-sound.test.ts`). `node scripts/town-sound-check.mjs` listens to it in a real
+  browser, on the local build or the live town (`BASE=`): silent until pressed, each thing heard where it should be, a
+  foot a tile, nothing near full scale. It measures; it can't say whether the town sounds good, which takes ears.
 - **No coins, streaks, random rewards or pressure to stay.**
 - **Everything in 8 languages** except what the characters and locals say, which stays English like the rest of the show.
 - Events: `town_open`, `town_first_move`, `town_talk_open`, `town_first_reply`, `town_marker_open`, `town_plan_offer`,
@@ -172,7 +187,8 @@ follows best practices").** The first build was a street seen from the side that
   key is on.
 - People who walk about town: everyone stands where the hour puts them and strolls a tile from it at most (no
   simulation, by design); nobody strolls near you, before your first step, on the plain map or with less motion asked for.
-- Sound, share pictures for a character in town, and a "3 others here now" counter.
+- Share pictures for a character in town, and a "3 others here now" counter.
+- Recorded sound or music: what is heard is made in the browser (see "Sound" under Rules). Nobody speaks aloud.
 - A town line in the daily numbers email, and the town visit in the morning agent loop's script (both live on the Mac).
 - Bot Island's January launch was David's call, and he said go on 2026-12-18 ([shows-plan.md](../shows-plan.md));
   nothing here changes that show.

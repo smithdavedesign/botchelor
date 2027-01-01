@@ -747,6 +747,7 @@ html:has(.town-full) {
 @media (pointer: coarse) {
   .town-hud-btn, .town-out { min-width: 44px; min-height: 44px; justify-content: center; }
   .town-x { width: 44px; height: 44px; }
+  .town-sheet-actions :is(a.button, button.button) { min-height: 44px; }
   .town-figure { width: max(44px, 44px * var(--town-k)); }
   .town-quest ol { gap: var(--space-5); }
   .town-link { position: relative; }
@@ -761,6 +762,8 @@ html:has(.town-full) {
 @media (pointer: coarse) and (width < 480px) {
   .town-hud-left { gap: 0; padding-left: 0; }
   .town-hud-right { padding: 0; }
+  /* One more sign there and the place's name is a single letter: the sound's switch is in Your figure (TownStreet.tsx). */
+  .town-hud-sound { display: none; }
 }
 /* The buttons' names beside their signs, where the bar has the width for them: not with a panel standing beside the map
    until the window is wide enough for both. */
