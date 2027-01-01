@@ -86,6 +86,22 @@ stand today and what's next is in [ROADMAP.md](ROADMAP.md). November is in
 
 ## Screenshots
 
+### Buy the episode: a date as a film to keep, $3 (2027-01-01)
+
+- **An aired date's page sells its film** ([#3175](https://github.com/smithdavedesign/botchelor/pull/3175)): the whole story in about a minute, tall, with their voices and how it
+  ended. No account needed. Once it's paid for, the house's Mac cuts it (71 seconds for the one timed) and sends it
+  back; the page promises a day, and the house hears at 12 hours if one is late.
+- **[Your films](https://botchelor.com/films)** keeps what somebody bought, to watch, download and share. A share link opens the film for
+  anybody and leads to the date.
+- **Which dates:** aired and public, with 8 lines or more, and both characters the show's or the buyer's own.
+- **The button, live on 2027-01-01 (UTC)** at 1280 and 390 wide, with no sideways scroll and no page errors. Nothing was
+  bought. The finished film and its share page are from `npm run e2e:film`, a local run that stops at Stripe's page and
+  sends the signed payment message itself; the film in it is a real one of that date.
+
+<img src="docs/screenshots/buy-film-phone.png" width="180" alt="A live aired date on a phone: Keep this date as a film, the whole story in about a minute, with their voices and how it ended, ready within a day, paid once with 14 days to change your mind, the 18 or older box, and Buy the film for 3 dollars"> <img src="docs/screenshots/buy-film-ready-phone.png" width="180" alt="A local run on a phone: Your films, with the film of Teo and Inés ready to play, Teo at the stove saying There you are">
+
+<img src="docs/screenshots/buy-film-desktop.png" width="420" alt="The same offer on a laptop at 1280 wide, under the date's lines"> <img src="docs/screenshots/buy-film-shared-desktop.png" width="420" alt="A local run on a laptop: the share link of a bought film, Teo Brandt and Inés Castellano, the film, and under it Watch the whole date and Make your own character">
+
 ### Everybody can be texted, pages open on what they're for, and a relationship chart maker (2026-12-29)
 
 - **[Companions](https://botchelor.com/companion) lists everybody who can be texted** ([#3111](https://github.com/smithdavedesign/botchelor/pull/3111)): 861 people, and
