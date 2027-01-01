@@ -1058,8 +1058,8 @@ export default function TownStreet({
 
     if (reached.current === f.id) return;
     reached.current = f.id;
-    // Read mid-sentence: "the loud retro arcade", not "A loud retro arcade".
-    const where = (view.room ? view.room.name : (view.places.find((p) => p.id === f.place && p.slug === f.slug)?.name ?? "")).replace(/^An? /, "the ");
+    // Read mid-sentence: "the loud retro arcade", not "A loud retro arcade", and "the villa", not "The villa".
+    const where = (view.room ? view.room.name : (view.places.find((p) => p.id === f.place && p.slug === f.slug)?.name ?? "")).replace(/^(An?|The) /, "the ");
     const kept = journalMeet(journal, { id: f.id, name: f.name, kind: f.kind === "local" ? "local" : "cast", where, day: new Date().toLocaleDateString("en-CA"), line: f.bubble ?? "", portrait: f.kind === "local" ? null : f.portrait, hue: f.hue ?? 300 });
 
     if (kept !== journal) {
