@@ -7,7 +7,8 @@
  *   quietly, and nothing throws → walking, a foot comes down about once a tile, and not when you stand → by the sea,
  *   at the fountain, in a storm and late at night, each is heard where it should be and not on a quiet street → nothing
  *   is loud enough to clip → pressed again it is silent → left on, it is on again on the next visit once the page is
- *   touched → a small phone's bar keeps the signs it had, and the switch is in Your figure there.
+ *   touched, by a key or by one tap of a finger → coming in by a door with the sound on, its bell is heard whole → a
+ *   small phone's bar keeps the signs it had, and the switch is in Your figure there.
  *
  * Nobody can hear through this script. With SAMPLES=<folder> it saves what it heard in each place (WebM, about 12
  * seconds: standing, walking, standing) and a picture of each (its spectrogram), for ears and eyes.
@@ -58,7 +59,7 @@ const assert = (ok, what) => {
  * recorder's input, every AudioContext made is counted, and so is every sound that plays once (a step, thunder).
  */
 function tap() {
-  const heard = { made: 0, taps: [], once: 0 };
+  const heard = { made: 0, taps: [], once: 0, opening: null };
   const Real = window.AudioContext;
   const connect = AudioNode.prototype.connect;
   const start = AudioBufferSourceNode.prototype.start;
@@ -79,6 +80,19 @@ function tap() {
       connect.call(this, meter);
       connect.call(this, stream);
       heard.taps.push({ meter, stream, ctx: this.context });
+
+      // The first seconds, recorded: a bell rung as the page opens is over before anything outside the page could
+      // start to listen, and the page is too busy opening to be asked in time. The recorder isn't.
+      const early = new MediaRecorder(stream.stream, { mimeType: "audio/webm;codecs=opus", audioBitsPerSecond: 128_000 });
+      const parts = [];
+
+      early.ondataavailable = (e) => parts.push(e.data);
+      early.onstop = () => {
+        heard.opening = new Blob(parts, { type: "audio/webm" });
+      };
+
+      early.start();
+      setTimeout(() => early.stop(), 2500);
     }
 
     return connect.call(this, to, ...rest);
@@ -164,6 +178,39 @@ async function record(p, during) {
   return { out, b64 };
 }
 
+/**
+ * How loud the door bell's two notes (E5 and B5) were at their loudest in what was recorded as the page opened, in
+ * decibels below full scale: each stretch of a twentieth of a second is asked how much of each note is in it.
+ */
+const bellIn = (p) =>
+  p.evaluate(async () => {
+    const h = window.__heard;
+
+    if (!h.opening) return null;
+    const audio = await h.taps[0].ctx.decodeAudioData(await h.opening.arrayBuffer());
+    const x = audio.getChannelData(0);
+    const size = Math.floor(audio.sampleRate / 20);
+
+    return [659.25, 987.77].map((hz) => {
+      const w = (2 * Math.PI * hz) / audio.sampleRate;
+      let most = 0;
+
+      for (let from = 0; from + size <= x.length; from += size >> 1) {
+        let re = 0;
+        let im = 0;
+
+        for (let i = 0; i < size; i++) {
+          re += x[from + i] * Math.cos(w * i);
+          im += x[from + i] * Math.sin(w * i);
+        }
+
+        most = Math.max(most, (2 * Math.hypot(re, im)) / size);
+      }
+
+      return most > 0 ? Math.round(200 * Math.log10(most)) / 10 : -200;
+    });
+  });
+
 const fmt = (m) => (m ? `${m.rms} dB, loudest ${m.peak} dB; low ${m.low}, mid ${m.mid}, high ${m.high}` : "nothing to listen to");
 
 async function main() {
@@ -180,9 +227,12 @@ async function main() {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args: ["--mute-audio"] });
   const thrown = [];
 
-  /** A visitor put on a tile of a street, at an hour of their own clock, under a sky. */
-  const visit = async (scene, screen = WIDE, { on = false } = {}) => {
-    const ctx = await browser.newContext(screen);
+  /**
+   * A visitor put on a tile of a street, at an hour of their own clock, under a sky: the page asked for, and nothing
+   * asked of it yet. (Whatever this script asks of a page, the browser counts as the page being touched.)
+   */
+  const open = async (scene, screen = WIDE, { on = false, from = browser } = {}) => {
+    const ctx = await from.newContext(screen);
 
     await ctx.addCookies([{ name: "bz_adult", value: "1", url: app.base }]);
     await ctx.addInitScript(tap);
@@ -210,6 +260,14 @@ async function main() {
     const res = await p.goto(`${app.base}${address}`);
 
     if (res.status() !== 200) throw new Error(`${address} answered ${res.status()}`);
+
+    return { ctx, p };
+  };
+
+  /** The same, once the street is up at the scene's hour and under its sky. */
+  const visit = async (scene, screen = WIDE, opts = {}) => {
+    const { ctx, p } = await open(scene, screen, opts);
+
     await p.locator('[data-testid="town-you"][data-x]').waitFor({ state: "attached", timeout: 20_000 });
     const phase = scene.hour >= 6 && scene.hour < 12 ? "morning" : scene.hour >= 12 && scene.hour < 18 ? "afternoon" : scene.hour >= 18 && scene.hour < 23 ? "evening" : "late";
 
@@ -321,18 +379,77 @@ async function main() {
 
     console.log("\nleft on, it is on again next time");
     {
-      const { ctx, p } = await visit(SCENES[0], WIDE, { on: true });
+      // A browser that keeps a page silent until it is touched, as the ones people use do (this one, left to itself, doesn't).
+      const strict = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args: ["--mute-audio", "--autoplay-policy=document-user-activation-required"] });
+      const state = (p) => p.evaluate(() => window.__heard.taps[0]?.ctx.state ?? "none");
 
-      await button(p).and(p.locator('[data-sound="on"]')).waitFor({ timeout: 10_000 });
-      assert((await button(p).getAttribute("aria-pressed")) === "true", "the button says on as the page opens");
-      // A browser keeps a page silent until it is touched: the first key opens it.
-      await walk(p, "ArrowDown", 500);
-      await p.waitForFunction(() => window.__heard.taps[0]?.ctx.state === "running", null, { timeout: 10_000 });
-      await p.waitForTimeout(2500);
-      const again = await listen(p, 2);
+      const opens = (p) =>
+        p.waitForFunction(() => window.__heard.taps[0]?.ctx.state === "running", null, { timeout: 5_000 }).then(
+          () => true,
+          () => false,
+        );
 
-      assert(again.rms > -75, `and after the first key it is heard (${again.rms} dB)`);
-      await ctx.close();
+      try {
+        // Nothing is asked of the page until what carries the sound has been made: asking counts as a touch, and a
+        // page that looks touched is let make sound at once.
+        {
+          const { ctx, p } = await open(SCENES[0], WIDE, { on: true, from: strict });
+
+          await p.waitForTimeout(6000);
+          assert((await state(p)) === "suspended", `nothing is heard before the page is touched (${await state(p)})`);
+          assert((await button(p).getAttribute("aria-pressed")) === "true", "the button says on");
+          await walk(p, "ArrowDown", 500);
+          assert(await opens(p), "the first key opens it");
+          await p.waitForTimeout(2500);
+          const again = await listen(p, 2);
+
+          assert(again.rms > -75, `and it is heard (${again.rms} dB)`);
+          await ctx.close();
+        }
+
+        {
+          const { ctx, p } = await open(SCENES[0], PHONE, { on: true, from: strict });
+
+          // Still nothing asked of the page: the tap is the first it knows of anybody. A finger counts as a touch only
+          // when it comes up, so a page that listened for it going down would still be silent after this.
+          await p.waitForTimeout(6000);
+          await p.touchscreen.tap(180, 330);
+          assert(await opens(p), "on a phone, one tap of a finger on the ground opens it");
+          assert((await p.evaluate(() => window.__heard.made)) === 1, "on the one carrier the page made");
+          await ctx.close();
+        }
+      } finally {
+        await strict.close();
+      }
+    }
+
+    console.log("\na door, with the sound left on");
+    {
+      // A browser that lets a page make sound before it is touched, as one does after a press on the page before
+      // (going in by a door is a new page): the bell is the first thing heard.
+      const willing = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args: ["--mute-audio", "--autoplay-policy=no-user-gesture-required"] });
+
+      try {
+        const opening = async (scene) => {
+          const { ctx, p } = await visit(scene, WIDE, { on: true, from: willing });
+
+          await p.waitForFunction(() => window.__heard.opening !== null, null, { timeout: 15_000 });
+          const notes = await bellIn(p);
+
+          await ctx.close();
+
+          return notes;
+        };
+
+        const room = await opening({ name: "a-door", slug: "neon-mile", room: "arcade", hour: 14, weather: "clear" });
+        const street = await opening({ ...SCENES[0], name: "no-door" });
+
+        // Ten decibels: three times what the air and a passing bird put at those two pitches on a street.
+        assert(room[0] > street[0] + 10 && room[1] > street[1] + 10, `coming in by a door the bell's two notes are heard (${room.join(" and ")} dB; opening a street, with no door, ${street.join(" and ")} dB)`);
+        assert(room[0] > -36 && room[1] > -36, `and heard whole, not under the sound still coming up (${room.join(" and ")} dB; a quarter of that would be 12 dB less)`);
+      } finally {
+        await willing.close();
+      }
     }
 
     console.log("\na phone");

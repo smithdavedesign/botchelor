@@ -164,8 +164,11 @@ const REST = 0.15;
 /** Where you are in your stride: how far since the last foot came down, and how long you have stood still. */
 export type Gait = { carry: number; still: number };
 
-/** Standing: the first foot of a walk lands half a stride in, so a single tap of a key is heard. */
-export const STANDING: Gait = { carry: STRIDE / 2, still: 0 };
+/**
+ * Standing: the first foot of a walk lands a quarter of a stride in (a twentieth of a second at a walk), so a tap of a
+ * key is heard. Half a stride took a tenth of a second, longer than a quick tap.
+ */
+export const STANDING: Gait = { carry: STRIDE * 0.75, still: 0 };
 
 /** A stretch walked: how many feet came down over it, and where it leaves you in your stride. */
 export type Walked = { gait: Gait; steps: number };

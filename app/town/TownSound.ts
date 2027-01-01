@@ -51,6 +51,8 @@ type Cricket = { gate: GainNode; next: number; every: number };
 type Engine = {
   ctx: AudioContext;
   master: GainNode;
+  /** Past the master, which is still coming up as a page opens: what rings as you arrive (a door) is heard whole. */
+  bell: AudioNode;
   white: AudioBuffer;
   brown: AudioBuffer;
   levels: Record<"wind" | "rain" | "sea" | "fountain" | "crickets", GainNode>;
@@ -83,10 +85,12 @@ function noise(ctx: AudioContext, seconds: number, brown: boolean): AudioBuffer 
 
   const fade = Math.floor(ctx.sampleRate * SEAM);
 
+  // The two stretches have nothing to do with each other, so they are mixed by the square roots: a straight mix of
+  // unrelated noise is 3 dB down in the middle, a dip every few seconds.
   for (let i = 0; i < fade; i++) {
     const k = i / fade;
 
-    data[i] = data[i] * k + data[n - fade + i] * (1 - k);
+    data[i] = data[i] * Math.sqrt(k) + data[n - fade + i] * Math.sqrt(1 - k);
   }
 
   return buffer;
@@ -133,8 +137,7 @@ function sway(ctx: AudioContext, hz: number, depth: number, target: AudioParam, 
   osc.start(ctx.currentTime + after);
 }
 
-function build(): Engine {
-  const ctx = new AudioContext();
+function build(ctx: AudioContext): Engine {
   const master = gain(ctx, 0);
   // The last thing before the speakers: whatever piles up (a step in a storm) is held under full scale.
   const limit = ctx.createDynamicsCompressor();
@@ -195,17 +198,19 @@ function build(): Engine {
     return { gate, next: 0, every: c.every };
   });
 
-  const made: Engine = { ctx, master, white, brown, levels, crickets, mix: QUIET, nextBird: 0, nextThunder: 0, left: true };
+  const made: Engine = { ctx, master, bell: limit, white, brown, levels, crickets, mix: QUIET, nextBird: 0, nextThunder: 0, left: true };
 
   setInterval(() => tick(made), 250);
 
-  // A browser keeps sound shut until the page is touched: the first key or tap opens it. And a tab nobody looks at is silent.
+  // A browser keeps sound shut until the page is touched, and what counts as a touch differs: a key or a mouse button
+  // going down, but for a finger only its coming up. And a phone call or another app leaves the sound "interrupted",
+  // which only a touch ends. So every one of them opens it again, from whatever state isn't running.
   const wake = () => {
-    if (users > 0 && ctx.state === "suspended" && !document.hidden) void ctx.resume().catch(soft("town sound: resume"));
+    if (users > 0 && ctx.state !== "running" && !document.hidden) void ctx.resume().catch(soft("town sound: resume"));
   };
 
-  window.addEventListener("pointerdown", wake, { capture: true, passive: true });
-  window.addEventListener("keydown", wake, { capture: true, passive: true });
+  for (const touch of ["pointerdown", "pointerup", "touchend", "click", "keydown"]) window.addEventListener(touch, wake, { capture: true, passive: true });
+  // A tab nobody looks at is silent.
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) void ctx.suspend().catch(soft("town sound: suspend"));
     else wake();
@@ -369,9 +374,9 @@ function door(e: Engine): void {
 
     osc.frequency.value = hz;
     env.gain.setValueAtTime(0, t);
-    env.gain.linearRampToValueAtTime(LEVEL.door, t + 0.005);
+    env.gain.linearRampToValueAtTime(LEVEL.door * MASTER, t + 0.005);
     env.gain.exponentialRampToValueAtTime(0.001, t + 0.6);
-    osc.connect(env).connect(e.master);
+    osc.connect(env).connect(e.bell);
     osc.start(t);
     osc.stop(t + 0.65);
     osc.onended = () => env.disconnect();
@@ -390,14 +395,13 @@ function setMix(e: Engine, mix: SoundMix): void {
 }
 
 /**
- * Turns the town's sound on, or null where the browser can't make any. Call it from a press or a key: until the page
- * has been touched a browser keeps it shut, and it opens by itself on the first touch after.
+ * Turns the town's sound on, on what carries sound for this page (the page makes it, inside the press that asked for
+ * the sound: app/town/TownStreet.tsx soundCarrier). Null if the browser wouldn't build it. Where the sound was on from
+ * last time nothing was pressed, and it opens by itself on the first touch.
  */
-export function startTownSound(): TownSoundHandle | null {
-  if (!("AudioContext" in window)) return null;
-
+export function startTownSound(ctx: AudioContext): TownSoundHandle | null {
   try {
-    engine ??= build();
+    engine ??= build(ctx);
   } catch {
     return null;
   }

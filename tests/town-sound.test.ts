@@ -201,15 +201,27 @@ describe("your feet", () => {
     expect(steps).toBeLessThanOrEqual(Math.ceil(WALK_TILES_PER_SECOND * 10) + 1);
   });
 
-  it("the first foot of a walk lands half a stride in, so one tap of a key is heard", () => {
-    const tap = walkOn(STANDING, STRIDE / 2, FIXED_STEP);
+  it("the first foot of a walk lands a quarter of a stride in, so a quick tap of a key is heard", () => {
+    const tap = walkOn(STANDING, STRIDE / 4, FIXED_STEP);
 
     expect(tap.steps).toBe(1);
-    expect(walkOn(STANDING, STRIDE / 2 - 1, FIXED_STEP).steps).toBe(0);
+    expect(walkOn(STANDING, STRIDE / 4 - 1, FIXED_STEP).steps).toBe(0);
+    // A tap of a fifteenth of a second, four of the loop's steps: shorter than a tenth of a second, and it still lands a foot.
+    let gait = STANDING;
+    let steps = 0;
+
+    for (let i = 0; i < 4; i++) {
+      const w = walkOn(gait, WALK_TILES_PER_SECOND * TILE * FIXED_STEP, FIXED_STEP);
+
+      gait = w.gait;
+      steps += w.steps;
+    }
+
+    expect(steps).toBe(1);
   });
 
   it("a frame that shows no movement is not a stop; standing for a moment is", () => {
-    const mid = walkOn(STANDING, STRIDE * 0.75, FIXED_STEP).gait;
+    const mid = walkOn(STANDING, STRIDE * 0.5, FIXED_STEP).gait;
     const hiccup = walkOn(mid, 0, FIXED_STEP).gait;
 
     expect(hiccup.carry).toBe(mid.carry);
@@ -268,6 +280,21 @@ describe("how the page uses it", () => {
     expect(street).toContain('className="town-hud-btn town-hud-sound"');
     expect(street).toContain('data-track="town-sound-sheet"');
     expect(street).toContain('{sound ? t("Turn the sound off") : t("Turn the sound on")}');
+  });
+
+  it("what carries the sound is opened inside the press, by the page; the sound's own code never makes one", () => {
+    const toggle = street.slice(street.indexOf("function toggleSound("), street.indexOf("// When whatever was over the map closes"));
+
+    expect(toggle).toContain("soundCarrier()?.resume()");
+    expect(street.match(/new AudioContext\(/g)).toHaveLength(1);
+    expect(engine).not.toContain("new AudioContext");
+    expect(engine).toContain("export function startTownSound(ctx: AudioContext)");
+  });
+
+  it("any touch opens it again: a finger counts only when it comes up, and a phone call leaves it neither running nor suspended", () => {
+    expect(engine).toContain('["pointerdown", "pointerup", "touchend", "click", "keydown"]');
+    expect(engine).toContain('ctx.state !== "running"');
+    expect(engine).not.toContain('ctx.state === "suspended"');
   });
 
   it("it never writes to the loop: the town walks the same with the sound on, off or broken", () => {

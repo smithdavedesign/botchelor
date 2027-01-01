@@ -157,7 +157,9 @@ follows best practices").** The first build was a street seen from the side that
 - **Sound is off until somebody asks.** The bar's Sound button turns it on (`aria-pressed`; on a small phone, whose bar
   has no room for one more sign beside the place's name, the switch is in Your figure). The choice is kept on the
   device (`bz_town_sound`), and a browser lets it start on the next visit's first key or tap. Until then nothing that
-  could make a sound exists: `app/town/TownSound.ts` is loaded by the press. What is heard is decided in
+  could make a sound exists: `app/town/TownSound.ts` is loaded by the press, and what carries the sound is made by the
+  page inside the press, because some browsers let sound start only from there. Any touch opens it again (a finger
+  counts when it comes up; after a phone call a phone leaves it interrupted). What is heard is decided in
   `lib/town-sound.ts` from the hour, the sky and the tile you stand on: air, rain and far thunder by the weather, the
   sea within 11 tiles of it (a lake within 6), the fountain within 8, birds by day and crickets at night (more where it
   is green, none in the rain), your own feet once a tile by the ground under them (stone, boardwalk, grass, sand, a

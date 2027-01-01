@@ -45,6 +45,25 @@ const AT_KEY = "bz_town_at";
 /** "1" once the visitor has turned the town's sound on, kept on this device: the town is silent until somebody asks. */
 const SOUND_KEY = "bz_town_sound";
 
+/**
+ * What carries the sound (an AudioContext, the browser's own): one for the page, made the first time the sound is
+ * wanted and never before. Made here and not by the sound's code (TownSound.ts), because that is only loaded after the
+ * press, and some browsers let sound start only from inside the press that asked for it. Null where a browser has none.
+ */
+let carrier: AudioContext | null = null;
+
+function soundCarrier(): AudioContext | null {
+  if (carrier || !("AudioContext" in window)) return carrier;
+
+  try {
+    carrier = new AudioContext();
+  } catch {
+    carrier = null;
+  }
+
+  return carrier;
+}
+
 /** A room's mat as a door (TownGame's doors): standing on it, the action button takes you back out onto the street. */
 const ROOM_OUT = "room:out";
 
@@ -631,13 +650,16 @@ export default function TownStreet({
   }
 
   /**
-   * The sound on or off, kept for next time. The press itself is what lets a browser make sound at all. From the bar
-   * the map takes the keys back; from the sheet (a phone's bar has no room for the button) the sheet keeps them.
+   * The sound on or off, kept for next time. What carries it is opened here, inside the press (soundCarrier says why).
+   * `bar` is the bar's button when it was pressed there: pressed with the keyboard it has the keys, and hands them back
+   * to the map; a mouse leaves them where they were (the chat beside the map).
    */
-  function toggleSound(fromBar = true) {
+  function toggleSound(bar?: HTMLElement) {
     const on = !sound;
 
     ringIn.current = false;
+
+    if (on) void soundCarrier()?.resume().catch(soft("town: sound"));
     setSound(on);
 
     try {
@@ -647,7 +669,7 @@ export default function TownStreet({
       /* storage blocked: on for this visit */
     }
 
-    if (fromBar) toMap();
+    if (bar && document.activeElement === bar) toMap();
   }
 
   // When whatever was over the map closes, the map takes the keys again, so the arrows walk at once.
@@ -885,7 +907,9 @@ export default function TownStreet({
       .then((m) => m.startTownSound, soft("town: sound", null))
       .then((start) => {
         if (dead) return;
-        handle = start ? start() : null;
+        const ctx = soundCarrier();
+
+        handle = start && ctx ? start(ctx) : null;
 
         // A browser that can't make sound: off as well.
         if (!handle) return setSound(false);
@@ -1680,7 +1704,7 @@ export default function TownStreet({
             </button>
             {/* Off until pressed: nobody's town makes a sound they didn't ask for. Pressed with the mouse it takes no focus, like the
                 story's. A small phone's bar has no room for it beside the place's name (app/ux/town.css): there it is in Your figure. */}
-            <button type="button" className="town-hud-btn town-hud-sound" aria-label={t("Sound")} title={t("Sound")} aria-pressed={sound} onMouseDown={(e) => e.preventDefault()} onClick={() => toggleSound()} data-track="town-sound" data-sound={sound ? "on" : "off"}>
+            <button type="button" className="town-hud-btn town-hud-sound" aria-label={t("Sound")} title={t("Sound")} aria-pressed={sound} onMouseDown={(e) => e.preventDefault()} onClick={(e) => toggleSound(e.currentTarget)} data-track="town-sound" data-sound={sound ? "on" : "off"}>
               <Glyph name={sound ? "sound" : "mute"} />
               <span className="town-hud-label">{t("Sound")}</span>
             </button>
@@ -2196,7 +2220,7 @@ export default function TownStreet({
           <h3 className="kicker">{t("Sound")}</h3>
           <p className="muted small">{t("The weather, the sea, and your own steps. It is made in your browser as you walk, and whether it is on is remembered on this device.")}</p>
           <p className="town-sheet-actions">
-            <button type="button" className="button secondary" onClick={() => toggleSound(false)} data-track="town-sound-sheet" data-sound={sound ? "on" : "off"}>
+            <button type="button" className="button secondary" onClick={() => toggleSound()} data-track="town-sound-sheet" data-sound={sound ? "on" : "off"}>
               {sound ? t("Turn the sound off") : t("Turn the sound on")}
             </button>
           </p>
