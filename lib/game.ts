@@ -1294,7 +1294,7 @@ export type PublicCharacter = {
  * itself. Null for an unknown id, and for one off the show (lib/brought.ts) unless `viewer` owns it.
  */
 export async function getPublicCharacter(db: Db, id: string, viewer: string | null = null): Promise<PublicCharacter | null> {
-  // One statement, its approved portrait and clip included (approvedPortraitId, approvedClipId, approvedClipIsVideo):
+  // One statement, its approved portrait and clip included (approvedPortraitId, approvedClipIsVideo):
   // three round trips in a row were most of a character page's first wait (2026-11-04 performance audit). Whether the
   // clip is a video comes from its url's first 16 characters, so the stored video isn't read (lib/assets.ts).
   const { rows } = await db.query<

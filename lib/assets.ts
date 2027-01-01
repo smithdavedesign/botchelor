@@ -231,17 +231,6 @@ export async function latestClip(db: Db, characterId: string): Promise<Character
   return rows[0] ?? null;
 }
 
-/** The id of a character's newest APPROVED pg clip, or null (for rendering the video on the public card). */
-export async function approvedClipId(db: Db, characterId: string): Promise<string | null> {
-  const { rows } = await db.query<{ id: string }>(
-    `select id from character_assets
-      where character_id = $1 and kind = 'clip' and review_status = 'approved' and url is not null and content_rating = 'pg'
-      order by created_at desc limit 1`,
-    [characterId],
-  );
-  return rows[0]?.id ?? null;
-}
-
 /**
  * Whether a character's newest approved clip is a playable video stored with us (a Veo clip, lib/video.ts) or
  * only a still (a clip from the retired Sora era, whose MP4 lived with OpenAI). Told from the url's first 16 characters,

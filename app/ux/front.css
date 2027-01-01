@@ -663,17 +663,6 @@ body:has(.home-open--arc) .season-strip {
   color: var(--on-photo);
   text-wrap: balance;
 }
-.home-open-tonight {
-  font-size: var(--text-sm);
-}
-.home-open-quiet {
-  color: rgba(255, 255, 255, 0.82);
-}
-.home-open-chip {
-  background: color-mix(in srgb, var(--accent) 30%, transparent);
-  color: var(--on-photo);
-  vertical-align: 0.05em;
-}
 .home-open-calls {
   display: flex;
   flex-wrap: wrap;
@@ -690,20 +679,6 @@ body:has(.home-open--arc) .season-strip {
   gap: 0.5rem;
   min-height: 3rem;
   margin-top: 0;
-}
-.home-open-second {
-  display: inline-flex;
-  align-items: center;
-  min-height: 2.75rem;
-  color: var(--on-photo);
-  font-weight: 600;
-  text-decoration: underline;
-  text-decoration-color: rgba(255, 255, 255, 0.5);
-  text-underline-offset: 0.2em;
-}
-.home-open-next {
-  font-size: var(--text-sm);
-  color: rgba(255, 255, 255, 0.8);
 }
 .home-open-fine {
   font-size: var(--text-2xs);

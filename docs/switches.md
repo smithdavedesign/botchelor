@@ -109,7 +109,7 @@ another name shows up as a value: its doc says how it defaults.
 | `FANTASY` | `lib/fantasy.ts` | - | docs/show-nights.md |
 | `FEATURE_REQUESTS` | `lib/feature-requests.ts` | show.yaml | docs/persona-ext.md |
 | `FOLLOW_UP_TEXTS` | `lib/follow-up-texts.ts` | show.yaml | docs/companions.md, docs/hosting.md |
-| `GUEST_CHECKOUT` | `lib/guest-checkout.ts` | show.yaml | docs/accounts-and-byok.md, docs/agents/payments-and-money.md |
+| `GUEST_CHECKOUT` | `lib/guest-checkout.ts` | show.yaml | README.md, docs/accounts-and-byok.md +1 |
 | `HOME_EXPRESS_BOX` | `lib/home-clip.ts` | show.yaml | docs/flows.md, docs/hosting.md |
 | `HOME_HERO_CLIP` | `lib/home-clip.ts` | show.yaml | docs/flows.md, docs/hosting.md |
 | `HOME_OPEN` | `lib/home-open.ts` | - | README.md, docs/hosting.md |
@@ -196,7 +196,7 @@ another name shows up as a value: its doc says how it defaults.
 | `BOT_ISLAND` | `lib/bot-island-config.ts` | show.yaml | ROADMAP.md, docs/PRDs/heartsease-world.md +7 |
 | `BOTCHELOR_INLINE_GENERATION` | `lib/jobs.ts` | - | docs/agent-visitor-test.md, docs/history/roadmap-to-2026-10-16.md |
 | `COMPANION_DEBUG` | `lib/companion.ts` | - | **nowhere else** |
-| `COMPANION_OPEN` | `lib/companion-shared.ts` | show.yaml | docs/agents/mcp-and-agents.md, docs/companions.md +3 |
+| `COMPANION_OPEN` | `lib/companion-shared.ts` | show.yaml, app.yaml | docs/agents/mcp-and-agents.md, docs/companions.md +3 |
 | `CSP_ENFORCE` | `lib/security-headers.ts` | show.yaml, app.yaml | docs/agents/architecture.md, docs/agents/safety-and-moderation.md |
 | `DATE_ERRANDS` | `lib/date-errand.ts` | show.yaml | docs/date-quality.md |
 | `DATE_INTERRUPTIONS` | `lib/date-interruption.ts` | show.yaml | docs/date-quality.md |
@@ -289,9 +289,9 @@ another name shows up as a value: its doc says how it defaults.
 | `DEEPGRAM_STT_MODEL` | `lib/companion-live.ts` | - | docs/companions.md |
 | `DEPLOY_ENV` | `lib/deploy.ts` | show.yaml, app.yaml | GROWTH.md, LAUNCH-READY.md +8 |
 | `DID_API_KEY` | `lib/live-face/compare.ts` | - | **nowhere else** |
-| `DIDIT_API_KEY` | `lib/adult/age-check.ts` | show.yaml | docs/after-dark.md, docs/runbooks/rotate-keys.md |
-| `DIDIT_WEBHOOK_SECRET` | `lib/adult/age-check.ts` | show.yaml | docs/after-dark.md, docs/runbooks/rotate-keys.md |
-| `DIDIT_WORKFLOW_ID` | `lib/adult/age-check.ts` | show.yaml | docs/after-dark.md |
+| `DIDIT_API_KEY` | `lib/adult/age-check.ts` | show.yaml, app.yaml | docs/after-dark.md, docs/runbooks/rotate-keys.md |
+| `DIDIT_WEBHOOK_SECRET` | `lib/adult/age-check.ts` | show.yaml, app.yaml | docs/after-dark.md, docs/runbooks/rotate-keys.md |
+| `DIDIT_WORKFLOW_ID` | `lib/adult/age-check.ts` | show.yaml, app.yaml | docs/after-dark.md |
 | `DISCORD_APP_SECRET` | `lib/discord-app.ts` | show.yaml | docs/agents/companion-and-chat.md, docs/agents/growth-and-seo.md +1 |
 | `DISCORD_APP_TOKEN` | `lib/discord-app.ts` | show.yaml | docs/agents/companion-and-chat.md, docs/agents/growth-and-seo.md +1 |
 | `DISCORD_INVITE_URL` | `lib/discord.ts` | show.yaml | BUILD.md, docs/company.md +2 |
@@ -308,7 +308,7 @@ another name shows up as a value: its doc says how it defaults.
 | `EMBED_MODEL` | `lib/originality-concept.ts` | - | BUILD.md |
 | `EMBED_URL` | `lib/originality-concept.ts` | - | BUILD.md |
 | `EVAL_GOOGLE_API_KEY` | `app/api/jobs/eval/route.ts` | show.yaml | docs/date-quality.md, docs/history/roadmap-to-2026-10-16.md +1 |
-| `EXPIRE_INACTIVE` | `lib/retention.ts` | - | docs/data-plan.md |
+| `EXPIRE_INACTIVE` | `lib/retention.ts` | show.yaml | docs/data-plan.md |
 | `FACE_KIT_PER_DAY` | `lib/face-kit.ts` | - | docs/PRDs/digital-human.md, docs/companions.md +1 |
 | `FAST_FIRST_LINE` | `lib/fast-date.ts` | show.yaml | docs/date-quality.md, docs/hosting.md |
 | `FEATURE_BUILDS_PER_WEEK` | `lib/feature-requests.ts` | show.yaml | docs/PRDs/cross-mode-memory.md, docs/persona-ext.md |
@@ -333,7 +333,7 @@ another name shows up as a value: its doc says how it defaults.
 | `IMPORT_HISTORY_MODEL` | `lib/import-history-reader.ts` | - | docs/flows.md, docs/hosting.md |
 | `INDEXNOW_KEY` | `lib/indexnow.ts` | show.yaml | BUILD.md, docs/agents/growth-and-seo.md +2 |
 | `JOB_RUNNER` | `lib/ops-log.ts` | - | docs/hosting.md |
-| `KEY_ENCRYPTION_SECRET` | `lib/key-crypto.ts` | show.yaml | docs/PRDs/agent-world.md, docs/PRDs/connections.md +5 |
+| `KEY_ENCRYPTION_SECRET` | `lib/key-crypto.ts` | show.yaml, app.yaml | docs/PRDs/agent-world.md, docs/PRDs/connections.md +5 |
 | `LIFE_DAYS_PER_DAY` | `lib/life-days.ts` | show.yaml | docs/PRDs/cross-mode-memory.md |
 | `LIVE_FACE_BBOX_SHIFT` | `lib/live-face/index.ts` | - | docs/PRDs/digital-human.md |
 | `LIVE_FACE_ENDPOINT` | `lib/live-face/musetalk.ts` | show.yaml | docs/PRDs/digital-human.md, docs/companions.md |
@@ -361,7 +361,7 @@ another name shows up as a value: its doc says how it defaults.
 | `MEMORY_EMBED_DAILY_CAP` | `lib/originality-concept.ts` | show.yaml | docs/companions.md, docs/costs.md +1 |
 | `NAME` | `lib/after-dark-host.ts` | show.yaml | AGENTS.md, docs/agents/hosting-and-ops.md +4 |
 | `NEWSLETTER_DAILY_CAP` | `lib/newsletter.ts` | show.yaml | docs/agents/growth-and-seo.md, docs/newsletter.md |
-| `NEWSLETTER_POSTAL_ADDRESS` | `lib/newsletter.ts` | show.yaml | docs/agents/growth-and-seo.md, docs/newsletter.md |
+| `NEWSLETTER_POSTAL_ADDRESS` | `lib/newsletter.ts` | show.yaml | docs/agents/growth-and-seo.md, docs/company.md +1 |
 | `NEXT_PUBLIC_DEPLOY_ENV` | `app/funnel.ts` | - | GROWTH.md, LAUNCH-READY.md |
 | `NEXT_PUBLIC_GA_ID` | `lib/tracking.ts` | show.yaml, app.yaml | BUILD.md, docs/after-dark-hosting.md +2 |
 | `NEXT_PUBLIC_GTM_ID` | `lib/tracking.ts` | app.yaml | docs/after-dark-hosting.md, docs/agents/growth-and-seo.md +1 |
@@ -378,7 +378,7 @@ another name shows up as a value: its doc says how it defaults.
 | `PERSONA_EXT_OFF` | `lib/persona-ext-host.ts` | show.yaml | docs/PRDs/cross-mode-memory.md, docs/persona-ext.md |
 | `PGLITE_DIR` | `lib/db.ts` | - | BUILD.md, docs/agents/database.md |
 | `PREMIERE_HOUR_UTC` | `lib/premiere-clock.ts` | show.yaml | docs/season-page.md, docs/seasons.md +1 |
-| `REPLICATE_API_TOKEN` | `lib/adult/settings.ts` | show.yaml | docs/after-dark-costs.md, docs/after-dark-hosting.md +2 |
+| `REPLICATE_API_TOKEN` | `lib/adult/settings.ts` | show.yaml, app.yaml | docs/after-dark-costs.md, docs/after-dark-hosting.md +2 |
 | `REPORT_ALERT_WEBHOOK` | `lib/content-reports.ts` +1 | show.yaml, app.yaml | docs/agents/payments-and-money.md, docs/analytics.md +6 |
 | `RESEND_API_KEY` | `lib/email.ts` | show.yaml, app.yaml | BUILD.md, docs/after-dark-hosting.md +6 |
 | `RUNPOD_API_KEY` | `lib/live-face/ditto.ts` +1 | show.yaml | docs/PRDs/digital-human.md, docs/companions.md +1 |

@@ -166,4 +166,4 @@ On the live site:
 1. **The Stripe payment link:** done. `STRIPE_PAYMENT_LINK` and `STRIPE_WEBHOOK_SECRET` are set on the show app on
    DigitalOcean (`docs/hosting.md`); a new link only needs those two changed there.
 2. **The domain:** done. botchelor.com is the site's domain (DNS at Cloudflare → DigitalOcean).
-3. **Optional:** make the GitHub repo public if you'd like issues as a contact route, then add the link (see Decisions).
+3. **The GitHub repo:** done. It has been public since 2026-11-14.

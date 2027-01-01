@@ -1,6 +1,5 @@
-/* One filter style for the whole site (UX round B, 2026-11-07): pills with an optional count (.filter-n) and "new" mark
-   (.filter-new), as links (aria-current="true") or toggle buttons (aria-pressed="true"). Used by the reviews,
-   notifications and companions filters. On a phone the row scrolls sideways, edge to edge, instead of stacking. */
+/* One filter style for the whole site (UX round B, 2026-11-07): pills with an optional count (.filter-n), as
+   links (aria-current="true") or toggle buttons (aria-pressed="true"). Used by the reviews, notifications and companions filters. On a phone the row scrolls sideways, edge to edge, instead of stacking. */
 .filter-pills {
   display: flex;
   flex-wrap: wrap;
@@ -38,14 +37,6 @@
 .filter-n {
   color: var(--muted);
   font-weight: 500;
-}
-.filter-new {
-  padding: 0 0.4rem;
-  border-radius: 999px;
-  border: 1px solid var(--accent);
-  color: var(--accent-text);
-  font-size: var(--text-2xs);
-  font-weight: 700;
 }
 @media (max-width: 720px) {
   .filter-pills {
