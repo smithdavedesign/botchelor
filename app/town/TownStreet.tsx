@@ -2155,7 +2155,7 @@ export default function TownStreet({
               </>
             )}
             {placeOpen.kind === "villa" && <p>{t("Bot Island's villa. The islanders are in there this month.")}</p>}
-            {placeOpen.kind === "venue" && roomOfVenue(placeOpen.id) && (
+            {(placeOpen.kind === "venue" || placeOpen.kind === "villa") && roomOfVenue(placeOpen.id) && (
               <p className="town-sheet-actions">
                 <a className="button" href={`/town/${placeOpen.slug}/in/${roomOfVenue(placeOpen.id)}`} onClick={() => queueEvent("town_room_enter", { room: roomOfVenue(placeOpen.id) })}>
                   {t("Go in")}
@@ -2204,7 +2204,8 @@ export default function TownStreet({
             {placeOpen.href && (
               <p className="town-sheet-actions">
                 <Link className="button secondary" href={placeOpen.href}>
-                  {t("Step inside")}
+                  {/* The villa's own door is Go in, above (a room you walk into): this one is the show's page. */}
+                  {placeOpen.kind === "villa" ? t("Watch Bot Island") : t("Step inside")}
                 </Link>
               </p>
             )}

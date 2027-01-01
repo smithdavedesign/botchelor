@@ -23,17 +23,19 @@ type Props = { params: Promise<{ slug: string; room: string }>; searchParams: Pr
 /** The room an address names, if it is one of this street's. */
 const roomOf = (slug: string, room: string): RoomId | null => ROOM_IDS.find((id) => id === room && buildRoom(id).slug === slug) ?? null;
 
-export async function generateMetadata(): Promise<Metadata> {
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const t = await getMetaT();
+  const { slug, room } = await params;
 
   // A room is a step off its street: the street is the page to be found by, so a room is left out of search.
-  return { title: t("Inside, on Neon Mile · Heartsease-on-Sea"), robots: { index: false, follow: true } };
+  return { title: roomOf(slug, room) === "villa" ? t("Inside the villa · Heartsease-on-Sea") : t("Inside, on Neon Mile · Heartsease-on-Sea"), robots: { index: false, follow: true } };
 }
 
 /**
- * A room you walk into off Neon Mile (the town-art lab's SPEC-F): the arcade or the late-night diner, drawn by the same
- * component as a street (TownStreet) with the room's view (lib/town-room.ts). Whoever the hour puts at that venue is
- * standing in it; the mat by the door takes you back out onto the street, on its doorstep. ?t=<phase> pins the hour.
+ * A room you walk into (the town-art lab's SPEC-F): the arcade or the late-night diner off Neon Mile, or Bot Island's
+ * villa off the Front while that show runs (no page the rest of the year), drawn by the same component as a street
+ * (TownStreet) with the room's view (lib/town-room.ts). Whoever the hour puts at that place is standing in it; the mat
+ * by the door takes you back out onto the street, on its doorstep. ?t=<phase> pins the hour.
  */
 export default async function TownRoomPage({ params, searchParams }: Props) {
   const { slug, room: asked } = await params;

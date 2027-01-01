@@ -1,11 +1,12 @@
 /**
- * The two rooms you walk into (the town-art lab's SPEC-F, roadmap step 5): the arcade and the late-night diner on Neon
- * Mile. Each is a small map of its own, in the street's own letters (lib/town-walk.ts) plus a floor and a wall, laid out
- * by hand here and baked into a ground picture of its own like the street's. Pure: no database, no clock.
+ * The rooms you walk into (the town-art lab's SPEC-F, roadmap step 5): the arcade and the late-night diner on Neon
+ * Mile, and Bot Island's villa at the end of the Front while that show runs. Each is a small map of its own, in the
+ * street's own letters (lib/town-walk.ts) plus a floor and a wall, laid out by hand here and baked into a ground picture
+ * of its own like the street's. Pure: no database, no clock.
  *
  * A room's page is drawn by the same street component (app/town/TownStreet.tsx) with the room's view: the people the
- * hour puts at that venue stand on its spots, the lit cabinet is a place you walk up to, and the mat is the way out.
- * The layouts are this show's own and copy no game's interiors.
+ * hour puts at that place stand on its spots, the lit cabinet is a place you walk up to, and the mat is the way out.
+ * The layouts are this show's own and copy no game's interiors and no other show's set.
  */
 import type { WorldDecor } from "./town-world";
 import type { Tile, WorldMap } from "./town-walk";
@@ -14,12 +15,12 @@ import type { Tile, WorldMap } from "./town-walk";
 export const ROOM_FLOOR = "i";
 export const ROOM_WALL = "W";
 
-export type RoomId = "arcade" | "diner";
+export type RoomId = "arcade" | "diner" | "villa";
 export type Room = WorldMap & {
   id: RoomId;
   /** The room itself, its walls included, inside the map: the rest of the map is the dark outside. */
   inner: { tx: number; ty: number; cols: number; rows: number };
-  /** The venue it is the inside of (lib/social/world.ts) and the street it's on. */
+  /** The place it is the inside of (a venue of lib/social/world.ts, or the villa: lib/town-map.ts VILLA_SPOT) and the street it's on. */
   venue: string;
   slug: string;
   /** Everything standing on the floor, by the name of its picture (docs/town-art.md). */
@@ -30,15 +31,21 @@ export type Room = WorldMap & {
   cabinet: { tx: number; ty: number; front: Tile } | null;
   /** Where the people the hour puts at this venue stand, in the order they are filled. */
   spots: Tile[];
+  /**
+   * The street shows this place's own people behind a gate (the villa's islanders): only they are in the room, and
+   * whoever the town has stood outside it (a show night's crowd) stays outside.
+   */
+  gated: boolean;
 };
 
 /**
  * Each room drawn as letters, a tile each, with what each letter stands for. A run of one letter (across, then down as
  * far as the same run repeats) is one thing of that size: "TT" is one counter two tiles wide.
  */
-const PLANS: Record<RoomId, { venue: string; plan: readonly string[]; key: Record<string, string>; spots: readonly [number, number][] }> = {
+const PLANS: Record<RoomId, { venue: string; slug: string; gated?: true; plan: readonly string[]; key: Record<string, string>; spots: readonly [number, number][] }> = {
   arcade: {
     venue: "retro_arcade",
+    slug: "neon-mile",
     plan: [
       "WWWWWWWWWWWWW", //
       "WWWWWWWWWWWWW",
@@ -61,6 +68,7 @@ const PLANS: Record<RoomId, { venue: string; plan: readonly string[]; key: Recor
   },
   diner: {
     venue: "late_night_diner",
+    slug: "neon-mile",
     plan: [
       "WWWWWWWWWWW", //
       "WWWWWWWWWWW",
@@ -81,12 +89,45 @@ const PLANS: Record<RoomId, { venue: string; plan: readonly string[]; key: Recor
       [4, 6],
     ],
   },
+  // The villa's one big room: the breakfast bar and its stools, the sofa everybody ends up on with the low table in
+  // front of it, the daybed somebody is always asleep on, two palms, and a suitcase nobody has unpacked. Ten places to
+  // stand: eight islanders, whoever walks in later, and one over.
+  villa: {
+    venue: "the_villa",
+    slug: "the-front",
+    gated: true,
+    plan: [
+      "WWWWWWWWWWWWWWW", //
+      "WWWWWWWWWWWWWWW",
+      "WBBBBiiiiiiPYYW",
+      "WiqiqiiiiiiiYYW",
+      "WiiiiiiiiiiiiiW",
+      "WPiiiSSSSiiiiiW",
+      "WiiiiittiiiiiiW",
+      "WiiiiiiiiiiiiiW",
+      "WiiiiiiMiciiiiW",
+      "WWWWWWWDWWWWWWW",
+    ],
+    key: { B: "in.bar", q: "in.stool", P: "in.palm", Y: "in.daybed", S: "in.sofa", t: "in.table", c: "in.case", D: "doorway" },
+    spots: [
+      [6, 3],
+      [9, 6],
+      [3, 4],
+      [10, 3],
+      [4, 6],
+      [11, 5],
+      [2, 7],
+      [12, 7],
+      [8, 4],
+      [5, 8],
+    ],
+  },
 };
 
 export const ROOM_IDS = Object.keys(PLANS) as RoomId[];
 
 /**
- * What the page needs of the room it is drawing (lib/town-room.ts townRoom): which room, the venue it is the inside of
+ * What the page needs of the room it is drawing (lib/town-room.ts townRoom): which room, the place it is the inside of
  * and its name, the mat that takes you back out, and the cabinet.
  */
 export type TownRoomView = { id: RoomId; venue: string; name: string; mat: Tile; cabinet: Room["cabinet"] };
@@ -101,7 +142,7 @@ export const ROOM_FIELD = { cols: 40, rows: 32 } as const;
 /** A room's own size in tiles, its walls included: the page zooms in until it fills the window (lib/town-walk.ts viewScale). */
 export const roomSize = (id: RoomId): { cols: number; rows: number } => ({ cols: PLANS[id].plan[0].length, rows: PLANS[id].plan.length });
 
-/** The room a venue opens onto, if it has one. */
+/** The room a place opens onto, if it has one: a venue's id, or the villa's (lib/town-map.ts VILLA_SPOT). */
 export const roomOfVenue = (venue: string): RoomId | null => ROOM_IDS.find((id) => PLANS[id].venue === venue) ?? null;
 
 /** The runs of one letter in a plan, as boxes: across first, then down while the same run repeats under it. */
@@ -123,7 +164,7 @@ function boxes(plan: readonly string[], letter: string): { tx: number; ty: numbe
 }
 
 export function buildRoom(id: RoomId): Room {
-  const { venue, plan, key, spots } = PLANS[id];
+  const { venue, slug, gated, plan, key, spots } = PLANS[id];
   const rows = plan.length;
   const cols = plan[0].length;
   if (plan.some((r) => r.length !== cols)) throw new Error(`town rooms: ${id}'s plan isn't square`);
@@ -148,7 +189,7 @@ export function buildRoom(id: RoomId): Room {
   return {
     id,
     venue,
-    slug: "neon-mile",
+    slug,
     inner: { tx: ox, ty: oy, cols, rows },
     cols: ROOM_FIELD.cols,
     rows: ROOM_FIELD.rows,
@@ -157,5 +198,6 @@ export function buildRoom(id: RoomId): Room {
     mat,
     cabinet: lit ? { ...lit, front: { tx: lit.tx, ty: lit.ty + 1 } } : null,
     spots: spots.map(([tx, ty]) => ({ tx: tx + ox, ty: ty + oy })),
+    gated: gated ?? false,
   };
 }

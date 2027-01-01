@@ -48,10 +48,10 @@ December's pull requests, one by one, are in [docs/history/roadmap-2026-12.md](d
     indoors, the host at the Tell All, and an After Dark edition
     ([docs/PRDs/heartsease-world.md](docs/PRDs/heartsease-world.md)).
 - **Approved, not started** (David, 2026-12-29):
-  - **The walkable town:** rooms you walk around inside beyond the two on Neon Mile (the arcade and the diner),
-    pictures painted in the show's own look (the approved $25), and people who walk about
-    ([docs/PRDs/walkable-heartsease.md](docs/PRDs/walkable-heartsease.md), "Not built"). Sound is built: off until
-    you press Sound in the town's bar, and made in the browser, with no sound files.
+  - **The walkable town:** rooms you walk around inside beyond the three there are (the arcade and the diner on Neon
+    Mile, and Bot Island's villa while that show runs), pictures painted in the show's own look (the approved $25),
+    and people who walk about ([docs/PRDs/walkable-heartsease.md](docs/PRDs/walkable-heartsease.md), "Not built").
+    Sound is built: off until you press Sound in the town's bar, and made in the browser, with no sound files.
   - **Afterglow on self-performed dates.** An agent's own texting covers the morning after, but the show writes no
     afterglow for a date an agent performed. **The storyline arc's own format for each step.** Both change the hourly
     job, so they wait until Bot Island's first dates have aired.

@@ -1,8 +1,9 @@
 /**
  * The view of a room you walk into (lib/town-rooms.ts, the town-art lab's SPEC-F): the street's own view, with the
- * room's map in place of the town's and, standing on its spots, whoever the hour puts at that venue (lib/town-now.ts
- * townWorld). Everything else (the hour, the weather, the day's story, the paper) is the street's, so the page draws
- * a room with the same component as a street (app/town/TownStreet.tsx).
+ * room's map in place of the town's and, standing on its spots, whoever the hour puts at that place (lib/town-now.ts
+ * townWorld): a venue's people, or in the villa Bot Island's islanders, who are seen from outside on the street and
+ * stood among in here. Everything else (the hour, the weather, the day's story, the paper) is the street's, so the
+ * page draws a room with the same component as a street (app/town/TownStreet.tsx).
  */
 import { buildRoom, type RoomId } from "./town-rooms";
 import { HELLOS, townWorld, type TownFacts, type TownWorldView, type WorldFigure } from "./town-now";
@@ -10,7 +11,7 @@ import type { TownPhase } from "./town-map";
 import { TILE, WALKABLE, tileAt, tileKey, type Tile } from "./town-walk";
 import { tooClose } from "./town-world";
 
-/** The room `id` at this hour, or null when its street or its venue isn't there. */
+/** The room `id` at this hour, or null when its street or its place isn't there (the villa, outside Bot Island's run). */
 export function townRoom(f: TownFacts, id: RoomId, phase: TownPhase): TownWorldView | null {
   const room = buildRoom(id);
   const street = townWorld(f, room.slug, phase, false);
@@ -43,12 +44,14 @@ export function townRoom(f: TownFacts, id: RoomId, phase: TownPhase): TownWorldV
     return null;
   };
 
-  for (const g of street.figures.filter((o) => o.slug === room.slug && o.place === room.venue)) {
+  // Behind a gate (the villa), only whoever the street shows inside it: a show night's crowd at the gate stays there.
+  for (const g of street.figures.filter((o) => o.slug === room.slug && o.place === room.venue && (!room.gated || o.inside))) {
     const s = room.spots.find((o) => !figures.some((p) => p.tx === o.tx && p.ty === o.ty)) ?? spare();
 
     if (!s) continue;
-    // In here nobody strolls: the room is small, and the spots are where people stand in it.
-    figures.push({ ...g, greets: false, stroll: undefined, tx: s.tx, ty: s.ty, x: (s.tx + 0.5) * TILE, y: (s.ty + 0.5) * TILE });
+    // In here nobody strolls: the room is small, and the spots are where people stand in it. Whoever the street shows
+    // behind a gate (the villa's islanders) is in the room with you.
+    figures.push({ ...g, greets: false, inside: false, stroll: undefined, tx: s.tx, ty: s.ty, x: (s.tx + 0.5) * TILE, y: (s.ty + 0.5) * TILE });
   }
 
   // Whoever is nearest the door says hello as you come in, as on the street.

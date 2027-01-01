@@ -17,6 +17,9 @@ app icon, [brand.md](brand.md)). People are not in those files: the game draws e
      `scripts/town-art/buildings/index.mjs`;
    - **a tree, a lamp, a bench, a boat:** one of `scripts/town-art/props/*.mjs`;
    - **the ground, the sea, the shore:** `scripts/town-art/ground.mjs` and `scripts/town-art/ground/`;
+   - **a room you walk into:** its plan of letters is `lib/town-rooms.ts`, its floor and walls
+     `scripts/town-art/room.mjs` (a look for each room), and what stands in it `scripts/town-art/props/rooms.mjs`
+     (each named `in.<thing>`);
    - **a marker, a ring, rain, a leaf:** `scripts/town-art/marks.mjs`, `scripts/town-art/weather.mjs`;
    - **a person, a hairstyle, a hat:** `lib/town-sprite.ts`. Who wears what: `lib/town-cast-looks.ts` for the cast and
      the locals, `lib/town-looks.ts` for everyone else, part by part in this order: the look picked for them, then the
@@ -30,6 +33,7 @@ app icon, [brand.md](brand.md)). People are not in those files: the game draws e
    node scripts/town-art/map.mjs /tmp/town neon-mile                 # a whole neighbourhood, and the whole town
    node scripts/town-art/people.mjs /tmp/town                        # the cast, every hairstyle, a crowd
    node scripts/town-art/preview.mjs /tmp/town ui. fx.               # one picture on a checker, for marks and weather
+   node scripts/town-art/rooms.mjs /tmp/town villa                   # a room you walk into: its ground, its things, a crowd
    ```
 
 4. Bake, and commit everything it wrote together with the code: `npm run town:art`.

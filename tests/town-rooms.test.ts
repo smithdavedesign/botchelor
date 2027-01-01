@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import { TOWN_SPOTS } from "@/lib/town";
 import { townRoom } from "@/lib/town-room";
 import { townWorld, type TownFacts } from "@/lib/town-now";
+import { VILLA_SPOT } from "@/lib/town-map";
 import { ROOM_FIELD, ROOM_FLOOR, ROOM_IDS, buildRoom, roomOfVenue } from "@/lib/town-rooms";
 import { WALKABLE, findPath, tileAt, tileKey, viewScale } from "@/lib/town-walk";
+import { tooClose } from "@/lib/town-world";
 
 const walkable = (c: string) => WALKABLE.includes(c);
 const reachable = (room: ReturnType<typeof buildRoom>) => {
@@ -58,10 +60,29 @@ describe("the rooms you walk into (lib/town-rooms.ts)", () => {
     expect(diner.cabinet).toBeNull();
   });
 
-  it("knows which venues open onto a room", () => {
+  it("knows which places open onto a room, and which street each room is on", () => {
     expect(roomOfVenue("retro_arcade")).toBe("arcade");
     expect(roomOfVenue("late_night_diner")).toBe("diner");
+    expect(roomOfVenue(VILLA_SPOT)).toBe("villa");
     expect(roomOfVenue("karaoke_booth")).toBeNull();
+    expect(ROOM_IDS.map((id) => [id, buildRoom(id).slug])).toEqual([
+      ["arcade", "neon-mile"],
+      ["diner", "neon-mile"],
+      ["villa", "the-front"],
+    ]);
+  });
+
+  it("the villa has a place to stand for eight islanders, whoever walks in later and one over, none of them two abreast in the doorway", () => {
+    const villa = buildRoom("villa");
+    const { tx: ox, ty: oy } = villa.inner;
+    expect(villa.spots.length).toBeGreaterThanOrEqual(10);
+    expect(villa.cabinet).toBeNull();
+    // Nobody is stood where they'd be too close to somebody else (lib/town-world.ts tooClose), or straight above the mat.
+
+    for (const [i, a] of villa.spots.entries()) for (const b of villa.spots.slice(i + 1)) expect(tooClose(a, b), `${a.tx - ox},${a.ty - oy} and ${b.tx - ox},${b.ty - oy}`).toBe(false);
+    expect(villa.spots.some((s) => s.tx === villa.mat.tx && s.ty === villa.mat.ty - 1)).toBe(false);
+    expect(villa.decor.map((d) => d.kind).sort()).toEqual(["doorway", "in.bar", "in.case", "in.daybed", "in.palm", "in.palm", "in.sofa", "in.stool", "in.stool", "in.table"]);
+    expect(villa.decor.find((d) => d.kind === "in.daybed")).toMatchObject({ w: 2, h: 2 });
   });
 
   it("is walked by the street's own pathfinding", () => {
@@ -91,13 +112,16 @@ describe("the rooms you walk into (lib/town-rooms.ts)", () => {
   });
 });
 
-/** A quiet evening: every cast member at their hours, nothing else going on (as tests/town.test.ts's). */
-const facts = (): TownFacts => ({
+/** Bot Island's eight, as the season casts them: the crowd's characters, not the house's. */
+const ISLANDERS = Array.from({ length: 8 }, (_, n) => ({ id: `islander-${n}`, name: `Islander ${n} Test`, portrait: null, hue: 40 * n }));
+
+/** A quiet evening: every cast member at their hours, nothing else going on (as tests/town.test.ts's). With `villa`, Bot Island is on. */
+const facts = (villa: TownFacts["villa"] = null): TownFacts => ({
   now: "2026-11-10T19:30:00.000Z",
   cast: Object.keys(TOWN_SPOTS).map((id) => ({ id, name: `${id.replace("house-", "")} Test`, portrait: null, hue: 200 })),
   onSeason: [],
   lead: null,
-  villa: null,
+  villa,
   dates: [],
   history: {},
   stories: [],
@@ -112,18 +136,20 @@ const facts = (): TownFacts => ({
 });
 
 describe("a room's view (lib/town-room.ts)", () => {
-  it.each(ROOM_IDS)("%s: has whoever the street has at its venue, on its spots, and you on the mat", (id) => {
+  it.each(ROOM_IDS)("%s: has whoever the street has at its place, on its spots, and you on the mat", (id) => {
     for (const phase of ["morning", "afternoon", "evening", "late"] as const) {
       const room = buildRoom(id);
-      const v = townRoom(facts(), id, phase)!;
+      const f = facts(id === "villa" ? ISLANDERS : null);
+      const v = townRoom(f, id, phase)!;
       // The street as the hour has it, with nobody stepped over to the newsstand to meet you: you come into a room by its door.
-      const street = townWorld(facts(), "neon-mile", phase, false)!;
+      const street = townWorld(f, room.slug, phase, false)!;
       expect(v.room).toMatchObject({ id, venue: room.venue, mat: room.mat });
       expect([v.map.cols, v.map.rows, v.places, v.spawn, v.event]).toEqual([ROOM_FIELD.cols, ROOM_FIELD.rows, [], room.mat, null]);
       expect(v.map.decor.some((d) => d.kind === "doorway")).toBe(false);
-      const here = street.figures.filter((g) => g.slug === "neon-mile" && g.place === room.venue).map((g) => g.id);
+      const here = street.figures.filter((g) => g.slug === room.slug && g.place === room.venue && (!room.gated || g.inside)).map((g) => g.id);
       expect(v.figures.map((g) => g.id)).toEqual(here);
       for (const g of v.figures) {
+        expect(g.inside).toBe(false);
         expect(WALKABLE).toContain(tileAt(v.map, g.tx, g.ty));
         expect([g.tx, g.ty]).not.toEqual([room.mat.tx, room.mat.ty]);
         expect(g.stroll).toBeUndefined();
@@ -132,6 +158,41 @@ describe("a room's view (lib/town-room.ts)", () => {
       // One of them says hello, the nearest the door.
       expect(v.figures.filter((g) => g.greets).length).toBe(v.figures.length ? 1 : 0);
     }
+  });
+
+  it("the villa is a room only while Bot Island runs: all eight islanders stand in it, each on a spot of their own, and it is nowhere once the show is over", () => {
+    const villa = buildRoom("villa");
+
+    for (const p of ["morning", "afternoon", "evening", "late"] as const) {
+      const v = townRoom(facts(ISLANDERS), "villa", p)!;
+      expect(v.figures.map((g) => g.id).sort()).toEqual(ISLANDERS.map((i) => i.id).sort());
+      expect(new Set(v.figures.map((g) => tileKey(g.tx, g.ty))).size).toBe(8);
+
+      for (const g of v.figures) expect(villa.spots.some((s) => s.tx === g.tx && s.ty === g.ty)).toBe(true);
+      expect(v.room).toMatchObject({ id: "villa", venue: VILLA_SPOT, name: "The villa", cabinet: null });
+      expect(v.map.districts[0]).toMatchObject({ slug: "the-front" });
+    }
+
+    expect(townRoom(facts(), "villa", "evening")).toBeNull();
+    // A ninth walks in (the bombshell) and a tenth: each still gets a place of their own.
+    const more = [...ISLANDERS, { id: "bombshell", name: "Bombshell Test", portrait: null, hue: 300 }, { id: "tenth", name: "Tenth Test", portrait: null, hue: 10 }];
+    const full = townRoom(facts(more), "villa", "afternoon")!;
+    expect(full.figures).toHaveLength(10);
+    expect(new Set(full.figures.map((g) => tileKey(g.tx, g.ty))).size).toBe(10);
+  });
+
+  it("on a recoupling night the town gathers at the villa's gate and stays there: only the islanders are in the room", () => {
+    // Saturday 9 January 2027, an hour before the recoupling: everybody who is out has turned out for it.
+    const at = new Date("2027-01-09T19:00:00.000Z");
+    const night: TownFacts["night"] = { kind: "recoupling", show: "bot-island", at: new Date(at.getTime() + 60 * 60 * 1000).toISOString(), slug: "the-front", place: VILLA_SPOT, vote_href: null, result: null };
+    const f = { ...facts(ISLANDERS), now: at.toISOString(), night };
+    const street = townWorld(f, "the-front", "evening", false)!;
+    const atGate = street.figures.filter((g) => g.slug === "the-front" && g.place === VILLA_SPOT);
+    expect(atGate.some((g) => g.kind === "local")).toBe(true);
+    expect(atGate.length).toBeGreaterThan(8);
+    const v = townRoom(f, "villa", "evening")!;
+    expect(v.figures.map((g) => g.id).sort()).toEqual(ISLANDERS.map((i) => i.id).sort());
+    expect(v.figures.some((g) => g.kind === "local")).toBe(false);
   });
 
   it("finds the arcade's keeper in it at every hour, even when the street would send him to meet you at the newsstand", () => {

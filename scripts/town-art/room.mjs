@@ -13,6 +13,8 @@ const T = 16;
 const LOOK = {
   arcade: { floor: "carpet", base: "plum1", fleck: ["pink", "sea3", "yellow", "lilac"], wall: "violet", wallDark: "plum2", trim: "pink", hang: "posters" },
   diner: { floor: "checker", base: "cream", fleck: ["stone1"], wall: "sea3", wallDark: "sea2", trim: "slate4", hang: "chrome" },
+  // White and blue like its outside (buildings/the_villa.mjs), on pale boards, with the sea through its windows.
+  villa: { floor: "boards", base: "stone3", fleck: ["stone2"], wall: "cream", wallDark: "stone3", trim: "blue", hang: "sea" },
 };
 
 /** An arcade's carpet: a dark ground with small bright shapes scattered over it, never two touching. */
@@ -43,6 +45,79 @@ function checker(s, x0, y0, w, h, look) {
   }
 }
 
+/** A villa's floor: pale boards half a tile wide running across the room, their ends a step darker, never two in line. */
+function boards(s, x0, y0, w, h, look) {
+  s.rect(x0, y0, w, h, K[look.base]);
+  const seam = K[look.fleck[0]];
+
+  for (let y = 0; y < h; y += 8) {
+    s.rect(x0, y0 + y + 7, w, 1, seam);
+    // Where two boards meet end to end: every 56 pixels, each row starting somewhere else.
+
+    for (let x = (Math.floor(y / 8) * 23) % 56; x < w; x += 56) s.rect(x0 + x, y0 + y, 1, 7, seam);
+  }
+}
+
+/**
+ * A rug on a villa's floor, under the sofa and the table in front of it: pink, with a paler band inside its edge and its
+ * corners off. Part of the ground, so people walk on it.
+ */
+function rug(s, x, y, w, h) {
+  const onRug = (i, j, inset) => {
+    const [a, b] = [Math.min(i - inset, w - 1 - inset - i), Math.min(j - inset, h - 1 - inset - j)];
+
+    return a >= 0 && b >= 0 && a + b >= 3;
+  };
+
+  for (let j = 0; j < h; j++) {
+    for (let i = 0; i < w; i++) {
+      if (!onRug(i, j, 0)) continue;
+      s.put(x + i, y + j, onRug(i, j, 3) && !onRug(i, j, 5) ? K.pinkP : onRug(i, j, 5) ? K.pinkL : K.pink);
+    }
+  }
+}
+
+/** A window onto the sea, two tiles wide: a blue frame, the sky paling down to the horizon, the water, and a sail. */
+function seaWindow(s, x, sail) {
+  s.rect(x, 6, 28, 19, K.ink);
+  s.rect(x + 1, 7, 26, 17, K.blue);
+  s.rect(x + 2, 8, 24, 15, K.blueL);
+  s.rect(x + 2, 13, 24, 4, K.lilacP);
+  s.rect(x + 2, 16, 24, 1, K.white);
+  s.rect(x + 2, 17, 24, 6, K.sea2);
+  s.rect(x + 2, 17, 24, 1, K.sea3);
+
+  for (const [i, j, n] of [[4, 19, 4], [15, 21, 5], [19, 19, 3]]) s.rect(x + 2 + i, j, n, 1, K.sea4);
+
+  if (sail) {
+    // a small boat on the horizon, its sail the town's pink
+    s.rect(x + 9, 16, 5, 1, K.s1);
+    s.rect(x + 11, 11, 1, 5, K.s1);
+
+    for (let j = 0; j < 4; j++) s.rect(x + 12, 12 + j, 1 + j, 1, K.pink);
+  }
+  // the bar down the middle and the sill
+
+  s.rect(x + 13, 8, 2, 15, K.blue);
+  s.rect(x - 1, 24, 30, 2, K.white);
+  s.rect(x - 1, 26, 30, 1, K.stone2);
+}
+
+/** The board on a villa's wall that says who is with whom: four pairs of faces on cork, a heart between each two. */
+function couplesBoard(s, x) {
+  s.rect(x, 6, 28, 19, K.ink);
+  s.rect(x + 1, 7, 26, 17, K.s2);
+  s.rect(x + 2, 8, 24, 15, K.s5);
+  const faces = ["pink", "sea2", "yellow", "violet", "orange", "g2", "blue", "terra2"];
+
+  for (let n = 0; n < 4; n++) {
+    const [px, py] = [x + 3 + (n % 2) * 12, 10 + Math.floor(n / 2) * 7];
+    s.rect(px, py, 3, 4, K[faces[n * 2]]);
+    s.rect(px + 7, py, 3, 4, K[faces[n * 2 + 1]]);
+    s.stamp(px + 4, py + 1, ["b.b", "bbb", ".b."], { b: K.berry });
+  }
+}
+
 /** The back wall, two rows tall: a dark band at the top, the wall, a trim line, a skirting board, and what hangs on it. */
 function backWall(s, look, room) {
   const w = room.cols * T;
@@ -69,6 +144,18 @@ function backWall(s, look, room) {
       s.rect(x + 2, 11, 8, 7, K[a]);
       s.rect(x + 2, 20, 8, 1, K[a]);
       s.rect(x + 3, 22, 6, 1, K[a]);
+    }
+  } else if (look.hang === "sea") {
+    // Where nothing stands against the wall: a window onto the sea at each end of the clear stretch, and the board
+    // that says who is with whom between them.
+    const clear = [];
+
+    for (let tx = 1; tx < room.cols - 1; tx++) if (room.grid[2][tx] === "i") clear.push(tx);
+
+    if (clear.length >= 6) {
+      seaWindow(s, clear[0] * T + 2, true);
+      seaWindow(s, (clear.at(-1) - 1) * T + 2, false);
+      couplesBoard(s, Math.round(((clear[0] + clear.at(-1) + 1) * T) / 2) - 14);
     }
   } else {
     // A chrome strip along the wall, and a clock over the counter.
@@ -99,7 +186,12 @@ function paint(room) {
   const s = new Sheet(w, h);
   // The floor everywhere first: the walls and the doorway are painted over it.
   if (look.floor === "carpet") carpet(s, 0, 2 * T, w, h - 2 * T, look);
+  else if (look.floor === "boards") boards(s, 0, 2 * T, w, h - 2 * T, look);
   else checker(s, 0, 2 * T, w, h - 2 * T, look);
+  // A villa's rug lies under its sofa and the table in front of it, a tile out on each side.
+  const sofa = room.decor.find((d) => d.kind === "in.sofa");
+
+  if (sofa) rug(s, (sofa.tx - 1) * T + 4, sofa.ty * T + 6, (sofa.w + 2) * T - 8, 3 * T - 10);
   // The back wall's shadow on the floor under it: three rows a step darker.
   for (let y = 2 * T; y < 2 * T + 3; y++) for (let x = 0; x < w; x++) s.darken(x, y);
   backWall(s, look, room);
