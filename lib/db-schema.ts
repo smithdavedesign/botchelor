@@ -6225,4 +6225,27 @@ create table if not exists awards_nights (
   held_at timestamptz not null default now(),
   winners jsonb not null default '[]'::jsonb
 );
+-- 2026-12-31: the shared reunion (lib/shared-reunion.ts; the Heartsease world PRD, phase 3): one night when Botchelor's
+-- cast and another show's cast face each other, at the end of that show's season. One row a season of the other show
+-- ("bot-island-s1"), claimed by the hourly job's insert. pairs: [{ key, botchelor: { id, name }, island: { id, name } }];
+-- answers: [{ pair, question, botchelor, island }], written once when it airs. shared_reunion_votes: one question a
+-- pair a viewer, changeable until it airs.
+create table if not exists shared_reunions (
+  season_id text primary key,
+  opens_at timestamptz not null,
+  airs_at timestamptz not null,
+  pairs jsonb not null,
+  answers jsonb,
+  answered_at timestamptz,
+  created_at timestamptz not null default now()
+);
+create table if not exists shared_reunion_votes (
+  season_id text not null,
+  user_id text not null,
+  pair text not null,
+  pick text not null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  primary key (season_id, user_id, pair)
+);
 `;

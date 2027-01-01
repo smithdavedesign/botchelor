@@ -61,6 +61,7 @@ export type TimelineEra = {
   format_title: string | null;
   /** Null when the record names a season the character has no part in (a title won in a month it didn't date). */
   role: CreditRole | null;
+  /** Left the cast by their creator's choice. Never a suitor a ceremony sent home: that is in `show`, folded. */
   withdrawn: boolean;
   /** Dates that aired in the season. Never how they ended. */
   dates: number;
@@ -117,7 +118,9 @@ export function buildTimeline(credits: readonly CharacterCredit[], canon: readon
       path: c.path,
       format_title: c.format_title,
       role: c.role,
-      withdrawn: c.withdrawn,
+      // A suitor sent home at a rose ceremony is marked as off the cast too (lib/ceremony.ts), and saying so outside the
+      // fold would give the ceremony away. Only someone whose part wasn't a ceremony's to end "left the cast" here.
+      withdrawn: c.withdrawn && c.role !== "suitor",
       dates: c.dates,
       when: c.when,
       lead: null,
