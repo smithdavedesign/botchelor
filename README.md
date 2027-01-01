@@ -113,11 +113,11 @@ stand today and what's next is in [ROADMAP.md](ROADMAP.md). November is in
   room's floor. In a room the street is outside the walls.
 - **No sound files.** All of it is made in the browser (filtered noise and a few short notes), so nothing is
   downloaded and it cost nothing.
-- Checked in a real browser on the local build (`node scripts/town-sound-check.mjs`): silent until pressed, each thing
-  heard where it should be, a foot a tile, nothing near full scale. The script measures loudness; whether it sounds
-  good takes ears.
+- Checked in a real browser on the live town (`BASE=https://botchelor.com node scripts/town-sound-check.mjs`, 61 checks
+  on 1 January; both pictures are the live town): silent until pressed, each thing heard where it should be, a foot a
+  tile, nothing near full scale. The script measures loudness; whether it sounds good takes ears.
 
-<img src="docs/screenshots/town-sound-desktop.png" width="420" alt="Old Town in the afternoon at 1280 wide: the bar across the top has Journal, Your figure, About, Sound and Full screen, with Sound lit because it is on"> <img src="docs/screenshots/town-sound-phone.png" width="180" alt="Your figure on a 360-pixel phone: under the looks, a Sound heading, a line that says it is made in your browser and remembered on this device, and a button that says Turn the sound off">
+<img src="docs/screenshots/town-sound-desktop.png" width="420" alt="Old Town in the afternoon at 1280 wide: the bar across the top has Today's story, Journal, Your figure, About, Sound and Full screen, with Sound lit because it is on"> <img src="docs/screenshots/town-sound-phone.png" width="180" alt="Your figure on a 360-pixel phone: under the looks, a Sound heading, a line that says it is made in your browser and remembered on this device, and a button that says Turn the sound off">
 
 ### Buy the episode: a date as a film to keep, $3 (2027-01-01)
 
