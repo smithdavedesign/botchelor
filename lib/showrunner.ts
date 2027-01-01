@@ -143,8 +143,12 @@ function dateContext(side: SideSetup): Record<string, unknown> {
 
 const dir = (delta: number) => (delta > 3 ? "rose" : delta < -3 ? "fell" : "held steady");
 
-/** A short, plain-language brief of the decided outcome, so the narration matches it exactly. */
-function outcomeBrief(input: DateInput, outcome: Outcome): string {
+/**
+ * A short, plain-language brief of the decided outcome, so the narration matches it exactly. #3192 (the 2027-01-01-0610
+ * run: "Both want to go again, and they say so out loud" on a date where nobody did): on a date `played` line by line,
+ * who wants another is told as each one's private answer, never as something said.
+ */
+function outcomeBrief(input: DateInput, outcome: Outcome, played: boolean): string {
   const names: [string, string] = [input.a.sheet.name, input.b.sheet.name];
   const boxScore = (Object.keys(outcome.variables) as DateVariable[])
     .map((v) => `${VARIABLE_LABELS[v]} ${dir(outcome.variables[v].delta)}`)
@@ -157,11 +161,14 @@ function outcomeBrief(input: DateInput, outcome: Outcome): string {
       : outcome.drama_answer === "neither"
         ? "they leave together"
         : `${dramaAnswerLabel("leaves_first", outcome.drama_answer, names)} leaves first`;
+  const wishes = `${names[0]} ${outcome.sides[0].wants_another ? "wants" : "does not want"} another date; ${names[1]} ${outcome.sides[1].wants_another ? "wants" : "does not want"} another.`;
   return [
     `Decided ending: ${endingLabel(outcome.ending, input.date_number)}.`,
     `Drama: ${drama}.`,
     `Over the date: ${boxScore}.`,
-    `${names[0]} ${outcome.sides[0].wants_another ? "wants" : "does not want"} another date; ${names[1]} ${outcome.sides[1].wants_another ? "wants" : "does not want"} another.`,
+    played
+      ? `Privately: ${wishes} Neither has said so unless a line of the date does: each may admit their own in their confessional, but scenes, twist and finale never have anyone say it or know the other's answer (how warmly they part can show it).`
+      : wishes,
   ].join(" ");
 }
 
@@ -195,7 +202,7 @@ export function buildMessages(
   const data = {
     character_a: narratorView(characters[0], input.a),
     character_b: narratorView(characters[1], input.b),
-    decided_outcome: outcomeBrief(input, outcome),
+    decided_outcome: outcomeBrief(input, outcome, played),
     date_location: venue(venueId).prompt,
     act_two_situation: producerEvent(producer).prompt,
     show_format: formatNote(formatId, formatCtx),
