@@ -107,10 +107,13 @@ follows best practices").** The first build was a street seen from the side that
   (`Room.staff`): Pilar, the local "behind the jazz bar" in the evening and late, stands behind her bar, says the
   hello as you come down, and the floor across the bar from her is nobody's place, so you can talk to her from there.
   Everybody else the hour puts there has one of nine places. The browser suite walks in and out of it (`npm run
-  e2e:town`).
+  e2e:town`), and a real browser did the same on the live town on 2027-01-01 (28 checks passed). Seen there: people
+  stand by the bar's door on the street, and whoever you are next to comes before the door on the action button, so
+  after Leave it can say "Talk to Marisol"; Go in is still on the bar's sheet.
 - **No weather indoors** (2027-01-01). A room's picture draws no rain, fog, leaves or lightning and takes a clear
   day's light, whatever the street outside is doing; the sound still has the rain, past the walls. Before this every
-  room was rained in on a wet day (since #3043). The browser suite gives the jazz bar a storm and counts nothing falling.
+  room was rained in on a wet day (since #3043). The browser suite gives the jazz bar a storm and counts nothing
+  falling; on the live town it was raining on 2027-01-01, and nothing fell in the bar.
 - **Keep the Light** (`lib/town-cabinet.ts`, `app/town/Cabinet.tsx`, #3045). The arcade's one lit cabinet is a game
   you can play: pure and seeded, with the best score kept on the device only (`bz_town_cabinet_best`).
 - **The Last Token and the Journal** (`lib/town-last-token.ts`, `lib/town-journal.ts`, `app/town/TownJournal.tsx`,

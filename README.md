@@ -102,10 +102,13 @@ stand today and what's next is in [ROADMAP.md](ROADMAP.md). November is in
   lamp, a pink neon note and the stage's lamp light it.
 - **It no longer rains indoors.** Every room drew the street's rain, fog and lightning over its floor; now a room's
   picture has no weather, and the sound keeps the rain outside the walls.
-- Checked in a real browser on a local build (the room's steps of `npm run e2e:town`; the weather step failed before
-  the fix with 142 drops drawn in the room). These pictures are the local build's.
+- Checked in a real browser on the live town on 1 January (28 checks: in from the street by the bar's sheet and out
+  again, who is in it at each of the four times of day, and a storm that falls on the street and not in the bar),
+  after the room's steps of `npm run e2e:town` on a local build (the weather step failed before the fix with 142
+  drops drawn in the room). Both pictures are the live town, on a day it rained there: the wide one's bar across the
+  top says Raining, and nothing falls in the room.
 
-<img src="docs/screenshots/town-jazz-desktop.png" width="420" alt="Inside the jazz bar in the evening at 1280 wide: Pilar behind a dark wooden bar saying First set's at nine, the trumpet's late; Marisol at the end of the bar by two pink stools; a shelf of bottles and three gold records on a night-blue wall; a stage with a violet curtain, a piano, a microphone in a pool of light, a double bass and a saxophone; four round tables with candles; you on the mat by the door"> <img src="docs/screenshots/town-jazz-phone.png" width="180" alt="The same room on a 390-pixel phone: Pilar and her words at the top left, Marisol beside the bar, the piano and the microphone on the stage, the candle-lit tables, and a Leave button">
+<img src="docs/screenshots/town-jazz-desktop.png" width="420" alt="Inside the jazz bar in the evening at 1280 wide: Pilar behind a dark wooden bar saying First set's at nine, the trumpet's late; Marisol at the end of the bar by two pink stools; a shelf of bottles and three gold records on a night-blue wall; a stage with a violet curtain, a piano, a microphone in a pool of light, a double bass and a saxophone; four round tables with candles, Carson and Verity at the one by the stage; you on the mat by the door; the bar across the top says Old Town, Evening, Raining, and no rain is drawn"> <img src="docs/screenshots/town-jazz-phone.png" width="180" alt="The same room on a 390-pixel phone: Pilar and her words at the top left, Marisol beside the bar, the piano and the microphone on the stage, Carson and Verity at a candle-lit table, and a Leave button">
 
 ### Bot Island's villa is a room you walk into (2027-01-01)
 
