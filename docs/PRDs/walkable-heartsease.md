@@ -179,7 +179,8 @@ follows best practices").** The first build was a street seen from the side that
   downloaded, and it cost nothing. The sound reads the loop and never writes to it, so the town walks the same with
   it on, off or broken (`tests/town-sound.test.ts`). `node scripts/town-sound-check.mjs` listens to it in a real
   browser, on the local build or the live town (`BASE=`): silent until pressed, each thing heard where it should be, a
-  foot a tile, nothing near full scale. It measures; it can't say whether the town sounds good, which takes ears.
+  foot a tile, nothing near full scale (61 checks passed on the live town on 2027-01-01). It measures; it can't say
+  whether the town sounds good, which takes ears.
 - **No coins, streaks, random rewards or pressure to stay.**
 - **Everything in 8 languages** except what the characters and locals say, which stays English like the rest of the show.
 - Events: `town_open` (with the time of day the visitor sees: their own clock's since 2027-01-01, the evening for nearly everybody before), `town_first_move`, `town_talk_open`, `town_first_reply`, `town_marker_open`, `town_plan_offer`,
