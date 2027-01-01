@@ -9333,6 +9333,7 @@ const catalog: Catalog = {
     "What's on their phone's lock screen?": "Apa gambar di layar kunci HP-nya?",
     "Spicy, but PG: only one bed, a cover kiss, a slow dance and a jealous look across a crowded room.": "Bikin deg-degan, tapi ramah semua umur: only one bed, ciuman penyamaran, satu dansa, dan tatapan cemburu dari seberang ruangan.",
     "Spoilers inside: the couples, the awards, and who stayed and who left.": "Ada spoiler: para pasangan, penghargaan, serta siapa bertahan dan siapa pergi.",
+    "Spoilers inside: the season's honours": "Ada spoiler: penghargaan musim ini",
     "Spoilers inside: what the rose ceremonies decided": "Ada spoiler: keputusan upacara mawar",
     "Spontaneous trips": "Jalan-jalan dadakan",
     "Styles": "Gaya",

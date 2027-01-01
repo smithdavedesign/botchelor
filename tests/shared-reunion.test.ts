@@ -150,6 +150,15 @@ describe("the hourly pass", () => {
     expect(sharedReunionOn({})).toBe(true);
   });
 
+  it("still seats someone a rose ceremony sent home, and not someone taken off the cast", async () => {
+    await twoCasts();
+    // Bea went home at a ceremony: off the cast in the show's books, with that night's badge. Cato's creator withdrew him.
+    await t.db.query(`update season_casts set withdrawn_at = '2027-01-10T23:00:00Z' where season_id = $1 and character_id in ('home-2', 'home-3')`, [MONTH]);
+    await t.db.query(`insert into suitor_badges (season_id, character_id, badge, week) values ($1, 'home-2', 'suitor', 1)`, [MONTH]);
+    expect(await runDueSharedReunion(t.db, JAN(28, 0, 20))).toEqual({ opened: ISLAND, pairs: 2 });
+    expect((await sharedReunionBoard(t.db, null))!.pairs.map((p) => p.botchelor.id)).toEqual(["home-1", "home-2"]);
+  });
+
   it("opens nothing for a show without a villa, for one a person runs, or with an empty side", async () => {
     await twoCasts("classic");
     expect(await runDueSharedReunion(t.db, JAN(28, 0, 20))).toBeNull();

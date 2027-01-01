@@ -9333,6 +9333,7 @@ const catalog: Catalog = {
     "What's on their phone's lock screen?": "휴대폰 잠금 화면에는 뭐가 있을까요?",
     "Spicy, but PG: only one bed, a cover kiss, a slow dance and a jealous look across a crowded room.": "매콤하지만 전체 관람가인 클리셰예요. 침대는 하나뿐, 위장 키스, 느린 춤 한 곡, 북적이는 방 저편에서 날아오는 질투 어린 눈빛까지.",
     "Spoilers inside: the couples, the awards, and who stayed and who left.": "스포일러 포함: 커플, 시상, 그리고 남은 사람과 떠난 사람.",
+    "Spoilers inside: the season's honours": "스포일러 포함: 시즌 수상 내역",
     "Spoilers inside: what the rose ceremonies decided": "스포일러 포함: 로즈 세리머니의 결과",
     "Spontaneous trips": "즉흥 여행",
     "Styles": "스타일",

@@ -129,12 +129,17 @@ export function setReunionVoiceEnabledForTests(on: boolean): void {
 const rowOf = async (db: Db, seasonId: string): Promise<Row | null> => (await db.query<Row>(`select season_id, opens_at, airs_at, pairs, answers from shared_reunions where season_id = $1`, [seasonId])).rows[0] ?? null;
 const latestRow = async (db: Db): Promise<Row | null> => (await db.query<Row>(`select season_id, opens_at, airs_at, pairs, answers from shared_reunions order by airs_at desc limit 1`)).rows[0] ?? null;
 
-/** A season's cast as it is listed now, in billing order: public, on the show, and not withdrawn. */
+/**
+ * A season's cast as it is listed now, in billing order: public and on the show. Someone their creator took off the cast
+ * is left out. A suitor a rose ceremony sent home is marked as off the cast too (lib/ceremony.ts), and still sits: they
+ * have a badge from that ceremony, and leaving them out would say who is still in.
+ */
 const castOf = async (db: Db, seasonId: string): Promise<Sat[]> =>
   (
     await db.query<Sat>(
       `select c.id, c.name from season_casts sc join characters c on c.id = sc.character_id
-        where sc.season_id = $1 and sc.withdrawn_at is null and c.visibility = 'public' and ${listedCharacterSql("c")}
+        where sc.season_id = $1 and c.visibility = 'public' and ${listedCharacterSql("c")}
+          and (sc.withdrawn_at is null or exists (select 1 from suitor_badges b where b.season_id = sc.season_id and b.character_id = sc.character_id))
         order by sc.slot, c.id`,
       [seasonId],
     )

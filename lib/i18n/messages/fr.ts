@@ -9333,6 +9333,7 @@ const catalog: Catalog = {
     "What's on their phone's lock screen?": "Qu'y a-t-il sur l'écran de verrouillage de son téléphone ?",
     "Spicy, but PG: only one bed, a cover kiss, a slow dance and a jealous look across a crowded room.": "Épicé, mais tout public : un seul lit, un baiser de diversion, un slow et un regard jaloux dans une salle bondée.",
     "Spoilers inside: the couples, the awards, and who stayed and who left.": "Spoilers à l'intérieur : les couples, les prix, et qui est resté, qui est parti.",
+    "Spoilers inside: the season's honours": "Spoilers à l'intérieur : les distinctions de la saison",
     "Spoilers inside: what the rose ceremonies decided": "Spoilers à l'intérieur : ce que les cérémonies des roses ont décidé",
     "Spontaneous trips": "Les voyages improvisés",
     "Styles": "Styles",

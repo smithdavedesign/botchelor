@@ -9333,6 +9333,7 @@ const catalog: Catalog = {
     "What's on their phone's lock screen?": "スマホのロック画面には何が映っていますか？",
     "Spicy, but PG: only one bed, a cover kiss, a slow dance and a jealous look across a crowded room.": "刺激的でも、全年齢向け。ベッドがひとつしかない、カモフラージュのキス、スローダンス、そして人混みの向こうからの嫉妬のまなざし。",
     "Spoilers inside: the couples, the awards, and who stayed and who left.": "ネタバレあり：カップル、アワード、残った人と去った人。",
+    "Spoilers inside: the season's honours": "ネタバレあり：シーズンの受賞歴",
     "Spoilers inside: what the rose ceremonies decided": "ネタバレあり：ローズセレモニーの結果",
     "Spontaneous trips": "思いつきの旅",
     "Styles": "スタイル",
