@@ -519,3 +519,45 @@
     animation: companion-call-talking 1.6s ease-in-out infinite;
   }
 }
+
+/* Films of dates people bought (app/films, lib/bought-films.ts). The player keeps its 9:16 shape before it loads, and is
+   never taller than most of the screen, so its controls and the buttons under it stay in reach. */
+.film-list {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  list-style: none;
+}
+.film-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+.film-words {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+.film-words h2 {
+  margin-top: 0;
+}
+.film-video {
+  display: block;
+  width: min(100%, 18rem, calc(62svh * 9 / 16));
+  height: auto;
+  aspect-ratio: 9 / 16;
+  border-radius: var(--radius);
+  background: var(--card-dark);
+  box-shadow: var(--shadow);
+}
+.film-page {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+}
+.film-page .film-video {
+  width: min(100%, 22rem, calc(62svh * 9 / 16));
+}
+.film-page .cta-row {
+  justify-content: center;
+}

@@ -6,7 +6,8 @@ import PlanFace from "@/app/PlanFace";
 import RoseSeal from "@/app/RoseSeal";
 import SetHero from "@/app/SetHero";
 import WeeklyTime from "@/app/WeeklyTime";
-import { formatPrice, MARKET_ITEMS, onSale, PACK_5, TIP_ITEMS } from "@/lib/catalog";
+import { filmsOnSale } from "@/lib/bought-films";
+import { EPISODE_FILM, formatPrice, MARKET_ITEMS, onSale, PACK_5, TIP_ITEMS } from "@/lib/catalog";
 import { COMPANION_EXTRAS, COMPANION_FAIR_USE_PER_MONTH, companionGuestReplies, companionGuestsOpen, companionOpen, extraTerms } from "@/lib/companion-shared";
 import { afterDarkHref } from "@/lib/after-dark-host";
 import { liveCallsOn } from "@/lib/companion-live";
@@ -240,6 +241,13 @@ export default async function PricingPage() {
                   market: <Link href="/market">{t("the market")}</Link>,
                 })}
               . {t("Paid once; creators are paid by hand each month.")}
+            </li>
+          )}
+          {filmsOnSale() && (
+            <li id="films">
+              <strong>{t("Keep a date as a film")}</strong>:{" "}
+              {t("an aired date of the show's cast, or of your own characters, as a video of about a minute to download and share, for {price}.", { price: formatPrice(EPISODE_FILM.price_cents) })}{" "}
+              {t("Buy it on the date's own page.")}
             </li>
           )}
           <li id="own-key">

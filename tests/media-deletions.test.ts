@@ -67,7 +67,7 @@ const pgPicture = async (ownerId: string, characterId: string, key: string) => {
 describe("which files are known", () => {
   it("every column in the schema that keeps a file in the stores is checked before one is deleted, and queues it as its row goes", () => {
     // A store key sits beside its bytes' column for a Postgres fallback (object_key/data, audio_key/audio_data, …).
-    const FILE_COLUMN = /^(object_key|audio_key|mp4_key|loop_key|poster_key|cut_key)$/;
+    const FILE_COLUMN = /^(object_key|audio_key|mp4_key|loop_key|poster_key|cut_key|film_key)$/;
     const inSchema = schemaColumns()
       .filter((c) => FILE_COLUMN.test(c.column))
       .map((c) => `${c.table}.${c.column}`)

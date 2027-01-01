@@ -7,7 +7,8 @@ import PackVenues from "@/app/PackVenues";
 import WeeklyTime from "@/app/WeeklyTime";
 import { episodeAllowance, freshAllowance, type Allowance } from "@/lib/allowance";
 import { googleConfigured, sessionsSignable } from "@/lib/auth";
-import { CATALOG, formatPrice, frameClass, onSale, PACK_15, PACK_5, PACKS, type CatalogItem, type ItemKind } from "@/lib/catalog";
+import { filmsOnSale } from "@/lib/bought-films";
+import { CATALOG, EPISODE_FILM, formatPrice, frameClass, onSale, PACK_15, PACK_5, PACKS, type CatalogItem, type ItemKind } from "@/lib/catalog";
 import { getDb } from "@/lib/db";
 import { boughtAsGuest, guestCheckoutOn } from "@/lib/guest-checkout";
 import { authFromCookieStore } from "@/lib/http";
@@ -49,6 +50,7 @@ const KIND_LABELS: Record<ItemKind, string> = {
   episode_pack: msg("Episode pack"),
   tip: msg("Tip"),
   template: msg("Character template"),
+  episode_film: msg("Film of a date"),
 };
 
 /** Off-sale items show only to someone who already owns one (restored by hand), so they know it still works. */
@@ -58,6 +60,7 @@ const OWNED_NOTES: Record<ItemKind, string> = {
   episode_pack: msg("Bought before. Buy again whenever you like; the dates add up."),
   tip: msg("Sent."),
   template: msg("Yours. The copy is in your characters."),
+  episode_film: msg("Yours. It's with your films."),
 };
 
 /** "$9.99 a month" as a headline: the amount big, the rest beside it. A label with no leading amount is shown whole. */
@@ -118,13 +121,14 @@ export default async function ShopPage({ searchParams }: { searchParams: SearchP
   const packs = onSale(env);
   const lead = packs.find((i) => i.sku === PACK_15.sku) ?? packs[0];
   const tiles = lead ? [lead, ...packs.filter((i) => i !== lead)] : packs;
-  const ownedOffSale = CATALOG.filter((i) => !PACKS.includes(i) && i.kind !== "tip" && i.kind !== "template" && owned.includes(i.sku));
+  const ownedOffSale = CATALOG.filter((i) => !PACKS.includes(i) && i.kind !== "tip" && i.kind !== "template" && i.kind !== "episode_film" && owned.includes(i.sku));
   // A visitor may buy with no account (lib/guest-checkout.ts): what they buy lives on this browser's cookie until they
   // make one, which the card below asks for once something is paid. With GUEST_CHECKOUT=0, Buy asks for an account first.
   const visitor = sessionsSignable() && !viewer?.authenticated;
   const signInToBuy = open && visitor && !guestCheckoutOn();
   const buysAsGuest = open && visitor && guestCheckoutOn();
-  const keep = visitor && viewerId !== null && db !== null && (checkout === "success" || (await boughtAsGuest(db, viewerId)) !== null);
+  const guestHas = visitor && viewerId !== null && db !== null ? await boughtAsGuest(db, viewerId) : null;
+  const keep = visitor && viewerId !== null && (checkout === "success" || (guestHas !== null && (guestHas.dates > 0 || guestHas.plan)));
   // One word for one thing (2026-10-31 UX audit: the nav said "dates left", this page "tokens", the pack "Episode pack"):
   // the show counts dates. After Dark's host counts tokens (#1005), so there it says tokens.
   const unit = afterDarkOnly() ? "token" : "date";
@@ -256,6 +260,15 @@ export default async function ShopPage({ searchParams }: { searchParams: SearchP
           </Link>
           , {plan.amount}
           {plan.per && ` ${plan.per === "a month" ? t("a month") : plan.per}`}. {planOnSale ? t("Cancel any time.") : t("Not on sale yet.")}
+        </p>
+      )}
+      {/* The film of a date (lib/bought-films.ts) is bought on the date's own page; here it's only said. */}
+      {unit === "date" && (filmsOnSale(env) || owned.includes(EPISODE_FILM.sku)) && (
+        <p className="shop-also muted" data-shop-films>
+          {t("Keep a date you loved: on an aired date's page, buy it as a film for {price}.", { price: formatPrice(EPISODE_FILM.price_cents) })}{" "}
+          <Link href="/films" data-track="shop-films">
+            {t("Your films")}
+          </Link>
         </p>
       )}
       {unit === "date" && !planLine && (

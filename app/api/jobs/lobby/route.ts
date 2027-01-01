@@ -1,4 +1,5 @@
 import { after } from "next/server";
+import { tellLateFilms } from "@/lib/bought-films";
 import { getDb } from "@/lib/db";
 import { handle, json, jsonWhenDone } from "@/lib/http";
 import { internalJobAuthorized, runQueuedJobs } from "@/lib/jobs";
@@ -301,6 +302,8 @@ async function pass(meter: Meter): Promise<Record<string, unknown>> {
   // A house couple's overnight date (lib/overnight-house.ts): one that has earned it, at most one a day, before the
   // lobby's own refresh so its room is the open one. One date on the show's model, so not on a run that's already long.
   const overnight = Date.now() - started > LONG_RUN_MS ? null : await step("overnight", () => bookHouseOvernight(db), null);
+  // A film somebody paid for that still isn't made (lib/bought-films.ts): the house hears once an order.
+  const filmsLate = await step("films_late", () => tellLateFilms(db), 0);
   // The show's own agent-made cast, open to text (lib/companion.ts openOurAgentCast). David, 2026-11-23: every
   // character that isn't a person's is there to talk with, on the show and in After Dark. It was an admin's button,
   // last pressed on 11-09, so the 162 cast members made after it had no "Text" on their cards and he took companions
@@ -333,7 +336,7 @@ async function pass(meter: Meter): Promise<Record<string, unknown>> {
   // a few short paid calls a pass (featured first), within its own time budget; not on a run that's already long.
   const storyCheck = Date.now() - started > LONG_RUN_MS ? null : await step("story_check", () => storyCheckSweep(db), null);
 
-  return { ok: true, failed_steps: failures.failed(), ...lobby, cast_opened: castOpened, venice_meter: venice, discord_invite: invite, message_episodes_filled: messageEpisodes, season_keys: seasonKeys, awards_filled: awardsFilled, portraits, story_check: storyCheck, overnight, situation, season_ballot: ballot, dare_verdicts: dareVerdicts.length, dare_points_settled: darePoints.reduce((n, d) => n + d.voters, 0), recoupling, bot_island: botIsland, show_nights: showNights, show_dates: showDates, premiere, aired_for_night: airedForNight, ceremony, tell_all: tellAll, awards_night: awardsNight, bombshell, walk_ons: walkOns, reveal, season_pool: pool, secrets, cast_chat: castChat, show_chats: showChats, tabloid, story_state: storyState, stages_filled: stagesFilled, stale_edges_healed: staleHealed, tags_filled: tagsFilled, dealbreakers_read: dealbreakersRead, house_texts: houseTexts, follow_up_texts: followUps, producer, house_scene: houseScene, house_upkeep: houseKept, confrontation, challenge, social, ties_lapsed: tiesLapsed, discord, newsletter, metrics_digest: metricsDigest, aired, stuck_generations: stuck, handed_over, sets_rechecked, sets_drawn, scheduled_dates: scheduled, mixers, ...away };
+  return { ok: true, failed_steps: failures.failed(), ...lobby, cast_opened: castOpened, films_late: filmsLate, venice_meter: venice, discord_invite: invite, message_episodes_filled: messageEpisodes, season_keys: seasonKeys, awards_filled: awardsFilled, portraits, story_check: storyCheck, overnight, situation, season_ballot: ballot, dare_verdicts: dareVerdicts.length, dare_points_settled: darePoints.reduce((n, d) => n + d.voters, 0), recoupling, bot_island: botIsland, show_nights: showNights, show_dates: showDates, premiere, aired_for_night: airedForNight, ceremony, tell_all: tellAll, awards_night: awardsNight, bombshell, walk_ons: walkOns, reveal, season_pool: pool, secrets, cast_chat: castChat, show_chats: showChats, tabloid, story_state: storyState, stages_filled: stagesFilled, stale_edges_healed: staleHealed, tags_filled: tagsFilled, dealbreakers_read: dealbreakersRead, house_texts: houseTexts, follow_up_texts: followUps, producer, house_scene: houseScene, house_upkeep: houseKept, confrontation, challenge, social, ties_lapsed: tiesLapsed, discord, newsletter, metrics_digest: metricsDigest, aired, stuck_generations: stuck, handed_over, sets_rechecked, sets_drawn, scheduled_dates: scheduled, mixers, ...away };
 }
 
 export const GET = handle(run);

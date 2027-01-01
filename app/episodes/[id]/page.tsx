@@ -17,6 +17,7 @@ import EpisodeNotices from "@/app/Notices";
 import { siteUrl } from "@/lib/site";
 import { reportCardPath } from "@/lib/report-card";
 import { bothSidesOf } from "@/lib/both-sides";
+import { filmOffer } from "@/lib/bought-films";
 import { bothSidesPath } from "@/lib/both-sides-shared";
 import { shareNextCard } from "@/lib/share-next";
 import { dateFilm } from "@/lib/date-film-read";
@@ -72,6 +73,7 @@ import RememberCharacter from "@/app/RememberCharacter";
 import CharacterName from "@/app/CharacterName";
 import Afterglow, { SecondDate } from "./Afterglow";
 import EndingSeen from "./EndingSeen";
+import KeepFilm from "./KeepFilm";
 import EpisodeTheater, { type TheaterVerdict } from "./EpisodeTheater";
 import ShareEnding from "./ShareEnding";
 import ShareNext from "./ShareNext";
@@ -394,6 +396,7 @@ async function episodeReads(db: Db, episode: EpisodeView, viewerId: string | nul
     gallery,
     crowd,
     sides,
+    keepFilm,
   ] = await Promise.all([
     // When an unaired date airs on its own (its booking plus the prediction window), for the host's controls.
     !episode.revealed && episode.is_host
@@ -486,10 +489,12 @@ async function episodeReads(db: Db, episode: EpisodeView, viewerId: string | nul
     // Both sides of the date (lib/both-sides.ts): each of them telling it their own way, once it has aired for everyone.
     // Only whether there is anything to open: the tellings themselves are on their own page.
     ready && episode.revealed ? bothSidesOf(db, episode).catch(soft("episode both sides", null)) : null,
+    // The date as a film to keep (lib/bought-films.ts): whether this viewer has it, and whether they can buy it.
+    ready && episode.revealed ? filmOffer(db, id, viewerId).catch(soft("episode film offer", null)) : null,
   ]);
   const story = await storyState.catch(() => ({ open: false, kept: null, price: undefined }));
   const talkable = await talkP;
-  return { episode, airsAt, lately, points, profileName, quiz, surprise, secondDate, datePhotos, partyId, dare, myShare, performer: performerRows.rows[0], sibling, mixerTable, prev, creatorSide, overnight, textedAbout, cut, upNext, film, figures, story, talkable, gallery, crowd, sides };
+  return { episode, airsAt, lately, points, profileName, quiz, surprise, secondDate, datePhotos, partyId, dare, myShare, performer: performerRows.rows[0], sibling, mixerTable, prev, creatorSide, overnight, textedAbout, cut, upNext, film, figures, story, talkable, gallery, crowd, sides, keepFilm };
 }
 type EpisodeReads = Awaited<ReturnType<typeof episodeReads>>;
 
@@ -563,7 +568,7 @@ export default async function EpisodePage({
     own = await ownReads(reads.episode);
   }
   const [afterDarkLink, adBridge, continueNight] = own;
-  const { episode, airsAt, lately, points, profileName, quiz, surprise, secondDate, datePhotos, partyId, dare, myShare, performer, sibling, mixerTable, prev, creatorSide, overnight, textedAbout, cut, upNext, film, figures, talkable, gallery, crowd, sides } = reads;
+  const { episode, airsAt, lately, points, profileName, quiz, surprise, secondDate, datePhotos, partyId, dare, myShare, performer, sibling, mixerTable, prev, creatorSide, overnight, textedAbout, cut, upNext, film, figures, talkable, gallery, crowd, sides, keepFilm } = reads;
   // The receipts (lib/receipt.ts): only a public date that has aired has a picture to post, and only when it has the lines for one.
   const receipt = !episode.hidden && episode.revealed && episode.visibility === "public" && episode.transcript && receiptOf(episode.transcript, { bestLine: episode.best_line ?? null }) ? receiptPath(episode.id) : null;
   const { open: storyOpen, kept: keptStory, price: storyPrice } = reads.story;
@@ -990,6 +995,9 @@ export default async function EpisodePage({
           // Read it as a story (lib/stories.ts): made once by one of the date's own people or a plan member, then kept for everyone.
           <StoryButton endpoint={`/api/episodes/${episode.id}/story`} initial={keptStory} price={storyPrice} className="card episode-story" />
         )}
+
+      {/* The date as a film to keep, for somebody who has watched or read it. */}
+      {keepFilm && (keepFilm.owned || keepFilm.for_sale) && <KeepFilm episodeId={episode.id} offer={keepFilm} t={t} />}
 
       {/* The recap, the box score and the other ending reveals: folded away behind one toggle when the theater can
           play the date, so nobody scrolling past is told how it ends (open as before when there's no transcript). */}

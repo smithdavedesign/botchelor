@@ -25,6 +25,7 @@
     "e2e:companion": "node scripts/e2e-companion.mjs",
     "e2e:double-link": "node scripts/e2e-double-link.mjs",
     "e2e:matches": "node scripts/e2e-matches.mjs",
+    "e2e:film": "node scripts/e2e-bought-film.mjs",
     "e2e:casting": "node scripts/e2e-casting.mjs",
     "e2e:companion-plan": "node scripts/e2e-companion-plan.mjs && SKIP_BUILD=1 node scripts/e2e-town.mjs",
     "e2e:town": "node scripts/e2e-town.mjs",

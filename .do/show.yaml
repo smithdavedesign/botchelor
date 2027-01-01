@@ -808,6 +808,15 @@ services:
       - key: STRIPE_PRICE_LABEL_PACK_15
         value: "CHANGE_ME"
         scope: RUN_AND_BUILD_TIME
+      # The film of an aired date's own Payment Link ($3 once) and button label (lib/bought-films.ts, docs/hosting.md).
+      # Unset: no date shows the button, and what was already bought stays. CHANGE_ME counts as unset. Leave the label
+      # unset: the page's own words are translated, a label isn't.
+      - key: STRIPE_LINK_EPISODE_FILM
+        value: "CHANGE_ME"
+        scope: RUN_AND_BUILD_TIME
+      - key: STRIPE_PRICE_LABEL_EPISODE_FILM
+        value: "CHANGE_ME"
+        scope: RUN_AND_BUILD_TIME
       - key: OPERATOR_PASS_LINK
         value: "CHANGE_ME"
         scope: RUN_AND_BUILD_TIME

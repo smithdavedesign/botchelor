@@ -96,7 +96,7 @@ describe("a visitor buys a pack with no account", () => {
     await pay(String(asked.body.url));
     expect(await ordersOf(who.id)).toEqual(["paid"]);
     expect((await episodeAllowance(t.db, who.id)).pack_left).toBe(PACK.episodes);
-    expect(await boughtAsGuest(t.db, who.id)).toEqual({ dates: PACK.episodes, plan: false });
+    expect(await boughtAsGuest(t.db, who.id)).toEqual({ dates: PACK.episodes, films: 0, plan: false });
   });
 
   it("makes no order for a browser that sent no session: it's given one, and the same press again goes through", async () => {
@@ -360,7 +360,7 @@ describe("the Companion Plan with no account", () => {
 
     expect(allowance).toMatchObject({ unlimited: true, plan: "active" });
     expect(allowance.guest).toBeUndefined();
-    expect(await boughtAsGuest(t.db, who.id)).toEqual({ dates: 0, plan: true });
+    expect(await boughtAsGuest(t.db, who.id)).toEqual({ dates: 0, films: 0, plan: true });
     expect(await isUnkeptBuyer(t.db, who.id)).toBe(true);
     // The page that waits for Stripe sees it, on their signed session only.
     const mine = await who.browser.read(plansRoute(who.browser.request("/api/plans")));

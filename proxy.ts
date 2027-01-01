@@ -227,6 +227,9 @@ export const UNGATED_PREFIXES: readonly string[] = [
   // A page for each neighbourhood (2026-12-31, lib/town-places.ts): who lives there, its landmarks and the dates held
   // there, PG words about the PG cast and never an ending.
   "/heartsease/",
+  // The films of dates somebody bought (2026-12-31, lib/bought-films.ts): a shared one is a cut of a public PG date, and
+  // the list is its reader's own.
+  "/films/",
 ];
 
 const UNGATED_PAGES: ReadonlySet<string> = new Set([
@@ -304,7 +307,7 @@ export const APP_SECTIONS: ReadonlySet<string> = new Set([
   ".well-known", "2257", "about", "accessibility", "account", "admin", "after-dark", "agents", "ai-dating-show", "alternatives",
   "calendar", "calendar.ics", "calls", "cancel", "cast", "casting", "character.schema.json", "characters", "chat",
   "clubs", "companion", "confessionals", "contact", "content-policy", "costs", "couples", "create", "creators",
-  "date", "dates", "delete-account", "double", "doubles", "earnings", "email", "episodes", "everything", "faq", "feed", "feed.xml", "gate",
+  "date", "dates", "delete-account", "double", "doubles", "earnings", "email", "episodes", "everything", "faq", "feed", "feed.xml", "films", "gate",
   "graph", "guest", "guides", "hall-of-fame", "heartbeat.md", "house", "i18n", "import", "indexnow-key.txt", "invites", "leagues",
   "legal", "letters", "link", "llm.txt", "llms-full.txt", "llms.txt", "making-of", "market", "marketing", "matches",
   "messages", "mixers", "motion", "newsletter", "not-in-app", "notifications", "press", "pricing", "privacy", "prompts", "report",

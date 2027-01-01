@@ -109,7 +109,7 @@ another name shows up as a value: its doc says how it defaults.
 | `FANTASY` | `lib/fantasy.ts` | - | docs/show-nights.md |
 | `FEATURE_REQUESTS` | `lib/feature-requests.ts` | show.yaml | docs/persona-ext.md |
 | `FOLLOW_UP_TEXTS` | `lib/follow-up-texts.ts` | show.yaml | docs/companions.md, docs/hosting.md |
-| `GUEST_CHECKOUT` | `lib/guest-checkout.ts` | show.yaml | docs/accounts-and-byok.md, docs/agents/payments-and-money.md |
+| `GUEST_CHECKOUT` | `lib/guest-checkout.ts` | show.yaml | README.md, docs/accounts-and-byok.md +1 |
 | `HOME_EXPRESS_BOX` | `lib/home-clip.ts` | show.yaml | docs/flows.md, docs/hosting.md |
 | `HOME_HERO_CLIP` | `lib/home-clip.ts` | show.yaml | docs/flows.md, docs/hosting.md |
 | `HOME_OPEN` | `lib/home-open.ts` | - | README.md, docs/hosting.md |
@@ -261,7 +261,7 @@ another name shows up as a value: its doc says how it defaults.
 | `COMMIT_SHA` | `lib/deploy.ts` | show.yaml, app.yaml | docs/agents/hosting-and-ops.md |
 | `COMPANION_FREE_ALL_PER_DAY` | `lib/companion-plan.ts` | - | docs/companions.md |
 | `COMPANION_FREE_PER_DAY` | `lib/companion-plan.ts` | - | docs/agents/companion-and-chat.md, docs/audits/2026-11-11-design-vs-live-and-ux-audit.md +1 |
-| `COMPANION_GUEST_REPLIES` | `lib/companion-shared.ts` | - | docs/agents/companion-and-chat.md, docs/companions.md +1 |
+| `COMPANION_GUEST_REPLIES` | `lib/companion-shared.ts` | - | docs/accounts-and-byok.md, docs/agents/companion-and-chat.md +2 |
 | `COMPANION_LIVE` | `lib/companion-call-voice.ts` +1 | show.yaml | docs/PRDs/digital-human.md, docs/agents/companion-and-chat.md +3 |
 | `COMPANION_LIVE_BUNDLE` | `lib/companion-shared.ts` | - | docs/agents/companion-and-chat.md, docs/companions.md |
 | `COMPANION_LIVE_INCLUDED` | `lib/companion-shared.ts` | - | docs/agents/companion-and-chat.md, docs/companions.md |
