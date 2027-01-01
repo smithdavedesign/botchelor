@@ -6598,7 +6598,6 @@ const catalog: Catalog = {
     "Plans and every price": "Planos e todos os preços",
     "Texted you": "Te mandou mensagem",
     "Or text {name} now": "Ou mande mensagem para {name} agora",
-    "First replies free, then a {n}-day free trial": "Primeiras respostas grátis, depois um teste grátis de {n} dia",
     "Date them": "Marcar um encontro",
     "a year": "por ano",
     "or {price}: save {n}%": "ou {price}: economize {n}%",

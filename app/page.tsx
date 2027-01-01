@@ -74,7 +74,7 @@ import { planLink, planPrice } from "@/lib/paid-plans";
 import IncomingText from "@/app/companion/IncomingText";
 import TalkButton from "@/app/companion/TalkButton";
 import { shortName } from "@/lib/names";
-import { COMPANION_TRIAL_DAYS, companionGuestsOpen, companionOpen } from "@/lib/companion-shared";
+import { companionGuestReplies, companionGuestsOpen, companionOpen } from "@/lib/companion-shared";
 import { companionPreview } from "@/lib/companion-preview";
 import { getLocale, getT, urlMetaT } from "@/lib/i18n/server";
 import { castIn } from "@/lib/cast-words";
@@ -354,11 +354,8 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
             incoming ? (
               <p className="home-open-text">
                 <TalkButton characterId={incoming.id} name={shortName(incoming.name)} label={t("Or text {name} now", { name: shortName(incoming.name) })} className="button-ghost" track="home-open-text" />{" "}
-                {COMPANION_TRIAL_DAYS > 0 && (
-                  <NotInStoreApp>
-                    <span className="small">{t("First replies free, then a {n}-day free trial", { n: COMPANION_TRIAL_DAYS })}</span>
-                  </NotInStoreApp>
-                )}
+                {/* What it costs, in the Companions page's own words (one sentence for what is free, wherever it is said). */}
+                <span className="small">{t("Try it now, no account needed: {count}.", { count: t("{n} free replies", { n: companionGuestReplies() }) })}</span>
               </p>
             ) : null
           }

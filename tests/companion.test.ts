@@ -43,7 +43,7 @@ import { BASE_URL, signedInCookie, startTestDb, TEST_SESSION_SECRET, validCharac
 import { setAgeReadersForTests } from "@/lib/age-ask";
 import { signSession } from "@/lib/auth";
 import { COMPANION_GUEST_IP_LIMITS, COMPANION_GUEST_OPEN_IP_LIMITS, COMPANION_OPEN_LIMITS } from "@/lib/companion";
-import { COMPANION_GUEST_REPLIES, COMPANION_GUEST_THREADS } from "@/lib/companion-shared";
+import { COMPANION_FREE_PER_DAY, COMPANION_GUEST_REPLIES, COMPANION_GUEST_THREADS, COMPANION_WAY_BACK_REPLIES } from "@/lib/companion-shared";
 import { tFor } from "@/lib/i18n/server";
 import { visitorKey } from "@/lib/limits";
 
@@ -810,7 +810,11 @@ describe("a guest tries a companion before making an account (2026-11-07 audit, 
     const other = await character("someone", { companion_open: true });
     expect((await open(g.cookie, other)).status).toBe(401);
     expect((await open(g.cookie)).status).toBe(200);
-    // Signed up (the account adopts this id): the same thread, on the account's free tier.
+    // Signed up (the account adopts this id): the same thread, on the account's free tier. The guest's replies count
+    // in the account's day, so a guest's allowance, and the few more an address brings, stay inside that day: the
+    // wall says an account keeps the conversation going, and it has to be true when it is said.
+    expect(COMPANION_GUEST_REPLIES).toBeLessThan(COMPANION_FREE_PER_DAY);
+    expect(COMPANION_GUEST_REPLIES + COMPANION_WAY_BACK_REPLIES).toBeLessThanOrEqual(COMPANION_FREE_PER_DAY);
     const member = adult(signedInCookie(g.id));
     const after = await act(member, opened.body.thread_id, { action: "send", text: "I made an account" });
     expect(after.status).toBe(200);
@@ -965,12 +969,17 @@ describe("the memory follow-up", () => {
     await act(g.cookie, id, { action: "send", text: "and the ovens are enormous" });
     await companionFollowUp(t.db, id, { guest: true });
     expect((await t.db.query<Any>(`select text from companion_facts where thread_id = $1`, [id])).rows).toEqual([{ text: "They just started a job at a bakery." }]);
-    // With an account, the usual number.
+    // With an account, the usual number, which a guest's is never more than: one short of it nothing is drawn.
+    expect(GUEST_FACTS_EVERY).toBeLessThanOrEqual(FACTS_EVERY);
     const me = await person({ admin: true });
     const mine = (await open(me.cookie)).body.thread_id as string;
-    for (let i = 0; i < GUEST_FACTS_EVERY; i++) await act(me.cookie, mine, { action: "send", text: `bakery story ${i}` });
+
+    for (let i = 0; i < FACTS_EVERY - 1; i++) await act(me.cookie, mine, { action: "send", text: `bakery story ${i}` });
     await companionFollowUp(t.db, mine);
     expect(calls.filter((c) => c.kind === "facts")).toHaveLength(1);
+    await act(me.cookie, mine, { action: "send", text: "and the ovens are enormous" });
+    await companionFollowUp(t.db, mine);
+    expect(calls.filter((c) => c.kind === "facts")).toHaveLength(2);
   });
 
   it("an unreadable answer draws nothing but still counts those messages as read", async () => {

@@ -28,6 +28,7 @@ import { llmsText } from "@/lib/agents";
 import { alternativeBySlug, alternativeFaq, ALTERNATIVES } from "@/lib/alternatives";
 import { characterText } from "@/lib/cai-export";
 import { CAI_TRADEMARK } from "@/lib/cai-guide";
+import { COMPANION_GUEST_REPLIES } from "@/lib/companion-shared";
 import { loadEngagement, resetBudgetsForTests } from "@/lib/engagement";
 import { CAI_SOURCE, IMPORT_CAI_PATH, IMPORT_PATH } from "@/lib/import-character";
 import { importDoor, importedEvent, importFailedEvent } from "@/lib/import-events";
@@ -151,7 +152,7 @@ describe("the short form (lib/bring.ts), where somebody without an account can c
       const at = ['<h1 id="bring-title">Pick up where you two left off</h1>', 'id="bring-name"', 'id="bring-age"', 'name="pronouns"', 'id="bring-who"', 'id="bring-left_off"', 'id="bring-call_you"', 'name="adult"', "Have them text me", "<details"].map((w) => html.indexOf(w));
       expect(at, JSON.stringify(q)).toEqual([...at].sort((a, b) => a - b));
       expect(at[0]).toBeGreaterThan(-1);
-      expect(html).toContain("no account for your first 5 replies");
+      expect(html).toContain(`no account for your first ${COMPANION_GUEST_REPLIES} replies`);
       expect(html.includes("Leaving Character.AI?")).toBe(q.from === CAI_SOURCE);
     }
     vi.stubEnv("COMPANION_GUEST_REPLIES", "3");

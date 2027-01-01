@@ -19,6 +19,7 @@ vi.mock("@/app/AfterDarkTeaser", () => ({ default: () => null }));
 import { renderToStaticMarkup } from "react-dom/server";
 import CharacterPage from "@/app/characters/[id]/page";
 import CompanionsPage from "@/app/companion/(list)/page";
+import { COMPANION_GUEST_REPLIES } from "@/lib/companion-shared";
 import { HOUSE_CHARACTERS } from "@/lib/house";
 import { shortName } from "@/lib/names";
 import { setupEpisode, signedInCookie, startTestDb, TEST_SESSION_SECRET } from "./helpers";
@@ -68,7 +69,7 @@ describe("/companion for somebody new", () => {
     const html = await companions(null);
 
     inOrder(html, 'class="companion-phone-who"', `<div id="companion-cta"><button type="button" class="button" data-track="companion-hero">Talk to ${first}</button>`, 'class="companion-phone-thread"');
-    inOrder(html, 'id="companion-cta"', '<p class="companion-cta-note small">Try it now, no account needed: <strong>5 free replies</strong>.</p>', 'class="companion-phone-thread"');
+    inOrder(html, 'id="companion-cta"', `<p class="companion-cta-note small">Try it now, no account needed: <strong>${COMPANION_GUEST_REPLIES} free replies</strong>.</p>`, 'class="companion-phone-thread"');
     expect(html.match(/id="companion-cta"/g)).toHaveLength(1);
     // The rest of the cast comes before the plan and the search.
     inOrder(html, 'id="companion-cta"', 'id="companion-featured"', 'class="companion-filters"');

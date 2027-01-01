@@ -6598,7 +6598,6 @@ const catalog: Catalog = {
     "Plans and every price": "요금제와 모든 가격",
     "Texted you": "메시지를 보냈어요",
     "Or text {name} now": "아니면 지금 {name}에게 문자하기",
-    "First replies free, then a {n}-day free trial": "첫 답장은 무료, 그다음 {n}일 무료 체험",
     "Date them": "데이트하기",
     "a year": "/년",
     "or {price}: save {n}%": "또는 {price}: {n}% 절약",
