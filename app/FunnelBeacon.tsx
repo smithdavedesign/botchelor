@@ -30,7 +30,7 @@ export default function FunnelBeacon({ production, consentDefault }: { productio
         trackConversion("sign_up", { method });
       }
       const url = new URL(location.href);
-      if (url.pathname === "/shop" && url.searchParams.get("checkout") === "success") {
+      if ((url.pathname === "/shop" || url.pathname === "/films") && url.searchParams.get("checkout") === "success") {
         // Drop the flag so a refresh doesn't count the purchase twice (the thank-you notice is already rendered).
         url.searchParams.delete("checkout");
         history.replaceState(history.state, "", url.pathname + url.search + url.hash);

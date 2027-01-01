@@ -241,6 +241,24 @@ begin
   end if;
 end $$;
 
+-- An aired date bought as a film (lib/bought-films.ts, 2026-12-31): one more kind, and which date it's of. No foreign key:
+-- the order is a payment record, and outlives the date.
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+     where conrelid = 'orders'::regclass and conname = 'orders_kind_check'
+       and pg_get_constraintdef(oid) like '%episode_film%'
+  ) then
+    alter table orders drop constraint if exists orders_kind_check;
+    alter table orders add constraint orders_kind_check check (kind in ('house_character', 'frame', 'episode_pack', 'tip', 'template', 'episode_film'));
+  end if;
+end $$;
+alter table orders add column if not exists episode_id text;
+create index if not exists orders_episode_idx on orders (episode_id) where episode_id is not null;
+-- When the house was told that a paid film was taking too long (told once an order).
+alter table orders add column if not exists film_late_at timestamptz;
+
 -- Closing a season looks for finales aired since the last closed season (lib/seasons.ts).
 create index if not exists episodes_revealed_idx on episodes (revealed_at) where revealed_at is not null;
 
@@ -6225,6 +6243,25 @@ create table if not exists awards_nights (
   held_at timestamptz not null default now(),
   winners jsonb not null default '[]'::jsonb
 );
+-- 2026-12-31: aired dates made into films somebody bought (lib/bought-films.ts). One film a date, shared by everyone who
+-- bought it; who bought it is their paid order (orders.episode_id). The owner's Mac makes it (scripts/clips/bought-films.mjs):
+-- it holds the row until lease_until, and a failed try sets when the next may start. id is the share link's (/films/<id>).
+create table if not exists episode_films (
+  id text primary key,
+  episode_id text not null unique references episodes (id) on delete cascade,
+  lease_until timestamptz,
+  attempts integer not null default 0,
+  last_error text,
+  film_key text,
+  film_data bytea,
+  poster_key text,
+  poster_data bytea,
+  seconds numeric(6, 2),
+  created_at timestamptz not null default now(),
+  made_at timestamptz
+);
+create or replace trigger episode_films_film_key_gone after delete or update of film_key on episode_films for each row execute function media_file_gone('film_key');
+create or replace trigger episode_films_poster_key_gone after delete or update of poster_key on episode_films for each row execute function media_file_gone('poster_key');
 -- 2026-12-31: the shared reunion (lib/shared-reunion.ts; the Heartsease world PRD, phase 3): one night when Botchelor's
 -- cast and another show's cast face each other, at the end of that show's season. One row a season of the other show
 -- ("bot-island-s1"), claimed by the hourly job's insert. pairs: [{ key, botchelor: { id, name }, island: { id, name } }];

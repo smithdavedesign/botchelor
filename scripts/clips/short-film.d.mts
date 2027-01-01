@@ -49,6 +49,8 @@ export type FilmShot =
 
 export type LoopMoment = { at: number; text: string; secs: number };
 
+/** Who spoke, from the lines' sound files: Kokoro (MP3), macOS say (M4A), or how many of each. */
+export function voicesBy(files: (string | null)[]): string;
 export type ShortFilm = { film: string; loop: string; seconds: number; loopSeconds: number; voices: string | null; scenes: number; filmed: number };
 
 export const SHORT: { target: number; lines: number[]; floor: number; moments: number };

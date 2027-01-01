@@ -32,14 +32,14 @@ export async function ownsSku(db: Db, userId: string, sku: string): Promise<bool
 /**
  * A pending order at the catalog's list price; its random id is what Stripe sees (as the Payment Link's
  * client_reference_id). An episode pack's order also records how many dates it adds, so a later catalog
- * change can't alter a past purchase.
+ * change can't alter a past purchase. `episodeId`: the date a film is of (lib/bought-films.ts).
  */
-export async function createPendingOrder(db: Db, userId: string, item: CatalogItem): Promise<string> {
+export async function createPendingOrder(db: Db, userId: string, item: CatalogItem, episodeId: string | null = null): Promise<string> {
   const id = crypto.randomUUID();
   await db.query(
-    `insert into orders (id, user_id, sku, kind, amount_cents, currency, status, episodes)
-     values ($1, $2, $3, $4, $5, $6, 'pending', $7)`,
-    [id, userId, item.sku, item.kind, item.price_cents, CURRENCY, item.episodes ?? null],
+    `insert into orders (id, user_id, sku, kind, amount_cents, currency, status, episodes, episode_id)
+     values ($1, $2, $3, $4, $5, $6, 'pending', $7, $8)`,
+    [id, userId, item.sku, item.kind, item.price_cents, CURRENCY, item.episodes ?? null, episodeId],
   );
   return id;
 }
@@ -118,7 +118,8 @@ export type PaidSession = {
   /** The PaymentIntent the session settled (pi_…), kept so a later refund finds this order. */
   paymentIntent?: string | null;
 };
-export type GrantOutcome = "granted" | "already_paid" | "unknown_order" | "mismatch";
+/** `paid_twice`: a second payment for something owned once. Nothing more is granted, and the money is owed back. */
+export type GrantOutcome = "granted" | "already_paid" | "paid_twice" | "unknown_order" | "mismatch";
 
 type OrderRow = { user_id: string; sku: string; kind: ItemKind; status: OrderStatus; episodes: number | null };
 
@@ -129,7 +130,8 @@ type OrderRow = { user_id: string; sku: string; kind: ItemKind; status: OrderSta
  *
  * - The first payment on an order fills in the pending row (one UPDATE … WHERE status = 'pending').
  * - A Payment Link URL can be paid again (Back, then pay). That second session gets its own paid order,
- *   cloned from the first, for repeatable items (packs); a one-time item is never granted twice.
+ *   cloned from the first, for repeatable items (packs); a one-time item is never granted twice (paid_twice: the webhook
+ *   tells the house, which refunds it).
  * - A duplicate or late delivery of a session finds its id already recorded (`stripe_session_id` is
  *   unique), so nothing doubles, even when two deliveries race.
  * - Each pack has its own Payment Link (lib/stripe.ts), and the session names the link that made it (plink_…). The
@@ -159,7 +161,7 @@ export async function grantOrder(db: Db, paid: PaidSession): Promise<GrantOutcom
   );
   if (filled.rows.length) return "granted";
   if (await sessionRecorded(db, paid.sessionId)) return "already_paid";
-  if (!isRepeatable(order.kind)) return "already_paid";
+  if (!isRepeatable(order.kind)) return "paid_twice";
 
   const cloned = await db.query(
     `insert into orders (id, user_id, sku, kind, amount_cents, currency, status, episodes, stripe_session_id, stripe_payment_intent, stripe_payment_link, paid_at)

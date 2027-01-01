@@ -193,7 +193,8 @@ describe("points have no purchase, cash-out or transfer route (M3 exit criterion
     expect(CATALOG.length).toBeGreaterThan(0);
     for (const item of CATALOG) {
       // 2026-11-27 (lib/money/*, off until the owner says): a tip to a creator and a character template, neither points.
-      expect(["house_character", "frame", "episode_pack", "tip", "template"]).toContain(item.kind);
+      // 2026-12-31 (lib/bought-films.ts): the film of one aired date, kept as a file.
+      expect(["house_character", "frame", "episode_pack", "tip", "template", "episode_film"]).toContain(item.kind);
       expect(`${item.sku} ${item.name}`).not.toMatch(/point|coin|credit|token|gem|boost|rank|bet|odds|score|cash/i);
     }
   });

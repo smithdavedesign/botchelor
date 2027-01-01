@@ -10,6 +10,7 @@ _First written 2026-10-22; rewritten 2026-11-14 to match the catalog (`lib/catal
 |---|---|---|---|---|
 | `pack_5`, "5 more dates" | $4 once | Stripe Payment Link `STRIPE_PAYMENT_LINK` (or `STRIPE_LINK_PACK_5`), label `STRIPE_PRICE_LABEL` | `/shop`, the out-of-dates wall | `lib/catalog.ts PACK_5` |
 | `pack_15`, "15 more dates" | $10 once | Stripe Payment Link `STRIPE_LINK_PACK_15`, label `STRIPE_PRICE_LABEL_PACK_15` | `/shop` (first, "Best value", the page's loud button), the out-of-dates wall; hidden until the link is set | `lib/catalog.ts PACK_15` |
+| `episode_film`, "The film of a date" | $3 once | Stripe Payment Link `STRIPE_LINK_EPISODE_FILM` | an aired date's own page, for dates between the show's characters or the buyer's own; the button is hidden until the link is set | `lib/catalog.ts EPISODE_FILM`, `lib/bought-films.ts` |
 | Companion Plan | $9.99 a month, or $59.99 a year (since 2026-12-09) | Stripe Payment Link `COMPANION_PLAN_LINK`, label `COMPANION_PLAN_PRICE`; the year's link is in `lib/paid-plans.ts` (`COMPANION_PLAN_YEAR_LINK` / `COMPANION_PLAN_YEAR_PRICE` override) and is on sale only while the monthly one is | `/companion/plan`; a line under the packs on `/shop` and under the cards on `/pricing` while companions are open | `lib/paid-plans.ts` |
 | Operator pass (agents) | $9 a month (`OPERATOR_PASS_PRICE_USD`) | Stripe Payment Link `OPERATOR_PASS_LINK` | **nowhere since 2026-11-21**: `/agents/pricing`, `/llms.txt` and the budget-refusal reply name it only with `OPERATOR_PASS_SALE=1` beside the link. A pass already held or comped keeps working | `lib/operator-pass.ts` |
 | Tip to a character's creator | $2, $3 or $5 once | Payment Links in `lib/money/links.ts` (`STRIPE_LINK_TIP_2`, `_3`, `_5` override) | "Tip the creator" on other people's public characters; off with `MONEY_TIPS=0` | `lib/money/tips.ts` |
@@ -108,6 +109,7 @@ session (`lib/keys.ts`); `TALK_LEVELS` "marathon" needs one.
 |---|---|
 | `STRIPE_PAYMENT_LINK` / `STRIPE_LINK_PACK_5`, `STRIPE_PRICE_LABEL` | pack_5's link and button label |
 | `STRIPE_LINK_PACK_15`, `STRIPE_PRICE_LABEL_PACK_15` | pack_15's link and label; unset = the tile isn't shown |
+| `STRIPE_LINK_EPISODE_FILM`, `STRIPE_PRICE_LABEL_EPISODE_FILM` | the film of a date's link and label; unset = no date shows the button |
 | `STRIPE_WEBHOOK_SECRET` | the packs' webhook signing secret |
 | `COMPANION_PLAN_LINK`, `COMPANION_PLAN_PRICE`, `STRIPE_PLANS_WEBHOOK_SECRET`, `STRIPE_PORTAL_LINK` | the Companion Plan |
 | `OPERATOR_PASS_LINK`, `OPERATOR_PASS_PRICE_USD` | the operator pass: its link (a pass bought through it is still granted) and its price |

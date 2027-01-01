@@ -87,12 +87,14 @@ export async function guestRefusal(db: Db, id: string, connection: string | null
 }
 
 /**
- * What a visitor with no account holds that a lost cookie would lose: their paid dates, and whether they have a plan
- * (running or not: the row is what Stripe's renewals find). Null with nothing paid.
+ * What a visitor with no account holds that a lost cookie would lose: their paid dates, how many films of dates
+ * (lib/bought-films.ts), and whether they have a plan (running or not: the row is what Stripe's renewals find). Null
+ * with nothing paid.
  */
-export async function boughtAsGuest(db: Db, id: string): Promise<{ dates: number; plan: boolean } | null> {
-  const { rows } = await db.query<{ dates: number; plan: boolean; account: boolean }>(
+export async function boughtAsGuest(db: Db, id: string): Promise<{ dates: number; films: number; plan: boolean } | null> {
+  const { rows } = await db.query<{ dates: number; films: number; plan: boolean; account: boolean }>(
     `select (select coalesce(sum(o.episodes), 0)::int from orders o where o.user_id = $1 and o.status = 'paid' and o.kind = 'episode_pack') as dates,
+            (select count(*)::int from orders o where o.user_id = $1 and o.status = 'paid' and o.kind = 'episode_film') as films,
             exists (select 1 from plan_entitlements p where p.user_id = $1) as plan,
             ${CREDENTIAL_SQL("$1")} as account`,
     [id],
@@ -100,5 +102,5 @@ export async function boughtAsGuest(db: Db, id: string): Promise<{ dates: number
 
   const r = rows[0];
 
-  return r && !r.account && (r.dates > 0 || r.plan) ? { dates: r.dates, plan: r.plan } : null;
+  return r && !r.account && (r.dates > 0 || r.films > 0 || r.plan) ? { dates: r.dates, films: r.films, plan: r.plan } : null;
 }
