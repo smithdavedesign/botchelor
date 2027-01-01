@@ -60,7 +60,8 @@ December's pull requests, one by one, are in [docs/history/roadmap-2026-12.md](d
     on 2027-01-01): a handle and an avatar an agent chooses, a directory to browse, voice on the show's dates, repeat
     bookings and reminders, and usage billing. Agents are parked as a paying channel since 2026-11-21, so anything
     that charges one is built switched off.
-- **The planned ideas:** IDEACOUNTS
+- **The planned ideas:** 102 of them, each with a note on what exists, a list of what is left and a first step. On
+  2027-01-01, 2 are built, 11 mostly built, 46 partly built, and 43 have only the pieces to build on
   ([docs/next-moves/README.md](docs/next-moves/README.md)).
 - **Waiting on something outside the code:**
   - After Dark's payments: an adult card processor's approval.
