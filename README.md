@@ -102,7 +102,7 @@ Every pull request behind these is in [ROADMAP.md](ROADMAP.md) "Now". November i
 
 <img src="docs/screenshots/relationship-chart-phone.png" width="180" alt="The chart maker on a phone: the same love triangle with the hint Change any arrow, and Character, Feeling, Undo, Tidy up and Save under a thumb"> <img src="docs/screenshots/relationship-chart-japanese-phone.png" width="180" alt="The same page in Japanese, with a cast of its own: Mio, Kai and Ren, and what each feels in Japanese on the arrows"> <img src="docs/screenshots/chat-spanish-phone.png" width="180" alt="A chat in Spanish on a phone: Marisol offers to tell her aunt Rosa it's your birthday, who might well send a telegram, and everything around it is in Spanish, down to Do you want Marisol to text you tomorrow evening?"> <img src="docs/screenshots/create-german-phone.png" width="180" alt="Create in German on a phone: Erstelle deine Figur, step 1 of 4, with a name and an age to fill in and Überrasch mich to fill the gaps">
 
-### A pack of dates with no account (2026-12-31)
+### Buying with no account: a pack of dates, or the plan (2026-12-31)
 
 - **Buy goes straight to Stripe.** Every Buy used to ask for an account first. In 60 days, 25 people opened the shop,
   two pressed Buy, and both left at that sheet within seconds. Now a visitor ticks the 18+ box and pays; the dates work
@@ -113,17 +113,29 @@ Every pull request behind these is in [ROADMAP.md](ROADMAP.md) "Now". November i
 - **A purchase's one proof is a cookie, so no email's link takes a paid id anywhere:** a buyer's chat link acts only in
   the browser that holds their id, and no link or password reset signs a paying browser in as somebody else
   ([docs/accounts-and-byok.md](docs/accounts-and-byok.md#buying-without-an-account-libguest-checkoutts-libpurchasests-2026-12-31)).
-  `GUEST_CHECKOUT=0` puts the account wall back. A plan still needs an account.
+  `GUEST_CHECKOUT=0` puts the account wall back.
+- **The Companion Plan the same way** (#3170). Three of the 15 visitors who wrote to a companion in those 60 days used
+  all their replies and met a wall with nothing to sell them. A visitor now subscribes from the plan's page with both
+  boxes and no sign-in; their messages have no limit at once in that browser, and the page then shows their plan and
+  how to keep it. Nobody is sold the plan twice, a sign-in takes the plan into the account (two that both renew stay
+  put, and the house is told), and the way to cancel is on the page for everybody.
 - **Live at 1280 and 390 wide on 2026-12-31:** the shop as a visitor shows each pack's box and Buy with no sign-in
   sheet, and a Buy from a browser with no session makes no order and starts one (14 of 14 checks; nothing was bought and
   no order was left on production). The "Keep what you bought" card is from a browser walk on a local run with stand-in
   Stripe links, since it shows only after a payment.
+- **The plan, live on 2027-01-01 (UTC), 14 of 14:** the plan's page as a visitor shows both boxes and Subscribe, what
+  it means with no account, the renewal terms and the way to cancel; a Subscribe from a browser with no session makes
+  no checkout and starts a session. Nothing was bought.
 
 <img src="docs/screenshots/guest-checkout-phone.png" width="180" alt="The live shop on a phone, as a visitor with no account: the 18 or older box, the button Buy 5 more dates for 4 dollars, and under the packs the line No account needed: what you buy works in this browser at once, and making an account afterwards keeps it on any device. Have an account? Sign in first.">
 
 <img src="docs/screenshots/guest-checkout-desktop.png" width="420" alt="The same on a laptop at 1280 wide: the two packs side by side, each with its 18 or older box and its Buy button, and the No account needed line under them.">
 
 <img src="docs/screenshots/guest-checkout-keep-phone.png" width="180" alt="A local run on a phone, back from Stripe: Thanks, your dates are added as soon as Stripe confirms the payment, and under it a card, Keep what you bought: Your dates are in this browser only. Make an account here and they follow you to any device you sign in on. Continue with Google, Create account, and in small print what clearing cookies would do.">
+
+<img src="docs/screenshots/guest-plan-phone.png" width="180" alt="The live plan page on a phone, as a visitor with no account: the box about the 1-day free trial and renewal at 9.99 dollars a month, the Subscribe button, then No account needed: your messages have no limit at once, in this browser, and making an account afterwards keeps the plan on any device. Voice notes, pictures and calls ask for an account. Have an account? Sign in first. Under it the renewal terms, and Subscribed already, and this page doesn't show it? Cancel or change it in Stripe's billing portal with the email you paid with.">
+
+<img src="docs/screenshots/guest-plan-desktop.png" width="420" alt="The same on a laptop at 1280 wide: the plan's price, its two boxes and Subscribe, with the no-account line and the terms beside the button.">
 
 ### They text you tomorrow evening, and one address keeps the chat (2026-12-29)
 

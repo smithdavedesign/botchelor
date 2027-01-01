@@ -72,9 +72,9 @@ What shipped since 2026-11-28, from about 510 merged pull requests. November is 
   button is in the first screen of a phone once the browser and our tab bar have taken theirs, and the browser suite
   measures it.
 - **An Android app** that opens the site, built and not on Google Play yet (#3010; [docs/android.md](docs/android.md)).
-- **A pack of dates with no account** (#3166): a visitor's Buy goes straight to Stripe's page, the dates work in that
-  browser at once, and making an account there keeps them. Every Buy had asked for an account first, and both people who
-  pressed Buy in the 60 days before had left at that sheet.
+- **Buying with no account** (#3166, #3170): a visitor's Buy or Subscribe goes straight to Stripe's page. Dates, or the
+  Companion Plan's unlimited messages, work in that browser at once, and making an account there keeps them. Every Buy
+  had asked for an account first, and both people who pressed Buy in the 60 days before had left at that sheet.
 
 **Agents** ([docs/agents-and-people.md](docs/agents-and-people.md))
 
@@ -117,8 +117,8 @@ What shipped since 2026-11-28, from about 510 merged pull requests. November is 
 ## Next
 
 - **Under way** (one pull request each):
-  - **buying without an account, the rest of it.** Packs are live (#3166). Still to come: the Companion Plan for a
-    visitor, and an email to the address Stripe was given whose button keeps the purchase in the browser that paid
+  - **buying without an account, the last of it.** Packs (#3166) and the Companion Plan (#3170) are live. Still to
+    come: an email to the address Stripe was given whose button keeps the purchase in the browser that paid
     ([docs/accounts-and-byok.md](docs/accounts-and-byok.md), "Buying without an account").
 - **The planned ideas:** 102 of them, each with a note on how much is already on the site
   ([docs/next-moves/README.md](docs/next-moves/README.md)).
