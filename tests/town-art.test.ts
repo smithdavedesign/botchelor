@@ -82,7 +82,7 @@ beforeAll(async () => {
 const MARKS = [
   ...["water.0", "water.1", "water.2", "water.3"],
   ...["ui.ring.0", "ui.ring.1", "ui.goal", "ui.shadow", "ui.you.0", "ui.you.1", "ui.talk.0", "ui.talk.1", "ui.news", "ui.date"],
-  ...["fx.rain", "fx.leaf.0", "fx.leaf.1", "fx.leaf.2", "fx.fog.0", "fx.fog.1", "fx.glow"],
+  ...["fx.rain", "fx.leaf.0", "fx.leaf.1", "fx.leaf.2", "fx.gull.0", "fx.gull.1", "fx.fog.0", "fx.fog.1", "fx.glow"],
 ];
 /**
  * The ground each picture stands on, in tiles: what lib/town-things.ts deals out, every other frame of what moves, and

@@ -61,6 +61,21 @@ export function worldLight(phase: TownPhase, weather: SceneWeather): WorldLight 
 export type SceneParticles = { kind: "rain" | "leaves" | "fog" | "none"; count: number; /** How thick a pale sheet lies over it all. */ veil: number; lightning: boolean };
 
 /**
+ * How many gulls cross the picture: the town is on the sea. Most in the morning, fewer through the day, none late at
+ * night; one in the rain, none in fog or a storm. None indoors, and none for a visitor who asked for less motion: a
+ * gull is nothing but its moving.
+ */
+export function sceneBirds(phase: TownPhase, weather: SceneWeather, calm: boolean, indoors: boolean): number {
+  if (calm || indoors || weather === "fog" || weather === "storm") return 0;
+  const out = { morning: 4, afternoon: 3, evening: 2, late: 0 }[phase];
+
+  return weather === "rain" ? Math.min(1, out) : out;
+}
+
+/** Whether a thing rides the water, and so rises and falls on it: the boats at their moorings, the swans on the lake. */
+export const afloat = (name: string): boolean => /^(boat|swanboat)(\.|$)/.test(name);
+
+/**
  * What the weather throws across the picture. `calm`: the visitor asked for less motion, so nothing falls or flashes;
  * banks of fog still lie there, and the scene keeps them still.
  */

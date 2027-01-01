@@ -21,7 +21,7 @@ import { Application, Assets, Container, GlProgram, Rectangle, Sprite, Texture, 
 import art from "@/lib/town-art.json";
 import { LAMP_LIGHT, PERSON_LIFT, WINDOW_LIGHT, glints, isLamp, lightRows, poolsFor, tintAt, tintOf, type Glint, type GroundAt, type HourLight, type Lit, type Pool, type Rgb } from "@/lib/town-light";
 import type { TownWorldView, WorldFigure } from "@/lib/town-now";
-import { hslHex, sceneParticles, seeded, worldLight } from "@/lib/town-scene-plan";
+import { afloat, hslHex, sceneBirds, sceneParticles, seeded, worldLight } from "@/lib/town-scene-plan";
 import { SPRITE_FACINGS, SPRITE_FRAMES, SPRITE_H, SPRITE_W, VISITOR_LOOKS, drawSheet, type Look } from "@/lib/town-sprite";
 import { ANIMATED, thingsOn } from "@/lib/town-things";
 import { ART_TILE, MAX_DENSITY, MIN_DENSITY, TILE, canvasPerArt, tileAt, type Facing, type Tile } from "@/lib/town-walk";
@@ -373,6 +373,16 @@ export async function mountWorldScene(opts: { frame: HTMLElement; view: TownWorl
   let drops: { s: Sprite; x: number; y: number; v: number; turn: number }[] = [];
   let falls: "rain" | "leaves" | "fog" | "none" = "none";
   /**
+   * The gulls overhead (lib/town-scene-plan.ts sceneBirds), placed like the weather in shares of the screen: each flies
+   * one way, `v` pixels of the picture a beat, four beats a second. The canvas says how many there are and where the first one is
+   * (`data-birds="3"`, `data-gull="212,40"`), for whoever checks the picture.
+   */
+  let birds: { s: Sprite; x: number; y: number; v: number; dir: 1 | -1; turn: number }[] = [];
+  let wingBeat = -1;
+  let gullSaid = "";
+  /** What rides the water (afloat), and the row each is moored on: it rises and falls a pixel. `data-riding` counts them. */
+  let riding: { node: Container; y: number; from: number }[] = [];
+  /**
    * What the weather drew in the last frame, as the canvas says it for whoever checks the picture (scripts/e2e-town.mjs):
    * `data-weather="<what falls>:<how many pieces of it lay on the screen>"`, e.g. "rain:84", "fog:14", "leaves:13", "none:0".
    */
@@ -598,6 +608,8 @@ export async function mountWorldScene(opts: { frame: HTMLElement; view: TownWorl
     neon = [];
     marked = [];
     drops = [];
+    birds = [];
+    riding = [];
     waiting = [];
     closing = [];
     people = new Map();
@@ -643,6 +655,8 @@ export async function mountWorldScene(opts: { frame: HTMLElement; view: TownWorl
 
       if (ANIMATED[t.name] && !calm) moving.push({ s, shine, names: ANIMATED[t.name] });
 
+      if (afloat(t.name) && !calm) riding.push({ node, y: t.y, from: seeded(`swell:${t.name}`)() * 2.2 });
+
       if (lit) {
         const g = spriteOf("fx.glow");
 
@@ -657,6 +671,7 @@ export async function mountWorldScene(opts: { frame: HTMLElement; view: TownWorl
       }
     }
 
+    app.canvas.dataset.riding = String(riding.length);
     greeter = view.figures.find((f) => f.bubble && f.greets)?.id ?? null;
 
     for (const f of view.figures) {
@@ -724,6 +739,23 @@ export async function mountWorldScene(opts: { frame: HTMLElement; view: TownWorl
     }
 
     flash = parts.lightning ? wash(0xffffff, 0) : null;
+    // The gulls, over all of it and in the hour's light: nobody walks where they are.
+    const wing = seeded(`gulls:${view.phase}`);
+
+    for (let i = 0; i < sceneBirds(view.phase, sky(), calm, !!view.room); i++) {
+      const s = spriteOf("fx.gull.0");
+
+      if (!s) break;
+      const dir = wing() < 0.5 ? -1 : 1;
+
+      s.tint = pale;
+      s.scale.x = dir;
+      weather.addChild(s);
+      birds.push({ s, x: wing(), y: 0.06 + wing() * 0.5, v: 2 + Math.round(wing() * 2), dir, turn: i });
+    }
+
+    wingBeat = -1;
+    app.canvas.dataset.birds = String(birds.length);
   }
 
   let lastW = 0;
@@ -947,6 +979,13 @@ export async function mountWorldScene(opts: { frame: HTMLElement; view: TownWorl
       }
     }
 
+    for (const r of riding) {
+      // The swell under a boat: up a pixel and down again, each in its own time.
+      const y = r.y + (Math.floor((s.clock + r.from) / 1.1) % 2);
+
+      if (r.node.y !== y) r.node.y = y;
+    }
+
     for (const m of moving) {
       const name = m.names[Math.floor(s.clock / 0.3) % m.names.length];
       showFrame(m.s, name);
@@ -993,6 +1032,37 @@ export async function mountWorldScene(opts: { frame: HTMLElement; view: TownWorl
         // Some of it is always just off the screen's edge, on its way in.
         if (d.s.visible && px + d.s.width > 0 && px < vw && py + d.s.height > 0 && py < vh) fell++;
       }
+    }
+
+    if (birds.length) {
+      // A gull flies on a beat, a few whole pixels at a time: standing still, the picture is drawn again four times a
+      // second for the whole flock and no more (tests/town-scene.test.ts holds it to that). Like the weather it is
+      // left behind as you walk: it is over the town, not on the glass.
+      const beat = Math.floor(s.clock * 4);
+      // In their first frame nothing has flown, and the view has only just been put where you are: they start where
+      // they were dealt, in the upper half of the window, not wherever that jump would have thrown them.
+      const dealt = wingBeat < 0;
+      const flown = dealt ? 0 : Math.min(8, beat - wingBeat);
+      const w = vw + 40;
+
+      wingBeat = beat;
+
+      for (const b of birds) {
+        if (!dealt) {
+          b.x = wrap(b.x + (flown * b.v * b.dir - (x0 - lastX)) / w, 1);
+          b.y = wrap(b.y - (y0 - lastY) / vh, 1);
+        }
+
+        const px = Math.floor(b.x * w) - 20;
+        const py = Math.floor(b.y * vh) + (((beat >> 1) + b.turn) % 2);
+
+        if (b.s.x !== px || b.s.y !== py) b.s.position.set(px, py);
+        showFrame(b.s, `fx.gull.${(beat + b.turn) % 2}`);
+      }
+
+      const gull = `${birds[0].s.x},${birds[0].s.y}`;
+
+      if (gull !== gullSaid) app.canvas.dataset.gull = gullSaid = gull;
     }
 
     const said = `${falls}:${fell}`;

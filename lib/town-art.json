@@ -7,10 +7,10 @@
     "hash": "cfec2780031b4358d586f7c3e939c7dc92b54db01a50d69dc86dca7d02f12488"
   },
   "atlas": {
-    "file": "atlas-e4e294db77.png",
+    "file": "atlas-dce275d8a4.png",
     "w": 1024,
     "h": 1813,
-    "hash": "e4e294db77eb4da947d9de8352033b8da71e0ca0af77df4c8710582856f27fdf"
+    "hash": "dce275d8a442d57c4710eec6410f841038b9269cf91862a74d90263fff30d406"
   },
   "frames": {
     "aboard": [
@@ -1292,6 +1292,22 @@
       38,
       19,
       19
+    ],
+    "fx.gull.0": [
+      585,
+      1790,
+      13,
+      7,
+      6,
+      3
+    ],
+    "fx.gull.1": [
+      600,
+      1790,
+      13,
+      7,
+      6,
+      3
     ],
     "fx.leaf.0": [
       523,

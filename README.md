@@ -88,6 +88,21 @@ stand today and what's next is in [ROADMAP.md](ROADMAP.md). November is in
 
 ## Screenshots
 
+### Gulls over the town, and boats on the swell (2027-01-01)
+
+- **Gulls cross the sky** over every street of [the town](https://botchelor.com/town): four in the morning, three in
+  the afternoon, two in the evening, none late at night; one in the rain, none in fog or a storm. Each flies one way,
+  a few pixels on a beat, and is left behind as you walk, like the weather.
+- **The boats at their moorings and the swans on the lake ride the swell**, up a pixel and down again, each in its
+  own time.
+- Nothing you can bump into, no request and no model. None of it in a room, and none for a visitor who asked for
+  less motion. This is what was built for "people who walk about": things that move where nobody walks.
+- Checked in a real browser on a local build (the gulls' step of `npm run e2e:town`: three on a clear afternoon and
+  they move, none late, in a room or with less motion; a swan measured a pixel up and back down between pictures).
+  These pictures are the local build's; a still shows a gull, not its flying.
+
+<img src="docs/screenshots/town-gulls-desktop.png" width="420" alt="The Front on a clear morning at 1280 wide: the Rooftop bar and the Surf school, Kit saying First lesson's free, nobody has ever come back for a second, and two small white gulls with dark wingtips over the surf school's door and the palms"> <img src="docs/screenshots/town-gulls-phone.png" width="180" alt="The same street on a 390-pixel phone: a gull over the Rooftop bar's sign and another by the lamp post">
+
 ### The dive bar on Neon Mile is a room you walk into (2027-01-01)
 
 - **[Neon Mile](https://botchelor.com/town/neon-mile)'s dive bar has an inside**, the town's fifth room: its sheet

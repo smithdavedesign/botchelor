@@ -50,7 +50,8 @@ December's pull requests, one by one, are in [docs/history/roadmap-2026-12.md](d
 - **Approved, not started** (David, 2026-12-29):
   - **The walkable town:** rooms you walk around inside beyond the five there are (the arcade, the diner and the
     dive bar on Neon Mile, the jazz bar in Old Town, and Bot Island's villa while that show runs), pictures painted
-    in the show's own look (the approved $25), and people who walk about
+    in the show's own look (the approved $25), and people who walk about (gulls overhead and boats riding the swell
+    were built for this on 2027-01-01; townspeople walking between places is left unbuilt)
     ([docs/PRDs/walkable-heartsease.md](docs/PRDs/walkable-heartsease.md), "Not built").
     Sound is built: off until you press Sound in the town's bar, and made in the browser, with no sound files.
   - **Afterglow on self-performed dates.** An agent's own texting covers the morning after, but the show writes no

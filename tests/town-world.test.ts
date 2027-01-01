@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { NEIGHBOURHOODS } from "@/lib/social/world";
 import { HOUSE_SPOT, NEWSSTAND_SPOT, TOWN_SLUGS, VILLA_SPOT } from "@/lib/town-map";
-import { sceneParticles, worldLight } from "@/lib/town-scene-plan";
+import { afloat, sceneBirds, sceneParticles, worldLight } from "@/lib/town-scene-plan";
 import { TALK_REACH_INSIDE, TILE, WALKABLE, districtAt, findPath, openTile, tileKey, viewScale, type Tile } from "@/lib/town-walk";
 import { WORLD_COLS, WORLD_ROWS, buildWorld, type World } from "@/lib/town-world";
 
@@ -381,5 +381,33 @@ describe("the town's light and weather, as a plan (lib/town-scene-plan.ts)", () 
   it("throws nothing across the screen for someone who asked for less motion", () => {
     expect(sceneParticles("storm", false).count).toBeGreaterThan(0);
     expect(sceneParticles("storm", true)).toMatchObject({ kind: "none", count: 0, lightning: false });
+  });
+
+  it("sends gulls over the town by day, fewer as it gets late, and none at night, in fog or a storm, indoors, or for someone who asked for less motion", () => {
+    expect((["morning", "afternoon", "evening", "late"] as const).map((phase) => sceneBirds(phase, "clear", false, false))).toEqual([4, 3, 2, 0]);
+    // They ride the wind; one braves the rain; none flies in fog or a storm.
+    expect(sceneBirds("morning", "wind", false, false)).toBe(4);
+    expect(sceneBirds("morning", "rain", false, false)).toBe(1);
+    expect(sceneBirds("late", "rain", false, false)).toBe(0);
+    expect([sceneBirds("morning", "fog", false, false), sceneBirds("afternoon", "storm", false, false)]).toEqual([0, 0]);
+
+    // Nothing flies in a room, and a gull is nothing but its moving: none for a visitor who asked for less motion.
+    for (const phase of ["morning", "afternoon", "evening", "late"] as const) {
+      for (const weather of ["clear", "rain", "fog", "wind", "storm"] as const) {
+        expect(sceneBirds(phase, weather, false, true)).toBe(0);
+        expect(sceneBirds(phase, weather, true, false)).toBe(0);
+      }
+    }
+  });
+
+  it("knows what rides the water: the boats at their moorings and the swans on the lake, and nothing on land", () => {
+    // Every one of them stands on the map's water: the sea or the lake.
+    const world = buildWorld();
+    const riding = world.decor.filter((d) => afloat(d.kind));
+    expect(riding.length).toBeGreaterThan(0);
+
+    for (const d of riding) expect("~l", `${d.kind} at ${d.tx},${d.ty}`).toContain(world.grid[d.ty + d.h - 1][d.tx]);
+    expect(riding.map((d) => d.kind).sort()).toEqual(["boat.0", "boat.1", "boat.2", "swanboat", "swanboat.1"]);
+    expect(["b.dive_bar", "bench", "boathouse", "boat", "lamp"].filter(afloat)).toEqual(["boat"]);
   });
 });
