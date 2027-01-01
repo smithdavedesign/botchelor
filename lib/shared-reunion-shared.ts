@@ -3,6 +3,9 @@ import { clientMsg, type T } from "./i18n/translate";
 
 export const sharedReunionOn = (env: Record<string, string | undefined> = process.env): boolean => env.SHARED_REUNION?.trim() !== "0";
 
+/** Where the reunion lives: its ballot while the vote is open, then what was said. */
+export const REUNION_PATH = "/shows/reunion";
+
 /** What a pair can be asked, in ballot order: nobody voted, the first. */
 export const REUNION_QUESTIONS = ["swap", "harder", "advice"] as const;
 export type ReunionQuestion = (typeof REUNION_QUESTIONS)[number];

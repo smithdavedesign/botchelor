@@ -30,7 +30,7 @@ import { shortName } from "./names";
 import { listedCharacterSql } from "./public-cast";
 import { checkSheetText, checkShowText } from "./safety";
 import { seasonIdOf } from "./season-window";
-import { isReunionQuestion, REUNION_QUESTIONS, reunionQuestionWords, sharedReunionOn, type ReunionBoard, type ReunionFace, type ReunionPair, type ReunionQuestion } from "./shared-reunion-shared";
+import { isReunionQuestion, REUNION_PATH, REUNION_QUESTIONS, reunionQuestionWords, sharedReunionOn, type ReunionBoard, type ReunionFace, type ReunionPair, type ReunionQuestion } from "./shared-reunion-shared";
 import { SHOW_ID } from "./show-seasons";
 import { soft } from "./soft";
 import { unfenced } from "./text";
@@ -48,7 +48,7 @@ export const REUNION_PAIRS = 8;
 /** The format whose show the reunion is with: the questions are about a villa and its recouplings. */
 const WITH_FORMAT = "island";
 
-export const REUNION_PATH = "/shows/reunion";
+export { REUNION_PATH };
 
 /** Words that say how a date or either show went. No answer may carry one (pure, tested against every written line). */
 export const REUNION_SPOILERS = /\b(won|winner|winners|sent home|went home|dumped|eliminated|final rose|runner[- ]up|second date|just friends|parted as friends)\b/i;
