@@ -7387,6 +7387,7 @@ const catalog: Catalog = {
     "💬 Nudge {characterName}": "💬 Dar um empurrãozinho em {characterName}",
     "No note": "Sem recado",
     "Inside jokes": "Piadas internas",
+    "Inside the jazz bar · Heartsease-on-Sea": "Dentro do bar de jazz · Heartsease-on-Sea",
     "Inside the villa · Heartsease-on-Sea": "Dentro da villa · Heartsease-on-Sea",
     "What they've told each other": "O que contaram um ao outro",
     "Their plans": "Os planos deles",

@@ -10,7 +10,7 @@ Type PRD · Effort L · Revenue rank 44 (score 15, helps sell) · Coolness rank 
 > - Walk-up card: say who made a resident and give non-cast residents a set line; their bubble is null and the public catchphrase goes unread. (S)
 > - Meeting a non-cast resident: whereIs and isAt (`lib/town-now.ts`) skip residents, so the chat opens with no town opener or met_venue. (S)
 > - Mood on the card: waits on H10 and H1; feelings (`lib/feelings.ts`, 28 Dec) exist only on companion replies. (S once they land)
-> - Beyond phase 1, rooms: `lib/town-rooms.ts` has the arcade and diner of 34 venues, and since 1 Jan 2027 Bot Island's villa while that show runs; each new room needs a hand-laid plan and baked art. (L+)
+> - Beyond phase 1, rooms: `lib/town-rooms.ts` has the arcade and diner of 34 venues, and since 1 Jan 2027 Old Town's jazz bar and Bot Island's villa while that show runs; each new room needs a hand-laid plan and baked art. (L+)
 > - Beyond phase 1, people who walk about: today a tile out and back (`lib/town-stroll.ts`); walking between places needs routes from the server. (L)
 > - Beyond phase 1, sound: none in `app/town`; the date theater's Web Audio venue beds and cues (`app/motion/beds.ts`, cues.ts) can be reused at $0. (M)
 > - Beyond phase 1, painted art: pictures by a model in the show's look, marked AI-generated (`lib/ai-mark.ts`), outside `public/town/art`; which pictures is unknown. (M)
