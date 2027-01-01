@@ -939,6 +939,12 @@ html:has(.town-full) {
 
 .town-streets { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--space-4); margin: var(--space-4) 0; }
 .town-street-card h2 { margin: 0 0 var(--space-1); font-size: var(--text-lg); }
+/* Who is out at each time of day is in the page; the one for the visitor's own hour shows (app/town/TownHour.tsx). */
+.town-hour { display: none; }
+.town-streets[data-hour="morning"] .town-hour[data-hour-of="morning"],
+.town-streets[data-hour="afternoon"] .town-hour[data-hour-of="afternoon"],
+.town-streets[data-hour="evening"] .town-hour[data-hour-of="evening"],
+.town-streets[data-hour="late"] .town-hour[data-hour-of="late"] { display: block; }
 .town-street-card ul { list-style: none; margin: var(--space-2) 0; padding: 0; display: grid; gap: var(--space-1); }
 .town-other { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-3); }
 .town-doors { margin-top: var(--space-2); padding-top: var(--space-3); border-top: 1px solid var(--line); }

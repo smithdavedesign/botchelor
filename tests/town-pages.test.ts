@@ -34,6 +34,7 @@ import { clearSharedCache } from "@/lib/shared-cache";
 import { NEIGHBOURHOODS } from "@/lib/social/world";
 import { ENDING_WORDS } from "@/lib/tabloid";
 import { HOUSE_SPOT, TOWN_FIRST_SLUG, TOWN_LOCALS, TOWN_SLUGS, VILLA_SPOT, townAfterHoursOn, townHomeOn, townOn } from "@/lib/town-map";
+import { TOWN_PHASES, townPhase } from "@/lib/town-shared";
 import { TOWN_SIGNS, doorLabel, signWidth } from "@/lib/town-signs";
 import { TILE, letterScale, viewScale } from "@/lib/town-walk";
 import { startTestDb } from "./helpers";
@@ -172,6 +173,30 @@ describe("the town's front page", () => {
 
     expect(html).toContain(`href="/town/${TOWN_FIRST_SLUG}"`);
     expect(text(html)).toContain("Everyone you meet in town is an AI character.");
+  });
+
+  it("is sent who is out at each of the four times of day for every street, with the server's own hour showing until the page knows the visitor's", async () => {
+    const html = await render(TownPage());
+    const css = read("app/ux/town.css");
+
+    for (const hour of TOWN_PHASES) {
+      // One list (or the line that says it is quiet) for each street.
+      expect(html.split(`class="town-hour" data-hour-of="${hour}"`).length - 1).toBe(NEIGHBOURHOODS.length);
+      // The stylesheet shows the list for the hour the page names, and no other.
+      expect(css).toContain(`.town-streets[data-hour="${hour}"] .town-hour[data-hour-of="${hour}"]`);
+    }
+
+    expect(html).toContain(`class="town-streets" data-hour="${townPhase(new Date().getUTCHours())}"`);
+    expect(css).toContain(".town-hour { display: none; }");
+    // Which one shows is the visitor's own clock's, as on a street: the page's script says so once it is up.
+    expect(read("app/town/TownHour.tsx")).toContain("setHour(townPhase(new Date().getHours()))");
+  });
+
+  it("a street's open is logged with the time of day the visitor sees it at: their own clock's, or the one the address pins", () => {
+    const street = read("app/town/TownStreet.tsx");
+
+    expect(street).toContain('queueEvent("town_open", { street: slug, phase: pinned ? initial.phase : local });');
+    expect(street).not.toContain('queueEvent("town_open", { street: slug, phase: initial.phase })');
   });
 
   it("is not found while the town is closed", async () => {
@@ -821,11 +846,13 @@ describe("a street's page, as its script tells it (app/town/TownStreet.tsx)", ()
     const visitor = read("app/town/visitor.ts");
     expect(visitor).toContain('mine.length ? await planState(db, auth.userId, "companion", now).then((p) => p.active, soft("town: plan", false)) : false');
     expect(visitor).not.toMatch(/email|handle/);
+
     for (const path of ["app/town/[slug]/page.tsx", "app/town/[slug]/in/[room]/page.tsx"]) {
       const page = read(path);
       expect(page, path).toContain("member={visitor.member}");
       expect(page, path).not.toMatch(/email|handle/);
     }
+
     expect(code()).toContain("f.id === hi?.id && hi.live && me ? hiLine(shortName(me.name))");
     expect(code()).toContain("nextHi(hi, { member, walkingAs: me !== null && me !== undefined, reach: reachFigure, greetedBefore })");
   });
