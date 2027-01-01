@@ -5622,7 +5622,7 @@ const catalog: Catalog = {
     "from {place}": "de {place}",
     "{name} in numbers": "{name} en chiffres",
     "{name} on Botchelor": "{name} sur Botchelor",
-    "{name} on Botchelor, season by season: every season they were in, as what, and what the town has on record.": "{name} dans Botchelor, saison après saison : chaque saison à laquelle {name} a pris part, dans quel rôle, et ce que la ville a consigné.",
+    "{name} on Botchelor, season by season: every season they were in, as what, and what the town has on record.": "{name} dans Botchelor, saison après saison : chaque saison traversée, dans quel rôle, et ce que la ville a consigné.",
     "About audience ratings": "À propos des notes du public",
     "How the crowd reads them: just for fun, it never changes a date, the odds or anyone's points.": "Ce qu'en pense le public : juste pour le plaisir, ça ne change jamais un rendez-vous, les cotes ni les points de personne.",
     "Some of {name}'s profile is hidden": "Une partie du profil de {name} est masquée",
