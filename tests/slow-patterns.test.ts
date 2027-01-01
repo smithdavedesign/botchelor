@@ -29,8 +29,13 @@ import * as safety from "@/lib/safety";
 import { wordsIn } from "@/lib/text";
 import { BASE_URL, startTestDb, validCharacter } from "./helpers";
 
-/** Six times what the slowest of these takes. With the patterns they replaced it was 1.4 to 31 s. */
-const LIMIT_MS = 1_000;
+/**
+ * With the patterns these replaced, a run took 1.4 to 31 s. The slowest honest one is importCharacter on a card whose
+ * description is 20,000 one-letter lines: it costs by the line (about 12 millionths of a second each on a laptop), not
+ * by the line squared, which is about 250 ms on a laptop and about 1,000 ms on CI's machines. At 1,000 this failed a
+ * shard by 13 ms on 2027-01-01 with nothing slow in the change. Twice CI's: a squared pattern is still many times over.
+ */
+const LIMIT_MS = 2_000;
 
 // A slow pattern should fail by name, with its time, and not as a test that timed out.
 vi.setConfig({ testTimeout: 120_000 });
