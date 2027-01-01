@@ -20,6 +20,11 @@ _First written 2026-10-22; rewritten 2026-11-14 to match the catalog (`lib/catal
 Not for sale, and never: points, odds, pairings, endings, badges. Nothing paid or voted touches them; votes and advice
 ride the private-note channel only.
 
+**No account needed to buy (2026-12-31).** A visitor can buy a pack or take the Companion Plan without an account: the
+purchase works in that browser at once, and making an account there keeps it. Tips and templates still need one. The
+rules are in [accounts-and-byok.md](accounts-and-byok.md), "Buying without an account"; where sales stand is in
+[REVENUE.md](../REVENUE.md).
+
 **One obvious upgrade (2026-11-21).** A product review counted seven ways to pay, and in the 30 days before, with our
 own visits left out, nobody had clicked Buy (`/shop`: 24 views by 12 visitors; `/pricing`: 1 view). So each page now
 sells one thing with one loud button:
