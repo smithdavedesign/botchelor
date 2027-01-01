@@ -2,7 +2,20 @@
 
 Type PRD · Effort S · Revenue rank 16 (score 40, helps sell) · Coolness rank 16 · Source: wild ideas
 
-> **Already on the site: the pieces to build on.** Checked against main on 17 Dec 2026. A companion bond level is already computed from the owner's own activity with a character (`lib/companion-bond.ts`, #2255), the step-in coach rates how a person played a date (`lib/step-in-coach.ts`, #2948), Wrapped is the share-card pattern (`lib/wrapped.ts`), and characters text their owners off the show when the owner opts in (`lib/after-date-text.ts`; #1602, #1604). **New here:** a monthly review of the owner, written in the character's voice, as a card and an opt-in email, with an off switch.
+> **Already on the site: the pieces to build on.** Checked against main on 29 Dec 2026 (first checked on 17 Dec). Pieces: the bond level counts an owner's days, lines, scenes, calls, voice notes and facts (`lib/companion-bond.ts`, #2255); the step-in coach (`lib/step-in-coach.ts`); Wrapped's share card (`lib/wrapped.ts`, /api/og/wrapped); a character's texts to its owner (`lib/after-date-text.ts`) and Sunday's character_week notice (`lib/character-life.ts`). No monthly review of the owner exists.
+>
+> **Left to build:**
+>
+> - Monthly gather per owner and character: visit days, chat lines, calls, dates booked, predictions and memories kept, in one statement beside `lib/companion-bond.ts`.
+> - Writer: under 150 words in the character's voice from its sheet, soul and memories plus those counts, PG and crisis checked, with a template fallback.
+> - Store one review per owner, character and month (new table, registered in `lib/person-columns.ts` and `lib/account.ts` export and delete).
+> - Owner-only card on the character page with a share picture route (the /api/og/wrapped pattern), in all eight languages.
+> - A monthly step in the daily job for Companion Plan members (`lib/paid-plans.ts` planState), a notification kind with opt-in email, and an off switch per owner.
+> - If it must run on a local Mac model (PRD), a Mac script on the `scripts/novella` pattern; the private soul would then leave the server.
+>
+> **First step:** An owner opens their character's page and reads a card, written by the character, on how they did this month: under 150 words from their own chats, calls and dates, with an off switch.
+>
+> **David decides:** Companion-only or a free teaser for everyone (the PRD's open question); whether a private soul may go to a model on his Mac.
 
 Once a month, a Companion Plan member’s character writes a candid, funny review of them as an owner: how often they visited, what they chatted about, which dates they sent the character on.
 

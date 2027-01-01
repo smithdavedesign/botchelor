@@ -2,7 +2,19 @@
 
 Type PRD · Effort S to M · Revenue rank 19 (score 40, helps sell) · Coolness rank 75 · Source: idea cards
 
-> **Already on the site: mostly built.** Checked against main on 17 Dec 2026. The daily drop runs. One aired date a day is cut into a 12 to 20 second vertical cliffhanger ('How did it end? Call it in the comments'), with the answer in the next day's caption (`scripts/clips/daily-episode.mjs`, `scripts/clips/cliffhanger.mjs`; #1838, #2084), opening on the spiciest clean exchange (#2950). The pick favours the season's lead and the producer's beat (`scripts/clips/daily-clip.mjs`; #757, #2741), and each clip ends on botchelor.com/text/<name>, tagged utm_source=clip (#2741). Clips are cut on the Mac; posting goes through the idea-factory marketing loop or by hand. **New here:** a morning approve/skip queue, picks by votes, and a landing page on the clipped episode. **Watch out:** only aired dates are clipped, so predictions have already closed.
+> **Already on the site: mostly built.** Checked against main on 29 Dec 2026 (first checked on 17 Dec). A Mac job cuts one aired date a day: a one-minute film (`scripts/clips/short-film.mjs`, #3052) and a cliffhanger post kit with question and caption (`scripts/clips/cliffhanger.mjs`, #2950). Decided 2026-12-08: clips close on a character to text (`/meet/<name>`, tagged, #3018); only the caption links the episode. Posting runs in idea-factory, outside this repo.
+>
+> **Left to build:**
+>
+> - Daily pick by crowd signals: `pickClip` scores prediction counts (`lib/discord-posts.ts` `dropRows` already reads them), line reactions, confessional upvotes and split see_again, served by `GET /api/story`.
+> - Read `?s=<channel>` on `/episodes/<id>` and `/week/<id>` as the visit's source: captions carry it, only `/meet`, `/text` and `/vote` read it.
+> - Admin readout per clip: visits, short-version plays and predictions made in those visits, grouped by `web_events.episode_id` and source.
+>
+> **First step:** Nothing a visitor sees changes much: the smallest slice is the caption's episode link arriving tagged per clip, shown in admin analytics; next, the day's clip picked by viewers' reactions.
+>
+> **David decides:** Approve or skip each morning; stay signed in to TikTok, YouTube and Instagram (TikTok uploads paused since 2026-11-23, posted by hand); choose the posting time (the loop releases from 18:00 Los Angeles). The posting loop's code is in idea-factory.
+>
+> **Watch out:** only aired dates are clipped, so predictions have already closed.
 
 One short clip a day from the best date, cut on a cliffhanger right before the ending, posted to TikTok and Shorts with a link back to botchelor.com to see how it ends and predict.
 

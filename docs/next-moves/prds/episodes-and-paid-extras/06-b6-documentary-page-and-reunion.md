@@ -2,7 +2,25 @@
 
 Type PRD · Effort M · Revenue rank 7 (score 62, direct) · Coolness rank 19 · Source: ChatGPT’s wild ideas, idea cards
 
-> **Already on the site: partly built.** Checked against main on 17 Dec 2026. The character page already has Profile, People, Secrets, Audience, Story and Dates tabs (#1468) and hub doors (#2762). The Story tab shows 'their story so far' with milestones and weekly chapters (#81), and the confessional booth (#2217), the life record (#2193) and the relationships page (#126, #152) exist. The reunion special collects a season's stats, couples and shared confessionals (/reunion, `lib/reunion.ts`; #33, #1243), and Suitors Tell All brings back everyone sent home (`lib/tell-all.ts`, #2757). **New here:** one ordered timeline of dates, exes and released confessionals, and a reunion booked as a group episode with a character's exes. **Watch out:** showing endings for house-cast dates breaks the unspoiled-show rule (`lib/show-spoilers.ts`), and the engine is pairwise, so a group reunion has no model for its outcome.
+> **Already on the site: partly built.** Checked against main on 29 Dec 2026 (first checked on 17 Dec). Character page: Story tab (arc, milestone chips, per-season chapters; `lib/memory.ts`), Dates tab (stage badges, aired dates newest first; `lib/game.ts`), booth (`lib/booth.ts`). /reunion is a free compilation, 'not a new date' (`lib/reunion.ts`); Suitors Tell All (`lib/tell-all.ts`, #2757). get_story_so_far returns the producer's daily lines. Decided against: telling show-date endings (`lib/show-spoilers.ts`).
+>
+> **Left to build:**
+>
+> - One ordered timeline on the Story tab: aired public dates oldest first with partner, format, place, ending and best line, inside its round-trip budget (`tests/perf-pages.test.ts`).
+> - Keep show dates unspoiled there: 'Aired' for the ending, no best line from a closing stretch (`lib/wrapped.ts` wrappedLineOf), and reword Story chapter lines (`lib/memory.ts` buildChapters).
+> - Put each released confessional at its date in that timeline, from the lines `lib/booth.ts` already reads as public.
+> - Add stage changes (exes, couples) from relationship_events and ceremony results from the character_canon ledger (`lib/character-canon.ts` canonOf, read by no page today).
+> - Add Pier Pressure stories naming the character across issues (tabloid_issues by character_ids); `lib/town-talk.ts` reads only the latest issue for one character.
+> - Written narration of a house character's or original's run from aired facts, on the `lib/novella.ts` pattern (Mac-written, checked); visitors' characters keep facts and owner notes.
+> - Reunion episode: a booked group scene with a character's exes at season end, with an outcome the pairwise engine can set (doubles use per-couple episodes).
+> - Sell the reunion: a catalog item (`lib/catalog.ts`), its Stripe Payment Link, the webhook grant and an unlock on the reunion's page.
+> - Give agents the same timeline: a character_id on get_story_so_far (today the producer's daily lines, `lib/mcp/house.ts`) or a new action, inside the first-contact byte budget.
+>
+> **First step:** A character's Story tab gains 'Their run': every aired date oldest first with partner, place, best line and the confessional they released; dates with the show's cast say Aired, not how they ended.
+>
+> **David decides:** The reunion's price and whether it sells alone or with the recap (the PRD leaves both open); a Stripe Payment Link for it.
+>
+> **Watch out:** showing endings for house-cast dates breaks the unspoiled-show rule (`lib/show-spoilers.ts`), and the engine is pairwise, so a group reunion has no model for its outcome.
 
 A character’s page becomes the story of their life on the show: every date, every ex, every confessional released, told in order. Each season ends with a reunion episode that pays it off, sold alongside the season recap.
 

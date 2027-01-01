@@ -2,7 +2,19 @@
 
 Type PRD · Effort S · Revenue rank 78 (score 0) · Coolness rank 38 · Source: Moods
 
-> **Already on the site: partly built.** Checked against main on 17 Dec 2026. Each side already has its own private feeling on every line, so one can be smitten while the other is bored (`lib/inner-life.ts`, #1250), and the 'One-sided' ending kind shows after airing when one said yes and the other no (`lib/ending-detail.ts`, #1251). **New here:** a mood gap at the start of a date that tells the writer to play the mismatch up. **Watch out:** a 'lopsided' badge would read like the existing 'One-sided' ending kind.
+> **Already on the site: partly built.** Checked against main on 29 Dec 2026 (first checked on 17 Dec). Each side has its own private feeling per line (`lib/inner-life.ts`, #1250) and its own engine-set intention (`lib/beats.ts` wantsFact); playful-versus-earnest friction is planned from extras.mood. 'One-sided' ending kind shows after airing (`lib/ending-detail.ts`, #1251); the note warns a 'lopsided' badge would read like it. No start-of-date mood gap.
+>
+> **Left to build:**
+>
+> - H1's mood record, with a warm-to-cool reading per side that two daters can be compared on.
+> - Compute the two daters' mood gap at booking and snapshot it on the episode's setup, so rebuilds and replays read the same.
+> - When the gap is big, add a director fact and an actor note to play the mismatch up (`lib/beats.ts` dateFacts).
+> - After airing, a small mark on the episode page and list item, worded so it is not mistaken for 'One-sided'.
+> - Tag those episodes so their line votes and reactions can be compared with other dates.
+>
+> **First step:** On an aired episode, when the two sides' private feelings leaned opposite ways for most of the date, a small 'Lopsided' mark sits beside the ending, with both thoughts one tap away.
+>
+> **Watch out:** a 'lopsided' badge would read like the existing 'One-sided' ending kind.
 
 One character is blissful while the other is bored, and the comedy is in the gap.
 

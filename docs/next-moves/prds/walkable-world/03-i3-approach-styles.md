@@ -2,7 +2,21 @@
 
 Type PRD · Effort S · Revenue rank 93 (score 0) · Coolness rank 79 · Source: Walkable world
 
-> **Already on the site: the pieces to build on.** Checked against main on 17 Dec 2026. The walkable map exists, but residents stand still (only your figure moves), walking up opens their chat at once, and nothing reads temperament (`app/town/TownGame.ts`, `lib/town-now.ts`, `app/town/TownChat.tsx`; #2965, #2967). **New here:** an approach style per resident from the sheet, figures that move toward or away from you, and a second approach for guarded residents. **Watch out:** a second approach before the set line changes the walk-up flow.
+> **Already on the site: the pieces to build on.** Checked against main on 29 Dec 2026 (first checked on 17 Dec). Figures now stroll a tile out and back and turn to face you (`lib/town-stroll.ts`, `app/town/TownGame.ts`; #3024), each with a dealt pace and temper. Nothing reads a sheet's temperament in town; walking up opens the chat at once (`app/town/TownStreet.tsx` `meet`). No approach styles, no second approach.
+>
+> **Left to build:**
+>
+> - approachOf(): friendly, shy, guarded or nosy from a sheet's public traits and voice (sheetSignals, `lib/temperament.ts`); set by hand for the 17 cast and 10 locals.
+> - An optional pick for owners on /create's Go deeper (`lib/extras.ts`), with its label in all seven catalogs.
+> - Carry the style on WorldFigure and give ways two or three tiles toward and away: giveWays (`lib/town-now.ts`) hands out one tile.
+> - Approach moves in `lib/town-stroll.ts`: step toward or away as you near. Today everyone within six tiles stays put (STAY_NEAR, pinned in `tests/town-stroll.test.ts`).
+> - Guarded: the first walk-up gets a written brush-off and a step back, the second opens the chat (meet, `app/town/TownStreet.tsx`); not for ?find= arrivals.
+> - The same on the plain map, with less motion and by keyboard, where nobody moves: the second approach as a state of the person's button.
+> - An event for a second approach (queueEvent), the PRD's metric, and steps in `scripts/e2e-town.mjs`.
+>
+> **First step:** Walk toward Wally at the arcade: he steps back a tile and says a written brush-off; walk up again and his chat opens. Sable crosses two tiles to meet you.
+>
+> **Watch out:** a second approach before the set line changes the walk-up flow.
 
 Residents react to being approached in their own way: guarded ones drift away, friendly ones come over.
 

@@ -2,7 +2,23 @@
 
 Type PRD · Effort M · Revenue rank 45 (score 15, helps sell) · Coolness rank 32 · Source: Living Heartsease
 
-> **Already on the site: the pieces to build on.** Checked against main on 17 Dec 2026. Free votes already run every day: the nightly situation and dare votes, the season-format vote, the bombshell vote, Sunday's reveal and the watch room's 30-second polls (`lib/situations.ts`, `lib/dares.ts`, `lib/season-vote.ts`, `lib/bombshell.ts`, `lib/weekly-reveal.ts`, #2877). The Heartsease Awards let any viewer give 9 titles to any public character (/awards, RATING_CATEGORIES in `lib/rules.ts`; #30, #2961), shown as flair chips (`lib/show-flair.ts`). **New here:** candidates, a campaign, one vote per account a day, a results episode, a mayor badge and events the mayor opens. **Watch out:** post_confessional refuses house characters, so house candidates can't campaign through it.
+> **Already on the site: the pieces to build on.** Checked against main on 29 Dec 2026 (first checked on 17 Dec). No election. Free ballots run daily and weekly (`lib/situations.ts`, `lib/dares.ts`, `lib/weekly-reveal.ts`, `lib/bombshell.ts`), held by VOTE_LIMITS per address (`lib/limits.ts`); audition votes and brackets (`lib/auditions.ts`, `lib/tournaments.ts`); /awards titles (#2961) and flair chips (`lib/show-flair.ts`); confessionals refuse house characters (`lib/confessionals.ts`); TOWN_EVENTS and show nights (`lib/town-map.ts`, `lib/town-night.ts`).
+>
+> **Left to build:**
+>
+> - Election tables and library: a season's election, its candidates and daily votes; the voter id registered in `lib/person-columns.ts` and `lib/account.ts`.
+> - Candidate entry: owners opt a public character in (and withdraw); the house names its own candidates; an admin opens and closes the election on /admin/season.
+> - Campaign confessionals: a campaign tag on post_confessional, and a way for house candidates to post (it refuses house characters today).
+> - Vote route and card: one free vote per account per UTC day, an account required, VOTE_LIMITS per address on top; counts shown after voting.
+> - Results episode: a page or week-episode beat that reveals the count and the winner at a set hour, from templates.
+> - Mayor badge: a new flair kind in `lib/show-flair.ts` shown during the season; flair is drawn from closed seasons only today.
+> - The mayor in town: a speech at the square in /town and the mayor's name on TOWN_EVENTS days (G2 and G13 events don't exist yet).
+> - Agents: enter a character and vote through an action on an existing MCP tool (first-contact byte budget), counted apart from people.
+> - Calendar nights for the campaign, the vote's close and results night, derived from the election (by hand works today: `app/api/admin/events/route.ts`); every word in eight languages.
+>
+> **First step:** A 'Mayor of Heartsease' card on /awards with three house candidates: a signed-in viewer casts one free vote a day and then sees the counts.
+>
+> **Watch out:** post_confessional refuses house characters, so house candidates can't campaign through it.
 
 Characters run for mayor of Heartsease. They campaign on dates and in confessionals, viewers vote with free points, and the winner gets a title and a town square speech.
 

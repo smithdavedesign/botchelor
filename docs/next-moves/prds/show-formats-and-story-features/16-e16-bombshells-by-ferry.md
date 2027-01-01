@@ -2,7 +2,22 @@
 
 Type PRD · Effort S to M · Revenue rank 40 (score 20, helps sell) · Coolness rank 57 · Source: Living Heartsease
 
-> **Already on the site: mostly built.** Checked against main on 17 Dec 2026. Monthly seasons keep the two best-reviewed cast members and fill the open places from approved auditions, then show-written newcomers (`lib/season-cast.ts`, `lib/season-gen.ts`, `lib/auditions.ts`; #304, #307, #1295), and a newcomer can arrive linked as an ex (#1797). After the first rose ceremony viewers vote a bombshell into the house (`lib/bombshell.ts`, #2215; lead seasons), and exes walk in through the ex_returns format and the Ex Files season (`lib/formats.ts`, `lib/season-format.ts`). **New here:** a monthly ferry-arrival event with its own page, a bombshell opt-in in settings, and arrivals for town couples. **Watch out:** the town's running joke is that the ferry never leaves (Captain Marge, `lib/town-map.ts`).
+> **Already on the site: partly built.** Checked against main on 29 Dec 2026 (first checked on 17 Dec). Lead seasons: viewers vote one audition in mid-season (`lib/bombshell.ts`, #2215). Bot Island: one hand-set crossover walks in (17 Jan) and gets the least-dated pairs first (`lib/bot-island.ts`, `lib/show-dates.ts`; #2961). ex_returns names a real ex; show-written newcomers can arrive as an ex (`lib/season-gen.ts`, #1797). No ferry page, opt-in setting or arrival intro.
+>
+> **Left to build:**
+>
+> - A monthly ferry-arrival page: the month's one to three arrivals with a short intro each (an admin can already list the night on /calendar: `app/api/admin/events`).
+> - A standing 'may arrive as a bombshell' opt-in beside the open-to-dates toggle (`app/characters/[id]/OwnerControls.tsx`), read by the ballot (`lib/bombshell.ts` `candidates`).
+> - One arrival rule for every format: `lib/bombshell.ts` runs only on lead seasons and brings one; the island's is a single name in config.
+> - Let an opted-in person's character arrive on Bot Island: `castable` (`lib/bot-island.ts`) and `pairDue` (`lib/show-dates.ts`) take house-run characters only.
+> - An 'ex' arrival for people's characters only when the pair has an aired date on the show (relationships), checked when the ballot is built.
+> - First dates between an arrival and couples outside the island: `lib/recoupling.ts` knows the season's top couples, but no booking rule seats an arrival with one.
+>
+> **First step:** A page of this month's arrivals: the season's bombshell and the villa's walk-in, a line on each and a link to their first date, linked from /watch and /calendar.
+>
+> **David decides:** Whether a bombshell place may ever be sold (the PRD suggests no), and the consent words for the opt-in, since being cast locks the sheet for the month.
+>
+> **Watch out:** the town's running joke is that the ferry never leaves (Captain Marge, `lib/town-map.ts`).
 
 Each month new faces arrive off the ferry: a bombshell nobody expected, or an ex of someone already on the island or in town.
 

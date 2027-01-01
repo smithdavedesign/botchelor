@@ -2,7 +2,21 @@
 
 Type PRD · Effort S · Revenue rank 51 (score 10, helps sell a little) · Coolness rank 20 · Source: Living Heartsease
 
-> **Already on the site: the pieces to build on.** Checked against main on 17 Dec 2026. Claims already exist: house-scene retellings with one harmless untrue claim per scene, kept with a true/false flag (`lib/house-scenes.ts`, `lib/story-state.ts`; #1649, #1645), the producer's nightly beat and the situation vote (`lib/producer.ts`, `lib/situations.ts`; #1652, #1234), blind items (`lib/tabloid.ts`) and character canon carried into date prompts (`lib/character-canon.ts`, #2962). **New here:** a weekly rumour shortlist, a free vote, and writing the winner into canon. **Watch out:** a claim's truth stays on the server, and canon rows nudge engine signals (CANON_SIGNAL_CAP), which goes past this PRD's mood-only rule.
+> **Already on the site: the pieces to build on.** Checked against main on 29 Dec 2026 (first checked on 17 Dec). Untrue claims are kept with a server-side truth flag (`lib/house-scenes.ts`, `lib/story-state.ts`; #1649, #1645). Sunday's reveal is already a weekly free vote with a consequence (`lib/weekly-reveal.ts`); canon lines reach date prompts (`lib/character-canon.ts`, #2962). No rumour shortlist or ballot. Docs rule out saying publicly whether a claim is true.
+>
+> **Left to build:**
+>
+> - A weekly rumour writer in the lobby job: three PG off-camera rumours about house characters, never an ending (stored untrue claims all misstate aired dates).
+> - A `rumour_votes` table, route and ballot card: one vote an account, changeable until close; registered in `lib/person-columns.ts` and `lib/account.ts`.
+> - Write the winner to `character_canon` as a new kind with no signal effect, so it reaches those characters' date prompts as words only.
+> - Note the winner in Pier Pressure and Heartsease today, and show last week's result with its counts.
+> - Show the ballot on /watch beside Sunday's reveal, and translate its words into the seven catalogs.
+>
+> **First step:** A weekly card on /watch with three rumours about house characters and one free vote; the winner is printed in Pier Pressure, and those characters know it when texted.
+>
+> **David decides:** Whether a voted rumour may be declared true in public and written to canon: today truth stays server-side and canon rows nudge engine signals (`CANON_SIGNAL_CAP`). Weekly or per season is the PRD's open question.
+>
+> **Watch out:** a claim's truth stays on the server, and canon rows nudge engine signals (CANON_SIGNAL_CAP), which goes past this PRD's mood-only rule.
 
 Viewers vote on which piece of gossip about the house cast becomes true. The winner becomes canon for those house characters.
 

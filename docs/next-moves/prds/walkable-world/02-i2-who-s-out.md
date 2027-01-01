@@ -2,7 +2,16 @@
 
 Type PRD · Effort S · Revenue rank 92 (score 0) · Coolness rank 78 · Source: Walkable world
 
-> **Already on the site: mostly built.** Checked against main on 17 Dec 2026. Each house character already has hand-written hours across morning, afternoon, evening and late, with weather rules: Rafe's stall is out only in rain (TOWN_HOURS in `lib/town-map.ts`, #2965). There is one weather a day, wetter in winter, and a calendar of town events that can set it (townWeather, TOWN_EVENTS); the street follows the visitor's own clock, and locals have their own whereabouts. **New here:** schedules for non-house residents from their public sheets (today they show at every time of day) and Heartbook entries tied to times.
+> **Already on the site: mostly built.** Checked against main on 29 Dec 2026 (first checked on 17 Dec). TOWN_HOURS gives all 17 cast with a town job four slots with rain rules; one dealt weather a day; a calendar; ten locals with hours (`lib/town-map.ts`, #2965). Streets follow the visitor's clock (`app/town/TownStreet.tsx`). Strolls slow in rain and fog (#3024). Residents from outside the cast show at every hour.
+>
+> **Left to build:**
+>
+> - Hours for residents from outside the cast, from the public sheet (occupation, their role at the place): townNow's residents loop ignores the time of day.
+> - Log the visitor's own time of day on town_open: it sends initial.phase, the page's default evening (`app/town/TownStreet.tsx`), so the PRD's metric is unreadable.
+> - /town's list of who is out uses the UTC hour (`app/town/page.tsx`); follow the visitor's clock as a street does.
+> - Heartbook entries that unlock only at certain hours: waits on I5.
+>
+> **First step:** A resident who works at the corner café stands there in the morning and afternoon and is gone late; a regular at the dive bar turns up in the evening.
 
 The residents on the map change with the visitor’s time of day and the weather: night owls at the diner at 3 AM.
 

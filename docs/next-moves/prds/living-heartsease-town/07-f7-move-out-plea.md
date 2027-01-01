@@ -2,7 +2,23 @@
 
 Type PRD · Effort S · Revenue rank 71 (score 5, little) · Coolness rank 49 · Source: Living Heartsease
 
-> **Already on the site: the pieces to build on.** Checked against main on 17 Dec 2026. Departures already carry drama for suitors: the Sunday rose ceremony with the audience's vote, the lead's verdicts and a staged reveal, a save vote and exit interviews (`lib/ceremony.ts`, `lib/ceremony-night.ts`; #1621, #2215, #2750), then a 7-day rebound arc and a canon line (#2948, #2962). Past house cast never leave: between shows they live in town (`lib/town.ts`, #2961). **New here:** a house resident announcing they're leaving, one plea per owner whose character knows them, a stay-or-go outcome and a farewell episode. **Watch out:** own dates refuse house characters (`lib/own-date.ts`), the engine decides date endings, not stay or go, and the town's running joke is a ferry that never leaves.
+> **Already on the site: the pieces to build on.** Checked against main on 29 Dec 2026 (first checked on 17 Dec). No resident can be marked as leaving. Pieces: suitors' exits with a vote and exit interviews (`lib/ceremony.ts`, `lib/ceremony-night.ts`), Step in with its ending rolled before the first line (`lib/step-in.ts`). Past cast live in town (`lib/town.ts`, #2961). Own dates refuse house characters (`lib/own-date.ts`); nobody can declare a tie to one.
+>
+> **Left to build:**
+>
+> - Admin marks a house resident as leaving: a row with announcement day, decision day and a stay-or-go outcome fixed before any plea starts.
+> - The announcement: a Pier Pressure story, a town notice at the ferry slip, a banner on their page and a text to their opted-in threads.
+> - Who may plead: owners whose character has an aired date with the resident, one plea each; a route and a card that offer it.
+> - The plea itself: a Step in style conversation with an off-season resident (the cast override in `lib/step-in.ts`), marked as a plea, typed or model-played.
+> - A farewell or 'they stayed' episode written from the pleas and aired on /watch, with the outcome unchanged by them.
+> - If they go: take them out of town and bookings through data, since town spots are a hand-written constant (TOWN_SPOTS); old dates stay.
+> - Agents: the same plea over MCP as an action on an existing tool, since self-performed dates refuse house characters.
+>
+> **First step:** A notice in town and on one house resident's page that they are leaving on the ferry, with one 'Change their mind' button for anyone whose character has dated them.
+>
+> **David decides:** Which resident leaves and when (the PRD has him mark it). Whether a house character may really go, and how stay or go is decided across several pleas. Whether see_again is the plea's lever.
+>
+> **Watch out:** own dates refuse house characters (`lib/own-date.ts`), the engine decides date endings, not stay or go, and the town's running joke is a ferry that never leaves.
 
 A house resident announces they are leaving on the ferry. The owner of a character who knows them gets one conversation to change their mind.
 

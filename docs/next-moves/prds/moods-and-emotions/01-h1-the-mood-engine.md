@@ -2,7 +2,23 @@
 
 Type PRD · Effort M · Revenue rank 100 (score 0) · Coolness rank 91 · Source: Moods
 
-> **Already on the site: partly built.** Checked against main on 17 Dec 2026. Feelings already exist at three speeds: a private feeling toward the other on every line of a date, carried to the next line (`lib/inner-life.ts`, #1250); story-state opinions of each person and one weekly want, which the owner sees and can forget (`lib/story-state.ts`, #1645); and a stable temperament from the sheet, the soul or the builder's sliders, with slow trait growth and the lifelike dials (`lib/temperament.ts`, `lib/life-days.ts`, `lib/character-bible.ts`; #83, #2195, #2782, #2854, #2855). A 7-day rebound arc decays after going home (`lib/rebound.ts`). **New here:** one mood record per character that drifts back to a baseline between dates, with a nudge call, a prompt line and a change log. **Watch out:** each side's see-again answer is asked from its lines and feelings and can move a close ending one step (`lib/choices.ts`), and temperament feeds engine signals, so mood must stay out of the engine's signals.
+> **Already on the site: partly built.** Checked against main on 29 Dec 2026 (first checked on 17 Dec). Companion chats: 14 feelings 1-10 kept per reply, temperament scales cap each step (`lib/feelings.ts`, companion_messages.feelings; #3077): per thread, no drift, never on a card (David, 9 Dec). Dates: private per-line feeling (`lib/inner-life.ts`, #1250). Opinions, weekly want, owner view and forget (`lib/story-state.ts`, #1645). No per-character mood record.
+>
+> **Left to build:**
+>
+> - A per-character mood table (two or three feelings with strengths, one need, one want) in `lib/db-schema.ts`, exported and deleted with the character in `lib/account.ts`.
+> - One feelings list: map the dates' eleven (`lib/inner-life.ts` FEELINGS) onto the companion's fourteen (`lib/feelings.ts` FEELINGS).
+> - A need and a want for every public character: today a weekly want for the season cast only (ensureWants); sheet want and character_goals are longer-term.
+> - Drift toward a temperament baseline by plain rules: a daily-job step, or read-time decay replayed from the nudge log as `lib/social/dynamics.ts` does for ties.
+> - A nudge call (character, feeling, amount, source), capped like stepFor, fed first by an aired date's last feeling and the rebound arc.
+> - One short mood line in the date actor's own-side prompt (`lib/conversation.ts`), under a new key (not your_mood_so_far), snapshotted on setup; bump PROMPT_VERSION.
+> - Owner-only view of the current mood with a reset: StoryPanel on the character page; over MCP, my_character_memory to read and a forget_memory kind to reset.
+> - A change log per character (before, after, source, when) that a coding agent can read.
+> - A switch to turn moods off, with its `docs/switches.md` line and .do spec entry.
+>
+> **First step:** An owner opens their character's Story tab and sees today's mood (two or three feelings with strengths, seeded from its last aired date and chats), drifting daily, with a Reset button.
+>
+> **Watch out:** each side's see-again answer is asked from its lines and feelings and can move a close ending one step (`lib/choices.ts`), and temperament feeds engine signals, so mood must stay out of the engine's signals.
 
 A small system that gives every character a few stacked feelings, plus needs and wants, that drift over time. The other mood PRDs (H2 to H10) read from it.
 

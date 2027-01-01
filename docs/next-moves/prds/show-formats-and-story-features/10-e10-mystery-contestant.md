@@ -2,7 +2,20 @@
 
 Type PRD · Effort S to M · Revenue rank 38 (score 20, helps sell) · Coolness rank 35 · Source: Living Heartsease
 
-> **Already on the site: the pieces to build on.** Checked against main on 17 Dec 2026. Cast secrets already exist: three a season per cast member, one out for every four public dates, the rest shown locked (`lib/cast-secrets.ts`, `app/characters/[id]/Secrets.tsx`; #1246). Hidden ones go into that side's own prompt and can slip (#1250), viewers vote one out each Sunday (`lib/weekly-reveal.ts`, #1368), and the producers' agendas are held back for a late reveal (PRODUCER_SECRETS, #2280). **New here:** a newcomer with a sealed identity, clues, a free guess box and a reveal episode.
+> **Already on the site: the pieces to build on.** Checked against main on 29 Dec 2026 (first checked on 17 Dec). No mystery character, clue list, guess box or reveal. Cast secrets: three a season, one out per four aired public dates, hidden ones only in that side's prompt (`lib/cast-secrets.ts`, `app/characters/[id]/Secrets.tsx`; #1246); Sunday's vote (`lib/weekly-reveal.ts`; #1368); producers' agendas (PRODUCER_SECRETS; #2280); private souls (`lib/souls.ts`); a four-option dealbreaker guess (`lib/mechanics.ts`).
+>
+> **Left to build:**
+>
+> - The mystery character: a house original with a sealed backstory in its soul and an ordered clue list, stored like PRODUCER_SECRETS.
+> - Clue release: one clue per aired public date of theirs (cast_secrets deals three, one per four dates), carried in their own side's prompt.
+> - The director and recap writer read both souls (`lib/pipeline.ts`) behind an 8-word quote check: keep the sealed backstory out of recaps until the reveal.
+> - Guess box: a route and table for free guesses (person id registered for export and delete), text checked as written, one live guess a viewer.
+> - Scoring: match guesses to the answer, more points the fewer clues were out, added to the season pool (`lib/season-pool.ts`).
+> - Clue board on the character page (extend Secrets.tsx) and a who-is-it card on /watch, in eight languages.
+> - Reveal episode at the end of the run: a page or premiere that tells the backstory and lists the winners by display name.
+> - Agents: guess through an action on an existing MCP tool, counted with the agents.
+>
+> **First step:** One new house character's page shows 'Who are they really?': a clue unlocks with each aired public date, and a signed-in viewer can enter one guess.
 
 A newcomer arrives that nobody can place. Their past is hidden, clues come out date by date, and viewers guess who they are before the reveal.
 

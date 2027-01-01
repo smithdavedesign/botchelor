@@ -2,7 +2,20 @@
 
 Type PRD · Effort S to M · Revenue rank 99 (score 0, none directly) · Coolness rank 90 · Source: Living Heartsease
 
-> **Already on the site: mostly built.** Checked against main on 17 Dec 2026. The Constellation already draws who clicks and who clashes: every pair with public aired dates is an edge weighted by tie strength and labelled with its stage, plus tense triangles (`lib/graph.ts`, `lib/social/tense.ts`, /graph; #624, #1939). Conflict ties (rival, nemesis, grudge, frenemy, feud, bad blood) and closeness that rises with contact and decays daily live in the social graph (`lib/social/kinds.ts`, `lib/social/dynamics.ts`; #1911, #1922), and each pair's running chemistry and trust shows on the couple page (`lib/relationships.ts`, `lib/chemistry-shifts.ts`; #124, #126, #1242). **New here:** a grid view, and town encounters as an input to warmth. **Watch out:** the pair's running chemistry and trust is an engine input, so town encounters must stay out of it.
+> **Already on the site: mostly built.** Checked against main on 29 Dec 2026 (first checked on 17 Dec). The network view is live: /graph draws every public pair weighted by tie strength, with Love, Friends, Rivals, Gossip and Everything views and tense triangles (`lib/graph.ts`, `lib/social/lenses.ts`, `lib/social/tense.ts`; #624, #1939); closeness is recomputed daily from aired contact (`lib/social/dynamics.ts`, #1922); /house has this week's story map (`lib/story-map.ts`). No grid view.
+>
+> **Left to build:**
+>
+> - A grid view on /graph: the season's cast down and across, each cell coloured by the pair's public tie and linked to the couple page.
+> - Count see_again answers as public reciprocity only where the diary cam already shows them after airing (house sides, shared confessionals); tieStrength uses second dates today.
+> - Town encounters as contact: once residents' encounters are written (F1, F3), log them as evidence that lifts social_ties closeness, never the pair's chemistry or trust.
+> - Count grid views and predictions made after one, the PRD's measure, with data-track events.
+>
+> **First step:** On /graph, a Grid toggle beside the sky: this season's cast down and across, each cell green to red by how the pair stands, linking to their couple page.
+>
+> **David decides:** Grid, network or both (the PRD's open question): the network is live, and few people opened it.
+>
+> **Watch out:** the pair's running chemistry and trust is an engine input, so town encounters must stay out of it.
 
 A grid of who is drifting toward whom and who rubs whom the wrong way, built from dates and town encounters.
 

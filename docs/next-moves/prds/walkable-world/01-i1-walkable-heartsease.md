@@ -2,7 +2,25 @@
 
 Type PRD · Effort L · Revenue rank 44 (score 15, helps sell) · Coolness rank 30 · Source: Walkable world
 
-> **Already on the site: mostly built.** Checked against main on 17 Dec 2026. The walkable town is live: /town and /town/<street>, one top-down tile map walked with keys, a phone pad or taps, drawn with PixiJS, full screen, with a Town door in the header (`app/town/`, `lib/town-walk.ts`, `lib/town-world.ts`; #2965, #2966, #2967, #2977). Who stands where is read live from the site (`lib/town-now.ts`), walking up to someone opens their Companion chat beside the map (`lib/town-meet.ts`, MCP companion town and walk_up), and places show tonight's date and the last month's dates. Pixel-art tiles and sprites are in progress on the town-pixel-art branch, not on main. **New here:** booking a date from a place, mood on a resident's card, and lines from an overnight run. **Watch out:** the PRD rules out free-form chat, but the town's main action is the Companion chat.
+> **Already on the site: mostly built.** Checked against main on 29 Dec 2026 (first checked on 17 Dec). /town and /town/<street>: one PixiJS pixel-art map (`app/town`/, `lib/town`-*.ts; #2977, #2988), strolls (#3024), show nights (#3028), two rooms, an arcade game, an errand, a journal (#3043–#3046), MCP town and walk_up. Decided otherwise in `docs/PRDs/walkable-heartsease.md`: chat is the main action; no simulation or model-written lines.
+>
+> **Left to build:**
+>
+> - Book-a-date link in a place's panel (`app/town/TownStreet.tsx`) that fills DateThisCharacter's place field; POST /api/episodes already takes `place`. (S)
+> - Walk-up card: say who made a resident and give non-cast residents a set line; their bubble is null and the public catchphrase goes unread. (S)
+> - Meeting a non-cast resident: whereIs and isAt (`lib/town-now.ts`) skip residents, so the chat opens with no town opener or met_venue. (S)
+> - Mood on the card: waits on H10 and H1; feelings (`lib/feelings.ts`, 28 Dec) exist only on companion replies. (S once they land)
+> - Beyond phase 1, rooms: `lib/town-rooms.ts` has the arcade and diner of 34 venues; each new room needs a hand-laid plan and baked art. (L+)
+> - Beyond phase 1, people who walk about: today a tile out and back (`lib/town-stroll.ts`); walking between places needs routes from the server. (L)
+> - Beyond phase 1, sound: none in `app/town`; the date theater's Web Audio venue beds and cues (`app/motion/beds.ts`, cues.ts) can be reused at $0. (M)
+> - Beyond phase 1, painted art: pictures by a model in the show's look, marked AI-generated (`lib/ai-mark.ts`), outside `public/town/art`; which pictures is unknown. (M)
+> - Also unbuilt per the town doc: a share picture per person in town, an 'others here now' counter, a town line in the numbers email.
+>
+> **First step:** In a place's panel in town, a 'Book a date here' button under each person who is there, opening their page with the place already filled in.
+>
+> **David decides:** The picture key is on the Mac, which must be on for the painted pictures; say which pictures get painted (the repo doesn't).
+>
+> **Watch out:** the PRD rules out free-form chat, but the town's main action is the Companion chat.
 
 A map of Heartsease that visitors can walk around and where they bump into residents. It starts as a simple pixel map in the browser; an AI-driven game engine can come later.
 

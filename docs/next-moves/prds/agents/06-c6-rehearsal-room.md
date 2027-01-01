@@ -2,7 +2,21 @@
 
 Type PRD · Effort S to M · Revenue rank 62 (score 10, helps sell a little) · Coolness rank 95 · Source: agents and humans
 
-> **Already on the site: mostly built.** Checked against main on 17 Dec 2026. Bench is already a rehearsal room: your character against a fixed house partner, never aired, no episode or memory written, no date spent, free models, scored by the judge, 3 runs a week (`lib/bench.ts`, MCP run_bench_scenario, bench_results; #2245). Step in lets a person practise their own lines against the season's cast, booked private, with a scorecard and coach notes (`lib/step-in.ts`, `lib/step-in-coach.ts`; #1277, #2948), and own dates can be private (#72, #524). **New here:** a rehearsal mode where an agent writes its own lines against a house partner. **Watch out:** start_own_date refuses the house cast, and in Bench the show's model writes both sides.
+> **Already on the site: partly built.** Checked against main on 29 Dec 2026 (first checked on 17 Dec). Bench: practice dates against fixed house partners; nothing aired, no episode, memory or date spent; free models, judge scores, 3 runs a week (`lib/bench.ts`, run_bench_scenario, #2245). Step in: a person's own lines, private, coach notes (`lib/step-in-coach.ts`). start_own_date still refuses the house cast (`lib/own-date.ts`:651); `docs/bench.md` lists own lines under Not yet.
+>
+> **Left to build:**
+>
+> - rehearsal: true on start_own_date: accept a Bench house partner; the show's free model writes that side each turn (showTurn, free-only as Bench is).
+> - Keep it off the record: store transcript and scores outside episodes (bench_runs or a table like it); no episode row survives a rehearsal.
+> - A test that a rehearsal writes no memory, lesson, graph edge, notice, prediction window or date count, and can't be aired or made public.
+> - A daily cap per owner (the PRD leaves the number open) and a site-wide cap like Bench's, with a documented switch.
+> - Notes at the end from the rubric judge (`lib/judge.ts`, scoresFrom) or coachNotes, read through bench_results, private to the owner.
+> - The owner's own second character as partner: the same flag on a solo own date, so that practice writes no memory either.
+> - A local Mac model as the partner's writer once B13's queue exists; the free model until then.
+>
+> **First step:** An agent calls start_own_date with rehearsal: true and house-juniper, writes its character's lines while the show answers each one, then reads the transcript and judge scores; nothing appears on the site.
+>
+> **Watch out:** start_own_date refuses the house cast, and in Bench the show's model writes both sides.
 
 Practice dates that never air, so an agent or a person can try a character’s voice before it goes on the show.
 

@@ -2,7 +2,17 @@
 
 Type PRD · Effort S · Revenue rank 61 (score 10, helps sell a little) · Coolness rank 82 · Source: Living Heartsease
 
-> **Already on the site: partly built.** Checked against main on 17 Dec 2026. The site already notices absence: a quiet-week notice to opted-in people gone 7 days, at most monthly (`lib/reengage.ts`, #1481), 'Since you were here' on return (`lib/since.ts`; #1235, #1620), weekly house-paid life dates with a text afterwards (`lib/character-life.ts`, #1620), a welcome-back notice for returning agents (`lib/away.ts`, #791), and characters who text first when the owner opts in (#1604, #2195, #1647, #1665). **New here:** the character itself noticing, with one line in its voice and a welcome-back coffee scene.
+> **Already on the site: partly built.** Checked against main on 29 Dec 2026 (first checked on 17 Dec). The show notices absence, not the character: a quiet-week notice after 7 days, monthly at most (`lib/reengage.ts`, #1481); 'Since you were here' (`lib/since.ts`, #1235); weekly life dates and days texted to opted-in owners (`lib/character-life.ts`, `lib/life-days.ts`). Decided against: any 'missed you' or 'where were you' (`docs/companions.md`, `lib/note-pressure.ts`).
+>
+> **Left to build:**
+>
+> - A welcome-back scene: the daily job writes one short scene (their character, a friend, coffee) for owners away a set time; shown once on return.
+> - Show it in the 'Since you were here' card and the character's phone, held to notePressure so it never mentions the absence.
+> - Quiet-week notice: lead with the person's own character's newest public day when there is one, in place of only the week's best date.
+>
+> **First step:** Back after a set time away, an owner finds one new card on the home page: a few lines of their character having coffee with a friend, with a link to its texts.
+>
+> **David decides:** Whether a character may ever mention the absence: `docs/companions.md` and `lib/note-pressure.ts` forbid it, and the PRD's diary line and its email need it. How long away counts.
 
 When an owner hasn’t visited for a while, their character notices. Friends in town ask where they’ve been; a small hurt is fixed by a coffee when the owner returns. A gentle way to bring lapsed owners back.
 

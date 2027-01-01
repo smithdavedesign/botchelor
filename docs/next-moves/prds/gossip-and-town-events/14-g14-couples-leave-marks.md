@@ -2,7 +2,21 @@
 
 Type PRD · Effort S · Revenue rank 96 (score 0) · Coolness rank 84 · Source: Living Heartsease
 
-> **Already on the site: partly built.** Checked against main on 17 Dec 2026. Each town venue already shows how many dates aired there in the last 30 days and the newest three couples, linked to their episodes (TownFacts.history in `lib/town-now.ts`, #2965). Three aired dates at a venue make a character one of its regulars (`lib/social/places.ts`, #1911), and the Constellation draws who dated whom (/graph, #623). **New here:** a permanent mark at the venue after a second date, approved by both owners and removable. **Watch out:** place memory already lists every public aired date at a venue for 30 days without asking owners.
+> **Already on the site: partly built.** Checked against main on 29 Dec 2026 (first checked on 17 Dec). No marks, consent ask or removal. Each town venue's panel counts 30 days of aired dates and lists the newest three couples, linked to episodes, never how they ended (`lib/town-now.ts` TownFacts.history, `app/town/TownStreet.tsx`, #2965); three aired visits make a regular (`lib/social/places.ts`, #1911); both-owner consent exists for second dates (`lib/second-date.ts`).
+>
+> **Left to build:**
+>
+> - Table of marks: the pair, the venue, the episode, each owner's yes, when placed and when removed; registered in `lib/person-columns.ts` and `lib/account.ts`.
+> - When a pair's second public date airs, ask both owners (a notification each); the show's side agrees at once, as `lib/second-date.ts` does.
+> - A rule when the second date was out of town (`home@…`, `elsewhere@…`, skydive; `neighbourhoodOfVenue` null): the first date's venue, or no mark.
+> - Read placed marks into TownFacts and show them in the venue's panel, linked to the episode; a plaque sprite beside the building (`scripts/town-art/marks.mjs`).
+> - Either owner removes the mark at any time (button and MCP action); it also goes when a character or the episode stops being public.
+> - Words for the mark that say no ending: the town's rule and `ENDING_WORDS` (`lib/tabloid.ts`) bar 'second date'; all seven catalogs.
+> - Count clicks from a mark to its episode (a `data-track` name), the PRD's success measure.
+>
+> **First step:** A venue's panel in /town shows 'A and B's bench' linking to their episode, placed after both owners said yes when their second public date aired; either owner can take it down.
+>
+> **Watch out:** place memory already lists every public aired date at a venue for 30 days without asking owners.
 
 Couples who reach a second date leave a mark on the town, like a plaque on their bench.
 

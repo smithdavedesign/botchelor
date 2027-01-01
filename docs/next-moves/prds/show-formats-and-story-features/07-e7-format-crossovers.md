@@ -2,7 +2,24 @@
 
 Type PRD · Effort S to M · Revenue rank 26 (score 30, helps sell) · Coolness rank 41 · Source: wild ideas
 
-> **Already on the site: partly built.** Checked against main on 17 Dec 2026. The first crossover is built: Marisol from December's cast joins Bot Island's villa on 17 Jan (bombshellWalksIn in `lib/bot-island.ts`, #2961; off until BOT_ISLAND is on), with a Pier Pressure tease the week before. Every aired date carries its show and season (`lib/show-seasons.ts`, #1735), a character is on one running show at a time (castElsewhere in `lib/show-run.ts`, #2766), and /shows lists show ideas (#1724). **New here:** booking a guest from any show through go_on_date, a guest-star label, and crossover weeks. **Watch out:** 'guest' already names /guest (`lib/guest-requests.ts`, #2948), and a guest must not get a season_casts row.
+> **Already on the site: partly built.** Checked against main on 29 Dec 2026 (first checked on 17 Dec). One crossover: December's Marisol joins Bot Island's cast on 17 Jan (`lib/bot-island.ts` bombshellWalksIn, `lib/bot-island-config.ts`; #2961, #3021, #3068), teased in Pier Pressure (`lib/tabloid.ts`). Dates carry show and season (`lib/show-seasons.ts`); credits list every show (`lib/profile/credits.ts`). /guest is creator invites (#2948). `docs/shows-plan.md`: one running show at a time, guest spots included.
+>
+> **Left to build:**
+>
+> - Pair a guest into a show's own date: pairDue (`lib/show-dates.ts`) and the lobby deal only season_casts members; no new storage is needed.
+> - go_on_date: accept a guest from another show or season when it is a house character or its owner agreed; refuse one on a running show.
+> - Owner consent for a guest spot: an opt-in on the character, withdrawable, as an audition is (`lib/auditions.ts`).
+> - A booked guest date must be filed under the host show: fileDates files a person's booking only with the lead or between two cast members.
+> - Guest-star chip on the episode page and cards, linking to the guest's home show page; words in all eight languages.
+> - Crossover weeks an admin schedules on /admin/season (table or TwistWeek pairing), replacing the hard-coded BOT_ISLAND.bombshell date; the calendar entry can already be added by hand.
+> - Memories of the visit as suggestions the owner approves: needs A3's approve step; `lib/memory.ts` learns at air with no approval today.
+> - An admin read of visitors who watched both shows' dates around a crossover; clicks to the other show and date_watched are already recorded.
+>
+> **First step:** From 17 Jan, Marisol's Bot Island dates and her card on /shows/bot-island wear a 'Guest star from Botchelor' chip that links to /shows/botchelor/december-2026.
+>
+> **David decides:** Which guests and how often (the PRD's open question). `docs/shows-plan.md`: Bot Island goes on only when he says; `docs/PRDs/heartsease-world.md` leaves crossovers (phase 3) to keep-if numbers or his go.
+>
+> **Watch out:** 'guest' already names /guest (`lib/guest-requests.ts`, #2948), and a guest must not get a season_casts row.
 
 A character from one format guest-stars in another: an island contestant turns up at Meet the Parents, a spin-off star appears in the main show.
 

@@ -2,7 +2,24 @@
 
 Type PRD · Effort S to M · Revenue rank 9 (score 58, direct) · Coolness rank 89 · Source: idea cards
 
-> **Already on the site: the pieces to build on.** Checked against main on 17 Dec 2026. Matchmaker proposals already let anyone propose a pair; both owners are told and nothing is booked (`lib/mechanics.ts`, MCP propose_match, `lib/cupid.ts`; #6, #2948). A show-paid booking that spends none of the owner's dates exists for the weekly cast-date prize (`lib/cast-date.ts`, #1268), consent is open_to_dates (off by default), and owners can say yes through a shared link ('Date my OC' and double-date links; `lib/date-invites.ts`, `lib/double-links.ts`; #926, #1408). **New here:** a paid commission from someone who doesn't own either character, with a public dedication, a switch per character to refuse commissions, a daily limit, and a credit line on the episode.
+> **Already on the site: the pieces to build on.** Checked against main on 29 Dec 2026 (first checked on 17 Dec). Building blocks only: anyone proposes a pair and nothing is booked (`app/api/matchmakers/route.ts`, `lib/cupid.ts`); the show already books show-paid dates as the owner (`lib/cast-date-request.ts` #1268, `lib/character-life.ts` weeklyLifeDates); open_to_dates consent; tips carry a checked note through a Payment Link (`lib/money/tips.ts`). No commission, dedication, refuse switch or cap.
+>
+> **Left to build:**
+>
+> - Commission product: catalog SKU, Payment Link, and a commissions table (order, buyer, the two characters, format, dedication, status, episode).
+> - Commission page: two characters (house or open_to_dates), one of four formats, a dedication checked like a tip's note; closed in the Android app (`lib/store-app.ts`).
+> - Book a paid commission through the ordinary route as one owner on a show-paid request, as weeklyLifeDates does (`lib/character-life.ts`); house pairs through createTemplateParty (`lib/watch.ts`).
+> - Book once the webhook marks the order paid; if the pair can no longer date, flag it for David to refund in Stripe.
+> - Per-character switch to refuse commissions: a column, the owner's control on the character page, and an update_character field over MCP.
+> - A daily cap on commissions per character.
+> - Owner notices and a new webhook event for agents when a character is commissioned (WEBHOOK_EVENTS in `lib/webhooks.ts` has none).
+> - Dedication and a credit line on the episode page, kept out of both characters' prompts.
+> - Tell the buyer when it airs, with the episode link (a notice or an email), and offer the voiced cut once B1 exists.
+> - Register the commissions table in `lib/person-columns.ts` with export and delete; terms line; the page's words in all eight languages.
+>
+> **First step:** 'Commission a date' between two house characters: pick the pair and a format, add a dedication, pay by Payment Link; the date airs with 'Commissioned by Sam' on its page.
+>
+> **David decides:** The price (the PRD's $2 is a comparison, not a decision). Whether owners earn a share of commissions. A Stripe Payment Link for the SKU. Terms wording for commissions and their refunds.
 
 A viewer pays to set up a date between two public characters, as a gift or a dare. The debate page compares it to a small impulse buy of about $2; the real price is still Dave’s call.
 

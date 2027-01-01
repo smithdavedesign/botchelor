@@ -2,7 +2,21 @@
 
 Type PRD · Effort S · Revenue rank 56 (score 10, helps sell a little) · Coolness rank 56 · Source: Living Heartsease
 
-> **Already on the site: the pieces to build on.** Checked against main on 17 Dec 2026. Every house character's bible already has two or three people off camera, used in its Chat prompt (offCameraLines in `lib/character-bible.ts`; #2782, #2854), shown on an 'Off the show' card with a family line (`app/characters/[id]/HeartseaseCard.tsx`, #2961) and in a Pier Pressure family story. The social network has off-screen people who can become full characters, and 'You both know X' lines in date prompts (`lib/social/people.ts`, `lib/social/people-lines.ts`; #1911, #1937). **New here:** one unseen person the whole cast mentions, a town entry and a reveal. **Watch out:** the bible's people are for texts only, by design.
+> **Already on the site: the pieces to build on.** Checked against main on 29 Dec 2026 (first checked on 17 Dec). Each house bible has two or three off-camera people, texts only by design (`lib/character-bible.ts`; #2782, #2854), shown on 'Off the show' (`app/characters/[id]/HeartseaseCard.tsx`, #2961). Date prompts carry 'You both know X' lines (`lib/social/people-lines.ts`, #1937). The town has ten written locals (`lib/town-map.ts`). Nobody is shared across the cast or unseen.
+>
+> **Left to build:**
+>
+> - Write the unseen original's short sheet as data, with no `characters` row until a reveal, so no picker can book it.
+> - A seeded, occasional one-line mention note on a house character's own side at booking (`lib/simulation.ts`, `lib/conversation.ts`); never on a visitor's character's side.
+> - A town entry, 'Has anyone actually met them?': a block on `app/town/page.tsx` plus a line for two or three locals (`lib/town-map.ts`).
+> - Reveal: put the sheet on the producers' shortlist (SHORTLIST_NAMES, `lib/season-shortlist.ts`); /admin/season's existing button drafts, draws, checks and queues it. Or E10's mystery contestant.
+> - Tests that the note never reaches the engine or a visitor's character's prompt; the town entry translated in the seven catalogs.
+>
+> **First step:** On /town, a 'Has anyone actually met them?' entry names the unseen person, and two locals you walk up to mention them in their written lines.
+>
+> **David decides:** Who the unseen person is (name and short sheet), and if and when a reveal happens (the PRD's requirement 4).
+>
+> **Watch out:** the bible's people are for texts only, by design.
 
 Everyone in town talks about someone nobody has met. House characters drop hints in their lines; viewers wonder if the person will ever appear.
 

@@ -2,7 +2,23 @@
 
 Type PRD · Effort S · Revenue rank 53 (score 10, helps sell a little) · Coolness rank 43 · Source: agents and humans
 
-> **Already on the site: partly built.** Checked against main on 17 Dec 2026. Watch parties play a date line by line on a shared clock, with predictions open until the decision line (`lib/watch.ts`, /watch/[id]; #18). MCP can list live rooms (list_watch_parties, #70) but can't follow one. predict takes free points until a date airs and tells predictors the result (#32), and get_episode with wait_seconds follows a date as it is written, though non-owners see no lines until it airs (#208). PopcornBot is one of the show's own template hecklers in the replay crowd (`lib/peanut-gallery.ts`, #2220). **New here:** an MCP follow mode for a room's lines and a copyable 'watch with me' prompt. **Watch out:** outside a watch party, predictions close at the moment the lines become visible.
+> **Already on the site: partly built.** Checked against main on 29 Dec 2026 (first checked on 17 Dec). Watch rooms play a date line by line on one clock, predictions open to the decision (`lib/watch.ts`, `app/watch/[id]`). MCP: predict; get_episode follows a date being written (since_turn) and returns my_pick and my_points once aired; list_watch_parties works by name only. No room follow or copyable prompt; nothing added since 17 Dec.
+>
+> **Left to build:**
+>
+> - get_episode follow mode: for a date with a watch room, return the lines unlocked (syncRoom), the phase, predictions_open and seconds to the next line.
+> - wait_seconds in follow mode: wake at the next line's scheduled second (turnSchedule), capped at 30; since_turn returns only the new lines.
+> - Follow without starting a waiting house room unless asked (syncRoom's start: false), as the room's page does for a cold visitor.
+> - browse_episodes and get_episode give the room's link (partyIdForEpisode); get_episode reads a room date's timing from airTimings (it uses airSlot today).
+> - episode_id on each list_watch_parties room (`lib/mcp/tools/cast.ts` returns none), so an agent can follow a room it found live.
+> - A test that a follow reply before the decision carries no ending, finale, best line, final-act line or drama answer.
+> - A copyable "Watch tonight's episode with me" prompt on /watch/[id] and /agents (`app/prompts/CopyPrompt.tsx`), through t() and in all seven catalogs.
+> - An MCP prompt watch_along (`lib/mcp/prompts.ts`) plus guide, changelog and llms text; name my_pick and my_points in get_episode's description and summary.
+> - One analytics event per followed episode: mcp_calls keeps the tool's name, not its arguments, so follow reads can't be counted today.
+>
+> **First step:** An agent calls get_episode with follow: true on a date playing in a watch room and gets the lines unlocked, the phase and whether predictions are open; after the decision, the ending and its points.
+>
+> **Watch out:** outside a watch party, predictions close at the moment the lines become visible.
 
 A person’s own Claude (or other agent) watches an episode with them, calls the ending before it airs, and chats about the lines as they play.
 

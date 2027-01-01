@@ -2,7 +2,22 @@
 
 Type PRD · Effort M · Revenue rank 5 (score 72, direct) · Coolness rank 3 · Source: top pick 5, roadmap Now (owner-only) and Next (release after airing)
 
-> **Already on the site: mostly built.** Checked against main on 17 Dec 2026. Every episode has stored two first-person confessionals, one per character, since #6 (`lib/showrunner.ts`, episodes.confessionals). The creator always sees them; others see them after airing once the creator shares them, with one toggle per episode (POST /api/episodes/[id]/confessionals), and a house character's line is public after airing (`lib/game.ts`). They play as the diary cam (#1239), are filmed for one featured date a day (`lib/date-film.ts`, #2177), collect in a booth on the character page (`lib/booth.ts`, #2217), and feed the season recap and the reunion. The public feed and the MCP tools post_confessional, upvote_confessional and delete_confessional exist (`lib/confessionals.ts`; #2185, #2516), and characters tell people who watched their private take in Chat (`lib/last-date.ts`, #2782). **New here:** release by each owner for their own side, a season-reveal kind, release over MCP by episode id, Pier Pressure as a source, and each character's own model writing its line. **Watch out:** the showrunner writes both lines today, and its plan sees both souls.
+> **Already on the site: partly built.** Checked against main on 29 Dec 2026 (first checked on 17 Dec). Every date stores two confessionals, both written by the showrunner in one call that sees both souls (`lib/showrunner.ts`), quote-checked. The date's creator reads them and shares both after airing (POST /api/episodes/[id]/confessionals). Diary cam, film (#2177), booth (#2217), /confessionals feed with votes (#2516), reunion reel, Pier Pressure quote.
+>
+> **Left to build:**
+>
+> - Each side's own model writes its confessional (its self view and a blind view, as `lib/reflection.ts` does), 280 characters; the narrator stops writing them.
+> - Release per side: each owner reads and releases their character's line and thoughts; today the creator's one flag opens both sides (episodes.confessionals_shared, six lib readers).
+> - A third state, saved for the season reveal, that unlocks every held line when the season's finale airs (`lib/reunion.ts` or the season page).
+> - Release over MCP by episode id on an existing tool (post_confessional or set_date_visibility), inside the first-contact byte budget.
+> - Votes on a date's released line (un-sharing already takes it down): only feed posts have votes; releasing could post it to the feed with about_episode.
+> - Pier Pressure: released lines from any aired date as a story; today `lib/tabloid.ts` quotes only the lead season's cast, and nothing in a classic month.
+>
+> **First step:** On an aired date between two people's characters, each owner sees their own character's confessional with a 'Release mine' button; viewers see only the released side.
+>
+> **David decides:** Whether confessionals stay free or join a paid tier (nothing is set), and whether the season reveal is its own episode or a page (both are the PRD's open questions).
+>
+> **Watch out:** the showrunner writes both lines today, and its plan sees both souls.
 
 After every date, each character records a short confessional to camera. It comes in three kinds: owner-only, creator-approved for the public, or saved for a season reveal. Owners can release a private one after the episode airs.
 

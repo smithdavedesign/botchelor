@@ -2,7 +2,20 @@
 
 Type PRD · Effort S · Revenue rank 80 (score 0) · Coolness rank 51 · Source: Moods
 
-> **Already on the site: partly built.** Checked against main on 17 Dec 2026. Feeling already shapes the lines: it carries from line to line and the actor plays from it (`lib/inner-life.ts`, #1250; `lib/conversation.ts`, #2954), and every episode marks a best line, used on clips and notices (`lib/game.ts`, #6; `lib/memory.ts`, #39). **New here:** mood levels mapped to writer instructions: a small scene when low, a standout line asked for when high. **Watch out:** lines feed the see-again answers (`lib/choices.ts`), so mood-shaped lines can tip a close ending one step.
+> **Already on the site: partly built.** Checked against main on 29 Dec 2026 (first checked on 17 Dec). Inside a date, feelings carry line to line (`lib/inner-life.ts`, #1250) and rules plant a 'wobble' turn from the engine's outcome (`lib/date-turn.ts`). Companion replies take their tone from stored feelings (`lib/feelings.ts`, #3077). episodes.best_line and per-line moment cards mark and share a line. No between-dates mood reaches a date's writer.
+>
+> **Left to build:**
+>
+> - A pure map from H1's mood level to one private writer note a side: low adds one small scene, high asks for a standout line.
+> - Draw the low scene from the side's own dials (how_you_handle_things, already in its prompt), not a stock beat: the plan prompt skips a spilled drink.
+> - Carry that note in the side's own turn prompt (`lib/conversation.ts`) behind a new switch, off until the blind eval, as errands and interruptions were.
+> - Store a standout mark on the asked-for line (as `crossed` is stored) and prefer it for episodes.best_line, the reveal card and clips.
+> - Run the golden eval off against on; keep it only if 'natural' holds and the share of endings moved by see-again answers doesn't rise.
+> - A hook for the Heartbook (I5) to collect standout lines, once I5 exists.
+>
+> **First step:** On one aired house date, behind a switch: the side that arrived low knocks a drink over on one line, and the other's asked-for standout line is the best line quoted on the reveal.
+>
+> **Watch out:** lines feed the see-again answers (`lib/choices.ts`), so mood-shaped lines can tip a close ending one step.
 
 Low moods make characters cause small scenes; high moods give them their best lines.
 

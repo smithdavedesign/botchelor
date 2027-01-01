@@ -2,7 +2,20 @@
 
 Type PRD · Effort S · Revenue rank 52 (score 10, helps sell a little) · Coolness rank 28 · Source: Living Heartsease
 
-> **Already on the site: the pieces to build on.** Checked against main on 17 Dec 2026. House drama already has pace knobs: at most 2 confrontations a week with a 3-day rest per pair (`lib/house-conflict.ts`, #1650), the weekly challenge, a gift-rate dial (CHARACTER_GIFTS_RATE in `lib/gift-catalog.ts`, #1698), and the HOUSE_SCENES, CONFRONTATIONS and CHALLENGES switches. Next season's format is put to a vote, with an admin override on /admin/season (`lib/season-vote.ts`, #1354). **New here:** one three-position setting (Slow burn, Villa, Chaos) with numbers behind it, an admin control and an optional weekly vote.
+> **Already on the site: the pieces to build on.** Checked against main on 29 Dec 2026 (first checked on 17 Dec). Only fixed knobs: at most 2 confrontations a week, 3 days' rest a pair, one challenge a week (`lib/house-conflict.ts`, #1650), one house scene a day, a gift-rate dial (CHARACTER_GIFTS_RATE, #1698), a producer panel that can skip tomorrow's beat (`app/admin/season/ProducerPanel.tsx`), next season's format vote (`lib/season-vote.ts`, #1354). No single setting.
+>
+> **Left to build:**
+>
+> - One stored setting (slow burn, villa, chaos) in a table of its own, and a three-way control on /admin/season beside the producer panel.
+> - Numbers behind each setting, wired in: confrontations a week, pair rest days and threshold (`lib/house-conflict.ts`), interruption odds (`lib/date-interruption.ts`), gift rate.
+> - Pier Pressure and /house show the current setting in one line, in eight languages.
+> - The optional free weekly vote, built like next season's format vote (`lib/season-vote.ts`): one vote a viewer, a minimum count, the admin's pick wins.
+> - The town's own levers (encounters a night, gossip spread, event odds) once F1's nightly run exists; until then the dial reaches only the house.
+> - A readout of Pier Pressure visits by setting on /admin/analytics, the PRD's one metric.
+>
+> **First step:** Pier Pressure's masthead says 'The town is on: Chaos this week', and that week the house may stage three confrontations where it now stages two.
+>
+> **David decides:** Whether viewers get the weekly vote (the PRD's open question). The admin control needs nothing from him.
 
 One town-wide setting with three positions, Slow burn, Villa and Chaos, that sets how eventful the overnight run is.
 

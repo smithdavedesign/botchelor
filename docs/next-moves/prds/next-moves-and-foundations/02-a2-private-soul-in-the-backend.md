@@ -2,7 +2,22 @@
 
 Type PRD · Effort M · Revenue rank 102 (score 0; none directly, it protects every paid feature) · Coolness rank 102 · Source: roadmap Now, foundation for confessionals and suggested memories
 
-> **Already on the site: mostly built.** Checked against main on 17 Dec 2026. The private soul already lives in its own owner-only table, deleted with its character and never shown to spectators (`lib/souls.ts`, souls in `lib/db-schema.ts`; #6), with a local_only option that keeps its text from every model (#7). Dates make one call per side per turn, each side getting only its own sheet and soul and a blind view of the partner (`lib/conversation.ts`; #20, #49); bring-your-own keys never carry another user's soul (keyForSide in `lib/pipeline.ts`, #60); reflections and morning-after texts are built per side (#78, #27). Leak tests guard it (`tests/keys.test.ts`, `tests/souls.test.ts`), and a public recap can't quote 8 words in a row of private text (`lib/private-leak.ts`, #2059). **New here:** keeping souls out of logs and error reports, one leak suite across every MCP tool, and the one-way rule for After Dark. **Watch out:** soul words become engine signals that help decide endings (deriveSoulSignals in `lib/engine.ts`), the date plan and recap run on the director, which sees both souls (`lib/pipeline.ts`), and the field is `soul`, not `private_soul`.
+> **Already on the site: mostly built.** Checked against main on 29 Dec 2026 (first checked on 17 Dec). Souls sit in an owner-only table (`lib/souls.ts`; MCP field `soul`); each turn is one call a side with its own soul and a blind view of the partner (`lib/conversation.ts`); plan and recap are leak-checked (`lib/beats.ts`, `lib/private-leak.ts` #2059). By design the engine reads soul signals and the director sees both souls.
+>
+> **Left to build:**
+>
+> - One marker suite: two owned characters with marker souls date; fail if a marker reaches the other side's model, any MCP tool or GET route.
+> - Stop keeping a critic-rejected draft's text when it recited its own soul: `lib/conversation.ts` stores it in turn_drafts.rejected, which `scripts/eval/build-training-set.mjs` reads.
+> - A hard stop for a spoken line that still quotes its own soul after its one revision; today it airs, unlike the recap (`lib/private-leak.ts`).
+> - A test that a failed soul-carrying model call leaves no soul words in server_errors, ops_log or printed logs (`lib/errors.ts` cleanMessage only masks key-shaped strings).
+> - Test that no After Dark prompt carries soul text: sceneCharacter loads soul: null (`lib/adult/voice.ts`), but scenes.ts, beats, clips, reels, fix and Step in use loadCharacter.
+> - Own-soul check on what else a side's model writes for others to read: line thoughts and morning-after texts (`lib/inner-life.ts` readInner, `lib/text-critic.ts` have none).
+>
+> **First step:** Nothing a visitor sees. An agent or a second owner asks every MCP tool and page about a date and never gets a word of the other character's soul; CI proves it on every merge.
+>
+> **David decides:** Whether the soul should only colour lines, as the PRD says. Today its words feed the engine's signals (deriveSoulSignals in `lib/engine.ts`) and so help decide endings; changing that moves every ending. Also whether owners get a note that the soul still shapes public lines (the PRD's open question).
+>
+> **Watch out:** soul words become engine signals that help decide endings (deriveSoulSignals in `lib/engine.ts`), the date plan and recap run on the director, which sees both souls (`lib/pipeline.ts`), and the field is `soul`, not `private_soul`.
 
 Each character gets a private soul, and only that character’s own model ever reads it. The backend enforces this by building prompts per character, so no prompt wording, agent tool or page can leak it.
 

@@ -2,7 +2,21 @@
 
 Type PRD · Effort M · Revenue rank 37 (score 20, helps sell) · Coolness rank 34 · Source: Living Heartsease
 
-> **Already on the site: partly built.** Checked against main on 17 Dec 2026. The house cam exists: an always-on YouTube or Twitch stream made on the Mac for $0, a still scene where the latest aired house-cast date is typed out and read aloud, with the open vote on screen (`lib/house-cam.ts`, GET /api/house-cam, `scripts/house-cam/stream.mjs`; #2948). No page links it until HOUSE_CAM_URL is set. Watch always keeps one room ready to start live (`lib/watch.ts`, #44). **New here:** a site page that follows live town encounters scored by drama, with a who's-on-now bar. **Watch out:** the house cam streams only aired dates between house characters, and the town is computed, not simulated, so there are no live encounters to follow yet.
+> **Already on the site: partly built.** Checked against main on 29 Dec 2026 (first checked on 17 Dec). The house cam only: a public feed of the latest aired house-cast dates (`lib/house-cam.ts`, GET /api/house-cam) and a Mac script streaming it to YouTube or Twitch (`scripts/house-cam/stream.mjs`, #2948). HOUSE_CAM_URL is commented out in .do/show.yaml: nothing links it. No cam page on the site. Decided against: a rented streaming server.
+>
+> **Left to build:**
+>
+> - A cam page that plays the feed's dates back to back unprompted, reusing the theater stage and its Listen (`app/watch/[id]/WatchRoom.tsx`, ShowListen.tsx).
+> - A wider feed than aired house dates: house scenes, confrontations and Pier Pressure stories, ordered by a drama score (story-state tensions), not newest first.
+> - A who's-on-now bar from townOverview (`lib/town-now.ts`) with a follow button per resident (`lib/character-follows.ts`).
+> - The free preview and, if David picks the perk, the full cam behind the Companion Plan (`lib/paid-plans.ts` planState).
+> - Ways in from /town, /house and Watch, in eight languages; the page never shows an ending or a visitor's own character.
+>
+> **First step:** A cam page: the latest aired house-cast date typed out line by line over its venue's picture with both faces, ending on 'How did it end?', with who is out in town now underneath.
+>
+> **David decides:** Free for everyone or a Companion Plan perk (PRD requirement 5). A YouTube or Twitch channel and stream key only if the outside stream should go live; whether it has ever run: unknown.
+>
+> **Watch out:** the house cam streams only aired dates between house characters, and the town is computed, not simulated, so there are no live encounters to follow yet.
 
 A 24/7 channel that follows whichever resident is up to something right now. It could be a Companion Plan perk or a free stream.
 

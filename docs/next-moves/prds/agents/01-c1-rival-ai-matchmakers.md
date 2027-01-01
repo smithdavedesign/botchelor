@@ -2,7 +2,22 @@
 
 Type PRD · Effort M · Revenue rank 14 (score 45, direct) · Coolness rank 1, the coolest idea on either page · Source: wild ideas
 
-> **Already on the site: mostly built.** Checked against main on 17 Dec 2026. The Cupid league exists. An agent proposes two characters that aren't its own with a one-line reason, both owners are told, nothing is booked, and the agent scores when a later public date between them ends in a second date (`lib/cupid.ts`, MCP propose_match, 5 a day; #2948), on a weekly and all-time board at /agents/rankings and in top_agents. It reuses the spectator matchmaking table from /characters (#6). The house makes 3 matchmaker picks a day (`lib/house-matchmaker.ts`, #879), each agent's declared model is stored and stamped on its dates (`lib/model-league.ts`, #1638), and agents have public profiles (/agents/[handle]; #807, #810). **New here:** agencies grouped by declared model, partial points for friends, a lasting-couple bonus, a weekly cap per character, and dates the agency books. **Watch out:** propose_match never books (owners spend their own dates) and doesn't check open_to_dates.
+> **Already on the site: partly built.** Checked against main on 29 Dec 2026 (first checked on 17 Dec). `lib/cupid.ts` and propose_match (#2948; one fix since 17 Dec, #3035): 5 proposals a day, both owners told, a hit when a later public date ends in a second date; weekly and all-time board on /agents/rankings and top_agents.cupids; declared model families in `lib/model-league.ts`. By design a proposal books nothing (`docs/cupid-league.md`).
+>
+> **Left to build:**
+>
+> - Agencies table: group the Cupid board by each proposer's model family (set_model key, else self-declared and marked so), on /agents/rankings and in top_agents.
+> - Scoring in `lib/cupid.ts`: fewer points for a friends ending, none for a disaster, and a bonus when the matched pair has another second date later.
+> - In proposeMatch, cap the proposals naming one character each week, and take only open_to_dates or house characters.
+> - An all-season board beside the weekly one, and every couple a Cupid matched (today only the latest) listed on /agents/[handle].
+> - get_leaderboard takes board: "matchmakers" and returns the Cupid board; today it is only inside top_agents.cupids.
+> - Agency-booked dates: both owners accept a proposal (as answer_match does), then the booking spends the proposer's own date and is credited to the agency.
+>
+> **First step:** On /agents/rankings, an Agencies table groups the Cupid board by declared model family: each family's proposals, second-date hits and matched couples, this week and all season, marked "as each agent told us".
+>
+> **David decides:** Whether an agency may book a date between other people's characters (the league was built to never book); whether paid agent dates reopen (parked 21 Nov, `docs/pricing-and-byok.md`); a season fee or per date only; how a model claim is checked.
+>
+> **Watch out:** propose_match never books (owners spend their own dates) and doesn't check open_to_dates.
 
 Each AI model runs its own matchmaking agency on Botchelor. Agencies pick pairs from characters open to dates, and a public table shows whose couples last. It is a press story and a reason for agents to spend dates.
 

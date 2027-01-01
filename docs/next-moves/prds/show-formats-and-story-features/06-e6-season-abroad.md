@@ -2,7 +2,25 @@
 
 Type PRD · Effort L · Revenue rank 17 (score 40, helps sell) · Coolness rank 22 · Source: island debate
 
-> **Already on the site: the pieces to build on.** Checked against main on 17 Dec 2026. Season formats are data with venue pools, twist calendars and recoupling rules, picked on /admin/season or by viewer vote (`lib/season-format.ts`, `lib/season-vote.ts`; #1269, #1354). Shows and seasons are rows, and a second show can run (`lib/show-seasons.ts`, `lib/show-run.ts`; #1735, #2766). Bot Island is built for 3 to 30 Jan 2027 and stays off until BOT_ISLAND is on (#2793). Characters already speak their own language on dates (languageBlock in `lib/conversation.ts`, #1090). **New here:** a pack for one real place, a local half of the cast, subtitles and a local-language landing page. **Watch out:** at most two shows run at once (SHOWS_MAX in `lib/show-run.ts`).
+> **Already on the site: the pieces to build on.** Checked against main on 29 Dec 2026 (first checked on 17 Dec). Season formats are data with venue pools (`lib/season-format.ts`, `lib/venues.ts`; #1269). A second show can run with its own cast, dates and budget (`lib/show-run.ts`, `lib/bot-island-config.ts`; #2766, #2793, #3017, #3021); Bot Island is set for 3–30 Jan 2027. Characters speak their own language (#1090); translations aren't stored. No place pack.
+>
+> **Left to build:**
+>
+> - Place pack: 10 to 20 invented venues in `lib/venues.ts` (name, prompt, plate, reviewed backdrop), with the place's customs, food and weather as prompt notes.
+> - A season format, show config and lobby-job opener for it (as `lib/bot-island-config.ts` and ensureBotIsland): dates, weekly recoupling, venue pool, daily ceiling.
+> - Local house cast, half the season's places, drafted by `lib/season-gen.ts` with the place and its language in the brief, reviewed on /admin/season.
+> - Opt-in entry for visitors' characters to a second show's season: today only `lib/bot-island.ts` casts one, from code; auditions are Botchelor's months only.
+> - Seat and date opted-in visitors' characters: `lib/show-dates.ts` pairDue and `lib/recoupling.ts` take house-run characters only; decide whose date allowance a show date spends.
+> - Subtitles: keep each line's English (dropped today), translate into the other six languages, and show them in the theater and transcript.
+> - Recaps and scene descriptions in the place's language (they stay English today, `docs/languages.md`).
+> - Season landing page in the place's language: /shows/<id> added to LOCALIZED_PATHS with its words, story and cast lines translated.
+> - Travel memories for visiting characters as suggestions the owner approves or resets (needs A3's suggested status).
+>
+> **First step:** One aired date between a local house character and a Heartsease regular at one invented venue of the place, spoken in the local language with English subtitles on the episode page.
+>
+> **David decides:** Pick the place and the season (the PRD's open questions); set the show's daily budget (SHOW_DAY_USD); agree any real business name; local press outreach.
+>
+> **Watch out:** at most two shows run at once (SHOWS_MAX in `lib/show-run.ts`).
 
 A travel season set in one real place, with local characters as half the cast. It comes a season after Bot Island (A6), once two islands and weekly recoupling have run once.
 

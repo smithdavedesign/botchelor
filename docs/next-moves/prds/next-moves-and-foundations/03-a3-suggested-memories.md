@@ -2,7 +2,22 @@
 
 Type PRD · Effort M · Revenue rank 101 (score 0; indirect, it helps sell the Companion Plan) · Coolness rank 101 · Source: roadmap Now, Cross-Mode Memory Bridge decisions of Nov 26
 
-> **Already on the site: mostly built.** Checked against main on 17 Dec 2026. Learned memory (likes, turn-offs, lines, reflections, an arc and a small drift of engine signals) is recomputed when a date airs, for the owner and the character only (`lib/memory.ts`, #39). Each side writes a reflection (`lib/reflection.ts`, #78), and owners see 'what it has learned' and can forget or restore items (`app/characters/[id]/LearnedPanel.tsx`, MCP forget_memory; #88). Cross-mode memory shipped on 26 and 27 Nov: recall by meaning (`lib/recall.ts`, #2186), shared memory with SFW and adult rooms (`lib/character-memories.ts`, #2189; read in dates, texts and After Dark, #2191), the life record (#2193), and goals with weekly trait growth the owner can veto, never written into the sheet (`lib/life-days.ts`, #2195). **New here:** a suggested/approved status and an approve-or-edit step before a memory is recalled. **Watch out:** today's design is 'learned, not written' (recall is automatic and forgetting is the only change), and learned drift and canon already nudge engine signals by up to 0.15.
+> **Already on the site: partly built.** Checked against main on 29 Dec 2026 (first checked on 17 Dec). Characters learn from aired dates with no approval step: a reflection a side (`lib/reflection.ts`), learned memory (`lib/memory.ts`), shared rows recalled by meaning (`lib/character-memories.ts` #2189, `lib/recall.ts` #2186), one way into After Dark. Owners can only forget or restore (LearnedPanel.tsx, forget_memory): `docs/character-depth.md` says 'forget, never write'. Unchanged since 17 Dec.
+>
+> **Left to build:**
+>
+> - Status (suggested, approved; reset is memory_forgets) on character_episodes rows and reflections; a visitor's character starts suggested; house, the show's own and agent-written rows start approved.
+> - Recall only approved rows: recallSfw (every mode reads through it) and the reflections `lib/memory.ts` hands to dates, pending ones included.
+> - Approve and Edit per item in LearnedPanel.tsx (Reset exists as Forget) with a route beside /api/characters/[id]/memory/forget; an edit passes checkShowText and is re-embedded; eight languages.
+> - MCP: my_character_memory returns each item's status, and an approve action goes on forget_memory or character_life (first-contact byte budget, `tests/loop-1361.test.ts`).
+> - Draft a few short memories per character from the aired episode on the free model; today it's one reflection a side, written with the date.
+> - A keyword term in rankEpisodes (`lib/character-memories.ts`): shared memory ranks by meaning, recency and importance; only companion facts also match words.
+>
+> **First step:** On your character's page, the newest reflection reads 'Suggested' with Approve and Reset beside it; only approved ones ride into its next date. House characters approve their own.
+>
+> **David decides:** Whether approval should gate recall at all: it reverses 'forget, never write' (today owners opt out with Forget and Undo, they never opt in), and a memory nobody approves is never recalled. Also how many suggestions a date, and which memories need no approval (the PRD's open questions).
+>
+> **Watch out:** today's design is 'learned, not written' (recall is automatic and forgetting is the only change), and learned drift and canon already nudge engine signals by up to 0.15.
 
 After each date, the show proposes a few memories for each visitor’s character. They sit beside the sheet, never inside it, until the owner approves, edits or resets them.
 

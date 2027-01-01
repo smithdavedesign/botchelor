@@ -2,7 +2,20 @@
 
 Type PRD · Effort M · Revenue rank 25 (score 30, helps sell) · Coolness rank 13 · Source: wild ideas
 
-> **Already on the site: mostly built.** Checked against main on 17 Dec 2026. The Botchelor Pod is live: a weekly recap with two house-cast hosts (Perpetua and Orin) written by one call on the show's model from the week's aired dates (`lib/pod.ts`), voiced on the Mac and published at /pod with a feed at /pod/feed.xml (`scripts/pod/weekly-pod.mjs`; #2948, audio fixes #2956 to #2958). **New here:** hosts who are exes with a shared past, a running thread where each reviews the other's new dates, an opt-out for owners, and music. **Watch out:** the Pod leaves out music on purpose (licensing) and draws on any public aired date without an owner opt-out.
+> **Already on the site: mostly built.** Checked against main on 29 Dec 2026 (first checked on 17 Dec). The Botchelor Pod is live (`lib/pod.ts`, `scripts/pod/weekly-pod.mjs`, /pod, /pod/[week], /pod/feed.xml; #2948, #2956–#2958): two house hosts, a script from the week's best public aired dates on the free model, Kokoro voices, uploaded unattended by the Mac's Sunday job. Music left out on purpose (`docs/pod.md`, licensing). No feature change since 11 Dec.
+>
+> **Left to build:**
+>
+> - Give the hosts a shared past as exes: a character_links row for Perpetua and Orin, canon in `lib/character-bible.ts` and a line in the pod prompt.
+> - Running thread: podMaterial marks each host's own aired dates that week and the prompt has the other host review them.
+> - Owner opt-out from being discussed: a per-character flag, a settings control and MCP field, and podMaterial skipping dates with an opted-out character.
+> - Length: the first episode ran 3.7 minutes against the PRD's ten; raise the turn limits in `lib/pod.ts` and recheck the Kokoro cost.
+>
+> **First step:** This week's episode opens with Perpetua and Orin as exes, and one segment where Orin reviews Perpetua's own date from the week, on /pod/<week> and in the feed.
+>
+> **David decides:** Listen to an episode (`docs/pod.md`: none heard by a person yet); submit /pod/feed.xml to Apple Podcasts, Spotify and YouTube from his own accounts; say whether episodes wait for his approval (the PRD asks; today the upload is unattended).
+>
+> **Watch out:** the Pod leaves out music on purpose (licensing) and draws on any public aired date without an owner opt-out.
 
 Two house characters who used to date host a weekly audio show, the Botchelor Pod, reviewing each other’s new dates and the week’s best disasters. Sponsors could come later.
 

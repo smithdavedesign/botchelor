@@ -2,7 +2,22 @@
 
 Type PRD · Effort S · Revenue rank 97 (score 0) · Coolness rank 87 · Source: Moods
 
-> **Already on the site: the pieces to build on.** Checked against main on 17 Dec 2026. The town map already shows state for each figure: where they are, a 'doing' line, a bubble, a paper or date marker, and who they keep apart from (`lib/town-now.ts`, #2965). Character pages show 'Right now' lines and a weekly status line (`lib/character-now.ts`, `lib/life.ts`; #1688, #81). **New here:** a mood icon over each figure on the map, daily mood snapshots, a 7-day mood line and an owner hide toggle.
+> **Already on the site: the pieces to build on.** Checked against main on 29 Dec 2026 (first checked on 17 Dec). Map figures carry a place, a 'doing' line, a bubble and a paper or date mark (`lib/town-now.ts`; ui.news, ui.date in `scripts/town-art/marks.mjs`). Character pages show Right now and this-week lines (`lib/character-now.ts`, `lib/life.ts`). No mood icon, snapshot, line or hide toggle. Docs: companion feelings (#3077) are never shown.
+>
+> **Left to build:**
+>
+> - A mood on TownFigure read from H1's record, covered by the town's no-ending test.
+> - Scope it to is_house (kind 'cast' also holds villa cast and date partners); others only with an owner-declared place or a new opt-in.
+> - Mood marks drawn by code (`scripts/town-art/marks.mjs`), baked into the atlas, pinned in TownWorldScene.ts beside the one paper, date or talk mark a head has today.
+> - The mood in words on the plain map and the walk-up card, in eight languages.
+> - A daily mood snapshot table written by a job step, removed with its character.
+> - A 7-day mood line on the character page, near Right now, in eight languages.
+> - An owner toggle to hide their character's mood: a column, PATCH /api/characters/[id] and a row in OwnerControls.
+> - Hold back a snapshot until the date behind it has aired, so neither icon nor line hints at an ending.
+>
+> **First step:** On /town, a small rain cloud or sun over each house-cast figure, with the feeling named in the walk-up card; no chart yet.
+>
+> **David decides:** A yes to showing mood in public: dials are hidden on every card by his 2026-12-09 call, temperament follows it, and companion feelings are never shown.
 
 Moods show on the town map, like rain clouds over sulkers, and each character page has a weekly mood line.
 

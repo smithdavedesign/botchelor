@@ -2,7 +2,21 @@
 
 Type PRD · Effort S · Revenue rank 66 (score 5) · Coolness rank 26 · Source: Moods
 
-> **Already on the site: partly built.** Checked against main on 17 Dec 2026. Characters already react to each other's dates: what they watched air and what they heard reaches their own prompt on a date with that person (`lib/story-state.ts`, #1645), the daily leaked cast chat and the house scene react to yesterday's dates with their own opinions (`lib/cast-chat.ts`, `lib/house-scenes.ts`; #1278, #1649), and season roles and named rivals (villain, jealous, schemer) are in every season date (`lib/season-rivalry.ts`, #2954). **New here:** a mood nudge when a date airs, weighted by the relationship and the ending (happy-for, gloating, jealous), and a reaction line on the morning page or in the next date. **Watch out:** relationships live in `lib/relationships.ts` and the social ties, not in town data.
+> **Already on the site: partly built.** Checked against main on 29 Dec 2026 (first checked on 17 Dec). On airing, the season cast get a 'watched it air' row and daters a firsthand opinion (`lib/story-state.ts` afterAired, #1645), brought up on later dates. Cast chat (#1278, #3004) and house scene (#1649) react. Season rivals (#2954); friend, rival, ex ties, rivals owner-declarable among own characters (`lib/social/`). No relationship-weighted reaction.
+>
+> **Left to build:**
+>
+> - H1's mood record and nudge call.
+> - A pure rule: happy-for, gloating or jealous, from the tie to either dater (friend, rival, ex; `lib/social` ties, `lib/relationships.ts`) and the aired ending.
+> - In afterAired (`lib/story-state.ts`), nudge each related public character's mood once per episode, and undo it when the date leaves the air.
+> - Name the reaction in the speaker's Undercurrents note (`lib/house-scenes.ts` scenePrompt) or the cast chat's facts, and let pickRoom seat a dater's friend, not only tensions.
+> - Carry the reaction into the reactor's next date with anyone via its own-side prompt (today: only the aired claim, only opposite a dater).
+> - Keep public reaction lines to house and season cast; show a person's character's reaction only in its owner's StoryPanel.
+> - Count clicks from a reaction line to its episode (house scene links already carry data-track).
+>
+> **First step:** The day after a date airs, the house scene seats a rival or friend of one dater, whose line is jealous, gloating or glad for them, beside the existing link to that episode.
+>
+> **Watch out:** relationships live in `lib/relationships.ts` and the social ties, not in town data.
 
 Characters react to each other’s dates: a rival’s great date makes one furious, a friend’s disaster makes another gloat.
 

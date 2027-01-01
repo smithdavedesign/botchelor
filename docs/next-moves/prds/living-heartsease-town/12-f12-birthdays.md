@@ -2,7 +2,18 @@
 
 Type PRD · Effort S · Revenue rank 76 (score 5, little) · Coolness rank 81 · Source: Living Heartsease
 
-> **Already on the site: the pieces to build on.** Checked against main on 17 Dec 2026. The town has a yearly calendar of ten dated days (fireworks off the pier, the Valentine's lock-in, the night market's birthday, storm night and more), each with a line on its street (TOWN_EVENTS in `lib/town-map.ts`, #2965). **New here:** owner-set fictional birthdays and first-date anniversaries, with who remembers shown on the morning page.
+> **Already on the site: the pieces to build on.** Checked against main on 29 Dec 2026 (first checked on 17 Dec). Only pieces: a yearly town calendar of ten days (TOWN_EVENTS, `lib/town-map.ts`, #2965), a star sign on the sheet (`lib/extras.ts`), each pair's first date time (relationships.first_at), dated milestones in the life record, and Pier Pressure as the daily page (`lib/tabloid.ts`). No birthday field, anniversary or who-remembers anywhere.
+>
+> **Left to build:**
+>
+> - An optional day-and-month birthday on the sheet, no year: `lib/extras.ts` beside star_sign, the create and edit forms, MCP create and update, the character page.
+> - Birthdays for the 17 house cast, written by hand to agree with their star signs (`lib/house-profiles.ts`).
+> - First-date anniversaries computed from each pair's first public aired date (the public history in `lib/relationships.ts`).
+> - A seeded who-remembers rule on the day, written by the hourly lobby job as a new Pier Pressure story kind (`lib/tabloid.ts`).
+> - The day shown in town and on /calendar: a notice on the character's street (`lib/town-now.ts`), an entry in `lib/events-calendar.ts`.
+> - For a visitor's character, the moment offered as a memory the owner approves; that approve step (A3) is not built: memories are learned, then forgettable.
+>
+> **First step:** A house character's page shows their birthday; on the day Pier Pressure runs one story saying who in the house remembered and who forgot, ending on a link to text them.
 
 Residents have birthdays, and couples have anniversaries of their first date. The town notices who remembers and who forgets.
 

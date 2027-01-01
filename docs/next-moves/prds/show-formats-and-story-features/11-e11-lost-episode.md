@@ -2,7 +2,21 @@
 
 Type PRD · Effort S · Revenue rank 39 (score 20, helps sell) · Coolness rank 40 · Source: Living Heartsease
 
-> **Already on the site: the pieces to build on.** Checked against main on 17 Dec 2026. The Sunday premiere already holds a pre-built date until a set airing time in a shared room (`lib/sunday-premiere.ts`, #1701; lead seasons). Every public or unlisted date airs once its window closes, and only making it private keeps it off air (`lib/air.ts`, #209). **New here:** holding a house date for weeks and airing it in a found-footage frame with a teaser. **Watch out:** a date held for weeks needs a new held state in `lib/air.ts`.
+> **Already on the site: the pieces to build on.** Checked against main on 29 Dec 2026 (first checked on 17 Dec). No lost episode. The Sunday premiere builds a house date under an hour ahead and holds it for its room (`lib/sunday-premiere.ts`; #1701). episodes.air_after delays airing, but the date stays in Airing soon with predictions open (`lib/air.ts`, `lib/game.ts`). The job won't air an unstarted house room older than 7 days.
+>
+> **Left to build:**
+>
+> - Held state: keep a held date out of /watch rooms, Airing soon, browse lists and picks until release; air_after and premiere rooms only delay airing.
+> - Held build: extend the admin builder (`app/api/watch-parties/templates/route.ts`, createTemplateParty) to store the date held, with its rumour note and release time; it saves public today.
+> - Refuse picks on a lost episode from release until it airs (its room's play); picks after air are already refused (`app/api/predictions/route.ts`).
+> - Lost-episode air path: show when it was filmed, and skip or adapt the after-air texts, gifts and stage announcements written for tonight's dates.
+> - Found-footage frame: a banner, a filmed-on date stamp and a look for EpisodeTheater and the episode card, in eight languages.
+> - Teaser a few days before: a Pier Pressure story kind (as the crossover tease is) and a Discord post, never the ending.
+> - A per-episode views read on /admin to compare a lost episode with a normal one; date_watched already records the episode (`lib/engagement.ts`).
+>
+> **First step:** One held house date airs with a 'Lost episode, filmed on <date>' banner on its episode page, picks closed, after a Pier Pressure tease three days earlier.
+>
+> **Watch out:** a date held for weeks needs a new held state in `lib/air.ts`.
 
 A “missing” episode turns up weeks later, an unaired date between two house characters that explains a rumour or a grudge.
 

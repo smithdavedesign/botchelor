@@ -2,7 +2,25 @@
 
 Type PRD · Effort M · Revenue rank 32 (score 25, helps sell) · Coolness rank 21 · Source: Living Heartsease
 
-> **Already on the site: partly built.** Checked against main on 17 Dec 2026. Pier Pressure is live as a daily text issue written from templates at no cost (`lib/tabloid.ts`, /pier-pressure, a newsstand on every town street, 'Heartsease today' on home and Watch; #2961). The Botchelor Pod is weekly audio voiced on the Mac (`lib/pod.ts`, /pod, #2948), a daily vertical clip goes out (`scripts/clips/daily-clip.mjs`, #757), and Gull, the paper's photographer, stands in town (#2965). **New here:** a voiced daily anchor reading 3 to 5 stories over a still or talking clip, a vertical cut, and Dave's daily approve or skip. **Watch out:** Pier Pressure keeps template words on purpose and has no audio, and there is no overnight run (F1): the hourly lobby job writes the stories.
+> **Already on the site: partly built.** Checked against main on 29 Dec 2026 (first checked on 17 Dec). Pier Pressure is a daily template text issue (`lib/tabloid.ts`, /pier-pressure, town newsstands; #2961); its header defers a model voice behind a keep-if number. Pieces: weekly Pod voiced on the Mac (`lib/pod.ts`, #2948), daily vertical short film (`scripts/clips/daily-clip.mjs`, #3052), talking confessionals (`lib/date-film.ts`, #2177). No anchor, script, audio or approval.
+>
+> **Left to build:**
+>
+> - Pick one house anchor and write each morning's 60–90 second script from 3–5 of the day's stories, checked like the Pod's script.
+> - Keep the script as a draft on the day's issue, with an admin approve-or-skip control before it is voiced or shown.
+> - A daily Mac job like `scripts/pod/weekly-pod.mjs`: voice the approved script on Kokoro and upload the MP3 to the issue.
+> - A player and transcript on /pier-pressure and in Heartsease today, with the AI notice the Pod carries.
+> - A 1080×1920 cut over the anchor's still with captions, written beside the daily clip for posting.
+> - An optional talking take of the anchor through `lib/date-film.ts`'s S2V path, held under its day and month ceilings.
+> - Wrong-on-purpose stories taken from the gossip trail's warped versions (G1), never an unaired booking or an ending.
+> - Write the script only from stories that name house characters until an owner opt-in exists; Spotted stories can name a visitor's character (`tabloidFacts`).
+> - Translate the player's and transcript's page words into the seven catalogs, and test the script's checks (PG, AI notice, no ending).
+>
+> **First step:** A play button at the top of /pier-pressure: one house character reads today's top three stories in about a minute, with the words underneath.
+>
+> **David decides:** Approve or skip each day's show (the PRD's own requirement); post the clip off-site; choose a talking clip daily or only for big stories, which is a cost call.
+>
+> **Watch out:** Pier Pressure keeps template words on purpose and has no audio, and there is no overnight run (F1): the hourly lobby job writes the stories.
 
 A morning news show anchored by a house resident who reports the town’s gossip, often wrongly. It makes a daily clip for off-site promotion.
 

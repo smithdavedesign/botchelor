@@ -2,7 +2,18 @@
 
 Type PRD · Effort S · Revenue rank 95 (score 0) · Coolness rank 83 · Source: Moods
 
-> **Already on the site: the pieces to build on.** Checked against main on 17 Dec 2026. The town already deals one weather a day for everyone, used to place figures and draw the town (townWeather in `lib/town-map.ts`, #2965), though it reaches no date or text prompt. Each venue's prompt is a stage direction with its own small trouble (`lib/venues.ts`, #18), and the rule is that a venue is never a thumb on the scale and the engine never reads one (`lib/venues.ts`, `lib/casting-sway.ts`). **New here:** a mood tag per place and weather, applied at the start of a date or scene, and the place's mood on the booking screen.
+> **Already on the site: the pieces to build on.** Checked against main on 29 Dec 2026 (first checked on 17 Dec). Daily town weather (townWeather, `lib/town-map.ts`) moves figures, slows strolling (`lib/town-stroll.ts`, #3024) and is drawn; it reaches no prompt. Venues carry stage directions, no mood tag (`lib/venues.ts`); their own trouble can interrupt a date (#3005, off, eval pending). Booking's 'Where?' is free text. Decided: a venue never sways an ending.
+>
+> **Left to build:**
+>
+> - Add a mood tag to every venue in DATE_VENUES and to each of the five TOWN_WEATHERS.
+> - Decide the tag for places with their own words (set@words, home@…, elsewhere@…) and for the place a date moves to mid-date (`lib/moves.ts`).
+> - Apply the tag as an H1 nudge, or a prompt word for both sides, at a date's start; snapshot it in setup for replays.
+> - Pass the day's weather and its mood into a date and into a walked-up town chat (townHereLine), which get neither today.
+> - Show the place's mood where places are picked: PlacePicker's tiles and the date forms' typed 'Where?', resolved as booking does (bookedPlace, server-side); eight languages.
+> - Ship behind a switch with the blind eval; test that venue and weather never enter DateInput and answer-moved endings don't rise.
+>
+> **First step:** Under 'Where?' on the booking form, a typed place that matches one of the show's sets shows its mood ('The jazz bar: flirty'), and that date's first lines are told the same word.
 
 The jazz bar makes people flirty; sea fog makes them wistful.
 
