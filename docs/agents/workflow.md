@@ -125,7 +125,7 @@ I18N_BASE=HEAD~1 npx vitest run tests/i18n-fence.test.ts   # as CI runs it
 
 - CI tests a PR merged with main as it was when the run started; main's own run is the only test of a window's
   combined merges.
-- A test shard takes 7 to 12.5 minutes depending on the runner; timeout is 20. The town suite runs in two halves
+- A test shard takes 12 to 19 minutes depending on the runner (2027-01-01; 7 to 12.5 a month before); timeout is 30. The town suite runs in two halves
   (`PART=1`, `PART=2`) with its own deadline; failure screenshots upload as `e2e-town-<part>`.
 - `test` shards install zsh for `tests/crowd-run.test.ts`; a missing zsh is a warning, not a failure
   (`scripts/ci/apt-retry.sh`).
