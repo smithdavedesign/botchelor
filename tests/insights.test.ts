@@ -346,6 +346,7 @@ describe("our own traffic", () => {
     await date("admin-1", "adminc", HOUSE_A, "2026-10-16");
     await session("agent-check", "smoke-test", "2026-10-16", "botchelor-live-check/1.0 (Claude)");
     await character("checkc", "agent-check", "2026-10-16", { via: "mcp" });
+
     for (const tool of ["my_status", "create_character", "get_episode"]) await toolCall("agent-check", tool, "2026-10-16", { client: "botchelor-live-check" });
     await date(SYSTEM_ID, HOUSE_A, HOUSE_B, "2026-10-17"); // the show's own watch-party date
     await rate("admin-1", HOUSE_A, "2026-10-16");

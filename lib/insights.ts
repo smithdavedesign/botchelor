@@ -224,6 +224,7 @@ const sum = (xs: readonly number[]) => xs.reduce((s, x) => s + x, 0);
 
 /** A distinct count for each period, split into outsiders and ours (ours belongs to the identity, so the two add up). */
 type Split = { current: { outside: number; ours: number }; previous: { outside: number; ours: number } };
+
 type Distinct = { agents: Split; tried: Split; viewers: Split; pairs: Split };
 
 /**
