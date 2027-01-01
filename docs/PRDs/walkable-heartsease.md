@@ -1,9 +1,9 @@
 # Walkable Heartsease
 
 **Status (checked against the code, 2027-01-01):** mostly shipped. The town is on (`TOWN`, on unless `0`): one map you
-walk around (#2967), the whole window (#2977), pixel art (#2988), strolling (#3024), show nights (#3028), and two rooms
-you walk into with an arcade game, a short errand and a journal (#3043, #3045, #3046), and sound you turn on
-(2027-01-01). Not built: rooms behind the other doors, painted art, people who walk about, share pictures and a count
+walk around (#2967), the whole window (#2977), pixel art (#2988), strolling (#3024), show nights (#3028), rooms
+you walk into (two on Neon Mile with an arcade game, a short errand and a journal, #3043, #3045, #3046; Bot Island's
+villa while that show runs, 2027-01-01), and sound you turn on (2027-01-01). Not built: rooms behind the other doors, painted art, people who walk about, share pictures and a count
 of other visitors. `TOWN_HOME` and
 `TOWN_AFTER_HOURS` are off: neither is set in `.do/`.
 
@@ -88,6 +88,16 @@ follows best practices").** The first build was a street seen from the side that
   Mile are rooms you walk into, at `/town/neon-mile/in/arcade` and `/in/diner` (`app/town/[slug]/in/[room]/page.tsx`):
   a small map each, drawn by the same street component, with whoever the hour puts at that venue standing in it and a
   mat by the door that takes you back out. Every other door still opens the place's panel. `tests/town-rooms.test.ts`.
+- **The villa is a room while Bot Island runs** (2027-01-01; `/town/the-front/in/villa`). The islanders the street
+  shows behind the villa's gate stand inside it with you, each on a place of their own (ten places: eight islanders,
+  whoever walks in later, one over), and can be walked up to like anybody in town. It is reached from the villa's
+  sheet on the Front ("Go in", beside the link to the show's page), so the sheet and its show-night words stay the way
+  in; an islander out on a date that evening is at the date, not in the room. Outside the show's run the villa isn't
+  on the Front and the room's address answers 404. Its look is the villa's own from outside (white and blue) and no
+  other show's set: pale boards, a pink rug, the sea through two windows, a board on the wall that says who is with
+  whom, and three lights at night (the bar's lamp, a candle on the low table, the bulbs over the daybed).
+  `scripts/town-villa-check.mjs` walks it in a real browser, on a local build with a season it makes itself or on the
+  live town while the show runs; `node scripts/town-art/rooms.mjs <folder> villa` draws any room without baking.
 - **Keep the Light** (`lib/town-cabinet.ts`, `app/town/Cabinet.tsx`, #3045). The arcade's one lit cabinet is a game
   you can play: pure and seeded, with the best score kept on the device only (`bz_town_cabinet_best`).
 - **The Last Token and the Journal** (`lib/town-last-token.ts`, `lib/town-journal.ts`, `app/town/TownJournal.tsx`,
@@ -116,7 +126,7 @@ follows best practices").** The first build was a street seen from the side that
 | Who is where | `lib/town-now.ts` `townFacts` (reads) and `townNow` (pure) | One read, shared for a minute (`sharedTownFacts`). Rules below. |
 | The art | `scripts/town-art/`, `lib/town-art.json`, `public/town/art/`, `lib/town-things.ts`, `lib/town-light.ts` | [docs/town-art.md](../town-art.md): how a picture is drawn, named, placed and baked. Never edit a PNG by hand. |
 | How people look | `lib/town-sprite.ts`, `lib/town-cast-looks.ts`, `lib/town-looks.ts`, `lib/town-look-words.ts`, `lib/town-look-tongues.ts` | Only what anyone may see of a sheet is read; skin nobody has said is one middle tone, never dealt. |
-| The pages | `/town` (six neighbourhoods and who's out by the visitor's own clock: the page is sent all four times of day and `app/town/TownHour.tsx` shows theirs), `/town/<neighbourhood>` (the whole map, arriving there; `app/town/TownStreet.tsx`), `/town/neon-mile/in/<room>` (a room, since #3043), `GET /api/town/<neighbourhood>?phase=` (`townWorld`; with `?room=`, `townRoom`) | Open without the 18+ gate (PG words and pictures); talking asks for the 18+ answer, as the Companion does. |
+| The pages | `/town` (six neighbourhoods and who's out by the visitor's own clock: the page is sent all four times of day and `app/town/TownHour.tsx` shows theirs), `/town/<neighbourhood>` (the whole map, arriving there; `app/town/TownStreet.tsx`), `/town/neon-mile/in/<room>` and, while Bot Island runs, `/town/the-front/in/villa` (a room, since #3043), `GET /api/town/<neighbourhood>?phase=` (`townWorld`; with `?room=`, `townRoom`) | Open without the 18+ gate (PG words and pictures); talking asks for the 18+ answer, as the Companion does. |
 | Sound | `lib/town-sound.ts` (what is heard, as numbers), `app/town/TownSound.ts` (makes it, Web Audio), the Sound button in `app/town/TownStreet.tsx`, `scripts/town-sound-check.mjs` | Off until pressed; made in the browser, no sound files. Rules below. |
 | Talking | `app/town/TownChat.tsx`, `POST /api/companion { character_id, met }`, `lib/town-meet.ts` | The same thread, limits, plan, AI notice and self-harm protocol. `met` is checked against where the character really is. The thread keeps `met_venue`, `met_phase`, `met_as`, `met_at`. The opener is written (`TOWN_OPENERS`), no model call. Crisis referrals from the panel count as `town_companion`. |
 | The newsstand, markers, today's story | `townNow`'s `paper`, `quest`, markers | Today's Pier Pressure headlines; a marker on tonight's date; one thread a day: the paper, then the person it's about, then one thing to do. |
@@ -181,9 +191,10 @@ follows best practices").** The first build was a street seen from the side that
 
 ## Not built
 
-- Rooms you walk around inside a building, except two: the arcade and the diner on Neon Mile were built on 2026-12-27
-  (`lib/town-rooms.ts` `ROOM_IDS`, #3043). Every other door opens the place's panel (who's there, what happened,
-  tonight's date).
+- Rooms you walk around inside a building, except three: the arcade and the diner on Neon Mile were built on
+  2026-12-27 (`lib/town-rooms.ts` `ROOM_IDS`, #3043) and Bot Island's villa on 2027-01-01. Every other door opens the
+  place's panel (who's there, what happened, tonight's date). A room is a plan of letters, a look for its floor and
+  walls (`scripts/town-art/room.mjs`) and the pictures of what stands in it (`scripts/town-art/props/rooms.mjs`).
 - Pictures painted by a model in the show's own look: the town is pixel art drawn by code
   ([docs/town-art.md](../town-art.md)). The approved $25 was for painted pictures, once the Mac that holds the picture
   key is on.

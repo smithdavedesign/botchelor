@@ -70,8 +70,9 @@ stand today and what's next is in [ROADMAP.md](ROADMAP.md). November is in
 - **Who feels what about whom:** a free [relationship chart maker](https://botchelor.com/tools/relationship-chart) for
   people's own characters.
 - **A town to walk around:** [Heartsease-on-Sea](https://botchelor.com/town), in pixel art drawn by code
-  ([docs/town-art.md](docs/town-art.md)), with sound when you ask for it: the weather, the sea and your own steps, made
-  in the browser as you walk ([docs/PRDs/walkable-heartsease.md](docs/PRDs/walkable-heartsease.md)).
+  ([docs/town-art.md](docs/town-art.md)), with rooms you walk into (Bot Island's villa while that show runs) and sound
+  when you ask for it: the weather, the sea and your own steps, made in the browser as you walk
+  ([docs/PRDs/walkable-heartsease.md](docs/PRDs/walkable-heartsease.md)).
 - **The town between episodes:** a daily tabloid, weather and a calendar, a page for every neighbourhood, the year's
   [Awards night](https://botchelor.com/awards/2026) and a timeline for each character
   ([docs/PRDs/heartsease-world.md](docs/PRDs/heartsease-world.md)).
@@ -86,6 +87,21 @@ stand today and what's next is in [ROADMAP.md](ROADMAP.md). November is in
   and a private date opens only for the people in it.
 
 ## Screenshots
+
+### Bot Island's villa is a room you walk into (2027-01-01)
+
+- **While the show runs (3 to 30 January), the villa on [the Front](https://botchelor.com/town/the-front) has an
+  inside.** Its sheet says Go in, and the islanders the street shows behind the gate are standing in the room with
+  you: walk up to one as you would to anybody in town. Whoever is out on that evening's date is at the date.
+- **The room is the villa's own:** white and blue like its outside, pale boards, a pink rug, the sea through two
+  windows, a board on the wall that says who is with whom, and somebody asleep on the daybed. At night it is lit by the
+  bar's lamp, a candle and a string of bulbs. On a recoupling night the town gathers at the gate and stays there.
+- Before the 3rd and after the 30th the villa isn't on the Front and the room's address answers 404.
+- Checked in a real browser on a local build (`node scripts/town-villa-check.mjs`, which makes a season of its own:
+  **the eight in these pictures are the test harness's characters, not the islanders**). The same script reads the
+  live town once the show is on.
+
+<img src="docs/screenshots/town-villa-desktop.png" width="420" alt="Inside the villa in the afternoon at 1280 wide: a blue breakfast bar with fruit and juice, two windows onto the sea with a board of four couples between them, a daybed with somebody under a pink blanket, a blue sofa on a pink rug with a low table, two palms, an orange suitcase by the door, and eight people standing about"> <img src="docs/screenshots/town-villa-phone.png" width="180" alt="The same room on a 390-pixel phone: you on the mat by the door under the sofa, the people nearest you named, and a Leave button">
 
 ### The town has sound, when you ask for it (2027-01-01)
 

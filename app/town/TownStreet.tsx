@@ -1058,8 +1058,8 @@ export default function TownStreet({
 
     if (reached.current === f.id) return;
     reached.current = f.id;
-    // Read mid-sentence: "the loud retro arcade", not "A loud retro arcade".
-    const where = (view.room ? view.room.name : (view.places.find((p) => p.id === f.place && p.slug === f.slug)?.name ?? "")).replace(/^An? /, "the ");
+    // Read mid-sentence: "the loud retro arcade", not "A loud retro arcade", and "the villa", not "The villa".
+    const where = (view.room ? view.room.name : (view.places.find((p) => p.id === f.place && p.slug === f.slug)?.name ?? "")).replace(/^(An?|The) /, "the ");
     const kept = journalMeet(journal, { id: f.id, name: f.name, kind: f.kind === "local" ? "local" : "cast", where, day: new Date().toLocaleDateString("en-CA"), line: f.bubble ?? "", portrait: f.kind === "local" ? null : f.portrait, hue: f.hue ?? 300 });
 
     if (kept !== journal) {
@@ -2155,7 +2155,7 @@ export default function TownStreet({
               </>
             )}
             {placeOpen.kind === "villa" && <p>{t("Bot Island's villa. The islanders are in there this month.")}</p>}
-            {placeOpen.kind === "venue" && roomOfVenue(placeOpen.id) && (
+            {(placeOpen.kind === "venue" || placeOpen.kind === "villa") && roomOfVenue(placeOpen.id) && (
               <p className="town-sheet-actions">
                 <a className="button" href={`/town/${placeOpen.slug}/in/${roomOfVenue(placeOpen.id)}`} onClick={() => queueEvent("town_room_enter", { room: roomOfVenue(placeOpen.id) })}>
                   {t("Go in")}
@@ -2204,7 +2204,8 @@ export default function TownStreet({
             {placeOpen.href && (
               <p className="town-sheet-actions">
                 <Link className="button secondary" href={placeOpen.href}>
-                  {t("Step inside")}
+                  {/* The villa's own door is Go in, above (a room you walk into): this one is the show's page. */}
+                  {placeOpen.kind === "villa" ? t("Watch Bot Island") : t("Step inside")}
                 </Link>
               </p>
             )}

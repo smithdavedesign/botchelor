@@ -1,7 +1,8 @@
 /**
- * What stands inside the two rooms you walk into (lib/town-rooms.ts): the arcade's cabinets, its prize counter and its
- * change machine, and the diner's counter, stools, booths, jukebox and kitchen hatch. Each is named "in.<thing>" and
- * stands on the floor its room's plan gives it. Made in the workshop at the top of old.mjs, and all this show's own.
+ * What stands inside the rooms you walk into (lib/town-rooms.ts): the arcade's cabinets, its prize counter and its
+ * change machine; the diner's counter, stools, booths, jukebox and kitchen hatch; and the villa's breakfast bar, sofa,
+ * low table, daybed, palms and the suitcase nobody has unpacked. Each is named "in.<thing>" and stands on the floor its
+ * room's plan gives it. Made in the workshop at the top of old.mjs, and all this show's own.
  */
 import { LIGHT, P } from "../palette.mjs";
 import { M, Thing, ball, pad, standing, tube } from "./old.mjs";
@@ -249,6 +250,167 @@ function hatch() {
   return standing("in.hatch", t, 1, 1, { left: 0, spill: "#ffd79a" });
 }
 
+// =====================================================================================================================
+// The villa
+// =====================================================================================================================
+
+/**
+ * The breakfast bar, four tiles long: a wooden top on a blue front, with a bowl of fruit, a jug of juice with two
+ * glasses poured, and a little lamp with a yellow shade that is on all night.
+ */
+function bar() {
+  const t = new Thing(66, 30);
+  t.part((s) => {
+    s.rect(1, 10, 64, 17, P.blue).rect(1, 10, 1, 17, P.blueL).rect(64, 10, 1, 17, P.navy);
+    // four panels, each with its lit top edge and its shaded foot
+
+    for (let x = 3; x < 62; x += 16) s.rect(x, 13, 13, 11, P.blueL).rect(x, 13, 13, 1, P.lilacP).rect(x + 1, 14, 11, 9, P.blue).rect(x, 23, 13, 1, P.navy);
+    s.rect(1, 26, 64, 2, P.navy);
+  }, { shadow: null });
+  t.rect(0, 7, 66, 3, P.s5).rect(0, 7, 66, 1, P.s7).rect(0, 10, 66, 1, P.s3);
+  // the fruit: a wide bowl, two oranges, something pink and a leaf
+  t.part((s) => {
+    ball(s, 12, 6.5, 7, 3, M.cream);
+    ball(s, 9.5, 3.5, 2.5, 2.5, M.orange);
+    ball(s, 14, 3, 2.5, 2.5, M.orange);
+    ball(s, 12, 1.8, 2, 1.8, M.pink);
+    s.rect(15, 1, 2, 1, P.leaf2);
+  }, { shadow: [1, 0] });
+  // the jug and two glasses
+  t.part((s) => {
+    s.rect(28, 0, 5, 7, P.sea4).rect(28, 2, 5, 5, P.orange).rect(28, 2, 1, 5, P.yellow).rect(33, 2, 1, 3, P.sea4);
+  }, { shadow: [1, 0] });
+
+  for (const x of [37, 42]) t.part((s) => s.rect(x, 3, 3, 4, P.sea4).rect(x, 4, 3, 3, P.orange).rect(x, 4, 1, 3, P.yellow), { shadow: [1, 0] });
+  // the lamp: a brass foot and a yellow shade
+  t.part((s) => {
+    s.rect(55, 4, 2, 3, P.honey).rect(53, 6, 6, 1, P.s3);
+    s.rect(52, 0, 8, 4, P.yellow).rect(53, 0, 6, 1, P.sand3).rect(52, 3, 8, 1, P.honey);
+  }, { shadow: [1, 0] });
+
+  for (let j = 0; j < 4; j++) for (let i = 0; i < 8; i++) t.lamp(52 + i, j, j < 2 ? LIGHT.window.hot : LIGHT.window.core, "window", 5);
+  t.outline();
+
+  return standing("in.bar", t, 4, 1, { left: 1, spill: "#ffd79a" });
+}
+
+/**
+ * The sofa everybody ends up on, four tiles long: a deep blue back and arms, a paler seat in four cushions, and two
+ * cushions somebody threw, one pink and one yellow.
+ */
+function sofa() {
+  const t = new Thing(68, 30);
+  t.part((s) => pad(s, 3, 1, 62, 16, M.blue, { r: 5, puff: 3 }), { shadow: null });
+  t.part((s) => pad(s, 6, 13, 56, 13, M.sky, { r: 3, puff: 2 }), { shadow: null, line: "soft" });
+
+  for (const x of [20, 34, 48]) t.rect(x, 15, 1, 9, P.blue);
+  t.part((s) => pad(s, 0, 8, 8, 20, M.blue, { r: 4, puff: 3 }), { shadow: null });
+  t.part((s) => pad(s, 60, 8, 8, 20, M.blue, { r: 4, puff: 3 }), { shadow: null });
+  t.part((s) => pad(s, 10, 8, 10, 9, M.pink, { r: 3, puff: 3 }), { shadow: [1, 1], line: "soft" });
+  t.part((s) => pad(s, 45, 9, 10, 8, M.yellow, { r: 3, puff: 3 }), { shadow: [1, 1], line: "soft" });
+  t.rect(8, 26, 52, 2, P.navy);
+  t.outline();
+
+  return standing("in.sofa", t, 4, 1, { left: 2 });
+}
+
+/** The low table in front of it: a pale oval of wood on short legs, two tall pink drinks with straws, and a candle in a jar. */
+function lowTable() {
+  const t = new Thing(32, 20);
+
+  for (const x of [5, 24]) t.rect(x, 12, 3, 7, P.s2).rect(x, 12, 1, 7, P.s3);
+  t.part((s) => {
+    ball(s, 16, 11, 15, 4, M.timber);
+    ball(s, 16, 9, 15, 4.5, M.pine);
+  }, { shadow: null });
+
+  for (const x of [8, 20]) {
+    t.part((s) => s.rect(x, 3, 3, 6, P.pinkP).rect(x, 5, 3, 4, P.pinkL).rect(x, 5, 1, 4, P.pinkP), { shadow: [1, 0] });
+    t.set(x + 2, 1, P.white).set(x + 2, 2, P.white).set(x + 3, 0, P.white);
+  }
+
+  t.part((s) => s.rect(14, 5, 4, 5, P.sea4).rect(14, 7, 4, 3, P.cream).rect(14, 5, 1, 5, P.white), { shadow: [1, 0] });
+  t.set(15, 6, P.yellow).set(16, 6, P.yellow).set(15, 5, P.orange);
+
+  for (const [x, y] of [[15, 5], [15, 6], [16, 6], [14, 7], [15, 7], [16, 7], [17, 7]]) t.lamp(x, y, y < 7 ? LIGHT.amber.hot : LIGHT.amber.core, "amber", 6);
+  t.outline();
+
+  return standing("in.table", t, 2, 1, { left: 0, spill: "#ffcf8a" });
+}
+
+/**
+ * The daybed, two tiles by two: a wooden head with a string of little bulbs along it, two pillows, and a pink blanket
+ * over somebody who has been asleep under it since the first morning. Their feet stick out at the end.
+ */
+function daybed() {
+  const t = new Thing(34, 44);
+  t.part((s) => pad(s, 1, 1, 32, 11, M.pine, { r: 3, puff: 2 }), { shadow: null });
+  t.part((s) => pad(s, 1, 9, 32, 33, M.cream, { r: 3, puff: 2 }), { shadow: null });
+
+  for (const x of [4, 18]) t.part((s) => pad(s, x, 11, 12, 7, M.cream, { r: 3, puff: 3 }), { shadow: [0, 1], line: "soft" });
+  // the blanket, and the shape of whoever is under it: a shoulder, a hip, and a fold where the knees are
+  t.part((s) => {
+    pad(s, 2, 18, 30, 21, M.pink, { r: 3, puff: 2 });
+    ball(s, 14, 24, 9, 5, M.pink);
+    ball(s, 19, 31, 8, 4.5, M.pink);
+  }, { shadow: [0, 1] });
+  t.rect(2, 19, 30, 2, P.pinkP).rect(8, 36, 14, 1, P.berry);
+  // a tuft of dark hair on the pillow, and two feet out of the end
+  t.part((s) => ball(s, 11, 17, 3.5, 2.5, M.timber), { shadow: null, line: "soft" });
+
+  for (const x of [20, 24]) t.part((s) => ball(s, x, 40, 1.8, 1.8, M.pine), { shadow: null, line: "soft" });
+  // a string of little bulbs along the head, pink and amber by turns
+
+  for (let n = 0; n < 6; n++) {
+    const [x, y, light] = [4 + n * 5, 3 + (n % 2), n % 2 ? "amber" : "pink"];
+    t.set(x, y, n % 2 ? P.yellow : P.pinkL).lamp(x, y, LIGHT[light].hot, light, 4);
+
+    if (n < 5) t.set(x + 2, y + (n % 2 ? 0 : 1), P.s1).set(x + 3, y + (n % 2 ? 0 : 1), P.s1);
+  }
+
+  t.outline();
+
+  return standing("in.daybed", t, 2, 2, { left: 1, spill: "#e7a4b8" });
+}
+
+/** A palm in a clay pot: five fronds that arch out and droop, the near ones lighter. */
+function palm() {
+  const t = new Thing(28, 40);
+
+  const fronds = [
+    [[14, 24], [8, 12], [3, 12], [1, 17]],
+    [[14, 24], [20, 11], [25, 12], [27, 18]],
+    [[14, 24], [11, 6], [6, 3], [3, 6]],
+    [[14, 24], [17, 5], [22, 3], [25, 7]],
+    [[14, 24], [14, 8], [14, 2], [13, 0]],
+  ];
+
+  for (const path of fronds) t.part((s) => tube(s, path, (k) => 2.4 - k * 1.6, M.leaf), { shadow: null, line: "soft" });
+  t.part((s) => {
+    s.rect(9, 27, 10, 2, P.terra3);
+    pad(s, 9, 28, 10, 10, M.terra, { r: 2, puff: 2 });
+  }, { shadow: null });
+  t.rect(10, 26, 8, 1, P.s1);
+  t.outline();
+
+  return standing("in.palm", t, 1, 1, { left: 6 });
+}
+
+/** The suitcase by the door: orange, strapped shut, with a paper tag on its handle. Nobody has said whose it is. */
+function suitcase() {
+  const t = new Thing(16, 24);
+  t.part((s) => tube(s, [[5, 6], [5, 2], [11, 2], [11, 6]], 1, M.iron), { shadow: null });
+  t.part((s) => pad(s, 2, 5, 12, 17, M.orange, { r: 2, puff: 2 }), { shadow: null });
+
+  for (const x of [5, 10]) t.rect(x, 6, 1, 15, P.terra1);
+  t.rect(2, 21, 12, 1, P.terra1).rect(3, 22, 2, 1, P.coal).rect(11, 22, 2, 1, P.coal);
+  t.part((s) => s.rect(11, 3, 4, 5, P.white).rect(11, 3, 4, 1, P.stone2), { shadow: [0, 1], line: "soft" });
+  t.set(12, 5, P.pink).set(13, 5, P.pink).set(12, 6, P.pink);
+  t.outline();
+
+  return standing("in.case", t, 1, 1, { left: 0 });
+}
+
 /** Every picture the rooms stand on their floors. They go on the town's atlas with everything else. */
 export function sprites() {
   return [
@@ -262,5 +424,11 @@ export function sprites() {
     booth(),
     jukebox(),
     hatch(),
+    bar(),
+    sofa(),
+    lowTable(),
+    daybed(),
+    palm(),
+    suitcase(),
   ];
 }
