@@ -150,6 +150,11 @@ stand today and what's next is in [ROADMAP.md](ROADMAP.md). November is in
 - **The plan, live on 2027-01-01 (UTC), 14 of 14:** the plan's page as a visitor shows both boxes and Subscribe, what
   it means with no account, the renewal terms and the way to cancel; a Subscribe from a browser with no session makes
   no checkout and starts a session. Nothing was bought.
+- **A confirmation by email** (2027-01-01). A pack's buyer with no account gets one email at the address they gave
+  Stripe: what they bought, that it is in the browser that paid, how to keep it, and to reply with the receipt if
+  that browser is gone. The address is used for that email and not stored, and whatever Stripe's event looks like the
+  payment is granted first. The two pictures are the email's own words and markup, rendered in a browser: no real
+  purchase was made to send one.
 
 <img src="docs/screenshots/guest-checkout-phone.png" width="180" alt="The live shop on a phone, as a visitor with no account: the 18 or older box, the button Buy 5 more dates for 4 dollars, and under the packs the line No account needed: what you buy works in this browser at once, and making an account afterwards keeps it on any device. Have an account? Sign in first.">
 
@@ -160,6 +165,10 @@ stand today and what's next is in [ROADMAP.md](ROADMAP.md). November is in
 <img src="docs/screenshots/guest-plan-phone.png" width="180" alt="The live plan page on a phone, as a visitor with no account: the box about the 1-day free trial and renewal at 9.99 dollars a month, the Subscribe button, then No account needed: your messages have no limit at once, in this browser, and making an account afterwards keeps the plan on any device. Voice notes, pictures and calls ask for an account. Have an account? Sign in first. Under it the renewal terms, and Subscribed already, and this page doesn't show it? Cancel or change it in Stripe's billing portal with the email you paid with.">
 
 <img src="docs/screenshots/guest-plan-desktop.png" width="420" alt="The same on a laptop at 1280 wide: the plan's price, its two boxes and Subscribe, with the no-account line and the terms beside the button.">
+
+<img src="docs/screenshots/pack-confirmation-phone.png" width="180" alt="The confirmation email at 390 wide, subject Your dates on Botchelor: Thanks, this confirms 5 more dates on Botchelor for 4 dollars; you bought them without an account, so they are in the browser you pressed Buy in; make an account there and they follow you to any device; if that browser's cookies are cleared, reply with your Stripe receipt; and a Make an account link.">
+
+<img src="docs/screenshots/pack-confirmation-desktop.png" width="420" alt="The same email at 1280 wide.">
 
 ### They text you tomorrow evening, and one address keeps the chat (2026-12-29)
 

@@ -9,6 +9,7 @@ import { randomUUID } from "node:crypto";
 import type { Db } from "./db";
 import { isProductionDeploy } from "./deploy";
 import { sendAccountEmail } from "./email";
+import { contactEmail } from "./legal-entity";
 import { siteUrl } from "./site";
 import { centsIn, isTestModeLink, paymentLinkUrl, RENEWAL_GRACE_MS } from "./stripe";
 import { plusMonth, plusYear } from "./billing-dates";
@@ -337,7 +338,8 @@ export async function sendPlanEmail(db: Db, userId: string, plan: PlanId, kind: 
   const visitor = kind === "confirmation" && (await db.query(`select 1 from accounts where user_id = $1 and coalesce(handle, email, google_sub, password_hash) is not null`, [userId])).rows.length === 0;
   const message = planEmail(plan, kind, { price: planPrice(plan, env, term), renews: r.period_end ? new Date(r.period_end) : null, manage: portalLink(env), base: siteUrl(env), trial, term, visitor });
 
-  return (await sendAccountEmail(db, userId, `${plan}_plan_${kind}`, r.email, message, env)) === "sent";
+  // "If you didn't expect this email, reply": a reply goes to the support address, not to the sender's.
+  return (await sendAccountEmail(db, userId, `${plan}_plan_${kind}`, r.email, { ...message, replyTo: contactEmail(env) }, env)) === "sent";
 }
 
 /** Whole years from `from` to `now`. */
