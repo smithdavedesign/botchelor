@@ -2,7 +2,7 @@
 
 Type PRD · Effort S to M · Revenue rank 26 (score 30, helps sell) · Coolness rank 41 · Source: wild ideas
 
-> **Already on the site: partly built.** Checked against main on 29 Dec 2026 (first checked on 17 Dec). One crossover: December's Marisol joins Bot Island's cast on 17 Jan (`lib/bot-island.ts` bombshellWalksIn, `lib/bot-island-config.ts`; #2961, #3021, #3068), teased in Pier Pressure (`lib/tabloid.ts`). Dates carry show and season (`lib/show-seasons.ts`); credits list every show (`lib/profile/credits.ts`). /guest is creator invites (#2948). `docs/shows-plan.md`: one running show at a time, guest spots included.
+> **Already on the site: partly built.** Checked against main on 1 Jan 2027 (first checked on 17 Dec 2026). One crossover: December's Marisol joins Bot Island's cast on 17 Jan (`lib/bot-island.ts` bombshellWalksIn, `lib/bot-island-config.ts`; #2961, #3021, #3068), teased in Pier Pressure (`lib/tabloid.ts`) and, by its day only, on /shows/bot-island (#3147). Since 31 Dec the two shows also meet with no guest booked: while Bot Island is on air the paper prints the villa's dates, the house cast's texts mention the villa and an islander's mention the town watching (`lib/villa-talk.ts`, #3142), and a shared reunion sits Botchelor's cast across from the villa's at /shows/reunion, linked from /shows and the villa show's page (`lib/shared-reunion.ts`, #3174). Dates carry show and season (`lib/show-seasons.ts`); credits list every show (`lib/profile/credits.ts`). /guest is creator invites (#2948). `docs/shows-plan.md`: one running show at a time, guest spots included.
 >
 > **Left to build:**
 >
@@ -17,7 +17,7 @@ Type PRD · Effort S to M · Revenue rank 26 (score 30, helps sell) · Coolness 
 >
 > **First step:** From 17 Jan, Marisol's Bot Island dates and her card on /shows/bot-island wear a 'Guest star from Botchelor' chip that links to /shows/botchelor/december-2026.
 >
-> **David decides:** Which guests and how often (the PRD's open question). `docs/shows-plan.md`: Bot Island goes on only when he says; `docs/PRDs/heartsease-world.md` leaves crossovers (phase 3) to keep-if numbers or his go.
+> **David decides:** Which guests and how often (the PRD's open question). Both gates are open: Bot Island is on (he said go on 2026-12-18, `docs/shows-plan.md`), and he gave the go for the Heartsease world's later phases on 2026-12-30 (`docs/PRDs/heartsease-world.md`), whose phase 3 has built the villa talk and the shared reunion, no guest booking.
 >
 > **Watch out:** 'guest' already names /guest (`lib/guest-requests.ts`, #2948), and a guest must not get a season_casts row.
 

@@ -2,17 +2,17 @@
 
 Type PRD · Effort S · Revenue rank 54 (score 10, helps sell a little) · Coolness rank 44 · Source: Living Heartsease
 
-> **Already on the site: partly built.** Checked against main on 29 Dec 2026 (first checked on 17 Dec). A nightly vote on tomorrow's house date: roleplays, producer twists and a dare lane, closing at UTC midnight (`lib/situations.ts`, `app/SituationVote.tsx`; #1234, #1652, #1267). The town shows ten fixed calendar days and daily dealt weather (`TOWN_EVENTS`, `lib/town-map.ts`; #2965). No town-event ballot. By design the town is computed, never simulated (`docs/PRDs/walkable-heartsease.md`).
+> **Already on the site: partly built.** Checked against main on 1 Jan 2027 (first checked on 17 Dec 2026). A nightly vote on tomorrow's house date: roleplays, producer twists and a dare lane, closing at UTC midnight (`lib/situations.ts`, `app/SituationVote.tsx`; #1234, #1652, #1267). The town shows eleven fixed calendar days and daily dealt weather (`TOWN_EVENTS`, `lib/town-map.ts`; #2965). Since 31 Dec a written surprise is dealt one day a week from a pool of twelve, and the day's event or surprise is told in Pier Pressure (story kind `town-day`), the house scene and the cast's texts (`TOWN_SURPRISES`, `lib/town-day.ts`; #3134); the walkable town still shows the fixed days only. No town-event ballot: nobody votes on any of it. By design the town is computed, never simulated (`docs/PRDs/walkable-heartsease.md`).
 >
 > **Left to build:**
 >
-> - Write a pool of paired town events by hand (name, line, street, optional weather), PG and ending-word checked in a test like `DARES`.
+> - Pair written town events for a ballot, with optional weather. Twelve exist as `TOWN_SURPRISES` (name, line, street; ending words checked in `tests/town-day.test.ts`), dealt one a week with no vote.
 > - Deal two events a UTC day by seed; one vote a visitor (cookie identity, as `situation_votes`) in a new table registered in `lib/person-columns.ts` and `lib/account.ts`.
 > - Vote route (`readJson`, `voteLimited`, a tracked event) and a two-card ballot on `/town` and the street's notices, tallies behind `showCrowd`, in eight languages.
 > - Lobby-job step after UTC midnight: claim yesterday's winner once (reuse `winnerOf`), settle what a day with no votes does, and tell the voters.
 > - `townFacts` reads the day's winner as `event` (with its weather) ahead of the calendar's: the notice, the cast's line and agents' `town` show it.
 > - Play it out on the street: a shut place empties, a stranger stands at the café; tonight's date pair never moves.
-> - A Pier Pressure story for the winner (`lib/tabloid.ts`, a new story kind whose one action is the next vote) as the morning read.
+> - A Pier Pressure story for the winner as the morning read, its one action the next vote. The `town-day` story (`lib/tabloid.ts`) already prints the day's event, with a text as its action.
 > - Once F1 exists, hand the winner to the overnight run and its morning page (requirement 3).
 > - A switch for the ballot, with its line in `docs/switches.md` and a commented entry in `.do/show.yaml`.
 >

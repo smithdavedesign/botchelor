@@ -2,7 +2,7 @@
 
 Type PRD · Effort S · Revenue rank 90 (score 0) · Coolness rank 72 · Source: Living Heartsease
 
-> **Already on the site: the pieces to build on.** Checked against main on 29 Dec 2026 (first checked on 17 Dec). No hidden place opens on a condition. Pieces: daily weather and four times of day (`lib/town-map.ts`, `lib/town-shared.ts`, #2965); ten TOWN_EVENTS; Rafe's stall only in rain; the villa stands only while Bot Island runs (`lib/town-world.ts`); the telescope works only on an errand step (#3046). The town doc rules out random rewards.
+> **Already on the site: the pieces to build on.** Checked against main on 1 Jan 2027 (first checked on 17 Dec 2026). No hidden place opens on a condition. Pieces: daily weather and four times of day (`lib/town-map.ts`, `lib/town-shared.ts`, #2965); eleven TOWN_EVENTS and a written surprise one day a week (`TOWN_SURPRISES`, #3134); Rafe's stall only in rain; the villa stands only while Bot Island runs (`lib/town-world.ts`); the telescope works only on an errand step (#3046). The town doc rules out random rewards.
 >
 > **Left to build:**
 >

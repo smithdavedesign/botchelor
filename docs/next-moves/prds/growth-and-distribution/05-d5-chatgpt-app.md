@@ -2,7 +2,7 @@
 
 Type PRD · Effort M · Revenue rank 30 (score 30, helps sell) · Coolness rank 99 · Source: idea cards
 
-> **Already on the site: partly built.** Checked against main on 29 Dec 2026 (first checked on 17 Dec). The MCP server (2.76.0) has a 16-tool default list (#2749) and a `?tools=directory` tier without voice or After Dark, built for Claude's directory (`lib/mcp/tool-list.ts`, #2862); share and claim links exist (`lib/agent-share.ts`, `link_account`). No ChatGPT app, cards or five-tool set. `docs/marketing/ai-directories.md` says don't submit yet.
+> **Already on the site: partly built.** Checked against main on 1 Jan 2027 (first checked on 17 Dec 2026). The MCP server (2.81.0 since #3144; 2.76.0 on 29 Dec) has a 16-tool default list (#2749) and a `?tools=directory` tier without voice or After Dark, built for Claude's directory (`lib/mcp/tool-list.ts`, #2862); share and claim links exist (`lib/agent-share.ts`, `link_account`). No ChatGPT app, cards or five-tool set. `docs/marketing/ai-directories.md` says don't submit yet.
 >
 > **Left to build:**
 >

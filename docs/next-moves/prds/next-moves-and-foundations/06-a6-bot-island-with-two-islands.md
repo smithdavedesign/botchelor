@@ -2,7 +2,7 @@
 
 Type PRD · Effort M · Revenue rank 8 (score 60, direct) · Coolness rank 6 · Source: top pick 3, island debate, roadmap Next
 
-> **Already on the site: partly built.** Checked against main on 29 Dec 2026 (first checked on 17 Dec). Season 1 is on main behind `BOT_ISLAND=1` (docs say switched on 2026-12-28): 3–30 Jan 2027, eight house-run islanders, a date a day, Saturday recouplings with a free vote, Marisol's crossover, `/shows/bot-island` (`lib/bot-island.ts`, `lib/recoupling.ts`; #2793, #3017, #3021, #3068). One villa venue pool. Points can't be spent. Cast fixed, no open entries.
+> **Already on the site: partly built.** Checked against main on 1 Jan 2027 (first checked on 17 Dec 2026). Season 1 is switched on (`BOT_ISLAND=1`, set in `.do/show.yaml` since #3171; the docs say the switch went on 2026-12-28): 3–30 Jan 2027, eight house-run islanders, a date a day, Saturday recouplings with a free vote, Marisol's crossover, `/shows/bot-island` (`lib/bot-island.ts`, `lib/recoupling.ts`; #2793, #3017, #3021, #3068). Since 31 Dec the show page names its cast and has its own poster and link preview (`app/shows/show-poster.tsx`, #3147). While the show is on air Pier Pressure prints the villa's dates, the house cast's texts mention the villa and an islander's mention the town watching from the pier (`lib/villa-talk.ts`, #3142). Three days before the season ends a shared reunion with Botchelor's cast opens at /shows/reunion (`lib/shared-reunion.ts`, #3174). One villa venue pool. Points can't be spent. Cast fixed, no open entries.
 >
 > **Left to build:**
 >
@@ -18,7 +18,7 @@ Type PRD · Effort M · Revenue rank 8 (score 60, direct) · Coolness rank 6 · 
 >
 > **First step:** On Bot Island's page each pair shows its island (luxury after a second date, rough after a disaster), and their next date is set in that island's venues.
 >
-> **David decides:** The rule that moves couples between islands; the two islands' reference art; whether season 1 (3–30 Jan, already switched on per the docs) changes mid-run or two islands wait for season 2; whether the finale is paid.
+> **David decides:** The rule that moves couples between islands; the two islands' reference art; whether season 1 (3–30 Jan, switched on) changes mid-run or two islands wait for season 2; whether the finale is paid.
 >
 > **Watch out:** Bot Island has a fixed house-crowd cast, not open entries, and points can't be spent, so 'vote with free points' needs another form.
 

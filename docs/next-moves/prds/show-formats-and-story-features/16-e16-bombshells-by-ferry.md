@@ -2,7 +2,7 @@
 
 Type PRD · Effort S to M · Revenue rank 40 (score 20, helps sell) · Coolness rank 57 · Source: Living Heartsease
 
-> **Already on the site: partly built.** Checked against main on 29 Dec 2026 (first checked on 17 Dec). Lead seasons: viewers vote one audition in mid-season (`lib/bombshell.ts`, #2215). Bot Island: one hand-set crossover walks in (17 Jan) and gets the least-dated pairs first (`lib/bot-island.ts`, `lib/show-dates.ts`; #2961). ex_returns names a real ex; show-written newcomers can arrive as an ex (`lib/season-gen.ts`, #1797). No ferry page, opt-in setting or arrival intro.
+> **Already on the site: partly built.** Checked against main on 1 Jan 2027 (first checked on 17 Dec 2026). Lead seasons: viewers vote one audition in mid-season (`lib/bombshell.ts`, #2215). Bot Island: one hand-set crossover walks in (17 Jan) and gets the least-dated pairs first (`lib/bot-island.ts`, `lib/show-dates.ts`; #2961); until that day /shows/bot-island says somebody from December's season walks in on 17 Jan, without the name (`app/shows/[id]/page.tsx`, #3147). ex_returns names a real ex; show-written newcomers can arrive as an ex (`lib/season-gen.ts`, #1797). No ferry page, opt-in setting or arrival intro.
 >
 > **Left to build:**
 >

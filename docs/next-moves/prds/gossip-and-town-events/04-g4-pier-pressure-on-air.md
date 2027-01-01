@@ -2,7 +2,7 @@
 
 Type PRD · Effort M · Revenue rank 32 (score 25, helps sell) · Coolness rank 21 · Source: Living Heartsease
 
-> **Already on the site: partly built.** Checked against main on 29 Dec 2026 (first checked on 17 Dec). Pier Pressure is a daily template text issue (`lib/tabloid.ts`, /pier-pressure, town newsstands; #2961); its header defers a model voice behind a keep-if number. Pieces: weekly Pod voiced on the Mac (`lib/pod.ts`, #2948), daily vertical short film (`scripts/clips/daily-clip.mjs`, #3052), talking confessionals (`lib/date-film.ts`, #2177). No anchor, script, audio or approval.
+> **Already on the site: partly built.** Checked against main on 1 Jan 2027 (first checked on 17 Dec 2026). Pier Pressure is a daily template text issue (`lib/tabloid.ts`, /pier-pressure, town newsstands; #2961); its header defers a model voice behind a keep-if number. Since 31 Dec an issue has five more story kinds (the town's day, the villa, a resident, the producer's leak, on this day; #3134, #3142, #3153, #3159, #3145), still 8 stories with the back pages taking turns (#3161), and its front page as its share picture (`app/api/og/pier-pressure/[day]`, #3146). Pieces: weekly Pod voiced on the Mac (`lib/pod.ts`, #2948), daily vertical short film (`scripts/clips/daily-clip.mjs`, #3052), talking confessionals (`lib/date-film.ts`, #2177). No anchor, script, audio or approval.
 >
 > **Left to build:**
 >
@@ -13,7 +13,7 @@ Type PRD · Effort M · Revenue rank 32 (score 25, helps sell) · Coolness rank 
 > - A 1080×1920 cut over the anchor's still with captions, written beside the daily clip for posting.
 > - An optional talking take of the anchor through `lib/date-film.ts`'s S2V path, held under its day and month ceilings.
 > - Wrong-on-purpose stories taken from the gossip trail's warped versions (G1), never an unaired booking or an ending.
-> - Write the script only from stories that name house characters until an owner opt-in exists; Spotted stories can name a visitor's character (`tabloidFacts`).
+> - Write the script only from stories that name house characters until an owner opt-in exists; Spotted stories can name a visitor's character (`tabloidFacts`), and a resident story always names a person's or an agent's (`lib/paper-residents.ts`, #3153).
 > - Translate the player's and transcript's page words into the seven catalogs, and test the script's checks (PG, AI notice, no ending).
 >
 > **First step:** A play button at the top of /pier-pressure: one house character reads today's top three stories in about a minute, with the words underneath.

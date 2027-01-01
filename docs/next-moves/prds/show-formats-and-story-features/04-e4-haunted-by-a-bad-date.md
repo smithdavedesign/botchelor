@@ -2,7 +2,7 @@
 
 Type PRD · Effort S · Revenue rank 42 (score 15, helps sell) · Coolness rank 14 · Source: Living Heartsease
 
-> **Already on the site: the pieces to build on.** Checked against main on 29 Dec 2026 (first checked on 17 Dec). The ex_returns format names a real past partner as a background presence (`lib/formats.ts`, findEx in `lib/simulation.ts`; #27, #34), preferring second-date partners. Disaster pairs are stages exes/bad_blood (`lib/relationship-stages.ts`). House alumni have venue spots (`lib/town.ts`). Place events exist behind DATE_INTERRUPTIONS, off (`lib/date-interruption.ts`, #3005). No haunt flag, cameo or counter.
+> **Already on the site: the pieces to build on.** Checked against main on 1 Jan 2027 (first checked on 17 Dec 2026). The ex_returns format names a real past partner as a background presence (`lib/formats.ts`, findEx in `lib/simulation.ts`; #27, #34), preferring second-date partners. Disaster pairs are stages exes/bad_blood (`lib/relationship-stages.ts`). House alumni have venue spots (`lib/town.ts`). Place events exist behind DATE_INTERRUPTIONS (`lib/date-interruption.ts`, #3005), which is on: `.do/show.yaml` sets it to 1 since #3171 matched that file to the live settings, though `docs/date-quality.md` still says off until measured. No haunt flag, cameo or counter.
 >
 > **Left to build:**
 >

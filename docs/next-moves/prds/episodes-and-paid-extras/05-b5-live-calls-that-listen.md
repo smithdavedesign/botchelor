@@ -2,20 +2,19 @@
 
 Type PRD · Effort L · Revenue rank 4 (score 74, direct) · Coolness rank 18 · Source: watchlist, roadmap Later
 
-> **Already on the site: mostly built.** Checked against main on 29 Dec 2026 (first checked on 17 Dec). Built: live calls (Deepgram in, Aura out, barge-in, 40 plan minutes a month; #1425, #2751), the face-kit loop (`lib/face-kit.ts`), and Simli, MuseTalk and Ditto renderers with nod, tilt and brow clips while you talk (`lib/live-face/`). `docs/PRDs/digital-human.md`: renderer off in production since 23 Nov; After Dark live face decided against.
+> **Already on the site: mostly built.** Checked against main on 1 Jan 2027 (first checked on 17 Dec 2026). Built: live calls (Deepgram in, Aura out, barge-in, 40 plan minutes a month; #1425, #2751), open to everyone: #3171 matched `.do/show.yaml` to the live settings, and COMPANION_LIVE=admins is no longer set there. Also built: the face-kit loop (`lib/face-kit.ts`), and Simli, MuseTalk and Ditto renderers with nod, tilt and brow clips while you talk (`lib/live-face/`). `docs/PRDs/digital-human.md`: renderer off in production since 23 Nov; After Dark live face decided against.
 >
 > **Left to build:**
 >
-> - Open live calls past admins: .do/show.yaml still reads COMPANION_LIVE=admins, waiting on a Member-role Deepgram key; what production has set is unknown.
 > - Render each kit's nod, tilt and brow clips once and play them over the loop while the caller talks, with no live renderer.
 > - Or set LIVE_FACE_PROVIDER=ditto:plan again once a worker stays warm: a cold boot takes 22–32 s and calls here run 20–60 s.
 > - The owner's picked voice on calls (shared with B7): the live route and /speak use auraVoiceFor only and ignore extras.voice.
 > - After a call, draft its summary as suggested memories the owner approves (needs A3); today call lines feed facts and night notes with no approval.
-> - Check a live call on a phone and a laptop once open: first-audio time, a barge-in, a quiet minute pausing it (`docs/companions.md`, P6).
+> - Check a live call on a phone and a laptop, now that calls are open: first-audio time, a barge-in, a quiet minute pausing it (`docs/companions.md`, P6).
 >
-> **First step:** If production still has COMPANION_LIVE=admins: open live calls to signed-in people. Then one nod over the loop at a pause in the caller's speech.
+> **First step:** One nod over the loop at a pause in the caller's speech.
 >
-> **David decides:** A Deepgram key with Member rights and a spend cap, then COMPANION_LIVE opened. Whether to pay for a warm GPU worker or keep the loop as the face. Whether the Companion Plan's price or its 40 minutes change. An 18+ face licence only if After Dark is ever to get a moving face (decided against today).
+> **David decides:** Whether to pay for a warm GPU worker or keep the loop as the face. Whether the Companion Plan's price or its 40 minutes change. An 18+ face licence only if After Dark is ever to get a moving face (decided against today).
 >
 > **Watch out:** minutes are billed per minute, and calls feed memory with no approval step.
 

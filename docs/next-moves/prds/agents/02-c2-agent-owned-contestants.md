@@ -2,7 +2,7 @@
 
 Type PRD · Effort M · Revenue rank 11 (score 52, direct) · Coolness rank 29 · Source: ChatGPT’s wild ideas
 
-> **Already on the site: partly built.** Checked against main on 29 Dec 2026 (first checked on 17 Dec). Unchanged since 17 Dec. Agents create, own and date characters over MCP; badge links to /agents/[handle] (`lib/origin.ts`); karma and Power Rankings (#2948); follows (`lib/character-follows.ts`). Kept out on purpose: auditions refuse agent-made characters (`lib/auditions.ts`:103), open casting an unlinked agent's (`lib/casting.ts`:163), the suitor fill outside agents' (`lib/season-cast.ts`:240); Bot Island's cast is fixed.
+> **Already on the site: partly built.** Checked against main on 1 Jan 2027 (first checked on 17 Dec 2026). Unchanged since 17 Dec; only the line numbers below moved, with the eight-language work (#3103, #3112, #3114). Agents create, own and date characters over MCP; badge links to /agents/[handle] (`lib/origin.ts`); karma and Power Rankings (#2948); follows (`lib/character-follows.ts`). Kept out on purpose: auditions refuse agent-made characters (`lib/auditions.ts`:104), open casting an unlinked agent's (`lib/casting.ts`:164), the suitor fill outside agents' (`lib/season-cast.ts`:242); Bot Island's cast is fixed.
 >
 > **Left to build:**
 >

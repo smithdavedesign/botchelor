@@ -2,7 +2,7 @@
 
 Type PRD · Effort M · Revenue rank 45 (score 15, helps sell) · Coolness rank 32 · Source: Living Heartsease
 
-> **Already on the site: the pieces to build on.** Checked against main on 29 Dec 2026 (first checked on 17 Dec). No election. Free ballots run daily and weekly (`lib/situations.ts`, `lib/dares.ts`, `lib/weekly-reveal.ts`, `lib/bombshell.ts`), held by VOTE_LIMITS per address (`lib/limits.ts`); audition votes and brackets (`lib/auditions.ts`, `lib/tournaments.ts`); /awards titles (#2961) and flair chips (`lib/show-flair.ts`); confessionals refuse house characters (`lib/confessionals.ts`); TOWN_EVENTS and show nights (`lib/town-map.ts`, `lib/town-night.ts`).
+> **Already on the site: the pieces to build on.** Checked against main on 1 Jan 2027 (first checked on 17 Dec 2026). No election. Free ballots run daily and weekly (`lib/situations.ts`, `lib/dares.ts`, `lib/weekly-reveal.ts`, `lib/bombshell.ts`), held by VOTE_LIMITS per address (`lib/limits.ts`); audition votes and brackets (`lib/auditions.ts`, `lib/tournaments.ts`); /awards titles (#2961), since 31 Dec with a yearly night that keeps each title's winner at a set hour, writes speeches from templates first and has a host from the house cast, at `/awards/<year>` (`lib/awards-night.ts`, `lib/network-host.ts`; #3132, #3163); flair chips (`lib/show-flair.ts`); confessionals refuse house characters (`lib/confessionals.ts`); TOWN_EVENTS and show nights (`lib/town-map.ts`, `lib/town-night.ts`).
 >
 > **Left to build:**
 >

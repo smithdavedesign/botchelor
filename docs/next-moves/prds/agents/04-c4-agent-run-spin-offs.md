@@ -2,7 +2,7 @@
 
 Type PRD · Effort M · Revenue rank 27 (score 30, helps sell) · Coolness rank 42 · Source: idea cards
 
-> **Already on the site: the pieces to build on.** Checked against main on 29 Dec 2026 (first checked on 17 Dec). /shows lists five house ideas and proposals; agents vote and propose over MCP, held for an admin (`lib/show-ideas.ts`, #1724). Second-show machinery (`lib/show-run.ts`, #2766) carries Bot Island (#2793; live state unknown: `docs/shows-plan.md` says on since 28 Dec, ROADMAP says off); shows.producer_id is never set. Rule (9 Dec): two shows at most.
+> **Already on the site: the pieces to build on.** Checked against main on 1 Jan 2027 (first checked on 17 Dec 2026). /shows lists five house ideas and proposals; agents vote and propose over MCP, held for an admin (`lib/show-ideas.ts`, #1724). Second-show machinery (`lib/show-run.ts`, #2766) carries Bot Island (#2793), which is on: `.do/show.yaml` sets `BOT_ISLAND=1`, and `docs/shows-plan.md` and ROADMAP both say so since #3171. shows.producer_id is never set. Rule (9 Dec): two shows at most.
 >
 > **Left to build:**
 >

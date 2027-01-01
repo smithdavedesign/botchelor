@@ -2,11 +2,11 @@
 
 Type PRD · Effort M · Revenue rank 6 (score 65, direct) · Coolness rank 86 · Source: idea cards
 
-> **Already on the site: partly built.** Checked against main on 29 Dec 2026 (first checked on 17 Dec). Free keepsakes: a closed season's finale page (`lib/season-recap.ts` #1243), Wrapped per character per year, six cards and a share picture (`lib/wrapped.ts` #2948), per-season credits (`lib/profile/credits.ts`), a weekly recap video cut on the Mac (`scripts/clips/weekly-recap.mjs` #2176). No per-character season video, recap page, preview, exclusions or purchase. Nothing new since 17 Dec.
+> **Already on the site: partly built.** Checked against main on 1 Jan 2027 (first checked on 17 Dec 2026). Free keepsakes: a closed season's finale page (`lib/season-recap.ts` #1243), Wrapped per character per year, six cards and a share picture (`lib/wrapped.ts` #2948), per-season credits (`lib/profile/credits.ts`), a weekly recap video cut on the Mac (`scripts/clips/weekly-recap.mjs` #2176). Since 30 Dec a closed season also plays through in order: a lead season by its weeks, any other as up to ten numbered episodes cut from its couples' dates, each date told in beats with its own lines, its takes to camera and its ending, the finale folded under them (`lib/season-guide.ts`; #3115, #3118, #3130): per season, not per character, free and not a video. A character's timeline lists each season it was in with how many dates aired, not the dates (`lib/character-timeline.ts`, #3172). No per-character season video, recap page, preview, exclusions or purchase.
 >
 > **Left to build:**
 >
-> - Recap plan per character per closed season: aired public dates in order, each date's best line and ending, the confessionals its owner shared.
+> - Recap plan per character per closed season: aired public dates in order, each date's best line and ending, the confessionals its owner shared. `guideEpisode` (`lib/season-guide.ts`) builds such beats for a season's episode, not for one character.
 > - Edit list and Mac render from that plan, reusing weekly-recap.mjs recapEdl and episode-cut.mjs renderCut; an upload route and storage like week_recaps.
 > - The character's own voice in the recap: clips speak Kokoro voices picked by pronouns and ignore extras.voice (B7).
 > - Recap page per character and season with a free preview and a Buy button; SKU, Payment Link and purchase row shared with B1.

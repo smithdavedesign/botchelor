@@ -2,7 +2,7 @@
 
 Type PRD · Effort S · Revenue rank 88 (score 0, none directly) · Coolness rank 69 · Source: Living Heartsease
 
-> **Already on the site: partly built.** Checked against main on 29 Dec 2026 (first checked on 17 Dec). House cast: four hand-written slots a day with rain rules (TOWN_HOURS, `lib/town-map.ts`, #2965); ten locals likewise. Placement is computed (whereIs, `lib/town-now.ts`). Owners declare lives/works/regular places; public ones stand at one venue all day (`lib/social/declare.ts`, #1935). Character pages show one spot (HeartseaseCard.tsx) or Places. Unchanged since 17 Dec.
+> **Already on the site: partly built.** Checked against main on 1 Jan 2027 (first checked on 17 Dec 2026). House cast: four hand-written slots a day with rain rules (TOWN_HOURS, `lib/town-map.ts`, #2965); thirteen locals likewise, three of them added in #3140. Placement is computed (whereIs, `lib/town-now.ts`). Owners declare lives/works/regular places; public ones stand at one venue all day (`lib/social/declare.ts`, #1935). Character pages show one spot (HeartseaseCard.tsx) or Places. Otherwise unchanged since 17 Dec.
 >
 > **Left to build:**
 >

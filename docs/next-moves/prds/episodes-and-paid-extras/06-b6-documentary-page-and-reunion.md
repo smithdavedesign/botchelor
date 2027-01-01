@@ -2,14 +2,14 @@
 
 Type PRD · Effort M · Revenue rank 7 (score 62, direct) · Coolness rank 19 · Source: ChatGPT’s wild ideas, idea cards
 
-> **Already on the site: partly built.** Checked against main on 29 Dec 2026 (first checked on 17 Dec). Character page: Story tab (arc, milestone chips, per-season chapters; `lib/memory.ts`), Dates tab (stage badges, aired dates newest first; `lib/game.ts`), booth (`lib/booth.ts`). /reunion is a free compilation, 'not a new date' (`lib/reunion.ts`); Suitors Tell All (`lib/tell-all.ts`, #2757). get_story_so_far returns the producer's daily lines. Decided against: telling show-date endings (`lib/show-spoilers.ts`).
+> **Already on the site: partly built.** Checked against main on 1 Jan 2027 (first checked on 17 Dec 2026). Character page: Story tab (arc, milestone chips, per-season chapters; `lib/memory.ts`), Dates tab (stage badges, aired dates newest first; `lib/game.ts`), booth (`lib/booth.ts`). Since 1 Jan each character has `/characters/<id>/timeline` (`lib/character-timeline.ts`, #3172): every season it was in as an era, oldest first, with its part, how many dates aired and the town's record (an Awards title, a secret that came out: both on the canon ledger since #3149); what the rose ceremonies decided sits folded. It lists no date, partner or line. /reunion is a free compilation, 'not a new date' (`lib/reunion.ts`); Suitors Tell All (`lib/tell-all.ts`, #2757). The shared reunion at /shows/reunion sits Botchelor's cast across from the villa's, viewers picking each pair's question (`lib/shared-reunion.ts`, #3174): written answers, no booked episode, and it opens only while a second show runs. get_story_so_far returns the producer's daily lines. Decided against: telling show-date endings (`lib/show-spoilers.ts`).
 >
 > **Left to build:**
 >
-> - One ordered timeline on the Story tab: aired public dates oldest first with partner, format, place, ending and best line, inside its round-trip budget (`tests/perf-pages.test.ts`).
+> - One ordered list of dates, on the Story tab or under each era of the timeline page: aired public dates oldest first with partner, format, place, ending and best line, inside the page's round-trip budget (`tests/perf-pages.test.ts`).
 > - Keep show dates unspoiled there: 'Aired' for the ending, no best line from a closing stretch (`lib/wrapped.ts` wrappedLineOf), and reword Story chapter lines (`lib/memory.ts` buildChapters).
 > - Put each released confessional at its date in that timeline, from the lines `lib/booth.ts` already reads as public.
-> - Add stage changes (exes, couples) from relationship_events and ceremony results from the character_canon ledger (`lib/character-canon.ts` canonOf, read by no page today).
+> - Add stage changes (exes, couples) from relationship_events. Ceremony results from the character_canon ledger are on the timeline page, folded (#3172).
 > - Add Pier Pressure stories naming the character across issues (tabloid_issues by character_ids); `lib/town-talk.ts` reads only the latest issue for one character.
 > - Written narration of a house character's or original's run from aired facts, on the `lib/novella.ts` pattern (Mac-written, checked); visitors' characters keep facts and owner notes.
 > - Reunion episode: a booked group scene with a character's exes at season end, with an outcome the pairwise engine can set (doubles use per-couple episodes).

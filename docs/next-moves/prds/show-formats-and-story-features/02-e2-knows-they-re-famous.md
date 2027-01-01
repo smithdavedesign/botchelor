@@ -2,7 +2,7 @@
 
 Type PRD · Effort S · Revenue rank 31 (score 25, helps sell) · Coolness rank 9 · Source: wild ideas
 
-> **Already on the site: the pieces to build on.** Checked against main on 29 Dec 2026 (first checked on 17 Dec). Dates are framed as filmed reality TV (`lib/conversation.ts`, #2954); house alumni's Chat says locals recognise them (`lib/town.ts` townSelfLine via `lib/town-talk.ts`, #2961). Inputs exist: character_follows (`lib/character-follows.ts`), reviews popularity (`lib/reviews.ts`), date_watched events, flair chips (`lib/show-flair.ts`). No fame level, note, switch or badge; nothing since 17 Dec.
+> **Already on the site: the pieces to build on.** Checked against main on 1 Jan 2027 (first checked on 17 Dec 2026). Dates are framed as filmed reality TV (`lib/conversation.ts`, #2954); house alumni's Chat says locals recognise them (`lib/town.ts` townSelfLine via `lib/town-talk.ts`, #2961). Inputs exist: character_follows (`lib/character-follows.ts`), reviews popularity (`lib/reviews.ts`), date_watched events, flair chips (`lib/show-flair.ts`). Since 31 Dec a title won at the yearly Awards night goes on the winner's record and into its own date prompt and texts as words (`lib/awards-night.ts`, `lib/canon-ledger.ts`; #3132, #3149): winners only, and the other side is not told. No fame level, note, switch or badge.
 >
 > **Left to build:**
 >

@@ -2,7 +2,7 @@
 
 Type PRD · Effort S · Revenue rank 56 (score 10, helps sell a little) · Coolness rank 56 · Source: Living Heartsease
 
-> **Already on the site: the pieces to build on.** Checked against main on 29 Dec 2026 (first checked on 17 Dec). Each house bible has two or three off-camera people, texts only by design (`lib/character-bible.ts`; #2782, #2854), shown on 'Off the show' (`app/characters/[id]/HeartseaseCard.tsx`, #2961). Date prompts carry 'You both know X' lines (`lib/social/people-lines.ts`, #1937). The town has ten written locals (`lib/town-map.ts`). Nobody is shared across the cast or unseen.
+> **Already on the site: the pieces to build on.** Checked against main on 1 Jan 2027 (first checked on 17 Dec 2026). Each house bible has two or three off-camera people, texts only by design (`lib/character-bible.ts`; #2782, #2854), shown on 'Off the show' (`app/characters/[id]/HeartseaseCard.tsx`, #2961). Date prompts carry 'You both know X' lines (`lib/social/people-lines.ts`, #1937). The town has thirteen written locals (`lib/town-map.ts`; three added in #3140). Nobody is shared across the cast or unseen.
 >
 > **Left to build:**
 >

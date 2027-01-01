@@ -2,7 +2,7 @@
 
 Type PRD · Effort M to L · Revenue rank 24 (score 30, helps sell) · Coolness rank 2 · Source: wild ideas
 
-> **Already on the site: partly built.** Checked against main on 29 Dec 2026 (first checked on 17 Dec). No simulation, encounters or overnight page. Hosted jobs write daily life: Pier Pressure (`lib/tabloid.ts`), house scene, confrontations, producer beat (`app/api/jobs/lobby/route.ts`), life days (`lib/life-days.ts`, #2195). Town stays computed (`lib/town-now.ts`); since 17 Dec only strolling, show nights, rooms (#3024, #3028, #3043). Ruled out in `docs/PRDs/walkable-heartsease.md`: the engine reading the town.
+> **Already on the site: partly built.** Checked against main on 1 Jan 2027 (first checked on 17 Dec 2026). No simulation, encounters or overnight page. Hosted jobs write daily life: Pier Pressure (`lib/tabloid.ts`), house scene, confrontations, producer beat (`app/api/jobs/lobby/route.ts`), life days (`lib/life-days.ts`, #2195). Town stays computed (`lib/town-now.ts`); since 17 Dec only strolling, show nights, rooms (#3024, #3028, #3043). Since 31 Dec the computed town says more, still with nobody meeting anybody: its day (weather in words, a calendar day or the week's written surprise) is told in the paper, the house scene and the cast's texts (`lib/town-day.ts`, #3134); a person's or an agent's character with a public place in town gets a paper story and its owner a notice (`lib/paper-residents.ts`, #3153), and a notice on a calendar day (`lib/resident-invites.ts`, #3164). Ruled out in `docs/PRDs/walkable-heartsease.md`: the engine reading the town.
 >
 > **Left to build:**
 >
@@ -12,7 +12,7 @@ Type PRD · Effort M to L · Revenue rank 24 (score 30, helps sell) · Coolness 
 > - A nightly Mac script run by launchd through `scripts/crowd/run.sh`: prompts on Ollama, emit-event logs, a clean stop on memory pressure (hostPressure exists) or low disk.
 > - A fallback step in the hourly lobby job: template encounters from the same facts when the Mac has sent nothing by morning.
 > - A morning page of the night's 5 to 10 highest-scored moments, each with a venue backdrop and portraits; page text in eight languages.
-> - A town-life opt-in per owned character (page control, MCP action); today a declared or derived place alone puts a public character on the street.
+> - A town-life opt-in per owned character (page control, MCP action); today a declared or derived place alone puts a public character on the street, and a public place in town puts it in the paper (#3153).
 > - Suggested memories from an opted-in character's encounters, held out of recall until its owner approves or resets them (the status A3 adds).
 > - Links from a moment to the date it led to, with the run queuing that pair's date (who meets whom only, never an ending).
 > - A one-line morning hook from the top moment in the daily clip's caption (captionFor, `scripts/clips/daily-clip.mjs`).

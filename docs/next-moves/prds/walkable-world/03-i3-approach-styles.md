@@ -2,11 +2,11 @@
 
 Type PRD · Effort S · Revenue rank 93 (score 0) · Coolness rank 79 · Source: Walkable world
 
-> **Already on the site: the pieces to build on.** Checked against main on 29 Dec 2026 (first checked on 17 Dec). Figures now stroll a tile out and back and turn to face you (`lib/town-stroll.ts`, `app/town/TownGame.ts`; #3024), each with a dealt pace and temper. Nothing reads a sheet's temperament in town; walking up opens the chat at once (`app/town/TownStreet.tsx` `meet`). No approach styles, no second approach.
+> **Already on the site: the pieces to build on.** Checked against main on 1 Jan 2027 (first checked on 17 Dec 2026). Figures now stroll a tile out and back and turn to face you (`lib/town-stroll.ts`, `app/town/TownGame.ts`; #3024), each with a dealt pace and temper. The town has 13 written locals since #3140 (`lib/town-map.ts`). Nothing reads a sheet's temperament in town; walking up opens the chat at once (`app/town/TownStreet.tsx` `meet`). No approach styles, no second approach.
 >
 > **Left to build:**
 >
-> - approachOf(): friendly, shy, guarded or nosy from a sheet's public traits and voice (sheetSignals, `lib/temperament.ts`); set by hand for the 17 cast and 10 locals.
+> - approachOf(): friendly, shy, guarded or nosy from a sheet's public traits and voice (sheetSignals, `lib/temperament.ts`); set by hand for the 17 cast and 13 locals.
 > - An optional pick for owners on /create's Go deeper (`lib/extras.ts`), with its label in all seven catalogs.
 > - Carry the style on WorldFigure and give ways two or three tiles toward and away: giveWays (`lib/town-now.ts`) hands out one tile.
 > - Approach moves in `lib/town-stroll.ts`: step toward or away as you near. Today everyone within six tiles stays put (STAY_NEAR, pinned in `tests/town-stroll.test.ts`).
