@@ -669,6 +669,24 @@ async function main() {
     return seen;
   };
   const afternoon = (ctx, change) => atHour(ctx, 14, change);
+  /**
+   * Out of a room by its mat's Leave (`act`), to the doorstep you went in by, where the button goes in again. The street
+   * out there has nobody on it: at a doorstep somebody in reach has the button, and who stands by a door is the hour's
+   * (in the evening Pilar is by the jazz bar's, and it says "Listen to Pilar").
+   */
+  const leaveToDoorstep = async (ctx, p, act, slug, venue) => {
+    const town = await afternoon(ctx, (view) => ({ ...view, figures: [] }));
+    await act.click();
+    await p.waitForURL((url) => url.pathname === `/town/${slug}` && url.search === `?at=${venue}`, { timeout: 30_000 });
+    await p.locator('[data-town][data-phase="afternoon"]').waitFor({ timeout: 30_000 });
+    const main = p.getByTestId("town-act").locator(".town-act-main");
+    const goesIn = await main.filter({ hasText: /^\s*Go in\s*$/ }).waitFor({ timeout: 10_000 }).then(
+      () => true,
+      () => false,
+    );
+    assert(!town.failed, `the street was emptied on its way to the page (${town.failed})`);
+    assert(goesIn, `back out on the doorstep of ${venue}, where the button goes in again (it says "${(await main.allInnerTexts()).join()}")`);
+  };
   /** Somebody saying a lot: about 30 characters a line in what is said over the map, so this is eight lines or more. */
   const LONG_LINE = "Funny you should walk up now. I was just telling the whole street about the night the pier lights went out, and how everybody swore they saw a boat out there with nobody on it, which nobody believes, except me.";
   const talkable = (p, slug = "neon-mile") => p.locator(`button.town-figure-cast[data-street="${slug}"][aria-label^="Talk to "]`);
@@ -3131,12 +3149,7 @@ async function main() {
       const act = p.getByTestId("town-act");
       await act.waitFor({ timeout: 10_000 });
       assert((await act.locator(".town-act-main").innerText()).trim() === "Leave", "you come in on the mat, and its button says Leave");
-      await act.click();
-      await p.waitForURL(/\/town\/neon-mile\?at=retro_arcade$/, { timeout: 30_000 });
-      await p.locator('[data-testid="town-you"][data-x]').waitFor({ state: "attached", timeout: 15_000 });
-      const back = p.getByTestId("town-act");
-      await back.waitFor({ timeout: 10_000 });
-      assert((await back.locator(".town-act-main").innerText()).trim() === "Go in", "back out on the arcade's doorstep, where the button goes in again");
+      await leaveToDoorstep(there, p, act, "neon-mile", "retro_arcade");
       await there.close();
     });
 
@@ -3201,12 +3214,7 @@ async function main() {
       await act.waitFor({ timeout: 10_000 });
       assert((await act.locator(".town-act-main").innerText()).trim() === "Leave", "you come in on the mat, and its button says Leave");
       await shot(p, "town-room-jazz");
-      await act.click();
-      await p.waitForURL(/\/town\/old-town\?at=jazz_bar$/, { timeout: 30_000 });
-      await p.locator('[data-testid="town-you"][data-x]').waitFor({ state: "attached", timeout: 15_000 });
-      const back = p.getByTestId("town-act");
-      await back.waitFor({ timeout: 10_000 });
-      assert((await back.locator(".town-act-main").innerText()).trim() === "Go in", "back out on the jazz bar's doorstep, where the button goes in again");
+      await leaveToDoorstep(there, p, act, "old-town", "jazz_bar");
       await there.close();
     });
 
