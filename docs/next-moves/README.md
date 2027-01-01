@@ -8,8 +8,8 @@ Every PRD keeps the show's rules: the engine owns endings, the private soul stay
 
 These PRDs were written on claude.ai from the public site, without the code, and 101 of the 102 overlap something already on main. Each one now opens with an **Already on the site** note, checked against main on 17 Dec 2026: how much is built, the files and PRs to read first, what the PRD still adds, and where it clashes with how the code works. Read those files before building, and extend them rather than building a second one. The notes live only in these repo copies, so keep them when re-exporting from claude.ai.
 
-- **Built or mostly built (23):** D4, E1 (built; E1 on 30 Dec 2026), B1 (31 Dec 2026); A1, A2, A3, A4, B5, B7, C1, C3, C6, C7, D1, E3, E16, F3, F5, F10, G9, H5, I1, I2.
-- **Partly built (37):** A5, A6, A7, B2, B4, B6, B10, B13, C2, C5, C8, D2, D5, E7, F1, F2, F4, F6, F8, F9, F11, F13, F14, F16, F18, G1, G4, G5, G11, G13, G14, H1, H3, H4, H7, H9, I8.
+- **Built or mostly built (22):** D4, E1 (built; E1 on 30 Dec 2026); A1, A2, A3, A4, B5, B7, C1, C3, C6, C7, D1, E3, E16, F3, F5, F10, G9, H5, I1, I2.
+- **Partly built (38):** A5, A6, A7, B1, B2, B4, B6, B10, B13, C2, C5, C8, D2, D5, E7, F1, F2, F4, F6, F8, F9, F11, F13, F14, F16, F18, G1, G4, G5, G11, G13, G14, H1, H3, H4, H7, H9, I8.
 - **The pieces to build on (41):** B3, B8, B9, B11, B12, C4, D3, E2, E4, E5, E6, E8, E9, E10, E11, E12, E13, E14, E15, F7, F12, F15, F17, G2, G3, G6, G7, G8, G10, G12, H2, H6, H8, H10, I3, I4, I5, I6, I7, I9, I10.
 - **Nothing yet (1):** F19.
 
