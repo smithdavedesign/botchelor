@@ -2,7 +2,19 @@
 
 Type PRD · Effort S · Revenue rank 89 (score 0) · Coolness rank 71 · Source: Walkable world
 
-> **Already on the site: the pieces to build on.** Checked against main on 17 Dec 2026. Each sheet has an optional public signature item shown on the character page (signature_item in `lib/extras.ts`, #73), and you can walk the town as your own character (#2965), but nothing in town reads signature items. **New here:** daily lost items tied to residents, returned by your own character for a thank-you line and a match offer.
+> **Already on the site: the pieces to build on.** Checked against main on 29 Dec 2026 (first checked on 17 Dec). No lost items. Pieces: the optional public signature_item (`lib/extras.ts`; none in the 17 house cast's kits); walking as your own character (`app/town/TownLooks.tsx`); The Last Token, a four-step errand kept on the device (`lib/town-last-token.ts`, #3046); swipe matches and open_to_dates (`lib/swipes.ts`, `lib/dating.ts`). The town offers no booking.
+>
+> **Left to build:**
+>
+> - Write a signature item for each of the 17 house cast (`lib/house-kits.ts`), or deal items only from sheets that have one.
+> - Deal 3 to 5 lost items a day from the date and public signature items (pure, like townWeather), each placed on a free tile.
+> - Show each item as something to stand at and pick up, only while walking as your own character; what you carry stays on the device.
+> - Returning it: walking up to the owner shows a set thank-you line by tone in place of their usual bubble, once an item.
+> - A route that checks the item really is today's and both characters are open to dates and may meet, then offers the match through `lib/swipes.ts`.
+> - A match card under the thank-you; none when either side is closed, taken, blocked or a house character off the season's cast.
+> - Words in the seven catalogs, events for found, returned and match offered, tests (no ending word, no private field) and a browser-suite step.
+>
+> **First step:** One lost item a day, dealt from the date: a mark on the map. Walking as your own character, pick it up, take it to its owner and read a set thank-you. No match yet.
 
 Residents drop things around town. Visitors who walk their own character over to return the item may open the door to a date.
 

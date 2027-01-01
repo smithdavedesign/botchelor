@@ -1,5 +1,7 @@
 # The theater, more alive: a roadmap
 
+**Status (checked against the code, 2027-01-01):** mostly shipped. Items 1–6 are merged and in After Dark's theater (#960, #961, #964, #965, #967; paid draw ahead #970, the picture brief #969). Not built: a loop per expression (7), the living face on a phone (8), a spoken steer in the theater (9) and a lip-synced After Dark call (10); Step in scenes have a voice call instead (#2079).
+
 David, 2026-10-29: "any ideas to make the theater even more immersive? better audio voices? instant image generation for a
 scene? a short loop of your character instead of the icon so it looks like they are talking and are real?"
 
@@ -35,18 +37,18 @@ What Venice, After Dark's provider, already offers (its model list and quotes, 2
 
 | # | What | How | Cost | Status |
 |---|------|-----|------|--------|
-| 1 | **A living portrait** in place of the round icon | A few seconds of them, still and natural (breathing, blinking, a small smile), made once from their portrait (below); played over it, faded back into it at the end, so the loop never shows its seam | one clip per face, once | ✅ #960, from a portrait in the follow-up |
+| 1 | **A living portrait** in place of the round icon | A few seconds of them, still and natural (breathing, blinking, a small smile), made once from their portrait (below); played over it, faded back into it at the end, so the loop never shows its seam | one clip per face, once | ✅ #960, from a portrait in #961 |
 | 2 | **Expressions**, SillyTavern's way | Seven edits of their portrait (smile, laugh, flirty, intense, tender, surprised, annoyed), made once; the writer gives each line a `face`, and the theater shows the speaker's | seven pictures per face, once; nothing per line | ✅ #960 |
 | 3 | **Voices that act** | A voice model for the night's lines: Kokoro, Inworld or Orpheus, with a stock voice each by their pronouns; on Orpheus, a laugh, sigh, gasp or groan in the line's action is heard | 0.04¢ to 0.6¢ a line | ✅ #960; pick by ear in settings |
 | 4 | **Talking moments** | "Hear it from them" on a line worth it: a 5 s clip of that face saying the voiced line (Wan, audio in). One face only: lip-sync on a shot of two moved the wrong mouth (#688) | ~$0.28 a clip: a token item (a clip's price) | ✅ #965 |
-| 5 | **Pictures that feel instant** | A moment being drawn is on the stage at once, as the closest picture they already have, and swaps to its own the moment it lands (checked every 6 s); drawing ahead, as soon as a moment is written, is the viewer's choice, paid by the chapter | the same pictures, sooner; draw ahead 1 token a chapter for up to 4 more | ✅ #967, draw ahead paid |
+| 5 | **Pictures that feel instant** | A moment being drawn is on the stage at once, as the closest picture they already have, and swaps to its own the moment it lands (checked every 6 s); drawing ahead, as soon as a moment is written, is the viewer's choice, paid by the chapter | the same pictures, sooner; draw ahead 1 token a chapter for up to 4 more | ✅ #967, draw ahead paid in #970 |
 | 6 | **The sound of the place** | A quiet bed per place (a jazz bar's murmur, waves, rain), made once per place and shared, under the voices while 🔈 is on | about 5¢ a place, once | ✅ #964 |
 | 7 | Living expressions | A loop per expression, not only the still one, so a laugh moves | seven clips per face | 🧭 after 1 and 2 are watched |
 | 8 | The phone's stage | The living face in the phone's thread and header, not only on the desktop stage | — | 🧭 |
-| 9 | Talk back | Say a steer or whisper out loud (speech to text) | per steer | 🧭 |
-| 10 | A live call | Real-time lip-synced video both ways (Kindroid's) | our own GPU; hosted services ban adult. **PG companion calls** have a face that moves with the voice since 2026-11-13 (nothing a minute; [digital-human.md](digital-human.md)), with a hosted renderer (Simli, ~1¢/min) next; After Dark stays parked | ⏸ (AD) / ✅ Tier 0 (PG calls) |
+| 9 | Talk back | Say a steer or whisper out loud (speech to text). Not in the theater. A Step in call takes spoken lines since #2079, through the browser's own speech recognition (`app/after-dark/step-in/[id]/StepInCall.tsx`) | per steer | 🧭 |
+| 10 | A live call | Real-time lip-synced video both ways (Kindroid's) | our own GPU; hosted services ban adult. **PG companion calls** have a face that moves with the voice since 2026-11-13 (#1529; nothing a minute; [digital-human.md](digital-human.md)); since #2077 that face is their loop, with a ring that follows the voice (`app/companion/[id]/LiveFace.tsx`). The hosted renderer's adapter (`lib/live-face/simli.ts`) and our own (`lib/live-face/musetalk.ts`) are built; digital-human.md says which runs. **After Dark:** a Step in scene has a voice call with that loop and no lip-sync since #2079 (`StepInCall.tsx`); a lip-synced call stays parked | ⏸ (AD, lip-sync) / ✅ Tier 0 (PG calls) |
 
-Already there and worth more use: slow camera moves over stills (#2546's camera moves), first-person framing (#930),
+Already there and worth more use: slow camera moves over stills (#2546's camera moves), first-person framing (#932),
 texts between nights, the reel storyboard.
 
 ## 1–3, as built
@@ -122,7 +124,7 @@ texts between nights, the reel storyboard.
   - The theater (`useMomentPictures`) asks whenever the beats change, and every 6 s while one is drawing, for up to
     4 minutes. From the moment's line, for 8 lines, the stage shows its picture, or the stand-in with "📸 Drawing this
     moment" until it lands. `SceneBackdrop` loads the new one before fading it in.
-- **Drawing ahead** (`lib/adult/draw-ahead.ts`; David, 2026-10-29: "Yes draw ahead is a good idea, but we would need to
+- **Drawing ahead** (`lib/adult/draw-ahead.ts`, #970; David, 2026-10-29: "Yes draw ahead is a good idea, but we would need to
   limit per chapter and pre charge people tokens if they choose it"):
   - **The viewer's choice** for a pair's nights, in the theater's ⋯ menu (⚡ Draw ahead). The settings' `draw_ahead` (on)
     only offers it.
@@ -148,7 +150,7 @@ important to know what they're wearing if there is a cosplay ongoing."
 - **The gap:** a scene picture's context was a guess from the last three lines' actions, their usual outfits (or the
   stage's words once they undress) and the place's name. A costume put on twenty lines back, the shirt that came off and
   the counter they moved to never reached the picture.
-- **Now** (`lib/adult/picture-brief.ts`): one short call on the fast writer (`FALLBACK_WRITER`, DeepSeek V3.1 on the
+- **Now** (`lib/adult/picture-brief.ts`, #969): one short call on the fast writer (`FALLBACK_WRITER`, DeepSeek V3.1 on the
   reviewed hosts) reads the chapter up to the picture's line. Alongside it, it gets who they are, what each usually
   wears, where the night is, the chapter's roleplay with who plays whom, how far it has gone and what the picture shows.
   It says as facts: the place, what each has on at that line (a costume exactly), what's still on once they're naked,

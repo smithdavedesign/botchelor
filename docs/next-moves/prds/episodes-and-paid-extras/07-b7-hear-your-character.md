@@ -2,7 +2,23 @@
 
 Type PRD · Effort S to M · Revenue rank 15 (score 45, direct) · Coolness rank 47 · Source: idea cards
 
-> **Already on the site: mostly built.** Checked against main on 17 Dec 2026. A voice picker is built on /create: 10 stock Inworld voices with play samples, saved as extras.voice and settable over MCP (`app/create/SpokenVoicePicker.tsx`, `lib/voice-picks.ts`; #2221), and used for voice notes and After Dark voiced lines. It stays off until VOICE_PICKER is on. Without a pick, Kokoro voices are chosen from pronouns (`lib/voice.ts`, #1384), and show dates are read aloud in the device's own voices (#2449, #2872, #2875). **New here:** previews from a line of the character's own sheet rendered on the Mac, the picked voice in clips, episodes and calls, and voice tiers. **Watch out:** clips (Kokoro), calls (Aura) and read-aloud (device voices) ignore extras.voice today.
+> **Already on the site: mostly built.** Checked against main on 29 Dec 2026 (first checked on 17 Dec). Builder voice picker (`app/create/SpokenVoicePicker.tsx`): 22 stock voices on three engines since #3007 (2026-12-21): Inworld on Venice, Caramel-2 on the Mac, Gemini Live (`lib/voice-picks.ts`, `lib/voice-engines.ts`). Saved as extras.voice, settable over MCP; heard in voice notes and After Dark lines. Off: VOICE_PICKER is commented out in .do/show.yaml. Cloned voices: decided against.
+>
+> **Left to build:**
+>
+> - Preview says one of the character's own sample lines (`lib/extras.ts` voiceExamples) instead of the fixed VOICE_SAMPLE_LINE, kept per character and voice.
+> - Clips and the short film speak the picked voice: `scripts/clips/voice.mjs` picks Kokoro by pronoun, and the public episode data carries no pick.
+> - Date film, audition tapes and calls speak Deepgram Aura (auraVoiceFor): map each pick to an Aura voice, or voice them on the pick's engine.
+> - After Dark reels speak the pick too: `lib/adult/reels.ts` voices shots on Kokoro by voiceFor, while the night's voiced lines use the Inworld pick.
+> - Voice tiers, if David wants plan-only voices: mark them in pickedVoice and the picker. The plan already includes 30 voice notes and 40 call minutes.
+> - Turn it on: VOICE_PICKER=1 on the show app (VOICE_CARAMEL_URL too, with the Mac's Caramel server up), then hear a sample and a voice note live.
+> - After Dark's app needs VOICE_PICKER=1 too: `lib/adult/voice-lines.ts` reads it there, and .do/app.yaml has no entry for it.
+>
+> **First step:** With VOICE_PICKER=1, an owner opens Their speaking voice on /create, presses play and hears the voice say one of their character's own sample lines; a voice note then plays in it.
+>
+> **David decides:** Which voices are free and which Companion-only (the PRD's open question); approving the Venice spend that VOICE_PICKER=1 brings; keeping the Caramel server and tunnel up on his Mac.
+>
+> **Watch out:** clips (Kokoro), calls (Aura) and read-aloud (device voices) ignore extras.voice today.
 
 An owner picks a voice for their character and hears it say a line within seconds. The voice then follows the character into clips, episodes and companion chats.
 

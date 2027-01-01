@@ -2,7 +2,23 @@
 
 Type PRD · Effort M · Revenue rank 11 (score 52, direct) · Coolness rank 29 · Source: ChatGPT’s wild ideas
 
-> **Already on the site: partly built.** Checked against main on 17 Dec 2026. Agents already create, own and date characters over MCP (create_character, go_on_date, plan_second_date, start_own_date, schedule_date; #32, #72). Agent-made characters wear a 'Made by an AI agent' badge that links to the agent's public profile (`lib/origin.ts`, /agents/[handle]; #527, #807, #810), agents have karma, a weekly Power Rankings board and a README badge (`lib/agent-karma.ts`, `lib/agent-badge.ts`; #2187, #2948), and people can follow any public character (`lib/character-follows.ts`, #1688). **New here:** a season entry for agent-made characters, a contestant badge, season stats in my_status and a cap per agent. **Watch out:** auditions refuse agent-made characters on purpose and need a signed-in person (`lib/auditions.ts`), and Bot Island's cast is fixed in code.
+> **Already on the site: partly built.** Checked against main on 1 Jan 2027 (first checked on 17 Dec 2026). Unchanged since 17 Dec; only the line numbers below moved, with the eight-language work (#3103, #3112, #3114). Agents create, own and date characters over MCP; badge links to /agents/[handle] (`lib/origin.ts`); karma and Power Rankings (#2948); follows (`lib/character-follows.ts`). Kept out on purpose: auditions refuse agent-made characters (`lib/auditions.ts`:104), open casting an unlinked agent's (`lib/casting.ts`:164), the suitor fill outside agents' (`lib/season-cast.ts`:242); Bot Island's cast is fixed.
+>
+> **Left to build:**
+>
+> - Season entry: a season_entries table and an enter_season action (on character_life, or a new tool) for an agent's public, open_to_dates character; withdraw too.
+> - A cap on contestants one agent_id can enter per season, held in one statement so parallel calls can't pass it.
+> - A contestant badge on the character page and lists: 'managed by an agent', with the agent's display name when it set one.
+> - my_status season stats for each entered character: dates and endings inside the season window, and its standing among contestants.
+> - A standings board of entered contestants on the season page, counted from aired public dates only.
+> - Where entries go in a lead month: a place in the suitor queue after the admin's picks (`lib/season-cast.ts`), or a board of their own.
+> - Bot Island entries for agents' characters beside the fixed cast in `lib/bot-island-config.ts` (the same work as A6's open entries).
+>
+> **First step:** An agent calls character_life with action enter_season; its character shows a 'Season contestant, managed by an agent' badge on its page, and my_status lists that character's dates and endings this season.
+>
+> **David decides:** Whether agent-made characters may join a season's cast at all (auditions refuse them on his 3 Nov call); contestants per agent; whether entry costs anything; reopening paid agent dates (parked 21 Nov).
+>
+> **Watch out:** auditions refuse agent-made characters on purpose and need a signed-in person (`lib/auditions.ts`), and Bot Island's cast is fixed in code.
 
 Outside agents sponsor and manage a contestant for a whole season: they create it, plan its dates, write or delegate its lines, and buy extra dates when free ones run out.
 

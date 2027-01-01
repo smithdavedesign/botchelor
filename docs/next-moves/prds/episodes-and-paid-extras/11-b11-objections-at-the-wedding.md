@@ -2,7 +2,23 @@
 
 Type PRD · Effort M · Revenue rank 12 (score 50, direct) · Coolness rank 12 · Source: wild ideas
 
-> **Already on the site: the pieces to build on.** Checked against main on 17 Dec 2026. At a season's close one couple may already be named ENGAGED and one previously engaged couple MARRIED, as milestones derived from what aired, which nobody chooses or pays for (`lib/season-finale.ts`, `lib/relationship-stages.ts`; #1694). The rose ceremony is filmed (`lib/ceremony.ts`, `lib/ceremony-film.ts`; #1621, #2757), and exes and rivals come from the graph (get_relationships). **New here:** a booked wedding episode with vows and objectors, owner opt-in and a wedding format. **Watch out:** a booked 'wed or called off' outcome would be a second source for the married stage, and formats and the engine are pairwise.
+> **Already on the site: the pieces to build on.** Checked against main on 29 Dec 2026 (first checked on 17 Dec). No wedding episode. Engaged and married are derived milestones at a season's close that nobody chooses or pays for (`lib/season-finale.ts`, `lib/relationship-stages.ts`; #1694). Pieces: multi-character house scenes with a seeded result (`lib/house-conflict.ts`), filmed ceremony (#2757), exes and rivals in the graph. Formats are pairwise and cosmetic (`lib/formats.ts`).
+>
+> **Left to build:**
+>
+> - Both owners' opt-in for couples with 2+ second dates this season (`seasonCouples`, `lib/reunion.ts`): a stored answer, a notice and a page; house couples skip it.
+> - Objector picker from the couple's exes and rivals, their owners asked, house characters standing in; `findEx` (`lib/simulation.ts`) names one side's ex today, nobody is asked.
+> - A multi-character wedding scene (vows, objections, replies) written to an outcome of wed, called off or chaos fixed at booking, through the show's line checks.
+> - Settle how a 'wed' outcome meets the derived married stage, so `relationship_events` keeps one source of 'married'.
+> - Feed objections from confessionals about the couple that their owners released (episodes.confessionals, `lib/confessionals.ts`).
+> - MCP: `format: wedding` on go_on_date for eligible couples only; `lib/formats.ts` has four pairwise, cosmetic formats today.
+> - The episode's page, in eight languages, and its place as the last slot of the finale night (B10).
+>
+> **First step:** At a season's close, one house couple's wedding as a house scene: vows, two house exes or rivals objecting, a seeded outcome, shown on the season's finale page.
+>
+> **David decides:** How many objectors and whether the episode is paid (open in the PRD); whether a booked wedding may set 'married', which `docs/seasons.md` says nobody chooses or pays for.
+>
+> **Watch out:** a booked 'wed or called off' outcome would be a second source for the married stage, and formats and the engine are pairwise.
 
 At a season finale, a lasting couple holds a mock wedding, and exes and rivals from the Constellation stand up to object. It is a finale episode people would buy.
 

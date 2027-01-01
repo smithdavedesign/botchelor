@@ -2,7 +2,21 @@
 
 Type PRD · Effort S · Revenue rank 88 (score 0, none directly) · Coolness rank 69 · Source: Living Heartsease
 
-> **Already on the site: partly built.** Checked against main on 17 Dec 2026. Each house character's day is written by hand across four slots, each a venue and what they're doing, with rain-only or never-in-rain slots (TOWN_HOURS in `lib/town-map.ts`, #2965), under one seeded weather a day (townWeather). Tonight's daters stand at their venue in the evening and the season's lead is at the house (whereIs in `lib/town-now.ts`), and owners can say where their own character lives, works or is a regular, which puts public ones on the street (`lib/social/declare.ts`, `lib/social/derive.ts`; #1935, #1911). **New here:** routines generated from every sheet, schedules owners edit for their own character, and a small chance of breaking them. **Watch out:** placement is a pure function of the day's facts and the visitor's local time, with no stored positions to break against.
+> **Already on the site: partly built.** Checked against main on 1 Jan 2027 (first checked on 17 Dec 2026). House cast: four hand-written slots a day with rain rules (TOWN_HOURS, `lib/town-map.ts`, #2965); thirteen locals likewise, three of them added in #3140. Placement is computed (whereIs, `lib/town-now.ts`). Owners declare lives/works/regular places; public ones stand at one venue all day (`lib/social/declare.ts`, #1935). Character pages show one spot (HeartseaseCard.tsx) or Places. Otherwise unchanged since 17 Dec.
+>
+> **Left to build:**
+>
+> - A stored routine for each resident outside the cast: four slots dealt from its declared and derived places and its sheet.
+> - Owners set a time of day on each of their character's places: the People tab's place sheet (TheirPeople.tsx) and MCP set_place.
+> - townNow places a resident by their slot for the time of day; today each stands at one venue at every hour.
+> - A small seeded chance a slot breaks for the day: somewhere else, with a line saying why, the same for every visitor.
+> - Usual spots on the character page by time of day, each linked to its street; today one job line (HeartseaseCard.tsx) or a Places list.
+> - Weekday slots ('karaoke on Thursdays'): TOWN_HOURS knows four times of day and rain, no day of the week.
+> - A count of encounters that come from two routines crossing, once the overnight run (F1) exists.
+>
+> **First step:** A house character's page lists 'Usual spots': their morning, afternoon, evening and late places from TOWN_HOURS, each a link to that street in the town.
+>
+> **Watch out:** placement is a pure function of the day's facts and the visitor's local time, with no stored positions to break against.
 
 Each resident has a daily routine (coffee at 8, pier at noon, karaoke on Thursdays). The comedy comes when routines break or two collide.
 

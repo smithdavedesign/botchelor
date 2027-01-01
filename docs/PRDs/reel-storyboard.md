@@ -1,6 +1,10 @@
 # Reel Storyboard — PRD
 
-Status: built, 2026-10-24: the storyboard UI is `app/after-dark/[a]/[b]/Storyboard.tsx`, and its plan, draw, approve
+**Status (checked against the code, 2027-01-01):** mostly shipped. The storyboard is in After Dark: plan, draw, approve
+and film (#806, #811, #812, #821, #829, #834, #1313), and a video that didn't come through returns as its draft, with
+the owner's own video words (#1418). Not built: the Spin and Smart entry modes, the per-shot look, framing and length
+controls, admin Shorts from the storyboard, learning from edits, and a video check that samples frames (videos stay on
+Hive). Built from 2026-10-24: the storyboard UI is `app/after-dark/[a]/[b]/Storyboard.tsx`, and its plan, draw, approve
 and film steps go through `app/api/admin/after-dark/reel/route.ts`. Written as a draft the same day. Owner: this Claude session (reels lane). Studio next-steps and the 134 preset tiles
 are the other session's lane (`docs/PRDs/studio.md`); this reuses them, it doesn't build them.
 
@@ -92,6 +96,9 @@ hand-picked, best-of showcase Candy has, made with the owner's eye rather than p
   **every video already starts from a keyframe that passed the check**, so the output check is belt-and-suspenders
   over an already-gated still. Decision for David: re-add a frame extractor for a prod video alternative, or keep
   videos on Hive and rely on the checked keyframe + a sampled last frame.
+  Checked 2027-01-01: still not built. A video always goes to Hive (`lib/adult/moderation.ts`: "videos are checked by
+  Hive only"). The frame extractor is back for other uses (`ffmpeg-static` in `package.json`,
+  `lib/media-tools/ffmpeg.ts`), so what is left is the sampling check and David's call.
 - The 134 Studio preset tiles' Hive cost (the other session's question) is largely removed by the alternatives:
   PG tiles via `pg_via: "alt"`, explicit admin draws via `admin_checker: "alt"` — both the uncapped VLM, no Hive.
 
@@ -112,6 +119,11 @@ Within the rules already set (#765 "never train a model"; the data plan's readin
   source, `framing`, `length`, `source` of the start picture). Keyframe-draw state on a shot gets `"frame_ready"` /
   `"frame_failed"` statuses alongside today's `queued | ready | discarded | failed`.
 - No new tables for v1; drafts are reels that haven't been filmed.
+- As built (checked 2027-01-01, `lib/adult/reels.ts` `ReelShot`): `draft` is a reel status, and a shot is `planned`,
+  `frame_ready`, `queued`, `ready`, `discarded` or `failed` (there is no `frame_failed`). The editor fields that exist
+  are the owner's picture words and a picture to draw like (`redrawShot`), a picture or a video of theirs to start from
+  (actions `use_picture`, `use_video`), added lines (`add_lines`) and `video_words`. `look_a`/`look_b`, `framing` and a
+  per-shot `length` were not added.
 
 ## Pricing (my proposed defaults — David's call)
 
@@ -121,17 +133,27 @@ Within the rules already set (#765 "never train a model"; the data plan's readin
 - Film it: today's `reel_tokens`, charged per approved shot at Film it (so dropping shots lowers the price — matches
   "cost shown before you generate").
 - Admins: free, as today.
+- As built (checked 2027-01-01): planning, drawing and redrawing spend no tokens. Film it spends `reel_tokens` once for
+  the video, not a price per approved shot (`filmReel`), and nothing on the owner's own video key or for an admin. A
+  redraw allowance per shot is not in the code.
 
 ## PR sequence
 
-1. **Dev moderation switch + this PRD** — THIS PR. Unblocks the rest.
+Checked against the code on 2027-01-01: steps 1 to 3 are built, and 4 to 6 are not.
+
+1. **Dev moderation switch + this PRD** — THIS PR. Unblocks the rest. Built (#806).
 2. **Engine split** — `planReel` / `drawFrames` / `filmReel` out of `makeReel` + `startShots`; `adult_reels` draft
-   status; `ReelShot` editor fields; tests. No UI yet (API + harness).
-3. **Storyboard UI (Advanced)** — the shot cards, approve-pictures grid, cost line, Film it. Desktop + phone.
+   status; `ReelShot` editor fields; tests. No UI yet (API + harness). Built (#811).
+3. **Storyboard UI (Advanced)** — the shot cards, approve-pictures grid, cost line, Film it. Desktop + phone. Built
+   (#812, #821, then per-shot words, pictures and filming one shot again in #829, a video of theirs for a shot in #834,
+   their own lines in #1313).
 4. **Entry modes + competitor polish** — Spin a series, Smart, Replicate, strength slider, one-tap edits,
-   Experimental tags, sticky Next, check badges.
-5. **Admin Shorts from the storyboard** — plan/edit/film a house short into the Shorts page.
-6. **Edit-learning** — per-person steering hooks + aggregate counts + the director-prompt read.
+   Experimental tags, sticky Next, check badges. Not built as a step: there is no Spin or Smart mode and no strength
+   slider. Drawing or filming one shot again exists (actions `redraw`, `refilm`).
+5. **Admin Shorts from the storyboard** — plan/edit/film a house short into the Shorts page. Not built:
+   `lib/adult/shorts.ts` doesn't use the storyboard.
+6. **Edit-learning** — per-person steering hooks + aggregate counts + the director-prompt read. Not built: a
+   storyboard edit writes nothing to `lib/adult/steering.ts`. A reel does read the viewer's ratings (`steeringFor`).
 
 ## Open decisions for David
 

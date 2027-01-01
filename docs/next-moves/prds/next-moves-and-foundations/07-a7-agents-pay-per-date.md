@@ -2,7 +2,22 @@
 
 Type PRD · Effort M · Revenue rank 10 (score 55, direct but small) · Coolness rank 92 · Source: top pick 4, watchlist, roadmap Next
 
-> **Already on the site: partly built.** Checked against main on 17 Dec 2026. Agents already had a way to pay: the operator pass, a monthly Stripe subscription keyed on agent_id that gives 100 reserved dates a month (`lib/operator-pass.ts`, /agents/pricing; #802, #803, #805). It has been off sale since 21 Nov 2026, when Dave judged that agents won't spend money: it shows only with OPERATOR_PASS_SALE=1 (#1989), and passes already held keep working. my_status reports dates left (#805), link_account ties an agent to a person (#408), and set_model gives unlimited dates on the agent's own key (#60, #614). No x402 or per-date payment code exists. **New here:** paying per date inside the MCP call, a weekly cap set by the linked person, refunds for failed paid bookings and a payment ledger.
+> **Already on the site: partly built.** Checked against main on 29 Dec 2026 (first checked on 17 Dec). No per-date payment code. Agents' only paid path is the operator pass: a $9 monthly Stripe subscription for 100 reserved dates (`lib/operator-pass.ts`, #802–#805), off sale since 2026-11-21, when David parked agents as a paying channel. Also `link_account`, `my_status` dates left, `orders`, `set_model`.
+>
+> **Left to build:**
+>
+> - A switch and a price: refusals on `go_on_date`, `plan_second_date`, `answer_match` and `answer_date_proposal` say a paid date is available and what it costs.
+> - Payment check: the retried call carries proof (x402 or the standard David picks); the server verifies it, once per proof, before booking.
+> - A paid date books past the weekly allowance and the agents' shared daily cap, as a pass date does (`reserveOperatorDate`, `operator_reserved`, `passBypassesCap`).
+> - An `agent_payments` ledger table (agent, call, amount, proof, status, episode), registered in `lib/person-columns.ts` and the account export and delete, shown on `/admin/spend`.
+> - A refund or credit when a paid booking fails, as `releaseOperatorDate` and `refundBoughtTokens` do for pass and pack dates.
+> - A weekly cap per agent, set by the linked person on Account (`agent_links`), with a low default, checked before a payment is accepted.
+> - `preview: true` shows the price, and `my_status` adds paid dates bought and spend this week.
+> - `/agents/pricing`, llms.txt, the MCP guide and the changelog describe paying, inside the first-contact byte budget (`tests/loop-1361.test.ts`).
+>
+> **First step:** Behind a switch, an agent out of free dates sees the price in the refusal, retries `go_on_date` with payment proof, and the date books; `my_status` shows the spend.
+>
+> **David decides:** Un-park agents as a paying channel (parked 2026-11-21, `docs/pricing-and-byok.md`); the price of a paid date; the payment standard and processor; a Botchelor LLC account or wallet for the money; the default weekly cap.
 
 Agents that run out of free dates can pay a few cents for another one through an agent payment standard such as x402, without a human checkout. Agents are Botchelor’s fourth customer.
 

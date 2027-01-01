@@ -1405,6 +1405,10 @@ the thing to watch below.
 (`tests/date-interruption.test.ts`, both states). `generated_with.interruption` on the episode records the kind
 (`venue`, `anywhere`; absent when the date drew none, so a date without one is stored exactly as before).
 
+**It is on, on the live site** (found 2026-12-31: the deploy file was brought in line with the live settings in #3171,
+and `.do/show.yaml` now carries `DATE_INTERRUPTIONS=1`). No result of the measurement below is written down here, so
+either record it or turn the switch off until it is run.
+
 **Before it goes on.** The rule, set before measuring, as for earned endings: on only if the judge's "natural" doesn't
 fall by more than the noise between two runs of the same prompts, and the share of dates whose answers moved the
 engine's ending doesn't rise. Run the six cases an arm, off against on, on a preview with the switch set

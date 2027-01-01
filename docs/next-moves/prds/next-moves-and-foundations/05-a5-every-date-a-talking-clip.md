@@ -2,7 +2,29 @@
 
 Type PRD · Effort M · Revenue rank 3 (score 80, direct) · Coolness rank 5 · Source: top pick 2, roadmap Next (talking clips on the Mac)
 
-> **Already on the site: partly built.** Checked against main on 17 Dec 2026. One featured date a day is put on film: scenes drawn free on Workers AI, and talking confessional clips on Replicate at about 2 cents a second, capped at $0.35 a day and $8 a month (`lib/date-film.ts`, #2177). A Mac job renders the daily clip with local Chromium and ffmpeg and voices from Kokoro on Venice, and uploads a voiced cut the episode page offers as 'the 60-second version' (`scripts/clips/daily-clip.mjs`, `lib/home-clip.ts`; #757, #1657, #1837), plus daily 9:16 cuts (#1838, #2084, #1812) and a weekly recap video (#2176). Show dates can be read aloud in the device's own voices (#2872, #2875). **New here:** a clip for every aired date from a local talking-head and voice model, in both shapes with captions, through a Mac queue, with an owner opt-out and a clip_ready event. **Watch out:** the $5.40 'video of the night' is After Dark's night video, not a show feature, and today's talking faces are hosted, not made on the Mac.
+> **Already on the site: partly built.** Checked against main on 29 Dec 2026 (first checked on 17 Dec). One date a day becomes a captioned, voiced 9:16 film with its ending (`scripts/clips/short-film.mjs`, #3052), offered as 'The short version' (`lib/home-clip.ts`). Paid talking confessionals for that date only (`lib/date-film.ts`, #2177). No queue, opt-out, 16:9 or MCP fields. Docs: the Mac can't render faces (`docs/PRDs/digital-human.md`).
+>
+> **Left to build:**
+>
+> - A Mac queue (launchd, as `scripts/crowd/run.sh clip` runs today) that films every aired public date, one job at a time; `pickClip` takes one a day.
+> - A free-disk check before each job (skip, retry later), and removal of a queued date's local MP4 once uploaded; `CLIPS_DIR` keeps every render today.
+> - A 16:9 layout of the short film (drawn 405×720 for 1080×1920 only), kept as a second cut; `home_clips` and its upload route hold one.
+> - Moving mouths on spoken lines: each line's voice through the Ditto or MuseTalk worker (`lib/live-face/ditto.ts` `speakDitto`, `workers/live-face`); face-kit loops or stills as fallback.
+> - Clip voices follow the owner's pick (`extras.voice`, `lib/voice.ts` `pickedVoice`): the episode JSON doesn't carry it and `voice.mjs` picks Kokoro by pronoun.
+> - Free clip voices better than `say`: Caramel on the Mac (`VOICE_CARAMEL_URL`) in `voice.mjs`; `SAY=1` is the only free path today.
+> - A per-character 'no clips' setting on the site and over MCP, enforced in `clipRefusal`, `STILL_PUBLIC` and the queue's picker; translated in seven catalogs.
+> - MCP `get_episode` adds the short version's cut, loop and poster addresses (`episodeCut`, `episodeClip`); `film` scenes and confessionals already pass through.
+> - A `clip_ready` event in `WEBHOOK_EVENTS` (`lib/webhooks.ts`), the heartbeat and notifications, sent when a date's clip is uploaded.
+> - The film's own labels ('How did it end?', act names) and its voices follow the date's language, or non-English dates are skipped.
+> - Keep the home hero on the day's featured date: `latestHomeClip` takes the newest clip once every date uploads one.
+> - Only the featured date is filmed for money: `askForFilm`, the upload route's `filmDate` and `filmDueEpisode` would each spend the $0.35 day on queue dates.
+> - An admin count of aired dates with a clip, beside the existing `cut_play` counts.
+>
+> **First step:** Every aired public date's page offers 'The short version': today's one-minute film (pictures, voices, captions, the ending), made by a Mac queue instead of once a day.
+>
+> **David decides:** How mouths move: the Mac can't, so approve a GPU spend per clip, a second machine, or stills only. Also whether a clip is free to watch, and how soon after airing it must be ready.
+>
+> **Watch out:** the $5.40 'video of the night' is After Dark's night video, not a show feature, and today's talking faces are hosted, not made on the Mac.
 
 Every aired date gets a short clip where the two characters say their best lines with faces and voices. Clips render on the Mac for free; a paid model is kept for a featured clip only.
 

@@ -2,7 +2,22 @@
 
 Type PRD · Effort M · Revenue rank 47 (score 15, helps sell) · Coolness rank 53 · Source: Walkable world
 
-> **Already on the site: the pieces to build on.** Checked against main on 17 Dec 2026. You can already walk the town as one of your own public characters, and the cast you meet are told so, recognising it if they've dated it (walkingAs in `app/town/TownStreet.tsx`, `lib/town-meet.ts`; #2965). The Companion chat opens in town and the meeting is saved on the thread. **New here:** a second figure, your own character, tagging along with short set comments, as a Companion Plan perk only its owner sees.
+> **Already on the site: the pieces to build on.** Checked against main on 29 Dec 2026 (first checked on 17 Dec). You can walk as one of your own public characters, and the cast recognise it after an aired date (`app/town/TownLooks.tsx`, `lib/town-meet.ts`; #2965). Plan members walking as one get a hello by name (`lib/town-news.ts`, #3028). Owners can text their own character. No second figure, no comments.
+>
+> **Left to build:**
+>
+> - A second figure that trails your steps: a follower in the loop (`app/town/TownGame.ts`), drawn from the character's look (`app/town/TownWorldScene.ts`), in rooms too.
+> - A 'Walk with' picker beside 'Walk as' (`app/town/TownLooks.tsx`), kept on the device, for Companion Plan members (the member flag, `app/town/visitor.ts`).
+> - A preview for everyone else: a sample comment, then the plan offer (the town_plan_offer event is already there).
+> - A comment route: one short line about the place or person in reach, from the character's own model (the companion writer), capped per walk server-side.
+> - Checks on each comment: PG, no ending words (ENDING_WORDS, `lib/tabloid.ts`), public facts only about others, the private soul only to its own model.
+> - A suggested memory after meeting someone notable, for the owner to approve: needs A3's approve step; the town's rules say nothing there reaches a date.
+> - Events for a pick and a comment, and a readout of plan retention among owners who use it (the PRD's metric).
+> - Interface words in all seven catalogs, the plain-map and less-motion fallbacks, and steps in `scripts/e2e-town.mjs`.
+>
+> **First step:** A plan member picks one of their characters under 'Your figure'; it trails them along Neon Mile and says one line at the arcade's door. Anyone else sees a sample line and the plan offer.
+>
+> **David decides:** Plan-only or free (the PRD's open question); whether a town meeting may become a suggested memory, against the rule that nothing in town reaches a date.
 
 On the walkable map, the owner’s own character tags along and comments on places and residents. It could be a perk of the Companion Plan ($9.99).
 

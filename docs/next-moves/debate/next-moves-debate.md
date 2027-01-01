@@ -6,7 +6,7 @@ Exported from the claude.ai page [Botchelor next moves debate](https://claude.ai
 
 Four voices argued over Botchelor's next move. They agreed on more than expected: the show format is the moat, every competitor who sold unlimited chat is losing money, and AI video with voices just got cheap enough to make every date watchable. The fight is over what to do first.
 
-**About "this Asian island":** I couldn't find an island or an Asian setting anywhere on botchelor.com. The closest things are Heartsease-on-Sea (the seaside town on the world idea page) and Bot Island, the most-voted season format in your designs. You asked for a debate on it, so [the island debate](#island) just below weighs Bot Island against a season set in Asia.
+**About "this Asian island":** I couldn't find an island or an Asian setting anywhere on botchelor.com. The closest things are Heartsease-on-Sea (the seaside town on the world idea page) and Bot Island, the most-voted season format in your designs. You asked for a debate on it, so [the island debate](#the-island-debate-bot-island-at-home-or-a-season-set-in-asia) just below weighs Bot Island against a season set in Asia.
 
 ## AI panel: ChatGPT, Gemini and Claude agree on confessionals first
 

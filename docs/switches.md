@@ -77,7 +77,7 @@ another name shows up as a value: its doc says how it defaults.
 | `CASTING_INVITES` | `lib/casting-invites.ts` | show.yaml | docs/casting-invites.md, docs/seasons.md |
 | `CEREMONY_FILM` | `lib/ceremony-film.ts` +1 | - | docs/date-film.md |
 | `CEREMONY_REVEAL` | `lib/ceremony-night.ts` | - | docs/show-nights.md |
-| `CHALLENGES` | `lib/house-conflict.ts` | show.yaml | docs/hosting.md, docs/next-moves/prds/living-heartsease-town/15-f15-the-producer-dial.md +1 |
+| `CHALLENGES` | `lib/house-conflict.ts` | show.yaml | docs/hosting.md, docs/next-moves/prds/gossip-and-town-events/13-g13-wednesday-festival.md +1 |
 | `CHARACTER_CANON` | `lib/character-canon.ts` | show.yaml | docs/PRDs/heartsease-world.md, docs/character-depth.md +1 |
 | `CHARACTER_CREDITS` | `lib/profile/credits.ts` | show.yaml | docs/data-model.md, docs/hosting.md +1 |
 | `CHARACTER_FOLLOW` | `lib/character-follows.ts` | show.yaml | docs/character-depth.md, docs/hosting.md |
@@ -94,11 +94,11 @@ another name shows up as a value: its doc says how it defaults.
 | `COMPANION_MESSAGE_DELETE` | `lib/companion-shared.ts` | show.yaml | docs/companions.md, docs/hosting.md |
 | `COMPANION_STORY_MODE` | `lib/companion-shared.ts` | show.yaml | docs/companions.md, docs/hosting.md +1 |
 | `COMPANION_TRACKER` | `lib/companion-reader.ts` | - | docs/companions.md |
-| `CONFRONTATIONS` | `lib/house-conflict.ts` +1 | show.yaml | docs/hosting.md, docs/next-moves/prds/living-heartsease-town/15-f15-the-producer-dial.md +1 |
+| `CONFRONTATIONS` | `lib/house-conflict.ts` +1 | show.yaml | docs/hosting.md, docs/seasons.md |
 | `CREATOR_JOURNEY` | `lib/creator-journey.ts` | show.yaml | docs/analytics.md, docs/hosting.md |
 | `CROWD_CALL` | `lib/crowd-call.ts` | show.yaml | docs/predictions-reveal.md |
 | `CUTOUTS` | `lib/cutout.ts` | - | docs/audits/2026-11-20-joi-teardown.md |
-| `DATE_FILM` | `lib/date-film.ts` | show.yaml | README.md, docs/date-film.md |
+| `DATE_FILM` | `lib/date-film.ts` | show.yaml | docs/date-film.md, docs/screenshots/2026-11.md |
 | `DATE_PHOTO_IN_CHAIN` | `lib/date-photo.ts` | show.yaml | docs/hosting.md, docs/relationship-graph.md |
 | `DATE_PHOTO_TEXTS` | `lib/companion-shared.ts` | show.yaml | docs/companions.md, docs/hosting.md |
 | `DATE_PLAN_AT_NIGHT` | `lib/night-plans.ts` | show.yaml | BUILD.md, docs/architecture.md +3 |
@@ -110,14 +110,14 @@ another name shows up as a value: its doc says how it defaults.
 | `FANTASY` | `lib/fantasy.ts` | - | docs/show-nights.md |
 | `FEATURE_REQUESTS` | `lib/feature-requests.ts` | show.yaml | docs/persona-ext.md |
 | `FOLLOW_UP_TEXTS` | `lib/follow-up-texts.ts` | show.yaml | docs/companions.md, docs/hosting.md |
-| `GUEST_CHECKOUT` | `lib/guest-checkout.ts` | show.yaml | README.md, docs/accounts-and-byok.md +1 |
+| `GUEST_CHECKOUT` | `lib/guest-checkout.ts` | show.yaml | README.md, docs/accounts-and-byok.md +2 |
 | `HOME_EXPRESS_BOX` | `lib/home-clip.ts` | show.yaml | docs/flows.md, docs/hosting.md |
 | `HOME_HERO_CLIP` | `lib/home-clip.ts` | show.yaml | docs/flows.md, docs/hosting.md |
-| `HOME_OPEN` | `lib/home-open.ts` | - | README.md, docs/hosting.md |
+| `HOME_OPEN` | `lib/home-open.ts` | - | docs/hosting.md, docs/screenshots/2026-11.md |
 | `HOME_PHONE` | `lib/character-phone.ts` | show.yaml | docs/flows.md, docs/hosting.md |
 | `HOME_PHONE_CLIP` | `lib/home-open.ts` | - | docs/analytics.md, docs/flows.md +1 |
 | `HOUSE_ROOM_TEXTS` | `lib/afterglow.ts` | show.yaml | docs/hosting.md, docs/relationship-graph.md |
-| `HOUSE_SCENES` | `lib/house-scenes.ts` +1 | show.yaml | docs/PRDs/social-network.md, docs/agents-and-people.md +3 |
+| `HOUSE_SCENES` | `lib/house-scenes.ts` +1 | show.yaml | docs/PRDs/social-network.md, docs/agents-and-people.md +2 |
 | `HOUSE_TEXTS` | `lib/house-texts.ts` | show.yaml | docs/character-depth.md, docs/companions.md +1 |
 | `IMPORT_DOOR` | `lib/bring.ts` | show.yaml | docs/flows.md, docs/hosting.md +2 |
 | `IMPORT_MEMORIES` | `lib/import-history.ts` | show.yaml | docs/companions.md, docs/flows.md +3 |
@@ -129,7 +129,7 @@ another name shows up as a value: its doc says how it defaults.
 | `LOCKED_PICTURE_TEXTS` | `lib/locked-picture.ts` | show.yaml | docs/after-dark.md, docs/companions.md +1 |
 | `LOOK_ALIKE_GATE` | `lib/originality.ts` | - | **nowhere else** |
 | `MARQUEE_NARRATION` | `lib/marquee-narration-switch.ts` | show.yaml | docs/hosting.md, docs/sunday-premiere.md +1 |
-| `MCP_HOUSE` | `lib/mcp/schemas.ts` | show.yaml | docs/agents-and-people.md, docs/agents/mcp-and-agents.md +1 |
+| `MCP_HOUSE` | `lib/mcp/schemas.ts` | show.yaml | docs/PRDs/agent-world.md, docs/agents-and-people.md +2 |
 | `MEMORY_EMBED` | `lib/recall.ts` | show.yaml | docs/PRDs/cross-mode-memory.md, docs/companions.md |
 | `MEMORY_EPISODES` | `lib/character-memories.ts` | show.yaml | docs/PRDs/cross-mode-memory.md |
 | `METRICS_DIGEST` | `lib/metrics-digest.ts` | show.yaml | docs/analytics.md |
@@ -140,7 +140,7 @@ another name shows up as a value: its doc says how it defaults.
 | `OPEN_CASTING` | `lib/casting.ts` | show.yaml | docs/hosting.md, docs/ideas.md +2 |
 | `OVERNIGHT_AFTER_DARK` | `lib/overnight-shared.ts` | show.yaml, app.yaml | docs/after-dark.md, docs/hosting.md +1 |
 | `OVERNIGHT_DATES` | `lib/overnight-shared.ts` | show.yaml | docs/after-dark.md, docs/hosting.md +1 |
-| `PAST_PG_DOOR` | `lib/adult/past-pg.ts` | show.yaml | README.md, docs/after-dark.md +1 |
+| `PAST_PG_DOOR` | `lib/adult/past-pg.ts` | show.yaml | docs/after-dark.md, docs/hosting.md +1 |
 | `PERSONA_EXT` | `lib/persona-ext-host.ts` | show.yaml | docs/PRDs/cross-mode-memory.md, docs/persona-ext.md |
 | `PIER_PRESSURE` | `lib/tabloid.ts` | show.yaml | docs/PRDs/heartsease-world.md |
 | `PLACE_PAGES` | `lib/town-places.ts` | show.yaml | docs/PRDs/heartsease-world.md, docs/agents/show-and-seasons.md |
@@ -162,12 +162,12 @@ another name shows up as a value: its doc says how it defaults.
 | `SHOW_IDEAS` | `lib/show-ideas-switch.ts` | show.yaml | docs/flows.md, docs/hosting.md +1 |
 | `SHOW_IDEAS_PROPOSE` | `lib/show-ideas-switch.ts` | show.yaml | docs/hosting.md, docs/show-ideas.md |
 | `SHOW_NARRATION` | `lib/marquee-narration-switch.ts` | show.yaml | docs/hosting.md, docs/writing-styles.md |
-| `SOCIAL_DECLARE` | `lib/social/switch.ts` | show.yaml | README.md, docs/PRDs/social-network.md +1 |
-| `SOCIAL_DYNAMICS` | `lib/social/dynamics.ts` | show.yaml | README.md, docs/PRDs/social-network.md +1 |
-| `SOCIAL_LENSES` | `lib/social/lens-sky.ts` | - | README.md, docs/PRDs/social-network.md +1 |
-| `SOCIAL_METRICS` | `lib/social/metrics-job.ts` | show.yaml | README.md, docs/PRDs/social-network.md +2 |
-| `SOCIAL_PEOPLE_IN_PROMPTS` | `lib/social/people-lines.ts` | show.yaml | README.md, docs/PRDs/social-network.md +1 |
-| `SOCIAL_TIES` | `lib/social/switch.ts` | show.yaml | README.md, docs/PRDs/social-network.md +1 |
+| `SOCIAL_DECLARE` | `lib/social/switch.ts` | show.yaml | docs/PRDs/social-network.md, docs/hosting.md +1 |
+| `SOCIAL_DYNAMICS` | `lib/social/dynamics.ts` | show.yaml | docs/PRDs/social-network.md, docs/hosting.md +1 |
+| `SOCIAL_LENSES` | `lib/social/lens-sky.ts` | - | docs/PRDs/social-network.md, docs/relationship-graph.md +1 |
+| `SOCIAL_METRICS` | `lib/social/metrics-job.ts` | show.yaml | docs/PRDs/social-network.md, docs/data-plan.md +2 |
+| `SOCIAL_PEOPLE_IN_PROMPTS` | `lib/social/people-lines.ts` | show.yaml | docs/PRDs/social-network.md, docs/hosting.md +1 |
+| `SOCIAL_TIES` | `lib/social/switch.ts` | show.yaml | docs/PRDs/social-network.md, docs/hosting.md +1 |
 | `STEP_IN_GUESTS` | `lib/step-in.ts` | show.yaml | docs/hosting.md, docs/ideas.md +1 |
 | `STEP_IN_OPEN` | `lib/step-in-switch.ts` | show.yaml | docs/hosting.md, docs/ideas.md +1 |
 | `STEP_IN_TRACKER` | `lib/adult/step-in-tracker-model.ts` | app.yaml | docs/after-dark.md |
@@ -194,23 +194,23 @@ another name shows up as a value: its doc says how it defaults.
 |---|---|---|---|
 | `AD_SPEND_SHOW_TOKENS` | `lib/adult/tokens.ts` | - | docs/after-dark.md |
 | `AFTER_DARK_ONLY` | `lib/adult/mode.ts` +1 | show.yaml, app.yaml | BUILD.md, docs/PRDs/after-dark.md +5 |
-| `API_LICENCE` | `lib/api-licence.ts` | show.yaml | docs/PRDs/agent-world.md, docs/agents-and-people.md +1 |
-| `BOT_ISLAND` | `lib/bot-island-config.ts` | show.yaml | ROADMAP.md, docs/PRDs/heartsease-world.md +7 |
+| `API_LICENCE` | `lib/api-licence.ts` | show.yaml | docs/PRDs/agent-world.md, docs/agents-and-people.md +3 |
+| `BOT_ISLAND` | `lib/bot-island-config.ts` | show.yaml | docs/PRDs/heartsease-world.md, docs/agents/show-and-seasons.md +6 |
 | `BOTCHELOR_INLINE_GENERATION` | `lib/jobs.ts` | - | docs/agent-visitor-test.md, docs/history/roadmap-to-2026-10-16.md |
 | `COMPANION_DEBUG` | `lib/companion.ts` | - | **nowhere else** |
-| `COMPANION_OPEN` | `lib/companion-shared.ts` | show.yaml, app.yaml | docs/agents/mcp-and-agents.md, docs/companions.md +3 |
+| `COMPANION_OPEN` | `lib/companion-shared.ts` | show.yaml, app.yaml | docs/PRDs/agent-world.md, docs/agents/mcp-and-agents.md +4 |
 | `CSP_ENFORCE` | `lib/security-headers.ts` | show.yaml, app.yaml | docs/agents/architecture.md, docs/agents/safety-and-moderation.md |
 | `DATE_ERRANDS` | `lib/date-errand.ts` | show.yaml | docs/date-quality.md |
-| `DATE_INTERRUPTIONS` | `lib/date-interruption.ts` | show.yaml | docs/date-quality.md |
+| `DATE_INTERRUPTIONS` | `lib/date-interruption.ts` | show.yaml | docs/date-quality.md, docs/next-moves/prds/living-heartsease-town/13-f13-pets-roam-the-town.md +2 |
 | `FREE_WEEKLY_SECOND_DATE` | `lib/allowance.ts` | - | BUILD.md, docs/companions.md +2 |
-| `FRONTIER_DEFAULT` | `lib/model.ts` | show.yaml | BUILD.md, docs/agents-and-people.md +3 |
+| `FRONTIER_DEFAULT` | `lib/model.ts` | show.yaml | BUILD.md, docs/PRDs/PRD.md +4 |
 | `HOUSE_CROWD_PAUSED` | `lib/house-bots.ts` | - | docs/agents/mcp-and-agents.md, docs/house-crowd.md +1 |
 | `LEGACY_BARE_UID` | `lib/http.ts` | - | docs/accounts-and-byok.md, docs/agents/accounts-and-auth.md |
 | `MODERATION_DEV_OFF` | `lib/adult/moderation.ts` | - | docs/PRDs/reel-storyboard.md, docs/after-dark.md +1 |
-| `NEWSLETTER_TOWN` | `lib/newsletter-issue.ts` | show.yaml | docs/PRDs/heartsease-world.md, docs/newsletter.md |
+| `NEWSLETTER_TOWN` | `lib/newsletter-issue.ts` | show.yaml | docs/PRDs/heartsease-world.md, docs/history/roadmap-2026-12.md +1 |
 | `OPERATOR_PASS_ENABLED` | `lib/operator-pass.ts` | - | docs/agents/payments-and-money.md, docs/architecture.md +1 |
-| `OPERATOR_PASS_SALE` | `lib/operator-pass.ts` | - | README.md, REVENUE.md +6 |
-| `ORIGINALITY_CONCEPT` | `lib/originality-concept.ts` | show.yaml | BUILD.md, ROADMAP.md +2 |
+| `OPERATOR_PASS_SALE` | `lib/operator-pass.ts` | - | REVENUE.md, docs/PRDs/agent-world.md +6 |
+| `ORIGINALITY_CONCEPT` | `lib/originality-concept.ts` | show.yaml | BUILD.md, docs/audits/2026-10-21-audit.md +2 |
 | `PLATFORM_HOST_API` | `lib/http.ts` | - | docs/hosting.md |
 | `PRODUCER_PLANS` | `lib/night-plans.ts` | show.yaml | docs/date-quality.md, docs/hosting.md +1 |
 | `STORY_CHECK_FEATURE_REPAIRED` | `lib/story-check-gate.ts` | show.yaml | docs/story-check.md |
@@ -239,7 +239,7 @@ another name shows up as a value: its doc says how it defaults.
 | `AUDITION_TAPE_FREE_DAY_USD` | `lib/audition-tape-read.ts` | - | docs/audition-tapes.md, docs/costs.md |
 | `AUDITION_TAPE_FREE_MONTH_USD` | `lib/audition-tape-read.ts` | - | docs/audition-tapes.md, docs/costs.md |
 | `AUDITION_TAPE_MONTH_USD` | `lib/audition-tape-read.ts` | - | docs/audition-tapes.md, docs/costs.md |
-| `AUDITION_TAPES` | `lib/audition-tape-read.ts` | - | README.md, docs/audition-tapes.md |
+| `AUDITION_TAPES` | `lib/audition-tape-read.ts` | - | docs/audition-tapes.md, docs/screenshots/2026-11.md |
 | `BENCH_ALL_PER_DAY` | `lib/bench.ts` | - | docs/bench.md |
 | `BENCH_ALL_PER_HOUR` | `lib/bench.ts` | - | docs/bench.md |
 | `BING_SITE_VERIFICATION` | `lib/tracking.ts` | - | BUILD.md, docs/seo-and-tracking.md |
@@ -322,7 +322,7 @@ another name shows up as a value: its doc says how it defaults.
 | `FRONTIER_LLM_BASE_URL` | `lib/model.ts` | show.yaml | BUILD.md, docs/frontier.md +1 |
 | `FRONTIER_LLM_MODEL` | `lib/analytics.ts` +2 | show.yaml | BUILD.md, docs/frontier.md |
 | `FRONTIER_PASSWORD` | `lib/mcp/session.ts` +1 | show.yaml, app.yaml | BUILD.md, README.md +7 |
-| `GEO_HEADERS` | `lib/place.ts` | show.yaml | docs/agents/hosting-and-ops.md, docs/hosting.md +2 |
+| `GEO_HEADERS` | `lib/place.ts` | show.yaml | docs/PRDs/after-dark.md, docs/agents/hosting-and-ops.md +3 |
 | `GOOGLE_API_KEY` | `lib/model.ts` +3 | show.yaml | BUILD.md, README.md +8 |
 | `GOOGLE_OAUTH_CLIENT_ID` | `app/api/auth/google/start/route.ts` +1 | show.yaml | BUILD.md, docs/accounts-and-byok.md +1 |
 | `GOOGLE_OAUTH_CLIENT_SECRET` | `lib/auth.ts` | show.yaml | BUILD.md, docs/accounts-and-byok.md +1 |
@@ -336,7 +336,7 @@ another name shows up as a value: its doc says how it defaults.
 | `INDEXNOW_KEY` | `lib/indexnow.ts` | show.yaml | BUILD.md, docs/agents/growth-and-seo.md +2 |
 | `JOB_RUNNER` | `lib/ops-log.ts` | - | docs/hosting.md |
 | `KEY_ENCRYPTION_SECRET` | `lib/key-crypto.ts` | show.yaml, app.yaml | docs/PRDs/agent-world.md, docs/PRDs/connections.md +5 |
-| `LIFE_DAYS_PER_DAY` | `lib/life-days.ts` | show.yaml | docs/PRDs/cross-mode-memory.md |
+| `LIFE_DAYS_PER_DAY` | `lib/life-days.ts` | show.yaml | docs/PRDs/cross-mode-memory.md, docs/next-moves/prds/living-heartsease-town/04-f4-diaries.md |
 | `LIVE_FACE_BBOX_SHIFT` | `lib/live-face/index.ts` | - | docs/PRDs/digital-human.md |
 | `LIVE_FACE_ENDPOINT` | `lib/live-face/musetalk.ts` | show.yaml | docs/PRDs/digital-human.md, docs/companions.md |
 | `LIVE_FACE_PROVIDER` | `lib/face-kit.ts` +1 | show.yaml | docs/PRDs/digital-human.md, docs/agents/ai-and-media.md +4 |
@@ -391,7 +391,7 @@ another name shows up as a value: its doc says how it defaults.
 | `SEGPAY_TOKEN_PRICE_POINTS` | `lib/adult/billing-segpay.ts` | - | docs/after-dark.md |
 | `SESSION_SECRET` | `lib/account-recovery.ts` +15 | show.yaml, app.yaml | BUILD.md, docs/PRDs/connections.md +11 |
 | `SHARE_NEXT` | `lib/share-next.ts` | - | docs/hosting.md |
-| `SHOW_DAY_USD` | `lib/show-run.ts` | show.yaml | docs/agents/show-and-seasons.md, docs/shows-plan.md |
+| `SHOW_DAY_USD` | `lib/show-run.ts` | show.yaml | docs/agents/show-and-seasons.md, docs/next-moves/prds/show-formats-and-story-features/06-e6-season-abroad.md +1 |
 | `SIMLI_API_KEY` | `lib/live-face/compare.ts` +1 | show.yaml | docs/PRDs/digital-human.md, docs/companions.md +1 |
 | `SIMLI_BACKGROUND_ID` | `lib/live-face/index.ts` | - | **nowhere else** |
 | `SITE_URL` | `lib/ceremony-film.ts` +4 | show.yaml, app.yaml | LAUNCH-READY.md, docs/after-dark-hosting.md +3 |
@@ -422,8 +422,8 @@ another name shows up as a value: its doc says how it defaults.
 | `VEROTEL_SIGNATURE_KEY` | `lib/adult/billing-verotel.ts` | - | docs/after-dark.md |
 | `VITEST` | `lib/cutout.ts` +4 | - | **nowhere else** |
 | `VOICE_CARAMEL_TOKEN` | `lib/voice-engines.ts` | show.yaml | docs/companions.md |
-| `VOICE_CARAMEL_URL` | `lib/voice-engines.ts` | show.yaml | docs/agents/ai-and-media.md, docs/companions.md |
-| `VOICE_GEMINI` | `lib/voice.ts` | show.yaml | docs/companions.md |
+| `VOICE_CARAMEL_URL` | `lib/voice-engines.ts` | show.yaml | docs/agents/ai-and-media.md, docs/companions.md +2 |
+| `VOICE_GEMINI` | `lib/voice.ts` | show.yaml | docs/PRDs/connections.md, docs/companions.md |
 | `VOICE_GEMINI_MODEL` | `lib/voice-engines.ts` | show.yaml | docs/agents/ai-and-media.md, docs/companions.md |
 | `WATCH_ADMIN_TOKEN` | `app/api/watch-parties/templates/route.ts` +1 | show.yaml | BUILD.md, docs/agents/hosting-and-ops.md +2 |
 | `WORKERS_AI_KEY` | `lib/workers-ai.ts` | show.yaml | docs/PRDs/styles-and-storylines.md, docs/agents/ai-and-media.md +1 |

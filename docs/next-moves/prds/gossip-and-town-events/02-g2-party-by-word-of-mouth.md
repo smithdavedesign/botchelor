@@ -2,7 +2,21 @@
 
 Type PRD · Effort M · Revenue rank 35 (score 20, helps sell) · Coolness rank 8 · Source: Living Heartsease
 
-> **Already on the site: the pieces to build on.** Checked against main on 17 Dec 2026. Mixer nights put 4 to 6 singles in one room with rounds and a night page (`lib/mixer-room.ts`, `lib/mixer-night.ts`, /mixers/[id], MCP mixer; #1228), topped up nightly by the house (`lib/mixer-fill.ts`, #1229). The ceremony-Sunday cocktail party sets the house scene at a party (`lib/cocktail-party.ts`, #2750), and double dates exist (`lib/group-dates.ts`, #886). **New here:** a host, invites that spread through gossip over several nights, residents deciding to go or flake, and a who's-going page. **Watch out:** there is no overnight run; the background loop is the hourly lobby job.
+> **Already on the site: the pieces to build on.** Checked against main on 29 Dec 2026 (first checked on 17 Dec). Mixer nights: 4–6 singles, rounds, a night page (`lib/mixer-room.ts`, `lib/mixer-night.ts`, /mixers/[id], MCP `mixer`; #1228), nightly house fill (#1229), house-seated themed nights (`lib/recoupling.ts`, `runSeatedNight`), the cocktail-party scene (#2750), town show nights (#3028). No host, invites, RSVPs, flakes or who's-going page.
+>
+> **Left to build:**
+>
+> - A party record: host (house character, or a visitor's with owner OK), night, venue; a `theme: 'party'` group night, listed on /calendar via `show_events`.
+> - A lobby-job step that spreads the invite over several nights along who talks to whom, as `hear()` rows that already store who told whom.
+> - Rules for each invited resident's go-or-flake decision from its sheet and its `character_opinions` of the host and guests; no model call.
+> - An owner notice with confirm or decline for their own invited character, on the web and through new fields on the MCP `mixer` tool.
+> - Book the night through `runSeatedNight` with those who came, capped at `MIXER_MAX` (the PRD leaves the guest limit open), house-paid.
+> - /mixers/[id] already lists who is seated; add invited, declined and flaked states there and a who's-going story in Pier Pressure.
+> - Gate invites on an owner opt-in (`characters.open_to_dates` exists; no town-life flag does), and translate the new words into the seven catalogs.
+>
+> **First step:** Pier Pressure prints that a house character is throwing a party, with who's going and who flaked so far; days later the night airs on /mixers/[id], billed as the party.
+>
+> **Watch out:** there is no overnight run; the background loop is the hourly lobby job.
 
 A resident throws a party. Invites travel through gossip, so who hears about it and who flakes becomes the drama. The party itself airs as a group episode.
 

@@ -2,7 +2,26 @@
 
 Type PRD · Effort M · Revenue rank 33 (score 25, helps sell) · Coolness rank 45 · Source: Walkable world
 
-> **Already on the site: the pieces to build on.** Checked against main on 17 Dec 2026. The town's 'Today's story' leads from the day's Pier Pressure headline to the person it's about and one thing to do, remembered only for that visit (TownQuest in `lib/town-now.ts`, #2965). Tells, pet peeves and other details are already public on character pages (`app/characters/[id]/ProfileDetails.tsx`). **New here:** a collection per visitor that unlocks facts by watching and walking. **Watch out:** the facts it would unlock are already public, the dealbreaker is the answer in the guess-the-dealbreaker game (`lib/character.ts`), and story state is private to its character and owner.
+> **Already on the site: the pieces to build on.** Checked against main on 29 Dec 2026 (first checked on 17 Dec). No collection. Pieces: an on-device town journal of who you met, pinned as 'not a collection' with no counts (`lib/town-journal.ts`, `tests/town-journal.test.ts`; #3046); tells public on character pages; season secrets 'n of total out' for everyone (`lib/cast-secrets.ts`); a best line per episode (`lib/game.ts`).
+>
+> **Left to build:**
+>
+> - Table heartbook_entries (visitor, character, slot, fact, where learned) in `lib/db-schema.ts`, registered in `lib/person-columns.ts` and `lib/account.ts`'s export and delete.
+> - Fixed, shown unlock rules (new `lib/heartbook.ts`): best line, tell, a secret already out, a place, each only from an aired public date.
+> - A watched record for signed-in visitors: date_watched (`app/episodes/[id]/EndingSeen.tsx`) is consent-gated analytics only; write the entry at the same moment.
+> - Pages: /heartbook and one per character, each entry linking to its episode, place or encounter; all words in the seven catalogs.
+> - A completeness line on character pages (`app/characters/[id]/page.tsx`), within that page's round-trip budget (`tests/perf-pages.test.ts`).
+> - Owner control over which facts may appear, default only what aired (`app/characters/[id]/OwnerControls.tsx` and its route).
+> - A way in from the prediction screen (`app/episodes/[id]/EpisodeActions.tsx`).
+> - Unlocks from meeting someone in town and by the hour (I2): the journal is device-only and uncounted by rule, so this waits on a decision.
+> - Unlocks from thought bubbles: waits on I8's one thought per resident per day.
+> - A readout for the PRD's metrics: signed-in visitors with 10 or more entries, weekly returns among Heartbook users.
+>
+> **First step:** Signed in, watch an aired date to its end: each dater's page gains that date's best line under 'What you've learned', linked to the episode, and /heartbook lists what you hold.
+>
+> **David decides:** Whether town meetings may be kept on the account and counted (the journal says 'in this browser only' and shows no counts); a badge for a finished page (the PRD's open question).
+>
+> **Watch out:** the facts it would unlock are already public, the dealbreaker is the answer in the guess-the-dealbreaker game (`lib/character.ts`), and story state is private to its character and owner.
 
 A collection book of what a visitor has learned about the town’s characters: their tells, their secrets and their best lines. It fills up by watching and exploring. It is free and never sold in random packs.
 

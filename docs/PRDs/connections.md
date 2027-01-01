@@ -1,5 +1,10 @@
 # PRD: Connections (bring your own key, organised by what it's for)
 
+**Status (checked against the code, 2027-01-01):** shipped. M1, M2 and M3 are live (#743, #744, #745), and four jobs
+were added after them (`lib/connections-shared.ts` `JOBS`): After Dark pictures (#784), After Dark videos (#1244), live
+face clips (#1581) and voices (#3007, whose card shows only while `VOICE_GEMINI` is set, and `.do/show.yaml` leaves it
+unset). Not built: several keys for one provider, and image quality presets.
+
 _2026-10-23. David's request, from his phone: "thoughts on improving the ux of self service keys like a keys panel that allows
 the user to select a model for a purpose (images, text, free tier, ect) then they select the model and we encript the key and
 then add a icon and nice ui saying its set. Maybe even allowing to change tempature, set limits, ect. What do best in class
@@ -77,12 +82,15 @@ Bring-your-own-key (M16) works, but it's organised around keys, not around what 
 | **🌙 After Dark** (admins only, read-only) | Text, pictures, video and voice | Always the house's providers | none: nobody's own key reaches After Dark |
 | **After Dark pictures** (after_dark; only where After Dark is open) | Studio pictures of your own characters | Botchelor's models, for tokens | Venice, Replicate |
 | **After Dark videos** (after_dark_video; only where After Dark is open; 2026-11-01) | Videos of the night and clips: their keyframes and shots, with the video model you pick (Wan 3.0 on Venice, Wan 2.6 on Replicate recommended) | Botchelor's models, for tokens | Venice, Replicate |
+| **Live face clips** (live_face; 2026-11-14, #1581) | A lip-synced face for companion calls from a hosted model, on your own key. Today only the admin's renderer compare uses the key (`lib/live-face/compare.ts`) | Botchelor's own renderer | Replicate, fal.ai, D-ID |
+| **Voices** (voice; 2026-12-21, #3007; only while `VOICE_GEMINI` is on) | Your characters' voice notes in a Gemini voice you picked for them | Botchelor's own voices | Google |
 
-- **Voice** is left out: no voice path in the show takes a person's key (After Dark's voices run on the house's Venice or
-  Replicate key, `lib/adult/voice.ts`). It becomes a card the day one does.
-- **After Dark** is admin-only today and no user key reaches it (`lib/adult/settings.ts`: its keys are the house's, set on
-  its settings page). So its card shows only to a signed-in admin, never on a device that hasn't entered the After Dark PIN,
-  and it's read-only: the house providers' status, with a link to the providers view.
+- **Voice** was left out at first: no voice path in the show took a person's key. Since #3007 one does (`lib/voice.ts`,
+  `lib/voice-engines.ts` `geminiVoice`), so it is the Voices card above.
+- **🌙 After Dark**, the house's card: After Dark's scenes run on the house's keys (`lib/adult/settings.ts`, set on its
+  settings page), and no user key writes them. So this card shows only to a signed-in admin, never on a device that
+  hasn't entered the After Dark PIN, and it's read-only: the house providers' status, with a link to the providers view.
+  A person's own key reaches After Dark only through the two jobs above, for pictures (#784) and videos (#1244).
 - **After Dark videos** (`lib/adult/reels.ts` reelMedia): with a key here, every video and clip runs on it, free of tokens,
   its keyframes too, and nothing falls back to the house's keys; shots are collected and stopped with it, and each landed
   shot goes on the card's meter as an estimate (`ownShotUsd`). A paused key (over its cap, or refused) stops the video
@@ -237,6 +245,7 @@ user_connections (
   verified_at, last_used_at, last_error, last_error_kind, last_error_at, created_at, updated_at,
   primary key (user_id, provider))
 -- M1. What each job runs on: at most one key per job, and its model (null: the provider's recommended one).
+-- The job list has grown since: lib/connections-shared.ts JOBS, and the check in lib/db-schema.ts.
 user_connection_jobs (
   user_id, job text check (job in ('text','image','video')), provider, model text,
   -- M2: preset text, temperature real, frequency_penalty real, presence_penalty real
@@ -353,7 +362,7 @@ sent, kept an hour per instance) and `modelsFor`; each key's own list kept with 
 
 ### M3: caps, usage, fallback and alerts
 
-**Shipped** (the M3 PR). What it built, in short:
+**Shipped** in #745 (2026-10-23). What it built, in short:
 - `user_connection_usage`: what each job spent each UTC month, with the call count, the tokens, how many calls were estimated
   or couldn't be priced, and when its 80% and cap notices went.
 - `lib/keys.ts personalModel`: every call on a person's text key goes through it. It counts the call's cost, sends the
@@ -386,6 +395,16 @@ sent, kept an hour per instance) and `modelsFor`; each key's own list kept with 
 - Tests: the accounting (reported and estimated cost, the month boundary), the cap, the 80% notice (once a month, email when
   opted in), fallback and pause for each job, and the notices' words.
 
+### Since M3
+
+Added to Connections after the three milestones, each in the jobs table above:
+
+- **After Dark pictures** on a person's own Venice or Replicate key (#784, 2026-10-24).
+- **The free model stands in for texts** when a key can't write (#955, 2026-10-29; the `STAND_IN_TEXTS` line in M3).
+- **After Dark videos** on a person's own key, with the video model they pick (#1244, 2026-11-02).
+- **Live face clips**, with fal.ai and D-ID as new providers (#1581, 2026-11-14).
+- **Voices**, a Google key for Gemini voices (#3007, 2026-12-21).
+
 ## Screenshots
 
 Taken with `npm run screenshots:connections` (real browser, stubbed providers, fake keys; `CHROMIUM_PATH` needed):
@@ -405,8 +424,17 @@ Taken with `npm run screenshots:connections` (real browser, stubbed providers, f
 
 ## Not now
 
-- Several keys for one provider (Zapier's "accounts"): one key per provider covers every job today.
-- After Dark on people's own keys: it's admin-only and on the house's keys (`docs/after-dark.md`).
-- Voice: no user-key voice path exists.
+As written on 2026-10-23, with what has changed since (checked 2027-01-01):
+
+- Several keys for one provider (Zapier's "accounts"): one key per provider covers every job today. Still so
+  (`user_connections`' key is the account and the provider).
+- After Dark on people's own keys: it's admin-only and on the house's keys (`docs/after-dark.md`). Built since for
+  pictures and videos: the After Dark pictures job (`lib/adult/studio.ts`, #784) and the After Dark videos job
+  (`lib/adult/reels.ts` `reelMedia`, #1244). Scenes still run on the house's keys.
+- Voice: no user-key voice path exists. Built since: the Voices job, a Google key for Gemini voices (`lib/voice.ts`,
+  #3007).
 - Image quality presets (OpenAI's low / medium / high): not without checking `gpt-image-2` takes them on a real key.
-- fal and Replicate keys for people: stored before (M16) but never wired; Connections doesn't offer them.
+  Still not built.
+- fal and Replicate keys for people: stored before (M16) but never wired; Connections doesn't offer them. Offered
+  since: Replicate for After Dark pictures and videos (#784, #1244) and for live face clips, and fal.ai and D-ID for
+  live face clips (#1581).

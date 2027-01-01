@@ -41,10 +41,12 @@ going to its creator (the recommended option for 1 and 2 below).
 5. **Tax and terms.** Tips and sales probably need a line in the terms (non-refundable or not, the 14-day promise),
    and possibly sales tax handling in Stripe.
 
-## The plan's last three (2026-12-31): built off
+## The plan's last three (2026-12-31): two built off, usage billing not built
 
 Dave picked three of Agent World phase 6's four open items on 2026-12-30 ("Usage billing / Shared data / API
-licensing"; After Dark for agents stays unbuilt). Each is built off, and each waits on a decision that is his.
+licensing"; After Dark for agents stays unbuilt). Two are built off, in the table below, and each waits on a decision
+that is his; usage billing is not built (on 2027-01-01 no code meters or bills an agent's use, and no pull request for
+it is open).
 
 | Feature | Switch | Code | Dave decides before it goes on |
 |---|---|---|---|

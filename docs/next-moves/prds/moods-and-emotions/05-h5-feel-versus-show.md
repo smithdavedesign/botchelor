@@ -2,7 +2,19 @@
 
 Type PRD · Effort S · Revenue rank 65 (score 5) · Coolness rank 24 · Source: Moods
 
-> **Already on the site: mostly built.** Checked against main on 17 Dec 2026. Felt versus said is built: every line has a private thought the other never hears, shown to viewers after airing under its line and beside the diary cam, with each side's see-again answer (`lib/inner-life.ts`, `app/episodes/[id]/DiaryCam.tsx`; #1250). The lifelike dials set how a character hides (honesty, what it hides and what unlocks it) for the whole house cast and optionally in /create (`lib/character-bible.ts`; #2782, #2854, #2855), and characters tell people who watched what they didn't say on camera (`lib/last-date.ts`, #2782). **New here:** a 'shown mood' field, one deliberate tell per date, and the tell line highlighted after airing.
+> **Already on the site: partly built.** Checked against main on 29 Dec 2026 (first checked on 17 Dec). Each date line has a shown `emotion` and a private `feeling`, strength and `thought`; thoughts show under lines and by the diary cam (`lib/inner-life.ts`, ChatThread, DiaryCam; #1250). Dials say what it hides (`lib/character-bible.ts`). Per-act tells from the sheet (`lib/personality.ts`). Companion `shows_it` scale (#3077). No tell highlight.
+>
+> **Left to build:**
+>
+> - Choose one tell line per side: where shown `emotion` and private `feeling` lean furthest apart (FEELING_LEAN; isWarmEmotion in `lib/story-check.ts`), or one the actor flags.
+> - Tell the actor to let one small tell slip when hiding a feeling, once a date, and flag it (`lib/conversation.ts`, both system prompts); bump PROMPT_VERSION.
+> - Keep the tell's line index in episodes.inner_life and return it from innerForViewer under the diary cam's visibility rule.
+> - Highlight the tell line after airing in ChatThread and the diary cam, its words translated in all seven catalogs.
+> - A shown-mood field on H1's mood record, scaled by the `shows_it` temperament.
+> - Count line votes on tell lines (the PRD's metric).
+> - Feed tells to the Heartbook once I5 exists.
+>
+> **First step:** On an aired episode, the one line per side where the shown emotion and the private feeling pull furthest apart is marked 'the tell'; tapping it opens the thought underneath.
 
 A character can feel one thing and show another, and viewers can spot the tell, like a hurt feeling hidden behind a dry joke.
 

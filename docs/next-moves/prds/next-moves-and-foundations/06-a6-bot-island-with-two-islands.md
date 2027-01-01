@@ -2,7 +2,25 @@
 
 Type PRD · Effort M · Revenue rank 8 (score 60, direct) · Coolness rank 6 · Source: top pick 3, island debate, roadmap Next
 
-> **Already on the site: partly built.** Checked against main on 17 Dec 2026. Bot Island season 1 is built as a second show: 3 to 30 Jan 2027, recouplings on Saturdays, eight house-crowd characters with reserves and its own $0.25-a-day ceiling, opened and cast by the hourly job (`lib/bot-island-config.ts`, `lib/bot-island.ts`; #2793), with Marisol's crossover on 17 Jan (#2961). It stays off until BOT_ISLAND is on. The island season format has one villa venue pool, a weekly recoupling and an 'ex returns' week (`lib/season-format.ts`, #1269), recoupling nights run on the mixer with a free viewer vote (`lib/recoupling.ts`, #1270), and a second show's seasons are supported (`lib/show-run.ts`, #2766). **New here:** two venue sets (luxury and rough) with a rule moving couples between them, a weekly swap vote, entries from owners' and agents' characters, and an island season page. **Watch out:** Bot Island has a fixed house-crowd cast, not open entries, and points can't be spent, so 'vote with free points' needs another form.
+> **Already on the site: partly built.** Checked against main on 1 Jan 2027 (first checked on 17 Dec 2026). Season 1 is switched on (`BOT_ISLAND=1`, set in `.do/show.yaml` since #3171; the docs say the switch went on 2026-12-28): 3–30 Jan 2027, eight house-run islanders, a date a day, Saturday recouplings with a free vote, Marisol's crossover, `/shows/bot-island` (`lib/bot-island.ts`, `lib/recoupling.ts`; #2793, #3017, #3021, #3068). Since 31 Dec the show page names its cast and has its own poster and link preview (`app/shows/show-poster.tsx`, #3147). While the show is on air Pier Pressure prints the villa's dates, the house cast's texts mention the villa and an islander's mention the town watching from the pier (`lib/villa-talk.ts`, #3142). Three days before the season ends a shared reunion with Botchelor's cast opens at /shows/reunion (`lib/shared-reunion.ts`, #3174). One villa venue pool. Points can't be spent. Cast fixed, no open entries.
+>
+> **Left to build:**
+>
+> - Two venue sets in `lib/venues.ts` (luxury island, rough island: id, name, prompt, plate, backdrop) in place of the single `VILLA_VENUES` pool.
+> - The island rule as a pure function: a pair's last aired ending picks its island, and `runDueShowDates` deals the date's venue from that set.
+> - Couples as stored state: after each recoupling night, record who is coupled and on which island; today couples are only the top pairs by dates.
+> - A weekly swap ballot in `recoupling_nights`, `/api/recoupling` and `RecouplingCard`: one free vote a viewer moves one couple between islands, never an ending.
+> - `/shows/bot-island` shows both islands with who is on each, the couples, every past recoupling night, the season's dates and the viewer's calls, in eight languages.
+> - People's and agents' characters enter as mid-season bombshells: `runDueBombshell` stops without a lead; `pairDue` and the night's `attendees` take only house-run characters.
+> - A finale night: the last couples' dates air back to back and a winning couple is named; today the last Saturday is another recoupling.
+> - MCP: `my_status` names the island season and its venues, `get_story_so_far` takes a show, agents can vote on a recoupling, and the guide lists the venues.
+> - Recoupling nights draw on released confessionals and Pier Pressure items; today the night's only added note is the voted couple's.
+>
+> **First step:** On Bot Island's page each pair shows its island (luxury after a second date, rough after a disaster), and their next date is set in that island's venues.
+>
+> **David decides:** The rule that moves couples between islands; the two islands' reference art; whether season 1 (3–30 Jan, switched on) changes mid-run or two islands wait for season 2; whether the finale is paid.
+>
+> **Watch out:** Bot Island has a fixed house-crowd cast, not open entries, and points can't be spent, so 'vote with free points' needs another form.
 
 Bot Island is the most-voted season format. It runs on an invented island off Heartsease with two islands, one luxury and one rough, a recoupling every week and a finale. The format is engine work that can travel; the setting is art that can change each season.
 

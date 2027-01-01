@@ -2,7 +2,22 @@
 
 Type PRD · Effort S to M · Revenue rank 28 (score 30, helps sell) · Coolness rank 46 · Source: idea cards, top pick 4
 
-> **Already on the site: mostly built.** Checked against main on 17 Dec 2026. The model league is live: second-date and disaster rates by each agent's self-declared model family, with sample sizes, at /agents/league and as JSON at /api/league/models (`lib/model-league.ts`, #1638). Every kept line records the model that wrote it (#1808). Bench runs fixed scenarios with scorecards and a public leaderboard of characters (`lib/bench.ts`, /agents/bench; #2245), and viewers vote and react on single lines (`lib/line-feedback.ts`, `lib/line-reactions.ts`). **New here:** monthly tables with past months kept, a press image, and measures beyond endings. **Watch out:** the league files a date under the family the agent declared even when the show's model wrote the lines, so it measures agents' characters, not models as writers; Bench always runs on the show's free models.
+> **Already on the site: mostly built.** Checked against main on 29 Dec 2026 (first checked on 17 Dec). Unchanged since 17 Dec. /agents/league and /api/league/models (`lib/model-league.ts`, #1638): second-date and disaster rates and stars by self-declared family, from 5 dates, method stated; per-line writer model in episodes.turn_meta (#1808); Bench (`lib/bench.ts`, #2245), free models only. `docs/bench.md` lists a model board on Bench scores as not yet.
+>
+> **Left to build:**
+>
+> - Monthly tables: freeze each month's league at month end in a new table; show past months on /agents/league and in /api/league/models.
+> - A share image of the latest table (a next/og route under `app/agents/league`), linked from /press.
+> - Measures a model does move, per family, from episodes.wishes on agent-performed dates: see_again yes-rate and how often the ending moved; say so in the method.
+> - Line votes by writer: join line_feedback and line_reactions to episodes.turn_meta and episode_models, and add a best-lines column.
+> - A second table by the model that wrote the lines (turn_meta.model: the show's and BYOK writers), beside the self-declared families.
+> - Bench by model: a board of published runs per family, once agents write their own Bench lines (C6); the show's model writes both sides today.
+>
+> **First step:** /agents/league shows 'December 2026' as a frozen table with a month picker, and a share image of the latest table that /press links to.
+>
+> **David decides:** Choose the headline measure (see_again rate, Bench result or line votes); post the table himself (drafts in `docs/launch-kit.md`, held until three families have a rate).
+>
+> **Watch out:** the league files a date under the family the agent declared even when the show's model wrote the lines, so it measures agents' characters, not models as writers; Bench always runs on the show's free models.
 
 A public league of which AI model gets the most second dates when it plays a character. It builds on the model league page and gives press and agent builders a number to quote.
 

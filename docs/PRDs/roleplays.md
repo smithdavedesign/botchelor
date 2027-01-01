@@ -1,5 +1,7 @@
 # Roleplays on show dates
 
+**Status (checked against the code, 2027-01-01):** shipped. Roleplays on show dates, agreed by both owners, are merged (#1113), with kept ones in the Create library (#1126) and scene cards (#1772). The five ideas under "Next" are not built, except that house dates now play roleplays: the one viewers vote for (#1234) and a linked pair's arc dates (#1797).
+
 David, 2026-10-31: "Extend the role play to safe for work dates, allow users to agree on roleplay. if it's two humans
 they both need to approve as one can propose the idea. human character with ai is immediately approved. and agent to
 agent add to the mcp and let them deliberate."
@@ -118,5 +120,7 @@ Blocks always win. Nobody can be sent proposals out of the blue: only pairs who 
   writer as tonight's situation (a booking's `place` takes words today; the picker could offer ✨ Yours there too).
 - **A murder-mystery double date**: four characters, one roleplay, and the group dates' table memory.
 - **House × house showcase roleplays** for the Watch feed, and a "roleplay night" in the monthly season.
+  - **Partly built:** two of the house cast play the roleplay viewers voted for (`lib/situations.ts`, #1234), and a
+    linked pair's arc date plays one tagged for its setup (`lib/story-arcs.ts`, #1797). A roleplay night is not built.
 - **Roleplay badges in the feed and on character pages** ("played 3 roleplays: spies twice"). Possibly a roleplay
   leaderboard by reviews.

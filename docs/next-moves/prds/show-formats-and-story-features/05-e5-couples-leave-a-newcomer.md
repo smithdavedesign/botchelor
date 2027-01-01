@@ -2,7 +2,18 @@
 
 Type PRD · Effort S to M · Revenue rank 43 (score 15, helps sell) · Coolness rank 17 · Source: Living Heartsease
 
-> **Already on the site: the pieces to build on.** Checked against main on 17 Dec 2026. The show already writes two new house characters a month from the 20th, reviewed on /admin/season (`lib/season-gen.ts`, #307), one of them linked to a returning cast member as a rival, ex or friend (#1797). Relationship stages run to married (`lib/relationship-stages.ts`, #1694), and the 'New voices' twist week puts a newcomer on every house date (`lib/season-format.ts`). **New here:** a newcomer triggered by a lasting couple, both owners approving the link, and an intro episode.
+> **Already on the site: the pieces to build on.** Checked against main on 29 Dec 2026 (first checked on 17 Dec). `lib/season-gen.ts` writes two house newcomers a month from the 20th, reviewed on /admin/season (#307), one linked to a returning cast member as rival, ex, fake partner or best friend (`lib/character-links.ts`, #1797). Stages run to married (`lib/relationship-stages.ts`, #1694). Newcomer twist weeks exist (`lib/season-format.ts`). No couple trigger, owner approval or intro episode.
+>
+> **Left to build:**
+>
+> - Pick the lasting stage (`lib/relationship-stages.ts` STAGE_RUNS; C1's bonus isn't built) and, on that step up in refreshAndAnnounce, store a newcomer offer.
+> - Couple brief in `lib/season-gen.ts`: draftCharacter with the couple as the circle's `knows` (sibling, old friend exist as relations), the couple's sheets untouched.
+> - Offer on /admin/season when a couple reaches the mark, beside the monthly candidates.
+> - Visitors' couple: the show proposes the newcomer's tie to each owner through `lib/social/declare.ts` proposals (notice, yes/no exist); the newcomer waits for both.
+> - Intro episode where the newcomer meets the couple: a new three-person format, or the chaperone slot of meet_the_parents (`lib/formats.ts`).
+> - Any memory the couple gains arrives as a suggestion the owner approves (needs A3's suggested status, not built).
+>
+> **First step:** On /admin/season, a house couple that has moved in together gets an offered newcomer written as their friend; once approved, the newcomer's public page names the couple among the people they know.
 
 When a couple lasts, it inspires a new Botchelor original: a friend, a sibling or someone they set up, who joins the cast with a story tied to the couple.
 

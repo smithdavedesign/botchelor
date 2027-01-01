@@ -1,5 +1,10 @@
 # Cross-mode memory: one mind, walled rooms
 
+**Status (checked against the code, 2027-01-01):** mostly shipped. P0, P1, P1b, P2, P3 and P4 are in the code (#2186,
+#2189, #2191, #2193, #2195, #2197), and After Dark's own room of the memory is written for each viewer
+(`lib/adult/episodes.ts`, #2455, #2457). Not built: P0b (nothing in `lib/adult/` calls an embedding model), and no
+persona extension has shipped (`lib/persona-ext/index.ts` `EXTENSIONS` is empty).
+
 The full PRD, with the audit of what each mode remembers today, is the Claude Doc
 "PRD: Cross-Mode Memory Bridge (Botchelor)" (https://claude.ai/artifact/Y7iEyqKm5nFwRCiP38YWTM), written 2026-11-26.
 This file is the repo's summary and the record of what has shipped.
@@ -30,13 +35,13 @@ to `lib/persona-ext/`.
 
 | Phase | What | Status |
 |---|---|---|
-| P0 | Embeddings and hybrid recall for companion facts, importance on each fact | **Shipped** (see below) |
-| P0b | The same for Step in's facts, on an embedding provider cleared for After Dark data | Next: needs a privacy review, adult data doesn't go to Google |
-| P1 | Shared memory with the room wall, writers, recall in the maker's companion thread, nightly chapters, owner-thread talks feeding lessons | **Shipped** (see below) |
-| P1b | Dates, texts, After Dark nights and Step in read the shared memory; Step in knows the viewer's show facts | **Shipped** (see below) |
-| P2 | Life record, field registry, persona fields with no code, MCP memory and life tools | **Shipped** (see below) |
-| P3 | Goals, the first life room ("a day in their life"), trait growth v2 | **Shipped** (see below) |
-| P4 | `request_feature`, the governance agent, `lib/persona-ext/`, the factory hookup | **Shipped** (see below, and [../persona-ext.md](../persona-ext.md)) |
+| P0 | Embeddings and hybrid recall for companion facts, importance on each fact | **Shipped** (#2186, see below) |
+| P0b | The same for Step in's facts, on an embedding provider cleared for After Dark data | Next: needs a privacy review, adult data doesn't go to Google. Still not built on 2027-01-01 |
+| P1 | Shared memory with the room wall, writers, recall in the maker's companion thread, nightly chapters, owner-thread talks feeding lessons | **Shipped** (#2189, see below) |
+| P1b | Dates, texts, After Dark nights and Step in read the shared memory; Step in knows the viewer's show facts | **Shipped** (#2191, see below) |
+| P2 | Life record, field registry, persona fields with no code, MCP memory and life tools | **Shipped** (#2193, see below) |
+| P3 | Goals, the first life room ("a day in their life"), trait growth v2 | **Shipped** (#2195, see below) |
+| P4 | `request_feature`, the governance agent, `lib/persona-ext/`, the factory hookup | **Shipped** (#2197, see below, and [../persona-ext.md](../persona-ext.md)) |
 
 ## P0 as shipped (2026-11-26)
 
@@ -53,8 +58,10 @@ to `lib/persona-ext/`.
 - **`character_episodes`** (`lib/character-memories.ts`): one row per memory with `room` (`sfw` / `adult`),
   `visibility` (`public` / `owner` / `self`), source and ref (one row each, so a writer syncs its own), importance,
   embedding, `folded_into` / `folded_from`. Every reader selects `room = 'sfw'` in its own SQL and no function takes
-  the room as an argument. Every SFW row passes the show's text check before it's kept. Nothing writes the adult room
-  yet.
+  the room as an argument. Every SFW row passes the show's text check before it's kept. Nothing wrote the adult room
+  then. Since 2026-12-02 After Dark does (`lib/adult/episodes.ts`, #2455, #2457): a night's recap, a pair's facts and a
+  Step in scene's line, each row `room = 'adult'`, `visibility = 'self'` and tied to the one viewer, read only by that
+  viewer's next nights and Step in scenes.
 - **Writers:** aired date reflections (`updateCharacterMemory`, kept past the learned layer's three, a forgotten one
   removed); After Dark's PG note per pair (`rememberAfterDark`, and in step with the owner's edit, a rewind and a
   delete: "they spent the night together"); the rolling notes of the maker's own companion thread.
@@ -68,8 +75,9 @@ to `lib/persona-ext/`.
   thread; in the account export without embeddings.
 - `MEMORY_EPISODES=0` turns it all off.
 
-Not yet: dates and texts between characters reading it (they keep their own memory paths today), Step in and the
-adult room, the SFW→After Dark opt-in.
+Not yet, on 2026-11-26: dates and texts between characters reading it (they keep their own memory paths today), Step in
+and the adult room, the SFW→After Dark opt-in. Since then: dates, texts and Step in read it (P1b, below), the adult room
+is written (`lib/adult/episodes.ts`, #2455), and the opt-in was dropped (decision 1).
 
 ## P1b as shipped (2026-11-26)
 
@@ -167,4 +175,5 @@ The whole flow is in [docs/persona-ext.md](../persona-ext.md).
   - The engine never reads an extension.
 - **The page** shows each live extension with the owner's form, and the owner's asks with where each stands. MCP is
   2.58.0, and `character_life read` lists the extensions and the asks.
-- No extension has shipped yet: the first comes from the first approved ask.
+- No extension has shipped yet: the first comes from the first approved ask. Still none on 2027-01-01 (`EXTENSIONS` in
+  `lib/persona-ext/index.ts` is empty).

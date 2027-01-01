@@ -1,11 +1,14 @@
 # Digital humans: bringing a character's face to life on a call
 
-**Status:** Tier 0 built and live (#1529, 2026-11-13). Tier 1 has two renderers behind `LIVE_FACE_PROVIDER`, both
-off by default: Simli's adapter (built 2026-11-13; its faces need a paid plan, which David hasn't taken) and **our own
-renderer, MuseTalk on Runpod** ([Tier 1b](#tier-1b-our-own-renderer-musetalk-on-runpod-serverless), built the same
-day after David asked for a pay-as-you-go way and proved on a rented GPU with Juniper's loop), **live on botchelor.com
-for admins since 2026-11-14** (#1544, #1566; a real admin call with Juniper returned lip-synced clips on desktop and
-phone, screenshots at the top of the README). The GPT-written proposal this answers is
+**Status (checked against the code, 2027-01-01):** mostly shipped. Tier 0 is what a call shows: the kit's portrait and
+loop play the whole call (#1529, #2077; `lib/face-kit.ts`, `app/companion/[id]/LiveFace.tsx`), and After Dark's Step in
+call shows the same loop (#2079). The lip-sync renderers are in the code behind `LIVE_FACE_PROVIDER`, off unless it is
+set: Simli's adapter (built 2026-11-13; its faces need a paid plan, which David hasn't taken), our own renderer,
+MuseTalk on Runpod ([Tier 1b](#tier-1b-our-own-renderer-musetalk-on-runpod-serverless); on botchelor.com for admins
+from 2026-11-14, #1544, #1566), Ditto with streamed clauses (#1598), and the renderer compare with its key job (#1581).
+Not built: a Simli face on a person's own key, a daily cap on face minutes (`LIVE_FACE_MAX_MINUTES_DAY` is read
+nowhere), and faces on show dates. The live value of `LIVE_FACE_PROVIDER` was not read: this page records `off` since
+2026-11-23, and `.do/show.yaml` lists `musetalk:admins`. The GPT-written proposal this answers is
 `Botchelor_Digital_Human_Engine_PRD.docx` beside this file; this page is the review of it and what we're doing
 instead, in order of value per dollar.
 
@@ -111,7 +114,9 @@ costs down let's just have a loop of the character like a gif."
   swapped for a mouth, ever. That they're talking is shown by the ring around the face, which swells with how loud
   their voice is right now (`app/stage/useVoiceRing.ts`, `voiceRing` in `lib/face-kit-shared.ts`; the slow pulse
   stays for a voice that can't be measured, the device's own). Costs nothing a minute, looks the same on the first
-  reply as the tenth, and has no provider's terms in it, so After Dark's calls can use the same face.
+  reply as the tenth, and has no provider's terms in it, so After Dark's calls can use the same face. They do since
+  #2079 (2026-11-23): Step in's call shows `LiveFace` with the kit's loop
+  (`app/after-dark/step-in/[id]/StepInCall.tsx`).
 - **A kit is two parts now:** the portrait and the loop, about 5–8¢ (was ~29¢ with the six mouth and look stills).
   Kits drawn before keep those rows (`RETIRED_STILLS`); nothing shows or redraws them.
 - **The loop has to actually land (found on the live check, 2026-11-22).** With the face fixed, a call as the audit
@@ -203,6 +208,12 @@ The plan, with those in:
    Simli join `/admin/spend`'s provider readings; a daily cap `LIVE_FACE_MAX_MINUTES_DAY`; rollout like
    `COMPANION_LIVE` (admins first).
 6. **Proof:** Playwright screenshots of a live call with a moving face, desktop and phone, in `docs/screenshots/`.
+
+_Checked 2027-01-01:_ of this plan, the adapter and the client are built (`lib/live-face/simli.ts`, with the registry in
+`lib/live-face/index.ts`, not a `provider.ts`; `LiveFace.tsx`), and a call keeps `face_provider` and `face_seconds`
+(`companion_live_calls`). Not in the code: `face_usd_est`, the daily cap `LIVE_FACE_MAX_MINUTES_DAY`, and Deepgram or
+Simli among the spend readings (`lib/spend.ts`). This page has no record of the Simli plan or the spike; the renderers
+that were proved are MuseTalk and Ditto, below.
 
 ## Tier 1b: our own renderer (MuseTalk on Runpod Serverless)
 
@@ -340,7 +351,8 @@ a bad one, nothing spent); D-ID's is its credits endpoint. Nobody but admins see
 **A person's renderer for their own calls** (`user_live_face`, `/api/me/live-face`, the "Your calls" box on the compare page):
 auto (the server's), MuseTalk clips, or the Simli stream, honoured by `liveFaceSession` and `liveFaceClips` when that
 renderer has a ready face for the character and a key. A Simli face on a person's own key is the next step (faces are per
-account at Simli).
+account at Simli). Not built on 2027-01-01: Simli runs on the house's `SIMLI_API_KEY` only (`lib/live-face/index.ts`
+`simliKey`).
 
 **Vendors read for an 18+ platform (2026-11-14, scratchpad `vendor-terms.md`):** LemonSlice is the one real-time vendor whose
 terms fit (no adult, dating or 18+ clause; avatars "of a person or character"; your own PCM in over WebSocket, video into your
@@ -436,7 +448,8 @@ carries their URLs; the browser loops the idle in place of the kit's Wan loop an
 goes in (seven times in ten, never twice within 3.5 s) and a tilt as the reply is thought about (half the rest). Every
 join is now still-to-still from one renderer. And each clause is spoken in an expression bank picked from its words
 (`emoFor`: a laugh or warmth happy, a gasp surprise, sorrow sad, else neutral), passed to the worker as `emo`; a
-writer's own cue on companion lines is the next refinement.
+writer's own cue on companion lines is the next refinement (not built on 2027-01-01: `lib/live-face-shared.ts` still
+reads the line's words only).
 
 **Latency:** a clause's clip arrives roughly two seconds after its voice (render ≈ frames at 50 fps + encode); the
 browser holds the voice for it (measured above: the first clip and the first words start together). Simli is nearer one second end to end. If the hold reads as a pause, the next steps
@@ -554,6 +567,9 @@ the character, memory, voice orchestration and animation state; keep the rendere
    speaking → reactions within 0–4 s of what they said (their R-DGG analysis). Item 1's nod-on-sentence and
    tilt-on-thinking are the first two of these; the next are a brow or small nod on the person's emphasis and pauses
    while they speak (the browser has their VAD and level already), then the same from the streaming worker (item 2).
+   *Built 2026-11-15 (#1617):* a brow raise as the person starts talking and a nod at a pause once they have talked a
+   while (`app/companion/[id]/CompanionCall.tsx` `heardWords`; the clip is `brow` in `lib/live-face/ditto-clips.ts`).
+   Like the nod and the tilt, they play only while Ditto is the renderer.
 4. **LAM spike for the theater stage: cancelled on licence (2026-11-14).** Alibaba's one-shot Gaussian head would
    have given the browser a face to render for free with real transparency and a camera, but the weights in the repo
    are CC BY-NC 4.0 (`LICENSE_WEIGHT`; the HF card contradicts it and a June question about commercial use has no
@@ -611,8 +627,9 @@ those cards back in.
 (`ditto:admins`), so no visitor could have it at any price. It is now a Companion Plan perk: `LIVE_FACE_PROVIDER=
 ditto:plan` gives it to admins and plan members, a non-member's call screen offers the plan instead, and the plan page
 and `/pricing` list it. No separate charge: it rides on the call's minutes (20 a month in the plan, then 1 token for
-10). At ~1.3¢ of GPU a face minute plus ~2¢ for the voice, a call minute costs ~3.3¢ against ~7¢ sold, so the face
-needs no price of its own; a non-member's call never wakes a worker.
+10; 40 a month since #2751, `lib/companion-shared.ts` `COMPANION_EXTRAS`). At ~1.3¢ of GPU a face minute plus ~2¢
+for the voice, a call minute costs ~3.3¢ against ~7¢ sold, so the face needs no price of its own; a non-member's
+call never wakes a worker.
 
 ### With our own hardware (when users pick up; David moves the system then)
 

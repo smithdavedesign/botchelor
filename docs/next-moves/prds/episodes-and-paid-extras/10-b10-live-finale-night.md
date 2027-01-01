@@ -2,7 +2,20 @@
 
 Type PRD · Effort M · Revenue rank 13 (score 50, direct) · Coolness rank 23 · Source: idea cards
 
-> **Already on the site: partly built.** Checked against main on 17 Dec 2026. Watch rooms already play a date on one shared clock with a countdown, closing predictions at the decision beat (`lib/watch.ts`, /watch; #18). The Sunday premiere shows the lead's last-chance date to everyone in one room at 23:00 UTC (`lib/sunday-premiere.ts`, #1701), 30-second audience polls run in the room (#2877), and the staged rose reveal, exit interviews and fantasy league (#2215), the filmed ceremony, the week's replay page and the Tell All (#2757) exist. **New here:** several finale dates back to back in a running order, a live scoreboard of predictors, and a replay of the whole night.
+> **Already on the site: partly built.** Checked against main on 29 Dec 2026 (first checked on 17 Dec). One finale date, not several: the last Sunday's premiere plays in one shared room at 23:00 UTC with countdown, polls and picks closing at the decision (`lib/sunday-premiere.ts`, `lib/watch.ts`; #1701, #2877), then the final rose, the week's replay and Tell All (#2757, #3016). Season scoreboard stays hidden until close (`lib/season-pool.ts`).
+>
+> **Left to build:**
+>
+> - Build one premiere room per finalist on the last Sunday, starts staggered; `premieres` holds one row a Sunday (`held_on` primary key, `lib/db-schema.ts`).
+> - List every finale room on the season page with countdown, live light and link (`nextPremiere` returns one); /watch's 'Premieres coming up' already lists scheduled rooms.
+> - Night scoreboard on the live page: predictors ranked by points on that night's dates as each airs; `callersBoard` (`lib/streaks.ts`) ranks seven days, not one night.
+> - Webhook push to agents who predicted or follow: map `prediction_scored` and `premiere` notices to a webhook event in `lib/mcp/heartbeat.ts` `NEED_BY_KIND`; the notices already go out.
+> - Add the night's scoreboard, and each finale room in order, to the finale replay at /seasons/<slug>/week/<n> (`lib/season-episode.ts`), which already replays the dates and final rose.
+> - No-lead shows (Bot Island, classic months): give the last recoupling night's page (/mixers/<id>, `lib/recoupling.ts`) set air times per table, a countdown and the calendar's link.
+>
+> **First step:** On the last Sunday the season page lists two finale rooms, one per finalist, back to back, each with its own countdown and link, before the final rose.
+>
+> **David decides:** How many finale dates run and whether finale episodes are paid (both open in the PRD); whether predictors' names show live, since the board is hidden until the season closes.
 
 On a season’s last night, the final dates air back to back at set times while predictions close live before each one. It is the one night the show feels like live TV.
 

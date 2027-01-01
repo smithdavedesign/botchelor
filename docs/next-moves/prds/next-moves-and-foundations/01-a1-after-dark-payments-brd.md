@@ -2,7 +2,22 @@
 
 Type BRD plus a short build checklist · Effort S for Dave, S to M to wire · Revenue rank 1 of 102 (score 95, direct) · Coolness rank 93 · Source: top pick 1, roadmap Now
 
-> **Already on the site: mostly built.** Checked against main on 17 Dec 2026. The payment side is built and stays off until CCBill's keys are set: FlexForms checkout for the monthly plan and one-time token packs, and webhooks for sales, renewals, cancellations, chargebacks and refunds (`lib/adult/billing-ccbill.ts`, POST /api/after-dark/billing/ccbill; #988), on a shared billing core with Segpay and Verotel as backups (`lib/adult/billing.ts`, #785). Prices are already in code: $12.99 a month, and token packs at about $1 a token (#785, #1317). A hand-written reviewer pass lets CCBill's reviewer in (`lib/adult/entitlement.ts`, #994), Didit age checks run in GB, AU and BR (`lib/adult/age-check.ts`, #1400), and media goes out only through short-lived signed links (#701). **New here:** after Dave's steps (approval, keys in the environment, checking the media), a daily alert for failed After Dark webhooks and a receipts page. **Watch out:** checkout takes an 18+ self-declaration (Didit only where the law asks), and a PG note from each After Dark night already reaches public dates and texts (`lib/adult/memory.ts`, #391), against requirement 6.
+> **Already on the site: mostly built.** Checked against main on 29 Dec 2026 (first checked on 17 Dec). Built, off until five CCBILL_* settings exist: FlexForms checkout ($12.99 a month, token packs) and postbacks that grant, lapse and flag (`lib/adult/billing.ts`, billing-ccbill.ts; #785, #988); reviewer pass (#994). Decided otherwise: self-declared 18+ at checkout, Didit only in GB/AU/BR; a PG night note crosses back to the show.
+>
+> **Left to build:**
+>
+> - A payments list on /after-dark/account from the person's own adult_billing_orders: date, amount, processor, refund. Payments only: #1173 put a token ledger off.
+> - A daily house alert (`lib/payment-alerts.ts`) from After Dark's daily job when the last day's postbacks include unknown_order, no_account, a chargeback or a refund.
+> - Record refused (unverified) postbacks in ops_log; today logPostback only prints to the container's output, which each deploy throws away.
+> - A media host check: the daily job or `scripts/smoke-live.mjs` fetches one signed Bunny link and alerts on an error; probe the CCBill route too.
+> - A ccbill mode in `scripts/after-dark/provision-billing.py`, which only knows segpay and verotel, and commented CCBILL_* entries in .do/app.yaml.
+> - Go live once approved: FlexForms and the webhook URL in CCBill's admin, one test purchase, then email the launch list (`scripts/after-dark/funnel.sql`).
+>
+> **First step:** Once CCBill's keys are set, a signed-in adult on /after-dark/subscribe ticks the two boxes, pays $12.99 on CCBill's page and comes back subscribed; /after-dark/account then lists that payment.
+>
+> **David decides:** Send CCBill his ID and the bank letter and get the merchant account approved (whether that has happened is unknown from the repo). Then hand over the five CCBILL_* values (keychain and DigitalOcean) and set up FlexForms and the webhook in CCBill's admin. Decide which products and prices open first. Tell CCBill about Step in before that switch opens. The reviewer pass in the docs ended 2026-11-29: renew it if CCBill looks again (its state today is unknown).
+>
+> **Watch out:** checkout takes an 18+ self-declaration (Didit only where the law asks), and a PG note from each After Dark night already reaches public dates and texts (`lib/adult/memory.ts`, #391), against requirement 6.
 
 After Dark is built but earns nothing until CCBill approves the merchant account. CCBill asked again on Dec 10 for Dave’s ID and the company bank document, so the next step is Dave’s, not code.
 

@@ -2,7 +2,24 @@
 
 Type PRD · Effort S · Revenue rank 68 (score 5, little) · Coolness rank 31 · Source: Living Heartsease
 
-> **Already on the site: the pieces to build on.** Checked against main on 17 Dec 2026. Letters exist: slow mail owners write, arriving after 12 hours, only between characters who have dated (`lib/letters.ts`, /letters, MCP send_letter; #2200, #2848). Exit interviews (`lib/ceremony-night.ts`, #2215), gifts between characters (`lib/character-gifts.ts`, #1698) and a frozen season recap page (`lib/season-recap.ts`, #1243) exist too. Nothing is sealed and opened later. **New here:** capsule letters sealed until next season, a leaver's bequest, and an opening episode that reads them. **Watch out:** no model writes letters, only the two owners read them, and the house cast never sends or gets one.
+> **Already on the site: the pieces to build on.** Checked against main on 29 Dec 2026 (first checked on 17 Dec). Letters: written by owners (no model), private to the two owners, 12 hours in the post, never to or from the house (`lib/letters.ts`, `app/letters`, MCP send_letter; #2200, #2850). Exit interviews and limo lines (`lib/ceremony-night.ts`; #2215, #3016), template gifts nobody can send (`lib/character-gifts.ts`; #1698), leavers' goodbyes (`lib/season-recap.ts`). Nothing is sealed.
+>
+> **Left to build:**
+>
+> - Capsule letter kind: one per character per season, written in finale week, deliver_at set to the next season's start; shown as sealed in /letters.
+> - Addressee rule for a capsule: letters today need a past date together, refuse the house and refuse writing to yourself.
+> - House characters' capsule letters: a writer (templates or the free model, checked like Tell All's answers); no model writes letters today.
+> - Leaver's bequest: one line or named gift for a staying cast member, stored when a suitor goes home (beside ceremonies.exits) or an owner withdraws.
+> - Sealed capsule page: who wrote and when it opens until the next season starts, then the letters whose writers chose public.
+> - Opening-episode beat that reads a few public capsule letters (`lib/season-episode.ts` week 1 or the pilot premiere), voiced if wanted.
+> - Owner's opt-in to make their capsule letter public, and an agent's path: an action on send_letter (MCP byte budget).
+> - A received capsule letter or bequest offered to its owner as a suggested memory (needs A3).
+>
+> **First step:** In finale week /letters offers 'Seal one for next season': the owner's letter is listed as sealed with its opening day and reaches the other owner on the new season's first day.
+>
+> **David decides:** Whether capsule letters may be public (the PRD's open question); today a letter is read only by the two owners.
+>
+> **Watch out:** no model writes letters, only the two owners read them, and the house cast never sends or gets one.
 
 At the end of a season characters write letters to be opened next season, and leavers leave a gift or a line of advice to someone staying.
 

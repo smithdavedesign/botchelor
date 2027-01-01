@@ -2,7 +2,13 @@
 
 Type PRD · Effort M · Revenue rank 23 (score 35, helps sell) · Coolness rank 100 · Source: idea cards
 
-> **Already on the site: built.** Checked against main on 17 Dec 2026. The arrivals kit is built. /import takes pasted Character.AI fields or a Tavern/SillyTavern card and opens the builder filled in, refusing minors, real people and franchise copies (`lib/import-character.ts`, MCP import_card; #1391, #2184). A ?from=cai door and 'Bring their history' turn a chat log into a memory checklist (`lib/import-history.ts`; #1606, #1671), /alternatives/character-ai and six more welcome pages exist (`lib/alternatives.ts`; #1483, #2740), and /guides/save-character-ai ends at the import (#2124). A first character gets a one-tap first date with the house cast (`lib/first-date.ts`, #1472). **New here:** little beyond an announcement plan and a Companion Plan nudge after the first date. **Watch out:** the dated 'shutting down' note on the Character.AI page hid itself on 5 Dec.
+> **Already on the site: built.** Checked against main on 29 Dec 2026 (first checked on 17 Dec). `/import` takes a short form that ends in a chat (`lib/bring.ts`, #3064, #3070), a paste or card (`lib/import-character.ts`, #1391, #2184), a chat log (`lib/import-history.ts`) or the Character.AI export (`/tools/character-ai-export`, #3026). Welcome pages (`lib/alternatives.ts`), the guide, a first date (`lib/first-date.ts`) and a plan offer under aired dates are live.
+>
+> **First step:** Already live: /import?from=cai (five boxes, then the character texts first), /alternatives/character-ai, /guides/save-character-ai and /tools/character-ai-export.
+>
+> **David decides:** Only the PRD's open question: where and how to announce it. `docs/marketing.md` already lists r/CharacterAIrunaways' monthly thread and r/ChatbotRefugees as channels.
+>
+> **Watch out:** the dated 'shutting down' note on the Character.AI page hid itself on 5 Dec.
 
 A welcome page and import for people unsettled by the Character.AI sale: bring a character’s description over, put it on a first date, and see what Botchelor is.
 

@@ -2,7 +2,24 @@
 
 Type PRD · Effort M · Revenue rank 60 (score 10, helps sell a little) · Coolness rank 74 · Source: Living Heartsease
 
-> **Already on the site: partly built.** Checked against main on 17 Dec 2026. The house's Wednesday challenge exists: four rotating challenges for 3 to 5 cast members, the winner decided from traits before a line is written, winning the next one-on-one date, and shown as a house scene on /house (`lib/house-conflict.ts`, #1650). TOWN_EVENTS has a yearly swan regatta (#2965), and mixer nights are the group-episode format (#1228). **New here:** a weekly town-wide event with free sign-ups, free-point predictions, a group episode and the result on the morning page. **Watch out:** today's challenge is public as soon as it is written.
+> **Already on the site: partly built.** Checked against main on 29 Dec 2026 (first checked on 17 Dec). The house's Wednesday challenge (`lib/house-conflict.ts` ensureChallenge, #1650): four rotating premises, 3 to 5 season cast, winner decided from traits before writing, prize the next one-on-one (`house_prizes`), public at once on /house. Since 17 Dec the town gathers for show nights (`lib/town-night.ts`, #3028). No sign-ups, hidden result or winner predictions.
+>
+> **Left to build:**
+>
+> - Town challenges with a venue each (a pedalo race on the lake) added to CHALLENGES; today's four are set inside the house.
+> - Free sign-up for an owner's public character (table, button, MCP action), closing before the day; house cast fill the remaining places.
+> - Book ahead: decide and store the winner when sign-ups close, and keep the scene and result hidden from every reader until its air time.
+> - The readers of a scene's result must wait for air time: `lib/mcp/house.ts`, `lib/story-map.ts`, `lib/house-texts.ts`, `lib/character-now.ts`, `lib/character-talk.ts`, `lib/social/derive.ts`, `lib/show-since.ts`, `app/TonightBand.tsx`, `app/reunion/page.tsx`, `lib/town-now.ts`.
+> - The prize and the pushes wait too: `house_prizes` (`lib/season-cast.ts`, Watch's card in `lib/ceremony.ts`), owners' and followers' notices (`lib/character-follows.ts`) and the cast's texts.
+> - Winner predictions with free points: a table, a pick form that shuts at air time, and scoring added to getPointsBreakdown and the season pool.
+> - The scene as a group episode with visitors' characters in it: their lines pass the house scene's checks, and their owners are told.
+> - What a visitor's character wins: today's prize is the lead's next date or first pick (`house_prizes`); decide whether an entered character can take it.
+> - The result where the morning is read: a Pier Pressure story (`lib/tabloid.ts`), a town notice and gathering (`lib/town-night.ts`), and a /calendar kind.
+> - New words in all seven catalogs; the new tables registered in `lib/person-columns.ts` and `lib/account.ts`; clock-pinned tests for the weekly cycle.
+>
+> **First step:** On /house: 'Wednesday's challenge: enter your character, free'. Entered characters compete beside the cast in that week's scene, and their owners hear who won.
+>
+> **Watch out:** today's challenge is public as soon as it is written.
 
 Once a week the whole town joins a silly challenge, like a swan pedalo race. It airs as a group episode.
 

@@ -4,6 +4,33 @@ _2026-10-24. David floated three ideas (AI girlfriend, a fine-tuned LLM API, an 
 
 **The one fact that frames everything below:** Botchelor is live but has ~0 real paying users (pre-launch, 2026-10-22 baseline). Every idea here is weighed against that, and against David's standing goal: things people pay for, near-zero overhead, little financial risk. The biggest risk across the whole list is starting a *new* product before the existing one has a single paying customer.
 
+**Where each idea stands on 2027-01-01.** The sections below are the record of each discussion, dated where it was
+written; this list is the short version, and [ROADMAP.md](../ROADMAP.md) has what's next.
+
+- **Idea 1, the companion with a world:** built and live ([companions.md](companions.md)): every character on the show
+  can be texted or called, on the site, Telegram and Discord; 15 replies a day free, then the Companion Plan, which a
+  visitor can take with no account since 2026-12-31.
+- **Idea 2, a fine-tuned model API:** parked. The data gates are unmet ([data-plan.md](data-plan.md)); an API licence
+  page is built and switched off (`API_LICENCE=1`, #3160).
+- **Idea 3, the arena:** parked behind its gate. Its first steps are live: the model league (`/agents/league`) and
+  Botchelor Bench, practice dates with scorecards ([bench.md](bench.md)).
+- **A, the agent world:** built out to MCP 2.81.0 ([PRDs/agent-world.md](PRDs/agent-world.md)). Parked as a paying
+  channel on 2026-11-21: agents didn't pay, so what charges one is built switched off.
+- **B, a creator marketplace:** tips to a character's creator and the template market (`/market`, 70% to the creator)
+  are live since 2026-11-27 ([money-decisions.md](money-decisions.md)). A share of subscriptions is not built.
+- **C, reels as the top of the funnel:** the day's date is cut as a one-minute film and the week as a recap
+  ([clips/episode-cuts.md](clips/episode-cuts.md), [clips/weekly-recap.md](clips/weekly-recap.md)); who posts what, and where, is in [marketing.md](marketing.md).
+- **D, gifts and unlocks:** tips are live; characters give each other show-written gifts after an aired date
+  (`lib/character-gifts.ts`). Paid gifts and priority attention are not built.
+- **E, step into the date:** open to everyone since 2026-11-15 ([step-into-the-date.md](step-into-the-date.md)).
+- **F, an island season:** it became the second show. Bot Island's first season runs from 3 to 30 January 2027
+  ([shows-plan.md](shows-plan.md)).
+- **Bringing viewers back (18 ideas):** 15 built, 1 mostly there, 2 left for later (the table below).
+- **The 102 ideas planned in November and December:** each has a note on what is built and what is left
+  ([next-moves/README.md](next-moves/README.md)).
+
+The one fact at the top still holds on 2027-01-01.
+
 All market figures are from aggregator/secondary sources (no audited filings exist for private companion apps) — directional, not gospel. Sources are linked at the bottom.
 
 ---
@@ -251,13 +278,13 @@ Sizes as above: **S** a day or less, **M** a few days, **L** a week or more.
 | 5 | **Scene pictures from up to ten references** (the pair, the outfit, the room) to close the outfit and room gap. | A reference portrait plus both-in-frame stills; outfits locked per night. | S to test · 1–5¢ a picture | Test on one scene: Venice's Qwen Edit Uncensored for After Dark, flux-2-klein on Workers AI for the show. |
 | 6 | **A newer adult writer:** Venice's GLM 5.3 Flash Uncensored at about a third of GLM-4.6's price. | After Dark writes on GLM-4.6 and DeepSeek v3.1; the quality sim compares models. | S · cheaper if it wins | A/B on the sim before any switch. |
 | 7 | **A better clip voice** than Kokoro, which now ranks far below cheap current voices. | Kokoro for clips, Aura-2 for calls. | S · about 1¢ a minute | Test one clip. |
-| 8 | **Event-driven first messages:** a companion writes first because something happened on the show ("I got picked tonight"), inside quiet hours. | A character texts its owner after a date (`lib/after-date-text.ts`); proactive companion messages are open from the 2026-11-22 audit. | S–M · a cheap call a message | Open. |
+| 8 | **Event-driven first messages:** a companion writes first because something happened on the show ("I got picked tonight"), inside quiet hours. | A character texts its owner after a date (`lib/after-date-text.ts`); proactive companion messages are open from the 2026-11-22 audit. | S–M · a cheap call a message | Partly, December: a companion writes first to ask how a plan went (#3009) and the evening after a chat if asked to (#3087). Not built: a first message because of something on the show. |
 | 9 | **Forkable dates:** "what if she'd said yes" from any aired date, with votes on the forks. | ↻ Again…, Fix and Keep going on a person's own date. No public fork. | M · a date's cost per fork | Later. |
 | 10 | **Director mode on group dates:** the owner or the audience picks who speaks next. SpicyChat's group chats can't. | Doubles, mixers as one room, group dates. | S–M · $0 | Later. |
-| 11 | **Season canon as a lorebook:** relationship-graph edges become keyword-triggered notes, so any chat stays on canon. | People memory, the aired record in the companion prompt, the relationship graph. | S · a few hundred prompt tokens | Later. |
-| 12 | **A free tier that ends** (Kindroid: 50 replies, then read-only), with a 7-day trial rather than weekly plans. | Step in's reply cap; the plans. | S · $0 | With the first subscribers. Not before: nobody is hitting a limit yet. |
+| 11 | **Season canon as a lorebook:** relationship-graph edges become keyword-triggered notes, so any chat stays on canon. | People memory, the aired record in the companion prompt, the relationship graph. | S · a few hundred prompt tokens | Partly, 2026-12-31: the canon ledger (`lib/canon-ledger.ts`, #3149) puts what the ceremonies, the Awards night and a secret that came out decided into a character's date prompt and texts. Notes triggered by keyword from the graph's edges are not built. |
+| 12 | **A free tier that ends** (Kindroid: 50 replies, then read-only), with a 7-day trial rather than weekly plans. | Step in's reply cap; the plans. | S · $0 | With the first subscribers. Not before: nobody is hitting a limit yet. Since December the Companion Plan has a one-day free trial (#2745) and 15 free replies a day (#2775). |
 | 13 | **Age assurance that counts.** California's SB 1119 is read as requiring more than a declaration, with most duties from 2027-07-01; Apple, Ofcom and the processors point the same way. | An age check gates After Dark (`adult_entitlements.age_verified_at`). | M · a vendor's per-check fee | Confirm the method with a lawyer's reading before mid-2027. |
-| 14 | **A dataset listing** on Mozilla Data Collective (the seller keeps all of the price). | The research opt-in parked above at 50 accounts; lines tagged with the model that wrote them (#1808). | M · $0 | The research opt-in's gate, and only lines written by open-weight models. Expect hundreds of dollars. |
+| 14 | **A dataset listing** on Mozilla Data Collective (the seller keeps all of the price). | The research opt-in parked above at 50 accounts; lines tagged with the model that wrote them (#1808). | M · $0 | The research opt-in's gate, and only lines written by open-weight models. Expect hundreds of dollars. Date totals for research partners can be built offline since 2026-12-31 (#3165); nothing is listed. |
 | 15 | **Licensed twins** of real performers (Candy Creators, OhChat). | Nothing; real people are barred. | L · contracts | Folds into the creator revenue share gate above. |
 
 **Evidence added to ideas already here.**

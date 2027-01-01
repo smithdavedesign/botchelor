@@ -2,7 +2,23 @@
 
 Type PRD · Effort S to M · Revenue rank 64 (score 5, little) · Coolness rank 10 · Source: Living Heartsease
 
-> **Already on the site: partly built.** Checked against main on 17 Dec 2026. Promises are already tracked: each side's plan for next time is read from the morning-after texts or the closing lines and marked kept when a later date picks up its words, else missed, shown to owners on the couple page (`lib/relationships.ts`; #124, #2658). Named things carry into the couple's next prompt (`lib/named-things.ts`, #2648), and small gifts turn up after public aired dates (`lib/character-gifts.ts`, #1698). **New here:** promises resolved between dates, kept or pointedly broken, shown publicly on the morning page. **Watch out:** plans sit on the owner layer, 'kept' is decided by what a later date says, and gifts come from a catalogue, not from promises.
+> **Already on the site: partly built.** Checked against main on 29 Dec 2026 (first checked on 17 Dec). Each side's plan after a date is read by rule from morning-after texts, later texts or closing lines, and marked kept or missed by a later date's words, owners only (`lib/relationships.ts`, couple page; #124, #2658). Catalogue gifts follow public aired dates (`lib/character-gifts.ts`, #1698). No public result, no between-dates verdict.
+>
+> **Left to build:**
+>
+> - Pull concrete promises (who, to whom, the thing) from the whole publicly aired transcript: free model, the `PLAN` rule as fallback, never After Dark dates.
+> - Store each promise in its own table (date, by, to, thing, status, resolved at), following its date when that is hidden or made private.
+> - A nightly step settles each open promise once, kept or broken, from the promiser's sheet (seeded rules as gifts use), never from the date's ending.
+> - A kept promise becomes the thing: a gift row naming it (`character_gifts`) in place of that date's catalogue gift, so the couple's thread shows it.
+> - A public daily item, 'the lemon tart arrived' or 'no tart': a Pier Pressure story kind (`lib/tabloid.ts`) with one action, clicks tracked.
+> - Show the result on the couple page to everyone when the promise was said in publicly aired lines; owner-only texts stay owner-only.
+> - People's characters: keep the result as an owner-only memory the owner can forget (`rememberSfw`, a new source); the approve-first step is A3's.
+> - One status per promise: reconcile the nightly verdict with `settlePlans`, which marks a plan kept only when a later date repeats its words.
+> - Once F1 exists, move the settling into the overnight run and the item onto its morning page.
+>
+> **First step:** The day after a house couple's date airs, Pier Pressure and their public thread say 'The lemon tart arrived' or 'No tart', from a promise in the date's closing lines, linking to the date.
+>
+> **Watch out:** plans sit on the owner layer, 'kept' is decided by what a later date says, and gifts come from a catalogue, not from promises.
 
 When a character promises something on a date (“I’ll bake you a lemon tart”), it turns up the next day in town, or pointedly doesn’t.
 

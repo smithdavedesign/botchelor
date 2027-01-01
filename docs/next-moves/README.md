@@ -1,17 +1,31 @@
 # Next moves: ideas, debate and PRDs
 
-Markdown copies of the Botchelor planning docs written on claude.ai in Nov and Dec 2026, so a coding agent can read them from the repo. Exported on 2026-12-17; the claude.ai originals stay the editable source, so re-export if they change.
+Markdown copies of the Botchelor planning docs written on claude.ai in Nov and Dec 2026, so a coding agent can read them from the repo. Exported on 2026-12-17; the claude.ai originals stay the editable source, so re-export if they change. What is planned next across the whole product is in [ROADMAP.md](../../ROADMAP.md).
 
 Every PRD keeps the show's rules: the engine owns endings, the private soul stays private, visitors' sheets are never rewritten, charge for things that are made, local first. Start with [the debate](debate/next-moves-debate.md) for the why, then [next moves and foundations](prds/next-moves-and-foundations/00-overview.md) for the build order. Each PRD folder's `00-overview.md` ranks its PRDs by revenue and coolness.
 
 ## Already on the site
 
-These PRDs were written on claude.ai from the public site, without the code, and 101 of the 102 overlap something already on main. Each one now opens with an **Already on the site** note, checked against main on 17 Dec 2026: how much is built, the files and PRs to read first, what the PRD still adds, and where it clashes with how the code works. Read those files before building, and extend them rather than building a second one. The notes live only in these repo copies, so keep them when re-exporting from claude.ai.
+These PRDs were written on claude.ai from the public site, without the code, and almost every one overlaps something already on main. So each one opens with an **Already on the site** note:
 
-- **Built or mostly built (22):** D4, E1 (built; E1 on 30 Dec 2026); A1, A2, A3, A4, B5, B7, C1, C3, C6, C7, D1, E3, E16, F3, F5, F10, G9, H5, I1, I2.
-- **Partly built (38):** A5, A6, A7, B1, B2, B4, B6, B10, B13, C2, C5, C8, D2, D5, E7, F1, F2, F4, F6, F8, F9, F11, F13, F14, F16, F18, G1, G4, G5, G11, G13, G14, H1, H3, H4, H7, H9, I8.
-- **The pieces to build on (41):** B3, B8, B9, B11, B12, C4, D3, E2, E4, E5, E6, E8, E9, E10, E11, E12, E13, E14, E15, F7, F12, F15, F17, G2, G3, G6, G7, G8, G10, G12, H2, H6, H8, H10, I3, I4, I5, I6, I7, I9, I10.
-- **Nothing yet (1):** F19.
+- what exists today, with the files and pull requests to read first;
+- **Left to build:** the list of what the PRD still adds;
+- **First step:** the smallest piece worth shipping;
+- **David decides:** the calls that aren't an agent's to make;
+- **Watch out:** where the PRD clashes with how the code works.
+
+Read the files a note names before building, and extend them rather than building a second one. The notes live only in these repo copies, so keep them when re-exporting from claude.ai.
+
+**How current they are.** The notes were first written on 17 Dec 2026. All of them were rewritten from a recount against main on 29 Dec 2026, in which every idea was read twice. The ones that pull requests have touched since were checked again on 1 Jan 2027. Each note's first line carries the date it was last checked. The recount is stricter than the first pass: "mostly built" means the idea's core works for a visitor today, and "built" means nothing is left but polish.
+
+<!-- buckets -->
+- **Built (2):** D4, E1.
+- **Mostly built (11):** A1, A2, B5, B7, C3, C7, D1, E3, F10, I1, I2.
+- **Partly built (46):** A3, A4, A5, A6, A7, B1, B2, B4, B6, B10, B13, C1, C2, C5, C6, C8, D2, D5, E7, E16, F1, F2, F3, F4, F5, F6, F8, F9, F11, F14, F16, F18, G1, G4, G5, G9, G11, G13, G14, H1, H3, H4, H5, H7, H9, I8.
+- **The pieces to build on (43):** B3, B8, B9, B11, B12, C4, D3, E2, E4, E5, E6, E8, E9, E10, E11, E12, E13, E14, E15, F7, F12, F13, F15, F17, F19, G2, G3, G6, G7, G8, G10, G12, H2, H6, H8, H10, I3, I4, I5, I6, I7, I9, I10.
+<!-- /buckets -->
+
+When a pull request builds part of an idea, update that idea's note in the same pull request (move the item out of "Left to build", change the label if it has earned it) and the lists above.
 
 ## Debate
 
