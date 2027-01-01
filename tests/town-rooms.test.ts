@@ -63,12 +63,14 @@ describe("the rooms you walk into (lib/town-rooms.ts)", () => {
   it("knows which places open onto a room, and which street each room is on", () => {
     expect(roomOfVenue("retro_arcade")).toBe("arcade");
     expect(roomOfVenue("late_night_diner")).toBe("diner");
+    expect(roomOfVenue("dive_bar")).toBe("dive");
     expect(roomOfVenue("jazz_bar")).toBe("jazz");
     expect(roomOfVenue(VILLA_SPOT)).toBe("villa");
     expect(roomOfVenue("karaoke_booth")).toBeNull();
     expect(ROOM_IDS.map((id) => [id, buildRoom(id).slug])).toEqual([
       ["arcade", "neon-mile"],
       ["diner", "neon-mile"],
+      ["dive", "neon-mile"],
       ["jazz", "old-town"],
       ["villa", "the-front"],
     ]);
@@ -99,8 +101,38 @@ describe("the rooms you walk into (lib/town-rooms.ts)", () => {
     expect(Math.hypot(front.tx - staff.tx, front.ty - staff.ty)).toBeLessThanOrEqual(TALK_REACH);
     // Nobody stands in the row under the stage: the piano, the bass and the saxophone are what you came down to see.
     expect(jazz.spots.filter((s) => s.ty === oy + 4 && s.tx >= ox + 8)).toEqual([]);
-    // No other room has anybody working in it.
-    expect(ROOM_IDS.filter((id) => buildRoom(id).staff)).toEqual(["jazz"]);
+    // Two rooms have somebody working in them, each named: a place to stand and who stands on it go together.
+    expect(ROOM_IDS.filter((id) => buildRoom(id).staff)).toEqual(["dive", "jazz"]);
+    expect(ROOM_IDS.map((id) => buildRoom(id).keeper)).toEqual([null, null, "house-orin", "local-pilar", null]);
+  });
+
+  it("the dive bar has its bar against the wall, a quiz desk a tile out from it with a place behind for whoever runs the quiz, a pool table, three high tables, the jukebox and eight places to stand", () => {
+    const dive = buildRoom("dive");
+    const { tx: ox, ty: oy } = dive.inner;
+    expect(dive.spots).toHaveLength(8);
+    expect([dive.cabinet, dive.gated, dive.keeper]).toEqual([null, false, "house-orin"]);
+
+    for (const [i, a] of dive.spots.entries()) for (const b of dive.spots.slice(i + 1)) expect(tooClose(a, b), `${a.tx - ox},${a.ty - oy} and ${b.tx - ox},${b.ty - oy}`).toBe(false);
+    expect(dive.spots.some((s) => s.tx === dive.mat.tx && s.ty === dive.mat.ty - 1)).toBe(false);
+    expect(dive.decor.map((d) => d.kind).sort()).toEqual(["doorway", "in.divebar", "in.hightop", "in.hightop", "in.hightop", "in.jukebox", "in.pool", "in.quizdesk", "in.stool", "in.stool", "in.stool"]);
+    // The bar is against the back wall (nobody serves: the town has nobody who does), and the pool table is one thing.
+    expect(dive.decor.find((d) => d.kind === "in.divebar")).toMatchObject({ tx: ox + 1, ty: oy + 2, w: 5, h: 1 });
+    expect(dive.decor.find((d) => d.kind === "in.pool")).toMatchObject({ w: 3, h: 2 });
+    const desk = dive.decor.find((d) => d.kind === "in.quizdesk")!;
+    expect([desk.w, desk.h]).toEqual([2, 1]);
+    // Whoever runs the quiz stands straight behind the desk, on floor you can walk round to.
+    const staff = dive.staff!;
+    expect([staff.ty, staff.tx >= desk.tx && staff.tx < desk.tx + desk.w]).toEqual([desk.ty - 1, true]);
+    expect(walkable(tileAt(dive, staff.tx, staff.ty))).toBe(true);
+    expect(reachable(dive).has(tileKey(staff.tx, staff.ty))).toBe(true);
+    expect(dive.spots.some((s) => tooClose(s, staff))).toBe(false);
+    // You talk to them across the desk: the floor in front of it is free, within reach, and nobody's spot is nearer to it than they are.
+    const front = { tx: staff.tx, ty: staff.ty + 2 };
+    const across = Math.hypot(front.tx - staff.tx, front.ty - staff.ty);
+    expect(walkable(tileAt(dive, front.tx, front.ty))).toBe(true);
+    expect(across).toBeLessThanOrEqual(TALK_REACH);
+
+    for (const s of dive.spots) expect(Math.hypot(front.tx - s.tx, front.ty - s.ty), `${s.tx - ox},${s.ty - oy}`).toBeGreaterThan(across);
   });
 
   it("the villa has a place to stand for eight islanders, whoever walks in later and one over, none of them two abreast in the doorway", () => {
@@ -259,6 +291,43 @@ describe("a room's view (lib/town-room.ts)", () => {
     // By day she isn't in: nobody stands behind the bar.
     const day = townRoom(facts(), "jazz", "afternoon")!;
     expect(day.figures.some((g) => g.tx === jazz.staff!.tx && g.ty === jazz.staff!.ty)).toBe(false);
+  });
+
+  it("the dive bar is Neon Mile's: whenever Orin is in he is behind his quiz desk and says the hello, Gull the photographer is a customer like anybody else, and when Orin is out nobody stands there", () => {
+    const dive = buildRoom("dive");
+    const at = (g: { tx: number; ty: number }) => g.tx === dive.staff!.tx && g.ty === dive.staff!.ty;
+    const seen = { orin: 0, gull: 0, without: 0 };
+
+    for (const p of ["morning", "afternoon", "evening", "late"] as const) {
+      const v = townRoom(facts(), "dive", p)!;
+      expect(v.room).toMatchObject({ id: "dive", venue: "dive_bar", cabinet: null });
+      expect(v.room!.name).toMatch(/dive bar/i);
+      expect(v.map.districts[0]).toMatchObject({ slug: "neon-mile" });
+      expect(new Set(v.figures.map((g) => tileKey(g.tx, g.ty))).size).toBe(v.figures.length);
+      const orin = v.figures.find((g) => g.id === "house-orin");
+      const gull = v.figures.find((g) => g.id === "local-gull");
+
+      if (orin) {
+        seen.orin += 1;
+        expect([orin.kind, at(orin)]).toEqual(["cast", true]);
+        expect(v.figures.filter((g) => g.greets).map((g) => g.id)).toEqual(["house-orin"]);
+        expect(orin.bubble).toBeTruthy();
+      } else {
+        seen.without += 1;
+        expect(v.figures.some(at)).toBe(false);
+      }
+
+      if (gull) {
+        seen.gull += 1;
+        // A local, but not this place's: he is at the bar with everybody else, never behind the quiz desk.
+        expect([gull.kind, at(gull)]).toEqual(["local", false]);
+      }
+
+      for (const g of v.figures.filter((o) => o !== orin)) expect(dive.spots.some((s) => s.tx === g.tx && s.ty === g.ty)).toBe(true);
+    }
+
+    expect(seen.orin).toBeGreaterThan(0);
+    expect(seen.gull).toBeGreaterThan(0);
   });
 
   it("finds the arcade's keeper in it at every hour, even when the street would send him to meet you at the newsstand", () => {

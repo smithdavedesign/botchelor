@@ -88,6 +88,23 @@ stand today and what's next is in [ROADMAP.md](ROADMAP.md). November is in
 
 ## Screenshots
 
+### The dive bar on Neon Mile is a room you walk into (2027-01-01)
+
+- **[Neon Mile](https://botchelor.com/town/neon-mile)'s dive bar has an inside**, the town's fifth room: its sheet
+  says Go in, and so does the action key at its door. Outside it is an old barrel lying on its side; inside, the
+  walls are the barrel's staves with an iron hoop across them.
+- **Orin is behind his quiz desk.** He runs the bar's pub quiz, so whenever the town has him here he stands behind
+  the desk and says the hello ("You caught me between quiz rounds. Don't touch the answer sheet."); the floor across
+  the desk is kept free so you can talk to him. A room's keeper is now named (`keeper` in `lib/town-rooms.ts`): Gull,
+  the paper's photographer, drinks here in the evening and is a customer like anybody else.
+- **The room is trivia night:** the scores in chalk over the desk (one team has won every round), the answer sheet
+  that came fourth in a gold frame, the cup, a dartboard, a bar nobody is serving at with a mug of beer in neon over
+  its taps, a pool table under its lamp with a game somebody walked away from, three high tables and the jukebox.
+- Checked in a real browser on a local build (the room's step of `npm run e2e:town`). These pictures are the local
+  build's.
+
+<img src="docs/screenshots/town-dive-desktop.png" width="420" alt="Inside the dive bar in the evening at 1280 wide: Orin behind a wooden quiz desk with a green question mark on its front, saying You caught me between quiz rounds, don't touch the answer sheet; Gull at a green bar with three pink stools, a shelf of bottles and a neon mug of beer over the taps; on a wall of dark staves a framed answer sheet, a dartboard, a chalk scoreboard and a cup; a pool table under a green lamp, three high tables with pints, a red jukebox; you on the mat by the door"> <img src="docs/screenshots/town-dive-phone.png" width="180" alt="The same room on a 390-pixel phone: Orin and his words at the top right, Gull at the bar on the left, the pool table and its lamp, the high tables, and a Leave button">
+
 ### The jazz bar under Old Town is a room you walk into (2027-01-01)
 
 - **[Old Town](https://botchelor.com/town/old-town)'s jazz bar has an inside**, the town's fourth room and the first

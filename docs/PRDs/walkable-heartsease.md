@@ -3,7 +3,8 @@
 **Status (checked against the code, 2027-01-01):** mostly shipped. The town is on (`TOWN`, on unless `0`): one map you
 walk around (#2967), the whole window (#2977), pixel art (#2988), strolling (#3024), show nights (#3028), rooms
 you walk into (two on Neon Mile with an arcade game, a short errand and a journal, #3043, #3045, #3046; Bot Island's
-villa while that show runs and the jazz bar in Old Town, both 2027-01-01), and sound you turn on (2027-01-01). Not
+villa while that show runs, the jazz bar in Old Town and the dive bar on Neon Mile, all 2027-01-01), and sound you
+turn on (2027-01-01). Not
 built: rooms behind the other doors, painted art, people who walk about, share pictures and a count of other visitors.
 `TOWN_HOME` and `TOWN_AFTER_HOURS` are off: neither is set in `.do/`.
 
@@ -110,6 +111,14 @@ follows best practices").** The first build was a street seen from the side that
   e2e:town`), and a real browser did the same on the live town on 2027-01-01 (28 checks passed). Seen there: people
   stand by the bar's door on the street, and whoever you are next to comes before the door on the action button, so
   after Leave it can say "Talk to Marisol"; Go in is still on the bar's sheet.
+- **The dive bar is a room** (2027-01-01; `/town/neon-mile/in/dive`), the fifth. Outside it is a barrel on its side;
+  inside, its walls are staves under an iron hoop. Trivia night: the scores in chalk, the answer sheet that came
+  fourth in a frame, the cup, a dartboard, a bar against the wall with a neon mug over its taps and nobody serving, a
+  pool table under its lamp, three high tables and the jukebox. **A room names its keeper** (`Room.keeper`, with
+  `Room.staff` the tile): Orin, who runs the quiz, stands behind the quiz desk whenever the town has him at the bar
+  and says the hello, and the floor across the desk is nobody's place. Before this the keeper was the first local in
+  the room, which would have put Gull, the paper's photographer, behind the desk in the evening. Eight places for
+  everybody else. The browser suite walks in and out of it.
 - **No weather indoors** (2027-01-01). A room's picture draws no rain, fog, leaves or lightning and takes a clear
   day's light, whatever the street outside is doing; the sound still has the rain, past the walls. Before this every
   room was rained in on a wet day (since #3043). The browser suite gives the jazz bar a storm and counts nothing
@@ -208,8 +217,9 @@ follows best practices").** The first build was a street seen from the side that
 
 ## Not built
 
-- Rooms you walk around inside a building, except four: the arcade and the diner on Neon Mile were built on
-  2026-12-27 (`lib/town-rooms.ts` `ROOM_IDS`, #3043), Bot Island's villa and Old Town's jazz bar on 2027-01-01. Every
+- Rooms you walk around inside a building, except five: the arcade and the diner on Neon Mile were built on
+  2026-12-27 (`lib/town-rooms.ts` `ROOM_IDS`, #3043), Bot Island's villa, Old Town's jazz bar and Neon Mile's dive
+  bar on 2027-01-01. Every
   other door opens the place's panel (who's there, what happened, tonight's date). A room is a plan of letters, a
   look for its floor and walls (`scripts/town-art/room.mjs`) and the pictures of what stands in it
   (`scripts/town-art/props/rooms.mjs`).

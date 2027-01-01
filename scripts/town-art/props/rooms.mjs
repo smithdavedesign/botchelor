@@ -1,7 +1,7 @@
 /**
  * What stands inside the rooms you walk into (lib/town-rooms.ts): the arcade's cabinets, its prize counter and its
- * change machine; the diner's counter, stools, booths, jukebox and kitchen hatch; the jazz bar's bar, its stage and its
- * candle-lit tables; and the villa's breakfast bar, sofa, low table, daybed, palms and the suitcase nobody has
+ * change machine; the diner's counter, stools, booths, jukebox and kitchen hatch; the dive bar's bar, its quiz desk,
+ * its pool table and its high tables; the jazz bar's bar, its stage and its candle-lit tables; and the villa's breakfast bar, sofa, low table, daybed, palms and the suitcase nobody has
  * unpacked. Each is named "in.<thing>" and stands on the floor its room's plan gives it. Made in the workshop at the
  * top of old.mjs, and all this show's own.
  */
@@ -249,6 +249,161 @@ function hatch() {
   t.rect(7, 16, 1, 15, P.slate2).rect(5, 22, 1, 3, P.slate1).rect(9, 22, 1, 3, P.slate1);
   t.outline();
   return standing("in.hatch", t, 1, 1, { left: 0, spill: "#ffd79a" });
+}
+
+// =====================================================================================================================
+// The dive bar
+// =====================================================================================================================
+
+/** A pint with its head on. */
+const PINT = ["ww", "aa", "aa", "aa"];
+const PINTED = { w: P.cream, a: P.honey };
+
+/** The sign over the bar: a mug of beer in amber neon, its head in white, eleven by nine. */
+const MUG = [
+  ".wwwwww....", //
+  "wwwwwwww...",
+  "aaaaaaaa...",
+  "a......aaa.",
+  "a......a.a.",
+  "a......a.a.",
+  "a......aaa.",
+  "a......a...",
+  "aaaaaaaa...",
+];
+
+/**
+ * The bar, five tiles long against the wall, with nobody behind it: a wooden top gone sticky over a green front and a
+ * brass rail, three taps, two pints poured and one finished, a bowl of nuts, and on the wall over its far end a mug of
+ * beer in neon. The bottles behind its near end are the wall's (room.mjs).
+ */
+function diveBar() {
+  const t = new Thing(82, 46);
+  // the front: six green panels, and the kick board
+  t.part((s) => {
+    s.rect(1, 27, 80, 17, P.g0).rect(1, 27, 1, 17, P.leaf1).rect(80, 27, 1, 17, P.leaf0);
+
+    for (let x = 3; x < 78; x += 13) s.rect(x, 30, 11, 9, P.leaf0).rect(x, 30, 11, 1, P.leaf1).rect(x + 1, 31, 9, 7, P.g0);
+    s.rect(1, 43, 80, 2, P.s0);
+  }, { shadow: null });
+  t.rect(2, 41, 78, 1, P.honey);
+
+  for (let x = 6; x < 78; x += 9) t.set(x, 41, P.yellow);
+  // the top, and the rings sixty years of glasses have left on it
+  t.rect(0, 24, 82, 3, P.s3).rect(0, 24, 82, 1, P.s5).rect(0, 27, 82, 1, P.s0);
+
+  for (const x of [17, 18, 27, 52, 53, 66]) t.set(x, 25, P.s2);
+  // the taps, under the sign: a steel rail on two posts, and three handles
+  t.part((s) => {
+    s.rect(55, 20, 2, 4, P.slate3).rect(68, 20, 2, 4, P.slate3).rect(54, 18, 17, 2, P.slate3).rect(54, 18, 17, 1, P.white);
+
+    for (const [x, c] of [[57, P.berry], [62, P.sea3], [67, P.yellow]]) s.rect(x, 14, 2, 4, c).rect(x, 14, 2, 1, P.white);
+  }, { shadow: [1, 0] });
+  // two pints poured, one finished, and the nuts
+
+  for (const x of [8, 42]) t.part((s) => s.stamp(x, 20, PINT, PINTED), { shadow: [1, 0], line: "soft" });
+  t.part((s) => s.rect(22, 21, 2, 3, P.stone3).set(22, 21, P.white), { shadow: [1, 0], line: "soft" });
+  t.part((s) => {
+    ball(s, 32, 22.5, 3.4, 1.8, M.cream);
+    s.rect(30, 21, 4, 1, P.s4).set(31, 20, P.s4).set(33, 21, P.s2);
+  }, { shadow: [1, 0] });
+  // the neon on the wall: on all night
+  MUG.forEach((row, j) => [...row].forEach((ch, i) => ch !== "." && t.set(58 + i, 3 + j, ch === "w" ? P.cream : P.honey).lamp(58 + i, 3 + j, ch === "w" ? LIGHT.amber.hot : LIGHT.amber.core, "amber", 6)));
+  t.outline();
+
+  return standing("in.divebar", t, 5, 1, { left: 1, spill: "#ffcf8a" });
+}
+
+/** The question the whole night is about, in green neon on the front of the desk, five by seven. */
+const ASKED = [".ggg.", "g...g", "....g", "...g.", "..g..", ".....", "..g.."];
+
+/**
+ * The quiz desk, two tiles long and a tile out from the wall, so whoever runs the quiz stands behind it: a microphone,
+ * the answer sheets in a pile with the pencil that checks them twice, the bell, and a question mark lit on its front.
+ */
+function quizDesk() {
+  const t = new Thing(34, 30);
+  t.part((s) => {
+    pad(s, 1, 11, 32, 17, M.timber, { r: 1, puff: 1 });
+    s.rect(3, 14, 28, 11, P.s0).rect(3, 14, 28, 1, P.s1);
+  }, { shadow: null });
+  t.rect(0, 8, 34, 3, P.s4).rect(0, 8, 34, 1, P.s5).rect(0, 11, 34, 1, P.s0);
+  ASKED.forEach((row, j) => [...row].forEach((ch, i) => ch === "g" && t.set(14 + i, 16 + j, P.leaf3).lamp(14 + i, 16 + j, j < 2 ? LIGHT.green.hot : LIGHT.green.core, "window", 16)));
+  // the microphone on its short stand
+  t.part((s) => {
+    ball(s, 7, 8, 2.6, 1.2, M.iron);
+    tube(s, [[7, 7], [7, 3]], 0.7, M.steel);
+    ball(s, 7, 1.8, 1.8, 2, M.iron);
+  }, { shadow: [1, 0] });
+  // the answer sheets and the pencil
+  t.part((s) => s.rect(14, 5, 9, 3, P.white).rect(14, 7, 9, 1, P.stone2).rect(16, 6, 5, 1, P.stone2), { shadow: [1, 0], line: "soft" });
+  t.rect(17, 4, 5, 1, P.yellow).set(22, 4, P.pink);
+  // the bell
+  t.part((s) => {
+    ball(s, 28, 6, 2.6, 2, M.gold);
+    s.set(28, 3, P.yellow);
+  }, { shadow: [1, 0] });
+  t.outline();
+
+  return standing("in.quizdesk", t, 2, 1, { left: 1, spill: "#c8f0a0" });
+}
+
+/**
+ * The pool table, three tiles by two: green cloth in a wooden rail, six pockets, a game somebody walked away from with
+ * the cue left across it, and over the middle a long lamp with a green shade on two chains.
+ */
+function poolTable() {
+  const t = new Thing(50, 58);
+  // the legs, the apron, the rail and the cloth
+  t.part((s) => s.rect(4, 50, 4, 7, P.s0).rect(42, 50, 4, 7, P.s0).rect(4, 50, 1, 7, P.s1).rect(42, 50, 1, 7, P.s1), { shadow: null });
+  t.part((s) => {
+    pad(s, 1, 40, 48, 11, M.timber, { r: 2, puff: 1 });
+    s.rect(1, 22, 48, 21, P.s2).rect(1, 22, 48, 1, P.s4).rect(1, 22, 1, 21, P.s3).rect(48, 22, 1, 21, P.s1).rect(1, 42, 48, 1, P.s0);
+    s.rect(4, 25, 42, 15, P.g1).rect(4, 25, 42, 1, P.g0).rect(4, 25, 1, 15, P.g0);
+  }, { shadow: null });
+  // where the lamp lands: the middle of the cloth a step lighter
+
+  for (let y = 27; y <= 38; y++) for (let x = 8; x <= 42; x++) if (within(x, y, 25, 32.5, 15, 5.4)) t.set(x, y, P.g2);
+
+  // by night the middle of that is cloth in lamplight, and lights whoever is round the table
+
+  for (let y = 30; y <= 35; y++) for (let x = 17; x <= 33; x++) if (within(x, y, 25, 32.5, 8, 2.6)) t.lamp(x, y, P.g3, "window", (x + y) % 3 ? 0 : 9);
+
+  for (const [x, y] of [[3, 24], [24, 23], [45, 24], [3, 39], [24, 40], [45, 39]]) t.rect(x, y, 2, 2, P.ink);
+  // the game: the white, four colours and the black
+
+  for (const [x, y, c] of [[13, 33, P.white], [31, 29, P.yellow], [35, 31, P.berry], [33, 34, P.blue], [38, 35, P.orange], [28, 36, P.ink]]) t.rect(x, y, 2, 2, c);
+  // the cue, left across a corner
+  t.part((s) => tube(s, [[6, 37], [22, 28]], 0.5, M.pine), { shadow: [0, 1], line: "soft" });
+  t.set(22, 28, P.blueL);
+  // the lamp: two chains down from one hook, a green shade, a brass edge, and the light under it
+
+  for (let y = 0; y < 11; y++) t.set(25 - Math.round((y * 8) / 10), y, P.slate2).set(25 + Math.round((y * 7) / 10), y, P.slate2);
+  t.part((s) => s.rect(14, 11, 22, 4, P.leaf1).rect(15, 11, 20, 1, P.leaf3).rect(14, 14, 22, 1, P.leaf0).rect(14, 15, 22, 1, P.honey).rect(16, 16, 18, 1, P.sand3), { shadow: null });
+
+  for (let x = 16; x < 34; x++) t.lamp(x, 16, x % 2 ? LIGHT.window.core : LIGHT.window.hot, "window", 6);
+  t.outline();
+
+  return standing("in.pool", t, 3, 2, { left: 1, spill: "#f0d9a0" });
+}
+
+/** A high table for a team of two: bare wood on an iron post, their pints, and the answer sheet they are arguing over. */
+function highTop() {
+  const t = new Thing(16, 26);
+  t.part((s) => {
+    ball(s, 8, 23.5, 4, 1.6, M.iron);
+    s.rect(7, 12, 2, 11, P.coal).rect(7, 12, 1, 11, P.slate2);
+  }, { shadow: null });
+  t.part((s) => {
+    ball(s, 8, 10.4, 7.4, 3.4, M.timber);
+    ball(s, 8, 9.2, 7.4, 3.4, M.pine);
+  }, { shadow: null });
+  t.part((s) => s.stamp(3, 5, PINT, PINTED), { shadow: [1, 0], line: "soft" });
+  t.part((s) => s.stamp(11, 6, PINT, PINTED), { shadow: [1, 0], line: "soft" });
+  t.rect(6, 9, 4, 2, P.white).set(9, 8, P.yellow).set(7, 10, P.stone2);
+  t.outline();
+
+  return standing("in.hightop", t, 1, 1, { left: 0 });
 }
 
 // =====================================================================================================================
@@ -576,6 +731,10 @@ export function sprites() {
     booth(),
     jukebox(),
     hatch(),
+    diveBar(),
+    quizDesk(),
+    poolTable(),
+    highTop(),
     jazzBar(),
     stage(),
     roundTable(),

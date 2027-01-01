@@ -17,6 +17,8 @@ const LOOK = {
   villa: { floor: "boards", base: "stone3", fleck: ["stone2"], wall: "cream", wallDark: "stone3", trim: "blue", hang: "sea" },
   // A basement: dark boards, a wall the night blue of its outside (buildings/jazz_bar.mjs), a brass rail, gold records.
   jazz: { floor: "boards", base: "s2", fleck: ["s1"], wall: "navy", wallDark: "ink", trim: "honey", hang: "records" },
+  // The inside of the barrel it is outside (buildings/dive_bar.mjs): its staves for a wall, an iron hoop across them, scuffed boards.
+  dive: { floor: "boards", base: "s3", fleck: ["s2"], wall: "s1", wallDark: "s0", trim: "slate1", hang: "barrel" },
 };
 
 /** An arcade's carpet: a dark ground with small bright shapes scattered over it, never two touching. */
@@ -150,6 +152,69 @@ function bottleShelf(s, x, w) {
   s.rect(x + 1, 23, w - 2, 1, K.honey);
 }
 
+/** The quiz's scores in chalk, two tiles wide: four teams, a dot of each one's colour, and the rounds they have won. One of them wins every round. */
+function scoreBoard(s, x) {
+  s.rect(x, 6, 28, 19, K.ink);
+  s.rect(x + 1, 7, 26, 17, K.s4);
+  s.rect(x + 2, 8, 24, 15, K.coal);
+
+  for (const [n, [team, won]] of [["pink", 7], ["sea3", 3], ["yellow", 2], ["lilac", 1]].entries()) {
+    const y = 10 + n * 3;
+
+    s.rect(x + 4, y, 2, 2, K[team]);
+
+    // a stroke a round, a gap after every fifth
+    for (let i = 0; i < won; i++) s.rect(x + 8 + i * 2 + (i >= 5 ? 1 : 0), y, 1, 2, i % 2 ? K.stone3 : K.white);
+  }
+}
+
+/** The answer sheet that came fourth, in a gold frame, a tile wide: lines of pencil, and what the quizmaster thought of them in red. */
+function framedSheet(s, x) {
+  s.rect(x - 1, 8, 14, 17, K.ink);
+  s.rect(x, 9, 12, 15, K.honey);
+  s.rect(x + 1, 10, 10, 13, K.cream);
+
+  for (const [y, n] of [[12, 6], [14, 5], [16, 6], [18, 4]]) s.rect(x + 3, y, n, 1, K.stone2);
+  s.rect(x + 3, 20, 3, 1, K.berry);
+  s.put(x + 8, 19, K.berry);
+  s.put(x + 7, 20, K.berry);
+}
+
+/** A dartboard, a tile wide: its rings, the bull, and one dart nowhere near it. */
+function dartboard(s, x) {
+  const [cx, cy] = [x + 6, 15];
+
+  for (let j = -7; j <= 7; j++) {
+    for (let i = -7; i <= 7; i++) {
+      const r = Math.hypot(i, j);
+
+      if (r > 6.6) continue;
+      // outside in: the dark rim, a pale ring, green, pale again, and the red in the middle
+      s.put(cx + i, cy + j, r > 5.6 ? K.ink : r > 4.4 ? K.cream : r > 3.2 ? K.leaf1 : r > 1.4 ? K.cream : K.berry);
+    }
+  }
+
+  for (const [i, j] of [[0, -5], [0, 5], [-5, 0], [5, 0]]) s.put(cx + i, cy + j, K.coal);
+  s.put(cx + 3, cy - 4, K.yellow);
+  s.put(cx + 4, cy - 5, K.pink);
+  s.put(cx + 5, cy - 6, K.pink);
+}
+
+/** The cup the quiz is played for, on a little shelf, a tile wide. It has been won by the same team every week. */
+function quizCup(s, x) {
+  s.rect(x + 3, 12, 6, 5, K.honey);
+  s.rect(x + 3, 12, 6, 1, K.yellow);
+  s.put(x + 4, 13, K.white);
+  s.put(x + 2, 13, K.honey);
+  s.put(x + 2, 14, K.honey);
+  s.put(x + 9, 13, K.honey);
+  s.put(x + 9, 14, K.honey);
+  s.rect(x + 5, 17, 2, 2, K.honey);
+  s.rect(x + 4, 19, 4, 2, K.s0);
+  s.rect(x, 21, 12, 1, K.s5);
+  s.rect(x, 22, 12, 1, K.s3);
+}
+
 /** The back wall, two rows tall: a dark band at the top, the wall, a trim line, a skirting board, and what hangs on it. */
 function backWall(s, look, room) {
   const w = room.cols * T;
@@ -200,6 +265,25 @@ function backWall(s, look, room) {
     for (let tx = 1; tx < room.cols - 1; tx++) {
       if (room.grid[2][tx] === "i" && !(bar && tx >= bar.tx && tx < bar.tx + bar.w)) goldRecord(s, tx * T + 2, labels[n++ % labels.length]);
     }
+  } else if (look.hang === "barrel") {
+    // Staves, with an iron hoop across them and its rivets. Bottles behind the near end of the bar (the neon over the
+    // far end is the bar's own picture), the scores over the quiz desk, and on the clear wall between them the sheet
+    // that came fourth, a dartboard and the cup.
+    for (let x = 7; x < w; x += 8) s.rect(x, 5, 1, 21, K.s0);
+    s.rect(0, 8, w, 2, K.slate1);
+    s.rect(0, 8, w, 1, K.slate2);
+
+    for (let x = 4; x < w; x += 16) s.put(x, 9, K.slate4);
+    const bar = room.decor.find((d) => d.kind === "in.divebar");
+    const desk = room.decor.find((d) => d.kind === "in.quizdesk");
+    const clear = [];
+
+    for (let tx = 1; tx < room.cols - 1; tx++) if (room.grid[2][tx] === "i" && !(desk && tx >= desk.tx && tx < desk.tx + desk.w)) clear.push(tx);
+
+    if (bar) bottleShelf(s, bar.tx * T, 3 * T);
+
+    if (desk) scoreBoard(s, desk.tx * T + 2);
+    [framedSheet, null, dartboard, null, quizCup].forEach((hang, n) => hang && clear[n] !== undefined && hang(s, clear[n] * T + 2));
   } else {
     // A chrome strip along the wall, and a clock over the counter.
     s.rect(0, 14, w, 2, K.slate4);
