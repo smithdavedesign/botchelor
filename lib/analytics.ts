@@ -25,6 +25,7 @@ export type AnalyticsEvent =
   | "ceremony_vote" // a vote on who goes home at Sunday's rose ceremony (lib/ceremony.ts)
   | "bombshell_vote" // a vote on which audition walks into the house mid-season (lib/bombshell.ts)
   | "tell_all_vote" // a vote on what the Suitors Tell All asks someone (lib/tell-all.ts)
+  | "shared_reunion_vote" // a vote on what a pair at the shared reunion is asked (lib/shared-reunion.ts)
   | "advice_asked" // someone sent Dear Botchelor a question (lib/advice.ts): whether they named a character
   | "advice_vote" // a vote for the best take on a Dear Botchelor question
   | "advice_decided" // the admin had a question answered, published it, took it down, edited or declined it

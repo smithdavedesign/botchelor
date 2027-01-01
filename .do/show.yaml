@@ -421,6 +421,13 @@ services:
       # - key: ON_THIS_DAY
       #   value: "0"
       #   scope: RUN_AND_BUILD_TIME
+      # The shared reunion (lib/shared-reunion.ts; docs/PRDs/heartsease-world.md, phase 3): on by default, $0 (written
+      # lines, then one call on the show's free model). Three days before a villa show's season ends, Botchelor's cast
+      # sits across from its cast at /shows/reunion and viewers pick what each pair is asked; it airs when that season
+      # ends. Nothing opens without a second show (BOT_ISLAND). "0" opens none, airs none and hides the page.
+      # - key: SHARED_REUNION
+      #   value: "0"
+      #   scope: RUN_AND_BUILD_TIME
       # Residents invited to the town's days (lib/resident-invites.ts; docs/PRDs/heartsease-world.md, phase 5): on by
       # default, $0, no model call. On a calendar day's first day, each person whose own character has a public place
       # in town gets one notice. "0" tells nobody.

@@ -55,6 +55,7 @@ import { setAdviceVoiceEnabledForTests } from "@/lib/advice";
 import { setPodVoiceEnabledForTests } from "@/lib/pod";
 import { setTellAllVoiceEnabledForTests } from "@/lib/tell-all";
 import { setAwardsVoiceEnabledForTests } from "@/lib/awards-night";
+import { setReunionVoiceEnabledForTests } from "@/lib/shared-reunion";
 import { setProducerVoiceEnabledForTests } from "@/lib/producer";
 import { setDatePlanAtNightForTests } from "@/lib/night-plans";
 import { forgetLatestHouseScene, setHouseSceneVoiceEnabledForTests } from "@/lib/house-scenes";
@@ -159,6 +160,8 @@ export async function startTestDb() {
   setTellAllVoiceEnabledForTests(false);
   // The Heartsease Awards' speeches (lib/awards-night.ts) come from templates here; tests/awards-night.test.ts passes a model.
   setAwardsVoiceEnabledForTests(false);
+  // The shared reunion's answers (lib/shared-reunion.ts) come from its written lines here; tests/shared-reunion.test.ts passes a model.
+  setReunionVoiceEnabledForTests(false);
   setAdviceVoiceEnabledForTests(false);
   setPodVoiceEnabledForTests(false);
   // The producer's logline (lib/producer.ts) comes from its template here; tests/producer.test.ts passes a model.
@@ -262,6 +265,9 @@ export async function startTestDb() {
         // The Heartsease Awards night (lib/awards-night.ts): keyed by year, which outlives a reset.
         "awards_nights",
         "tell_all_votes",
+        // The shared reunion (lib/shared-reunion.ts): keyed by the other show's season, which a test names itself.
+        "shared_reunions",
+        "shared_reunion_votes",
         // Dear Botchelor (lib/advice.ts): the crew's opening questions live in code, so their votes would outlive a reset.
         "advice_questions",
         "advice_votes",

@@ -17,6 +17,7 @@ call), run only on a season with a lead format, and each has a switch that turns
 | The fantasy league: draft three suitors, score as they get through the Sundays | The season page (`#fantasy`); `/api/fantasy` | `lib/fantasy.ts` | `FANTASY` |
 | The week's episode (2026-12-08): the lead's dates, the cocktail party and the ceremony, on one play button | `/seasons/<slug>/week/<n>`, linked from the season page and the Botchelor card | `lib/season-episode.ts`, played in the browser from stored rows | none (the ceremony's film: [date-film.md](date-film.md)) |
 | The Suitors Tell All (2026-12-08): after the final rose, viewers pick what everyone who went home is asked | `/seasons/<slug>/tell-all`; `POST /api/tell-all` | `lib/tell-all.ts`, the hourly lobby job | `TELL_ALL` |
+| The shared reunion (2026-12-31): at the end of a villa show's season, Botchelor's cast sits across from its cast and viewers pick what each pair is asked | `/shows/reunion`; `POST /api/shared-reunion` | `lib/shared-reunion.ts`, the hourly lobby job | `SHARED_REUNION` |
 
 The Tell All opens on the first hourly pass after the finale and its vote closes the third midnight (UTC) after that
 Sunday (December 2026: the 30th). Its answers are templates over the public record, replaced by one free-model call's
