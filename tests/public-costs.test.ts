@@ -1,5 +1,5 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import CostsPage from "@/app/costs/page";
 import { agentDailyDateCap } from "@/lib/dating";
 import { publicCostsFrom } from "@/lib/public-costs";
@@ -20,6 +20,9 @@ afterAll(async () => {
 });
 beforeEach(async () => {
   await t.reset();
+});
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 const entry = (over: Partial<MoneyEntry>): MoneyEntry => ({
@@ -64,6 +67,8 @@ describe("the public cost ledger (lib/public-costs.ts)", () => {
 
 describe("/costs", () => {
   it("shows the ledger's costs, never its notes, labels or income, and is in the sitemap", async () => {
+    // The page reads the clock and shows the last six months, which October leaves in April 2027.
+    vi.useFakeTimers({ now: NOV, toFake: ["Date"] });
     await addEntry(t.db, { kind: "cost", category: "api", provider: "Hive", label: "a private label", usd: 111, every: "once", starts_on: "2026-10-13", ends_on: null, note: "a private note" }, null);
     await addEntry(t.db, { kind: "income", category: "other", provider: "Stripe", label: "sales", usd: 4321, every: "once", starts_on: "2026-10-20", ends_on: null, note: null }, null);
     const html = renderToStaticMarkup(await CostsPage());
