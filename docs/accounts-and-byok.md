@@ -414,8 +414,12 @@ the Companion Plan.
   sends one email to the address they gave Stripe: what was bought, that it is in the browser that paid, that an
   account made there keeps it, and to reply with the Stripe receipt if that browser is gone. The Companion Plan's
   confirmation has said the same for a plan since 2026-12-31 (`planEmail`).
-  - The address is read off Stripe's event and used for that one email. It is not stored: `email_sends` gets the
-    buyer's id and the kind, `pack_confirmation`, as for every email.
+  - The address is read off Stripe's event and used for that one email. We don't store it: `email_sends` gets the
+    buyer's id and the kind, `pack_confirmation`, as for every email (the email provider has its own record of the
+    message, and the privacy notice says so). A reply goes to the support address (`CONTACT_EMAIL`), as the plan's
+    confirmation's does now.
+  - The webhook's answer to Stripe waits 5 seconds for the send at most; a slower send finishes after it. A send
+    refused by the day's email cap is not retried: the log line says `capped`.
   - Nothing is sent to somebody who bought signed in, to an address whose owner turned our email off, or when Stripe
     gives no address. A repeat delivery sends nothing; a second payment on the same link gets its own.
   - The payment comes first: whatever the event's `customer_details` looks like, and whether or not the email can be

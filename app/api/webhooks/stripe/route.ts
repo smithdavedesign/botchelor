@@ -1,3 +1,4 @@
+import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
 import { track } from "@/lib/analytics";
 import { getDb } from "@/lib/db";
@@ -64,6 +65,9 @@ const DisputeObject = z.object({
 
 const DISPUTE_EVENTS: Record<string, "created" | "closed"> = { "charge.dispute.created": "created", "charge.dispute.closed": "closed" };
 const ROUTE = "/api/webhooks/stripe";
+
+/** How long an answer to Stripe waits for a pack's confirmation email to be sent (lib/pack-email.ts). */
+const CONFIRMATION_WAIT_MS = 5000;
 const RUNBOOK = "What to do: docs/runbooks/payments.md.";
 
 const invalidPayload = () => json({ error: "invalid_payload" }, 400);
@@ -133,15 +137,18 @@ export const POST = handle(async (req) => {
       }
 
       // The delivery that granted it tells a buyer with no account where the dates are and how to keep them. The grant
-      // is already written: an email that can't be sent changes nothing about it, and Stripe is still answered 200.
+      // is already written: an email that can't be sent changes nothing about it, and Stripe is still answered 200. The
+      // answer waits a few seconds for the send at most; a slow mail provider finishes after it.
       if (outcome === "granted") {
         const c = checkout.data;
 
-        const sent = await confirmGuestPack(db, { sessionId: c.id, email: c.customer_details?.email, amountTotal: c.amount_total ?? null, currency: c.currency ?? null }).catch(
-          soft("stripe: pack confirmation", "threw" as const),
-        );
+        const sending = confirmGuestPack(db, { sessionId: c.id, email: c.customer_details?.email, amountTotal: c.amount_total ?? null, currency: c.currency ?? null })
+          .catch(soft("stripe: pack confirmation", "threw" as const))
+          .then((sent) => {
+            if (sent !== "sent" && sent !== "has_account" && sent !== "no_pack") console.warn(`[stripe] no pack confirmation for session ${c.id}: ${sent}`);
+          });
 
-        if (sent !== "sent" && sent !== "has_account" && sent !== "no_pack") console.warn(`[stripe] no pack confirmation for session ${c.id}: ${sent}`);
+        await Promise.race([sending, delay(CONFIRMATION_WAIT_MS, null, { ref: false })]);
       }
     }
   }

@@ -66,6 +66,11 @@ account"). The order is on their anonymous id until they make an account in that
   `select count(distinct o.user_id) from orders o where o.status = 'paid' and o.paid_at between '2026-12-31' and now() - interval '7 days' and not exists (select 1 from accounts a where a.user_id = o.user_id and coalesce(a.handle, a.email, a.google_sub, a.password_hash) is not null)`.
   While it stays at 0 or 1, by hand is enough; past that, build the one-press keep button
   ([accounts-and-byok.md](../accounts-and-byok.md), "Buying without an account").
+- **A receipt alone is not the buyer.** An address mistyped on Stripe's page sends a stranger both Stripe's receipt and
+  our confirmation. Before moving an order on a receipt, look at the id it is on: `select max(created_at) from
+  episodes where creator_id = '<order's user_id>'` and whether its dates are being used (`pack_episode_usage`). An id
+  still in use is the buyer's own browser at work: don't move it; answer that the dates are in the browser they were
+  bought in and an account made there keeps them. Move an order only off an id that has gone quiet.
 - **"I bought dates and they're gone" (cleared cookies, another device).** Ask for the Stripe receipt. Find the order by
   its payment: `select id, user_id, status, episodes from orders where stripe_payment_intent = '<pi_…>'` (the receipt's
   payment id, in Stripe's dashboard). If they have an account now, move it: in a session that may write,

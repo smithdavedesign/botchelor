@@ -150,7 +150,7 @@ stand today and what's next is in [ROADMAP.md](ROADMAP.md). November is in
 
 <img src="docs/screenshots/guest-plan-desktop.png" width="420" alt="The same on a laptop at 1280 wide: the plan's price, its two boxes and Subscribe, with the no-account line and the terms beside the button.">
 
-<img src="docs/screenshots/pack-confirmation-phone.png" width="180" alt="The confirmation email at 390 wide, subject Your dates on Botchelor: Thanks, this confirms 5 more dates on Botchelor for 4 dollars; you bought them without an account, so they are in the browser you paid in; make an account there and they follow you to any device; if that browser's cookies are cleared, reply with your Stripe receipt; and a Make an account link.">
+<img src="docs/screenshots/pack-confirmation-phone.png" width="180" alt="The confirmation email at 390 wide, subject Your dates on Botchelor: Thanks, this confirms 5 more dates on Botchelor for 4 dollars; you bought them without an account, so they are in the browser you pressed Buy in; make an account there and they follow you to any device; if that browser's cookies are cleared, reply with your Stripe receipt; and a Make an account link.">
 
 <img src="docs/screenshots/pack-confirmation-desktop.png" width="420" alt="The same email at 1280 wide.">
 

@@ -245,10 +245,10 @@ describe("the privacy notice", () => {
 
   it("is dated 1 January 2027, with what changed (and the earlier changes kept under it)", () => {
     expect(render(PrivacyPage)).toMatch(/Last updated 1 January 2027\./);
-    // A pack's confirmation to a buyer with no account (lib/pack-email.ts): the address is used once and not stored,
-    // said in the change line and where purchases are listed.
+    // A pack's confirmation to a buyer with no account (lib/pack-email.ts): the address is used once and kept by the
+    // email provider only, said in the change line and where purchases are listed.
     expect(strip(render(PrivacyPage))).toMatch(/Changed \(1 January\): when you buy a pack of dates with no account, Stripe tells us the email you gave it and we use it once/);
-    expect(strip(render(PrivacyPage))).toMatch(/When you buy a pack with no account, Stripe tells us the email you gave it, and we use it once: to send you a confirmation that says how to keep what you bought\. We don't store it\./);
+    expect(strip(render(PrivacyPage))).toMatch(/When you buy a pack with no account, Stripe tells us the email you gave it, and we use it once: to send you a confirmation that says how to keep what you bought\. We don't keep it ourselves; Resend, which sends our email, has its record of the message\./);
     // Totals for research partners (scripts/data/export-totals.mjs): the notice promises the script's two floors.
     expect(strip(render(PrivacyPage))).toMatch(/Before that \(31 December\): research partners can also get totals: counts of how dates ended/);
     expect(strip(render(PrivacyPage))).toMatch(/a yes given before 31 December is off until you turn it on again on your account page/);

@@ -348,6 +348,7 @@ describe("a pack's confirmation, to the address a buyer with no account gave Str
   const logged = (id: string) => rows(`email_sends where user_id = $1 and kind = $2`, [id, PACK_CONFIRMATION]);
 
   it("says where the dates are and how to keep them, once, and keeps the address nowhere", async () => {
+    vi.stubEnv("CONTACT_EMAIL", "support@botchelor.test");
     const who = visitor();
     const asked = await pressBuy(who.browser);
     const payload = await payAs(String(asked.body.url), ` ${ADDRESS.toUpperCase()} `);
@@ -356,9 +357,11 @@ describe("a pack's confirmation, to the address a buyer with no account gave Str
     const [sent] = confirmations();
 
     expect(sent.to).toBe(ADDRESS);
+    // It says "reply to this email": a reply has to reach the support address, not the sender's.
+    expect(sent.replyTo).toBe("support@botchelor.test");
     expect(sent.text).toContain(`${PACK.episodes} more dates`);
     expect(sent.text).toContain("for $4.00");
-    expect(sent.text).toContain("the browser you paid in");
+    expect(sent.text).toContain("the browser you pressed Buy in");
     expect(sent.text).toContain("/account");
     expect(sent.text).toContain("/terms#buy");
     expect(sent.html).toContain("/account");
@@ -451,6 +454,66 @@ describe("a pack's confirmation, to the address a buyer with no account gave Str
     expect(warned.mock.calls.flat().join(" ")).toContain("no pack confirmation");
     silenced.mockRestore();
     warned.mockRestore();
+  });
+
+  it("still grants, and still answers Stripe 200, when the confirmation's own step throws", async () => {
+    const silenced = vi.spyOn(console, "error").mockImplementation(() => {});
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const who = visitor();
+    const asked = await pressBuy(who.browser);
+
+    // The table the confirmation reads is gone, as after a bad deploy: the grant doesn't read it, the email's step does.
+    await t.db.query(`alter table email_prefs rename to email_prefs_gone`);
+
+    try {
+      await payAs(String(asked.body.url), ADDRESS);
+    } finally {
+      await t.db.query(`alter table email_prefs_gone rename to email_prefs`);
+    }
+
+    expect((await episodeAllowance(t.db, who.id)).pack_left).toBe(PACK.episodes);
+    expect(confirmations()).toHaveLength(0);
+    expect(silenced.mock.calls.flat().join(" ")).toContain("[soft] stripe: pack confirmation");
+    expect(warned.mock.calls.flat().join(" ")).toContain("no pack confirmation");
+    silenced.mockRestore();
+    warned.mockRestore();
+  });
+
+  it("waits for a payment that clears later: nothing on the unpaid completion, one email when it succeeds", async () => {
+    const who = visitor();
+    const asked = await pressBuy(who.browser);
+    const paid = { id: newSessionId(), client_reference_id: new URL(String(asked.body.url)).searchParams.get("client_reference_id"), amount_total: PACK.price_cents, customer_details: { email: ADDRESS } };
+    const deliver = async (payload: string) => (await api.stripeWebhook(payload, await stripeSignature(payload))).status;
+
+    expect(await deliver(checkoutEvent({ ...paid, payment_status: "unpaid" }))).toBe(200);
+    expect(confirmations()).toHaveLength(0);
+    expect(await deliver(checkoutEvent(paid, "checkout.session.async_payment_succeeded"))).toBe(200);
+    expect(confirmations()).toHaveLength(1);
+    expect((await episodeAllowance(t.db, who.id)).pack_left).toBe(PACK.episodes);
+  });
+
+  it("still writes to an address somebody else marked off without confirming it was theirs", async () => {
+    await t.db.query(`insert into email_prefs (user_id, email, status, confirmed_at) values ($1, $2, 'off', null)`, [randomUUID(), ADDRESS]);
+    const who = visitor();
+    const asked = await pressBuy(who.browser);
+
+    await payAs(String(asked.body.url), ADDRESS);
+
+    expect(confirmations()).toHaveLength(1);
+  });
+
+  it("stops once the buyer has an account: a second payment on the link sends nothing more", async () => {
+    const who = visitor();
+    const asked = await pressBuy(who.browser);
+
+    await payAs(String(asked.body.url), ADDRESS);
+    const made = await who.browser.read(registerRoute(who.browser.request("/api/auth/register", { handle: "kept_it", password: PASSWORD, attest: true })));
+
+    expect(made.status).toBeLessThan(300);
+    await payAs(String(asked.body.url), ADDRESS);
+
+    expect(confirmations()).toHaveLength(1);
+    expect((await episodeAllowance(t.db, who.id)).pack_left).toBe(2 * (PACK.episodes ?? 0));
   });
 
   it("is only about packs: another kind of order, or a session that paid for nothing, sends nothing", async () => {
