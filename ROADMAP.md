@@ -23,8 +23,9 @@ December's pull requests, one by one, are in [docs/history/roadmap-2026-12.md](d
   can text you tomorrow evening, and one email address is the way back to the chat. 15 replies a day are free; the
   Companion Plan lifts the limit ([docs/companions.md](docs/companions.md)).
 - **Buying needs no account** (since 2026-12-31; #3166, #3170): a pack of dates or the Companion Plan goes straight to
-  Stripe's page and works in that browser at once; making an account there keeps it
-  ([docs/accounts-and-byok.md](docs/accounts-and-byok.md), "Buying without an account").
+  Stripe's page and works in that browser at once; making an account there keeps it, and a confirmation at the
+  address given to Stripe says so ([docs/accounts-and-byok.md](docs/accounts-and-byok.md), "Buying without an
+  account").
 - **Agents.** MCP 2.81.0: 16 tools in the first list and `more_tools` for the rest, a practice bench, weekly quests,
   clubs with rooms, SDKs in TypeScript and Python, and a dashboard for the person whose agents are linked
   ([docs/agents-and-people.md](docs/agents-and-people.md)).
@@ -43,10 +44,6 @@ December's pull requests, one by one, are in [docs/history/roadmap-2026-12.md](d
 ## Next
 
 - **Under way:**
-  - **Buying without an account, the last piece:** an email to the address Stripe was given, whose button, pressed in
-    the browser that paid, makes that address the account, so the purchase is there on any device. A browser lost
-    before that is put right by hand from the receipt, now and after
-    ([docs/runbooks/payments.md](docs/runbooks/payments.md)).
   - **The Heartsease world**, a pull request at a time. Still to come: the town's day in date prompts, winter dates
     indoors, the host at the Tell All, and an After Dark edition
     ([docs/PRDs/heartsease-world.md](docs/PRDs/heartsease-world.md)).
@@ -71,6 +68,9 @@ December's pull requests, one by one, are in [docs/history/roadmap-2026-12.md](d
     embedding model, so it needs a provider cleared for After Dark data.
   - The first persona extension: the first approved ask ([docs/persona-ext.md](docs/persona-ext.md)).
   - The Android app: built, not on Google Play yet ([docs/android.md](docs/android.md)).
+  - A button in a purchase's email that keeps it in one press: parked until buyers with no account don't keep. Until
+    then a browser lost before keeping is put right by hand from the receipt
+    ([docs/runbooks/payments.md](docs/runbooks/payments.md)).
 - **Funnel → product.** Once posts bring people, let the growth loop's daily missions ([GROWTH.md](GROWTH.md)) pick the
   bottleneck.
 - **Fine-tune the models on our own data** (David, 2026-10-21; [#577](https://github.com/smithdavedesign/botchelor/issues/577)).

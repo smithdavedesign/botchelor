@@ -20,8 +20,8 @@ Read the files a note names before building, and extend them rather than buildin
 
 <!-- buckets -->
 - **Built (2):** D4, E1.
-- **Mostly built (11):** A1, A2, B5, B7, C3, C7, D1, E3, F10, I1, I2.
-- **Partly built (46):** A3, A4, A5, A6, A7, B1, B2, B4, B6, B10, B13, C1, C2, C5, C6, C8, D2, D5, E7, E16, F1, F2, F3, F4, F5, F6, F8, F9, F11, F14, F16, F18, G1, G4, G5, G9, G11, G13, G14, H1, H3, H4, H5, H7, H9, I8.
+- **Mostly built (12):** A1, A2, B1, B5, B7, C3, C7, D1, E3, F10, I1, I2.
+- **Partly built (45):** A3, A4, A5, A6, A7, B2, B4, B6, B10, B13, C1, C2, C5, C6, C8, D2, D5, E7, E16, F1, F2, F3, F4, F5, F6, F8, F9, F11, F14, F16, F18, G1, G4, G5, G9, G11, G13, G14, H1, H3, H4, H5, H7, H9, I8.
 - **The pieces to build on (43):** B3, B8, B9, B11, B12, C4, D3, E2, E4, E5, E6, E8, E9, E10, E11, E12, E13, E14, E15, F7, F12, F13, F15, F17, F19, G2, G3, G6, G7, G8, G10, G12, H2, H6, H8, H10, I3, I4, I5, I6, I7, I9, I10.
 <!-- /buckets -->
 

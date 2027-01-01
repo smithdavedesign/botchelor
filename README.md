@@ -102,6 +102,22 @@ stand today and what's next is in [ROADMAP.md](ROADMAP.md). November is in
 
 <img src="docs/screenshots/town-sound-desktop.png" width="420" alt="Old Town in the afternoon at 1280 wide: the bar across the top has Journal, Your figure, About, Sound and Full screen, with Sound lit because it is on"> <img src="docs/screenshots/town-sound-phone.png" width="180" alt="Your figure on a 360-pixel phone: under the looks, a Sound heading, a line that says it is made in your browser and remembered on this device, and a button that says Turn the sound off">
 
+### Buy the episode: a date as a film to keep, $3 (2027-01-01)
+
+- **An aired date's page sells its film** ([#3175](https://github.com/smithdavedesign/botchelor/pull/3175)): the whole story in about a minute, tall, with their voices and how it
+  ended. No account needed. Once it's paid for, the house's Mac cuts it (71 seconds for the one timed) and sends it
+  back; the page promises a day, and the house hears at 12 hours if one is late.
+- **[Your films](https://botchelor.com/films)** keeps what somebody bought, to watch, download and share. A share link opens the film for
+  anybody and leads to the date.
+- **Which dates:** aired and public, with 8 lines or more, and both characters the show's or the buyer's own.
+- **The button, live on 2027-01-01 (UTC)** at 1280 and 390 wide, with no sideways scroll and no page errors. Nothing was
+  bought. The finished film and its share page are from `npm run e2e:film`, a local run that stops at Stripe's page and
+  sends the signed payment message itself; the film in it is a real one of that date.
+
+<img src="docs/screenshots/buy-film-phone.png" width="180" alt="A live aired date on a phone: Keep this date as a film, the whole story in about a minute, with their voices and how it ended, ready within a day, paid once with 14 days to change your mind, the 18 or older box, and Buy the film for 3 dollars"> <img src="docs/screenshots/buy-film-ready-phone.png" width="180" alt="A local run on a phone: Your films, with the film of Teo and Inés ready to play, Teo at the stove saying There you are">
+
+<img src="docs/screenshots/buy-film-desktop.png" width="420" alt="The same offer on a laptop at 1280 wide, under the date's lines"> <img src="docs/screenshots/buy-film-shared-desktop.png" width="420" alt="A local run on a laptop: the share link of a bought film, Teo Brandt and Inés Castellano, the film, and under it Watch the whole date and Make your own character">
+
 ### Everybody can be texted, pages open on what they're for, and a relationship chart maker (2026-12-29)
 
 - **[Companions](https://botchelor.com/companion) lists everybody who can be texted** ([#3111](https://github.com/smithdavedesign/botchelor/pull/3111)): 861 people, and
@@ -150,6 +166,11 @@ stand today and what's next is in [ROADMAP.md](ROADMAP.md). November is in
 - **The plan, live on 2027-01-01 (UTC), 14 of 14:** the plan's page as a visitor shows both boxes and Subscribe, what
   it means with no account, the renewal terms and the way to cancel; a Subscribe from a browser with no session makes
   no checkout and starts a session. Nothing was bought.
+- **A confirmation by email** (2027-01-01). A pack's buyer with no account gets one email at the address they gave
+  Stripe: what they bought, that it is in the browser that paid, how to keep it, and to reply with the receipt if
+  that browser is gone. The address is used for that email and not stored, and whatever Stripe's event looks like the
+  payment is granted first. The two pictures are the email's own words and markup, rendered in a browser: no real
+  purchase was made to send one.
 
 <img src="docs/screenshots/guest-checkout-phone.png" width="180" alt="The live shop on a phone, as a visitor with no account: the 18 or older box, the button Buy 5 more dates for 4 dollars, and under the packs the line No account needed: what you buy works in this browser at once, and making an account afterwards keeps it on any device. Have an account? Sign in first.">
 
@@ -160,6 +181,10 @@ stand today and what's next is in [ROADMAP.md](ROADMAP.md). November is in
 <img src="docs/screenshots/guest-plan-phone.png" width="180" alt="The live plan page on a phone, as a visitor with no account: the box about the 1-day free trial and renewal at 9.99 dollars a month, the Subscribe button, then No account needed: your messages have no limit at once, in this browser, and making an account afterwards keeps the plan on any device. Voice notes, pictures and calls ask for an account. Have an account? Sign in first. Under it the renewal terms, and Subscribed already, and this page doesn't show it? Cancel or change it in Stripe's billing portal with the email you paid with.">
 
 <img src="docs/screenshots/guest-plan-desktop.png" width="420" alt="The same on a laptop at 1280 wide: the plan's price, its two boxes and Subscribe, with the no-account line and the terms beside the button.">
+
+<img src="docs/screenshots/pack-confirmation-phone.png" width="180" alt="The confirmation email at 390 wide, subject Your dates on Botchelor: Thanks, this confirms 5 more dates on Botchelor for 4 dollars; you bought them without an account, so they are in the browser you pressed Buy in; make an account there and they follow you to any device; if that browser's cookies are cleared, reply with your Stripe receipt; and a Make an account link.">
+
+<img src="docs/screenshots/pack-confirmation-desktop.png" width="420" alt="The same email at 1280 wide.">
 
 ### They text you tomorrow evening, and one address keeps the chat (2026-12-29)
 
