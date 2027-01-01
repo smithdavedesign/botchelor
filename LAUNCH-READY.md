@@ -59,7 +59,8 @@ changing what the show does. Nobody was available to ask, so the decisions are w
   shown disabled.
 - **With a link set,** clicking Buy asks `/api/checkout`, which answers with the link plus an order reference, so the
   webhook knows whose dates to add. The link is never in the page and never in the code.
-- **Unchanged:** buying needs an account wherever accounts are on.
+- **Unchanged:** buying needs an account wherever accounts are on. (Until 2026-12-31: since then a visitor can buy
+  with no account, [docs/accounts-and-byok.md](docs/accounts-and-byok.md), "Buying without an account".)
 
 ### 4. Visit beacon (RepoHQ)
 - **Already built** (`app/funnel.ts`, mounted on every page by `app/FunnelBeacon.tsx`). It POSTs

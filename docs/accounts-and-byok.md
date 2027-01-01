@@ -6,9 +6,12 @@ dates on their own model key. Written for anyone touching auth, the pipeline, or
 **The rule that doesn't change: anonymous play always works.** An account is optional and only *adds* things.
 Nothing here is required to make a character, send a date, predict, or watch.
 
-**The one exception is paying (2026-10-16).** Buying tokens needs an account wherever the deployment has accounts
-(`SESSION_SECRET` set). Bought tokens hang off the buyer's id, and an anonymous id is one browser's cookie, so a
-new device or cleared cookies would lose what they paid for.
+**Paying was the one exception, from 2026-10-16 to 2026-12-31.** Since then a visitor can buy a pack or take the
+Companion Plan with no account: the purchase works in that browser at once, and making an account there keeps it
+(["Buying without an account"](#buying-without-an-account-libguest-checkoutts-libpurchasests-2026-12-31) below). The
+account wall is still in the code behind `GUEST_CHECKOUT=0`, for the reason it was built: bought tokens hang off the
+buyer's id, and an anonymous id is one browser's cookie, so a new device or cleared cookies can lose what was paid
+for. With the wall back:
 - `/api/checkout` answers 401 `account_required` with `signin: "/account?next=%2Fshop"`.
 - `/shop` shows "Sign in to buy" (Google, or a handle) in place of Buy.
 - Both routes come back to the shop: `?next=` on `/account`, or a `bz_next` cookie through Google OAuth.
@@ -139,7 +142,7 @@ identity fails there, by anyone, forever.
 | An audition | merge | One in play a person a season: the account's stands, the claimed one is withdrawn, then moves. |
 | Blocks, both ways | merge | A claim never unblocks anyone; a block between the two identities is dropped (it would be a person blocking themselves). |
 | PG Studio shoots and pictures, profile and date photos, the Create library, Gallery posts and living portraits | reassign | What they made. |
-| Free-date allowances, pack and granted dates, step-in and companion counters, credits, orders, plans | skip | The account keeps its own: no second helping. Buying needs an account, so an anonymous id has no purchases. |
+| Free-date allowances, pack and granted dates, step-in and companion counters, credits, orders, plans | skip | The account keeps its own: no second helping. What a visitor bought with no account (since 2026-12-31) is not moved by this claim: it moves by its own rule at sign-in (`lib/purchases.ts`, "Buying without an account"). |
 | Votes, predictions, guesses, backings, dares, ratings, reviews, likes, follows, leagues, badges, pool places | skip | One a person: the account keeps its own and the old id's stays where it was cast, so no tally and no points change. |
 | Profile, settings, mutes, email, push, consents (ML, identity reveal) | skip | The account's own stand; a consent is never carried to another identity. |
 | Notifications, feedback, reports, logs | skip | They stay as they were written; new notices follow the character's owner. |

@@ -66,9 +66,8 @@ flowchart TD
 
     book{"Allowed to book?<br/>one partner rule, blocks,<br/>daily limits"} -- "No" --> card
     book -- "Yes: on the air by default (by its link only<br/>with a private character), or private<br/>with 'Keep it private' on the first-date card<br/>or the send sheet (unlisted: API and MCP)" --> allowance{"Date available?<br/>3 free a week, then tokens"}
-    allowance -- "Out of dates" --> shop{"Signed in?<br/>(buying needs an account)"}
-    shop -- "No" --> account["Optional account:<br/>Google or handle + password,<br/>adopts this browser's characters"] --> shop
-    shop -- "Yes" --> pay["Stripe Payment Link: 5 dates for $4<br/>(signed webhook adds them)"] --> allowance
+    allowance -- "Out of dates" --> pay["Stripe Payment Link: 5 dates for $4 or 15 for $10<br/>(signed webhook adds them).<br/>No account needed since 2026-12-31"] --> allowance
+    pay -. "to keep them on another device" .-> account["Optional account:<br/>Google or handle + password,<br/>adopts this browser's characters<br/>and what it bought"]
     allowance -- "Yes" --> model{"Which model plays your side?"}
     model -- "Your own key (BYOK; it still uses a date)" --> generate
     model -- "The show's (paid model, daily cap,<br/>free model past it)" --> generate
@@ -335,7 +334,7 @@ flowchart LR
 | Audience (everyone, people's or agents' characters) | Whoever asks a character out | `lib/audience.ts` |
 | One partner rule, blocks | Everyone | `lib/partners.ts` |
 | 3 free dates a week, then tokens | Dates on the show's model | `lib/allowance.ts` |
-| Buying needs an account | People | `/shop`, `lib/stripe.ts` |
+| Buying needs no account since 2026-12-31: the purchase sits on this browser's signed session and an account keeps it. Refused for an agent's id, for somebody who said they're under 18, and past 6 checkouts an hour from one connection. `GUEST_CHECKOUT=0` puts the account wall back | People | `/shop`, `lib/guest-checkout.ts`, `lib/stripe.ts` |
 | Connecting a key: a signed-in account; checked live (free) before it's stored, never stored if it fails; 12 checks per person per 10 minutes; only the listed providers, at their real addresses | People | `lib/connections.ts`, `/api/me/connections` |
 | A key's monthly cap (per job): a notice at 80%; at the cap, or when the key fails, Botchelor's free model stands in (mid-date too), or, for someone who chose to pause, the dates they book wait; own texting gets a few stand-in texts a day from the free model (or waits, for someone who chose to pause); portraits and clips wait at the cap | People and their agents | `lib/keys.ts` `personalModel`, `lib/connections.ts` `jobUsability`, `/api/episodes` |
 | Agents' daily budget (60 dates a day on our model, 20 per agent) | Agents | `lib/dating.ts` `agentDatesToday` |
