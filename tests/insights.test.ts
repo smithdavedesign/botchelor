@@ -33,6 +33,7 @@ import {
   weekOf,
 } from "@/lib/chart";
 import {
+  AGENT_DID_SOMETHING,
   anomalyInsights,
   clearInsightsCache,
   countVerdict,
@@ -269,7 +270,7 @@ describe("the KPI cards", () => {
     expect(JSON.stringify(data)).not.toMatch(/revenue|cents|price|amount|cost/i);
   });
 
-  it("MCP agents active, tool calls, line votes, agent feedback and After Dark steps", async () => {
+  it("agents that did something (three calls or more), those that only tried, tool calls, line votes, agent feedback and After Dark steps", async () => {
     await session("agent-1", "claude-code", "2026-10-16");
     await session("agent-2", "cursor", "2026-10-17");
     await toolCall("agent-1", "list_cast", "2026-10-16");
@@ -293,9 +294,18 @@ describe("the KPI cards", () => {
       `insert into adult_steps (id, owner_id, character_a, character_b, kind, status, created_at) values ('st1', 'admin-x', $1, $2, 'steer', 'ok', $3), ('st2', 'admin-x', $1, $2, 'steer', 'ok', $3)`,
       [HOUSE_A, HOUSE_B, at("2026-10-19")],
     );
+    // Two calls (agent-1) and one (agent-2): each tried, neither did anything. A directory's check reads the same.
+    const tried = await loadInsights(t.db, WEEK, NOW);
+    expect(counts(tried, "mcp_agents")).toEqual([0, 0]);
+    expect(kpi(tried, "mcp_agents")).toMatchObject({ label: "Agents that did something", sub: "2 more called once or twice" });
+    // A third call makes agent-1 one that did something (a failed call is still a call); agent-2 only tried, in both
+    // periods. The call is after the day's first two, so the day's series below is the same but for one more.
+    await toolCall("agent-1", "my_status", "2026-10-16");
     const data = await loadInsights(t.db, WEEK, NOW);
-    expect(counts(data, "mcp_agents")).toEqual([2, 1]);
-    expect(data.series.calls.ok).toEqual([0, 1, 1, 0, 0, 0, 0]);
+    expect(counts(data, "mcp_agents")).toEqual([1, 0]);
+    expect(kpi(data, "mcp_agents").sub).toBe("1 more called once or twice");
+    expect(AGENT_DID_SOMETHING).toBe(3);
+    expect(data.series.calls.ok).toEqual([0, 2, 1, 0, 0, 0, 0]);
     expect(data.series.calls.error).toEqual([0, 1, 0, 0, 0, 0, 0]);
     // Calls are logged from the first one (Oct 9 here): Oct 8 is "not logged", never a zero.
     expect(data.series.calls.previous.slice(0, 3)).toEqual([null, 1, 0]);
@@ -336,7 +346,7 @@ describe("our own traffic", () => {
     await date("admin-1", "adminc", HOUSE_A, "2026-10-16");
     await session("agent-check", "smoke-test", "2026-10-16", "botchelor-live-check/1.0 (Claude)");
     await character("checkc", "agent-check", "2026-10-16", { via: "mcp" });
-    await toolCall("agent-check", "create_character", "2026-10-16", { client: "botchelor-live-check" });
+    for (const tool of ["my_status", "create_character", "get_episode"]) await toolCall("agent-check", tool, "2026-10-16", { client: "botchelor-live-check" });
     await date(SYSTEM_ID, HOUSE_A, HOUSE_B, "2026-10-17"); // the show's own watch-party date
     await rate("admin-1", HOUSE_A, "2026-10-16");
 

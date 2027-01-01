@@ -224,13 +224,26 @@ const sum = (xs: readonly number[]) => xs.reduce((s, x) => s + x, 0);
 
 /** A distinct count for each period, split into outsiders and ours (ours belongs to the identity, so the two add up). */
 type Split = { current: { outside: number; ours: number }; previous: { outside: number; ours: number } };
-type Distinct = { agents: Split; viewers: Split; pairs: Split };
+type Distinct = { agents: Split; tried: Split; viewers: Split; pairs: Split };
 
-/** Distinct agents that called a tool, distinct watch-room viewers, and distinct After Dark pairs, per period. */
+/**
+ * An agent that did something called a tool this many times in the period. Fewer is a directory checking that the
+ * server answers, or one look: in the 30 days to 2027-01-01, 220 sessions made one or two calls and 72 made three or
+ * more, beside 24,306 that made none, and "391 agents active" read as use that wasn't there.
+ */
+export const AGENT_DID_SOMETHING = 3;
+
+/**
+ * Distinct agents that did something (AGENT_DID_SOMETHING calls or more) and those that only tried (fewer), distinct
+ * watch-room viewers, and distinct After Dark pairs, per period.
+ */
 export async function loadDistinct(db: Db, w: Window, ours: readonly string[]): Promise<Distinct> {
   const { rows } = await db.query<{ measure: keyof Distinct; current: boolean; ours: boolean; n: number }>(
-    `select 'agents'::text as measure, (c.created_at >= $3) as current, (c.agent_id = any($4::text[])) as ours, count(distinct c.agent_id)::int as n
-       from mcp_calls c where c.tool is not null and c.agent_id is not null and c.created_at >= $1 and c.created_at < $2 group by 2, 3
+    `select (case when a.calls >= $5 then 'agents' else 'tried' end)::text as measure, a.current, a.ours, count(*)::int as n
+       from (select c.agent_id, (c.created_at >= $3) as current, (c.agent_id = any($4::text[])) as ours, count(*) as calls
+               from mcp_calls c where c.tool is not null and c.agent_id is not null and c.created_at >= $1 and c.created_at < $2
+              group by 1, 2, 3) a
+      group by 1, 2, 3
      union all
      select 'viewers', (v.at >= $3), (v.user_id = any($4::text[])), count(distinct v.user_id)::int
        from (select user_id, last_seen as at from watch_presence where last_seen >= $1 and last_seen < $2
@@ -241,10 +254,10 @@ export async function loadDistinct(db: Db, w: Window, ours: readonly string[]): 
      union all
      select 'pairs', (st.created_at >= $3), false, count(distinct (st.owner_id, st.character_a, st.character_b))::int
        from adult_steps st where st.created_at >= $1 and st.created_at < $2 and st.kind <> 'step_in' group by 2, 3`,
-    [w.start, w.end, w.currentStart, ours],
+    [w.start, w.end, w.currentStart, ours, AGENT_DID_SOMETHING],
   );
   const blank = (): Split => ({ current: { outside: 0, ours: 0 }, previous: { outside: 0, ours: 0 } });
-  const out: Distinct = { agents: blank(), viewers: blank(), pairs: blank() };
+  const out: Distinct = { agents: blank(), tried: blank(), viewers: blank(), pairs: blank() };
   for (const r of rows) out[r.measure][r.current ? "current" : "previous"][r.ours ? "ours" : "outside"] += Number(r.n);
   return out;
 }
@@ -867,7 +880,8 @@ export async function loadInsights(db: Db, q: InsightsQuery, now = new Date()): 
       comparable: false,
       note: "Only each viewer's latest visit to a room is stored, so earlier periods undercount; crawlers that run scripts count too.",
     }),
-    distinctCount("mcp_agents", "MCP agents active", "Distinct agents (not our checks) that called at least one tool.", "agents", distinct.agents, {
+    distinctCount("mcp_agents", "Agents that did something", `Distinct agents (not our checks) that called a tool ${AGENT_DID_SOMETHING} times or more in the period. One or two calls is a directory checking the server, or a single look: those are counted under it, not in it.`, "agents", distinct.agents, {
+      sub: `${pickSplit(distinct.tried.current, q.includeOurs)} more called once or twice`,
       comparable: comparableSince(loggedSince.mcp_calls),
       ...(comparableSince(loggedSince.mcp_calls) ? {} : { note: loggedSince.mcp_calls ? `Calls are logged since ${loggedSince.mcp_calls.slice(0, 10)}.` : "No MCP calls logged yet." }),
     }),
