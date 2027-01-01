@@ -2,7 +2,7 @@ import { PLANS } from "@/lib/paid-plans";
 import { Children, isValidElement, type ReactElement, type ReactNode } from "react";
 import Link from "next/link";
 import { AFTER_DARK_ABOUT } from "@/lib/after-dark-public";
-import { formatPrice, PACK_15, PACK_5 } from "@/lib/catalog";
+import { EPISODE_FILM, formatPrice, PACK_15, PACK_5 } from "@/lib/catalog";
 import { COMPANION_EXTRAS, COMPANION_FAIR_USE_PER_MONTH, COMPANION_FREE_PER_DAY, COMPANION_TRIAL_DAYS, companionMessageDelete, extraTerms } from "@/lib/companion-shared";
 import {
   AFTER_DARK_BLOCKED_COUNTRIES,
@@ -35,7 +35,7 @@ import MemoryMap from "../MemoryMap";
 /** The other policy pages' date (content policy, 2257, cancelling). */
 export const LAST_UPDATED = "Last updated 19 November 2026.";
 /** The terms' date (and, until 1 December, the privacy notice's): they changed after the rest. */
-export const TERMS_PRIVACY_UPDATED = "Last updated 21 December 2026.";
+export const TERMS_PRIVACY_UPDATED = "Last updated 31 December 2026.";
 
 /**
  * The privacy notice's date: it changed after the terms (29 December: an address given so a character can text you, a yes
@@ -476,6 +476,16 @@ export function TermsSections() {
         template promises it is their own work.
       </p>
 
+      <p id="films">
+        <strong>The film of a date.</strong> On the page of some aired dates you can buy that date as a film for{" "}
+        <strong>{formatPrice(EPISODE_FILM.price_cents)} once</strong>: a video of about a minute, with the characters&apos;
+        voices, made for you after you buy it and ready within a day. It&apos;s on <a href="/films">your films</a>, to
+        watch and download, for as long as the date itself is up on the show. You may keep it, show it and post it
+        anywhere, as it is, for yourself and not to sell. The characters in it still belong to whoever made them, and it
+        was made with AI, so please don&apos;t pass it off as real people. Anyone you give its link to can watch it while
+        the date is public. We only sell films of dates between the show&apos;s own characters and yours.
+      </p>
+
       <h2 id="companion-plan">The Companion Plan</h2>
       <p>
         Companions are free to try: {COMPANION_FREE_PER_DAY} replies a day across every companion. The Companion Plan takes the daily limit away (fair
@@ -590,6 +600,11 @@ export function TermsSections() {
           <strong>Tips and templates:</strong> if a tip or a template was a mistake, email us with your Stripe receipt within
           14 days and we&apos;ll refund you in full. A refunded tip isn&apos;t paid to the creator, and a template that was
           refunded before you made your copy can&apos;t be made.
+        </li>
+        <li>
+          <strong>The film of a date:</strong> if it can&apos;t be made, isn&apos;t ready within a day, or you change your
+          mind within 14 days of buying it, email us with your Stripe receipt and we&apos;ll refund you in full. A refunded
+          film leaves your films, and its download and share links stop.
         </li>
         <li>
           <strong>The Companion Plan:</strong> cancel any time and it stops at the end of the month you paid for. We don&apos;t give refunds or credit for

@@ -62,8 +62,10 @@ describe("the PG tool pages open to a search visitor", () => {
       "/town/",
       "/meet/",
       "/heartsease/",
+      // The films of dates people bought (2026-12-31): a shared one is a cut of a public PG date. Paying still asks 18+.
+      "/films/",
     ]);
-    for (const p of ["/tools/ship-name-generator", "/tools/random-ship-generator", "/tools/oc-chemistry-test", "/ship/juniper/dex", "/alternatives/character-ai", "/tools", "/create", "/episodes/abc", "/characters/abc", "/watch", "/graph", "/graph/world/abc", "/guides/save-character-ai"]) {
+    for (const p of ["/tools/ship-name-generator", "/tools/random-ship-generator", "/tools/oc-chemistry-test", "/ship/juniper/dex", "/alternatives/character-ai", "/tools", "/create", "/episodes/abc", "/characters/abc", "/watch", "/graph", "/graph/world/abc", "/films", "/films/abc", "/guides/save-character-ai"]) {
       expect(page(p).headers.get("location"), p).toBeNull();
     }
     for (const p of ["/swipe", "/matches", "/shop", "/after-dark"]) {

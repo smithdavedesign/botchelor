@@ -13,7 +13,8 @@ import { startCheckout } from "./start-checkout";
  * Link for it, and the browser goes there. `label` is the button text (STRIPE_PRICE_LABEL). The shop always shows it,
  * off while no Payment Link is set (app/shop/page.tsx; the UX audit's "a shop that always shows Buy"). `place` says
  * where the click came from (the shop, or the out-of-dates wall) on the begin_checkout event. `quiet`: the outlined
- * button, for every pack but the one the page leads with (one loud button a page).
+ * button, for every pack but the one the page leads with (one loud button a page). `episodeId`: the date whose film is
+ * bought (lib/bought-films.ts).
  */
 export default function BuyButton({
   sku,
@@ -21,17 +22,20 @@ export default function BuyButton({
   disabled,
   place = "shop",
   quiet = false,
+  episodeId,
 }: {
   sku: string;
   label: string;
   disabled: boolean;
   place?: string;
   quiet?: boolean;
+  episodeId?: string;
 }) {
   const t = useT();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [signin, setSignin] = useState<string | null>(null);
+  const [owned, setOwned] = useState(false);
 
   async function buy(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -39,8 +43,9 @@ export default function BuyButton({
     setBusy(true);
     setError(null);
     setSignin(null);
+    setOwned(false);
     try {
-      const { status, data, message } = await startCheckout("/api/checkout", { sku, attest: form.get("attest") === "on" });
+      const { status, data, message } = await startCheckout("/api/checkout", { sku, attest: form.get("attest") === "on", ...(episodeId ? { episode_id: episodeId } : {}) });
       // begin_checkout only once Stripe's page is opening; the account wall is checkout_blocked (app/conversion.ts).
       trackCheckoutAnswer(status, data, { sku, place });
       if (status === 200 && typeof data.url === "string") {
@@ -51,6 +56,8 @@ export default function BuyButton({
       // Buying needs an account (the server says so even if this page was loaded signed in and signed out since).
       // Back to this page once signed in.
       if (status === 401 && typeof data.signin === "string") setSignin(signinHere());
+      // Bought before, perhaps in another tab: the film is on its own page.
+      setOwned(data.error === "already_yours");
     } catch {
       setError(t("Network error. Try again."));
     }
@@ -77,6 +84,12 @@ export default function BuyButton({
             <>
               {" "}
               <Link href={signin}>{t("Sign in")}</Link>
+            </>
+          )}
+          {owned && (
+            <>
+              {" "}
+              <Link href="/films">{t("Your films")}</Link>
             </>
           )}
         </p>

@@ -17,11 +17,11 @@ David's: agents spend nothing and hold no card (AGENTS.md).
 
 | Path | Role |
 | --- | --- |
-| `lib/catalog.ts` | Everything sellable (pure data): `ITEM_KINDS`, `PACK_5` ($4), `PACK_15` ($10), off-sale premium characters/frames, `onSale(env)`, `CURRENCY` usd |
+| `lib/catalog.ts` | Everything sellable (pure data): `ITEM_KINDS`, `PACK_5` ($4), `PACK_15` ($10), `EPISODE_FILM` ($3), off-sale premium characters/frames, `onSale(env)`, `CURRENCY` usd |
 | `lib/stripe.ts` | `paymentLinkFromEnv(env, sku)` (`STRIPE_LINK_<SKU>`), `paymentLinkUrl`, test-mode link rule, `verifyStripeSignature` (300 s tolerance), payload readers, `paidAtLeast` |
 | `lib/stripe-events.ts` | `claimStripeEvent`: apply each event once; tables `payment_events`, `plan_events`, `operator_pass_events` |
 | `lib/payments.ts` | `orders`: `createPendingOrder`, `grantOrder` (once per session, price floor, link-sells-another-sku check), `refundOrder`, `refundForPayment`, `ownedSkus` |
-| `app/api/checkout/route.ts` | `POST {sku, attest:true}`: pack SKUs only, an account or a visitor's signed session (`GUEST_CHECKOUT`), refused in the Play store app (`lib/store-app.ts inStoreApp`), refused while a dispute is open |
+| `app/api/checkout/route.ts` | `POST {sku, attest:true}`: pack SKUs, and `episode_film` with an `episode_id`; an account or a visitor's signed session (`GUEST_CHECKOUT`), refused in the Play store app (`lib/store-app.ts inStoreApp`), refused while a dispute is open |
 | `lib/guest-checkout.ts`, `lib/purchases.ts`, `lib/pack-email.ts` | A visitor buys a pack or the plan with no account: who may (`guestRefusal`), what marks a buyer's id (`unkeptBuyerSql`), `bringAtSignIn`, which moves the purchase into the account they sign in to, and `confirmGuestPack`, the one email to the address given to Stripe (used once, never stored; it never stands between a payment and its grant) |
 | `app/api/webhooks/stripe/route.ts` | Grants orders; `charge.refunded`; `charge.dispute.created/closed` |
 | `lib/paid-plans.ts`, `app/api/plans/`, `app/api/webhooks/stripe-plans/route.ts`, `app/companion/plan/` | Companion Plan: $9.99/month or $59.99/year, 1-day trial (`COMPANION_TRIAL_DAYS`), `planState`, `grantPlan`, portal link, reminder emails |
@@ -37,6 +37,8 @@ David's: agents spend nothing and hold no card (AGENTS.md).
 | `lib/payment-disputes.ts` | Dispute records, `paymentsHeld(db, userId)` |
 | `lib/payment-alerts.ts` | Emails admins and posts to `REPORT_ALERT_WEBHOOK` for disputes, partial refunds, unknown payments |
 | `lib/spend.ts`, `lib/spend-shared.ts`, `app/admin/spend/` | Admin spend tracker: cash entries, income from records, provider usage. Spends nothing |
+| `lib/bought-films.ts`, `app/films/`, `app/api/films/`, `app/api/admin/films/`, `app/episodes/[id]/KeepFilm.tsx` | An aired date bought as a film ($3): what can be sold, who owns one (`orders.episode_id`), the queue the Mac works through, the buyer's library and the share page |
+| `scripts/clips/bought-films.mjs` | The Mac job that makes them, every 10 minutes (`scripts/crowd/install.sh`) |
 | `app/shop/`, `app/pricing/`, `app/OutOfDates.tsx` | Shop, pricing, the out-of-dates wall (429 `episode_limit_reached` from `POST /api/episodes`) |
 
 ## How it works
@@ -51,6 +53,8 @@ Plan:  POST /api/plans/checkout → startPlanCheckout (random checkout id) → l
          invoice.paid renews (not the first subscription_create invoice), subscription.updated cancels/resumes,
          subscription.deleted ends it
 Tip / template: lib/money/tips.ts or marketplace.ts makes a pending order + its own row → same main webhook grants
+Film:  POST /api/checkout {sku: episode_film, episode_id} → filmOrder (an unpaid order is used again) → same webhook
+       → the Mac claims it (POST /api/admin/films), cuts it, uploads it → the buyer is told → /films
 Refund: charge.refunded → refundForPayment: full = refundOrder (unused pack dates go); partial or no order = alert only
 Dispute: created = hold new purchases (403 payment_review), order out of earnings; lost = refundOrder; won = nothing
 ```
@@ -78,6 +82,9 @@ Dispute: created = hold new purchases (403 payment_review), order out of earning
   requires the 18+ attest.
 - A buyer's id with no account never changes hands by email: its chat link acts only in its own browser (`held`), and
   no link or reset signs a paying browser in as somebody else (`keep_first`). `lib/link-sign-in.ts purchaseInTheWay`.
+- A film is sold only of an aired, public date whose two characters are each the show's own or the buyer's own: the
+  terms don't say the show may sell what somebody else made. It's owned once: a second payment buys nothing and the
+  house is told to refund it (`paid_twice`). One film a date, whoever buys it (`tests/bought-films.test.ts`).
 - Nothing is sold inside the Play store app (`lib/store-app.ts`).
 - A refunded or disputed order stops counting for earnings; earnings are computed, never stored.
 - Sponsorship is a label only, never shown without its disclosure, house characters only.
@@ -93,6 +100,7 @@ Dispute: created = hold new purchases (403 payment_review), order out of earning
 - Core: `tests/routes.test.ts`, `tests/webhook.test.ts`, `tests/webhook-unsigned.test.ts`, `tests/stripe-events.test.ts`,
   `tests/packs.test.ts`, `tests/refunds-and-errors.test.ts`, `tests/payment-disputes.test.ts`, `tests/buy-needs-account.test.ts`.
 - Plans and caps: `tests/companion-plan.test.ts`, `tests/companion-plan-offer.test.ts`, `tests/operator-pass.test.ts`.
+- Films: `tests/bought-films.test.ts`.
 - Money features: `tests/money.test.ts`, `tests/money-routes.test.ts`, `tests/money-pages.test.ts`, `tests/earnings.test.ts`.
 - Pages and admin: `tests/pricing.test.ts`, `tests/admin-spend.test.ts`, `tests/retention-money.test.ts`.
 - Proof run against production: `npm run payment:live` (with `STRIPE_ALLOW_TEST_LINK=1`).

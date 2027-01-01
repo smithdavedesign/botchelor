@@ -132,6 +132,23 @@ export const POST = handle(async (req) => {
 
       if (outcome === "unknown_order" || outcome === "mismatch") {
         console.warn(`[stripe] ${event.data.type} not granted (${outcome}) for session ${checkout.data.id}`);
+      } else if (outcome === "paid_twice") {
+        // Something owned once, paid for again (Back, then pay): the second payment buys nothing, so it's owed back.
+        const paid = money(checkout.data.amount_total, checkout.data.currency);
+
+        console.warn(`[stripe] ${event.data.type} paid twice for session ${checkout.data.id}`);
+        await alertPayment(
+          await getDb(),
+          {
+            subject: `Paid twice: ${paid} to refund, order ${checkout.data.client_reference_id}`,
+            lines: [
+              `Session ${checkout.data.id} paid ${paid} on order ${checkout.data.client_reference_id}, which was paid or refunded already and is for something owned once.`,
+              `Nothing more was granted. Refund this payment in Stripe${checkout.data.payment_intent ? ` (${checkout.data.payment_intent})` : ""}.`,
+              RUNBOOK,
+            ],
+          },
+          ROUTE,
+        );
       } else {
         track("purchase_completed", { outcome, amount_cents: checkout.data.amount_total ?? null });
       }

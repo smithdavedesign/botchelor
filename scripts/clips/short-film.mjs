@@ -468,6 +468,17 @@ function voiceOf(file, { from, to, loud }) {
 }
 
 /**
+ * Who spoke, from the lines' sound files (null: a line with none), as speak() left them: Kokoro's are MP3s, macOS's are
+ * M4As. Venice can stop halfway (its key's spending limit), and the rest are then macOS's: that's said, so nobody sells it.
+ */
+export function voicesBy(files) {
+  const all = files.filter(Boolean);
+  const spare = all.filter((f) => f.endsWith(".m4a")).length;
+
+  return !spare ? "Kokoro (Venice)" : spare === all.length ? "macOS say" : `Kokoro (Venice), ${spare} of ${all.length} lines on macOS say`;
+}
+
+/**
  * How long each beat is up (pure), seconds. `voices`: how long each beat's own voice runs (0 with none). `clips`: a filmed
  * confessional's {seconds, to}, its length and where its last word ends; null for the rest.
  */
@@ -511,10 +522,13 @@ export async function renderShortFilm(e, { base, out, silent = false, log = (m) 
 
     const key = silent || process.env.SAY === "1" ? null : veniceKey();
     const voices = [];
+    const spoken = [];
 
     for (const [i, beat] of beats.entries()) {
       const said = silent || segments[i].clip ? null : await speak(beat, join(tmp, `v${i}`), key, log, VOICE_SPEED);
       const heard = said && listen(said);
+
+      spoken.push(said);
       voices.push(heard ? voiceOf(said, { ...heard, from: heard.from - 0.03, to: heard.to + 0.08 }) : null);
     }
 
@@ -638,7 +652,7 @@ export async function renderShortFilm(e, { base, out, silent = false, log = (m) 
       loop: loopFile,
       seconds: total,
       loopSeconds,
-      voices: silent ? null : key ? "Kokoro (Venice)" : "macOS say",
+      voices: silent ? null : voicesBy(spoken),
       scenes: new Set(shots.filter((s) => s.kind === "scene" && !s.solo).map((s) => s.src)).size,
       filmed: segments.filter((s) => s.clip).length,
     };

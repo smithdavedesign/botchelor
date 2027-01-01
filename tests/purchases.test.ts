@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { CATALOG, catalogItem, ITEM_KINDS, onSale, PACKS } from "@/lib/catalog";
+import { CATALOG, EPISODE_FILM, catalogItem, ITEM_KINDS, onSale, PACKS } from "@/lib/catalog";
 import { ensureSchema } from "@/lib/db";
 import { HOUSE_CHARACTERS, PREMIUM_HOUSE_CHARACTERS } from "@/lib/house";
 import { ownedSkus } from "@/lib/payments";
@@ -36,7 +36,8 @@ beforeEach(async () => {
 
 const CHARACTER_ITEMS = CATALOG.filter((i) => i.kind === "house_character");
 const FRAME_ITEMS = CATALOG.filter((i) => i.kind === "frame");
-const OFF_SALE = CATALOG.filter((i) => !PACKS.includes(i));
+// The film of a date is sold by this route too, but only with the date it's of (tests/bought-films.test.ts).
+const OFF_SALE = CATALOG.filter((i) => !PACKS.includes(i) && i !== EPISODE_FILM);
 const PACK = PACKS[0];
 
 type Entry = { rank: number; name: string; points: number; me: boolean; frame?: string };
@@ -194,6 +195,7 @@ describe("POST /api/checkout (Stripe Payment Link)", () => {
     ["no attestation", { sku: "pack_5" }],
     ["attest: false", { sku: "pack_5", attest: false }],
     ["no sku", { attest: true }],
+    ["a film, without its date", { sku: EPISODE_FILM.sku, attest: true }],
     ["an unknown sku", { sku: "frame_diamond", attest: true }],
     ...OFF_SALE.map((i): [string, Record<string, unknown>] => [`${i.sku}, which is off sale`, { sku: i.sku, attest: true }]),
   ])("returns 422 for %s, storing nothing", async (_label, body) => {

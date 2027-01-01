@@ -433,6 +433,8 @@ the container. Ways to cut the restarts themselves, each David's call because it
   | `STRIPE_PRICE_LABEL` (or `STRIPE_PRICE_LABEL_PACK_5`) | pack_5's Buy button text | "Buy 5 more dates for $4" |
   | `STRIPE_LINK_PACK_15` | pack_15's link, "15 more dates" for $10 (make it in Stripe: a $10 one-time Payment Link). Once set it is the pack the shop leads with: first, with the page's one loud button | unset: the tile isn't shown and checkout answers 503 for it |
   | `STRIPE_PRICE_LABEL_PACK_15` | pack_15's Buy button text | "Buy 15 more dates for $10" |
+  | `STRIPE_LINK_EPISODE_FILM` | the film of a date's link, $3 (a $3 one-time Payment Link that sends the buyer to `/films?checkout=success` afterwards) | unset: no date shows the button, and checkout answers 503 for it; films already bought stay |
+  | `STRIPE_PRICE_LABEL_EPISODE_FILM` | its Buy button text. Leave it unset: the page's own words are translated, a label isn't | the page's words |
   | `STRIPE_WEBHOOK_SECRET` | the one webhook endpoint both links' sessions report to | required for any grant |
 
   The webhook grants a pack only when the session's amount covers the pack's list price and its link isn't one already

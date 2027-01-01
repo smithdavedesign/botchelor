@@ -364,6 +364,8 @@ export async function startTestDb() {
         "place_sounds",
         // Exports (lib/media-tools/export.ts): a person's packed downloads, kept a day.
         "media_exports",
+        // The films of dates people bought (lib/bought-films.ts).
+        "episode_films",
         // Favorites (the Studio's ⭐).
         "media_favorites",
         // Profile photos (lib/studio/profile-photos.ts).

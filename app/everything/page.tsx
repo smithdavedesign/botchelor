@@ -86,6 +86,7 @@ export default async function EverythingPage() {
             {companionOpen() && <NotInStoreApp><li><Link href="/companion/plan">{t("Companion Plan")}</Link></li></NotInStoreApp>}
             {stepInOpen() && <li><Link href="/step-in" data-track="step-in" data-track-from="everything">{t("Step into a date")}</Link></li>}
             <li><Link href="/prompts">{t("Prompts library")}</Link></li>
+            <li><Link href="/films">{t("Your films")}</Link></li>
             <NotInStoreApp><li><Link href="/shop">{t("More dates")}</Link></li></NotInStoreApp>
             <NotInStoreApp><li><Link href="/pricing">{t("Pricing")}</Link></li></NotInStoreApp>
             <li><Link href="/notifications">{t("Notifications")}</Link></li>

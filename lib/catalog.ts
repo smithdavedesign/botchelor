@@ -1,8 +1,8 @@
 /**
  * Everything the show has sold (M3, M4). Pure data, so client components can render the shop.
  *
- * Three kinds exist, and none touches the game: a premium house character to date, a cosmetic
- * frame around your name on league boards, or an episode pack (more dates for your characters).
+ * None of it touches the game: a premium house character to date, a cosmetic frame around your name on league
+ * boards, an episode pack (more dates for your characters), or an aired date as a film to keep (lib/bought-films.ts).
  * Points, odds and rank are never for sale (there is no balance to sell: points are derived from
  * predictions, see lib/rules.ts).
  *
@@ -16,7 +16,7 @@ import { FREE_EPISODES_PER_SEASON } from "./rules";
 import { msg } from "./i18n/translate";
 import { paymentLinkFromEnv } from "./stripe";
 
-export const ITEM_KINDS = ["house_character", "frame", "episode_pack", "tip", "template"] as const;
+export const ITEM_KINDS = ["house_character", "frame", "episode_pack", "tip", "template", "episode_film"] as const;
 export type ItemKind = (typeof ITEM_KINDS)[number];
 
 /** Kinds you can buy again: episode packs stack. Everything else is owned once. */
@@ -107,6 +107,19 @@ export const MARKET_ITEMS: readonly CatalogItem[] = [3, 5].map((d) => ({
   price_cents: d * 100,
 }));
 
+/**
+ * An aired date as a film to keep (lib/bought-films.ts, 2026-12-31; David: "start on buying an episode, $3 is good"):
+ * bought on the date's own page, once for each date, through its own Payment Link (STRIPE_LINK_EPISODE_FILM). Not a pack,
+ * so the shop has no tile for it.
+ */
+export const EPISODE_FILM: CatalogItem = {
+  sku: "episode_film",
+  kind: "episode_film",
+  name: "The film of a date",
+  description: msg("The whole story in about a minute, with their voices and how it ended: a tall video, made for a phone, to download and share."),
+  price_cents: 300,
+};
+
 export const CATALOG: readonly CatalogItem[] = [
   ...PREMIUM_HOUSE_CHARACTERS.map(
     (c): CatalogItem => ({
@@ -123,6 +136,7 @@ export const CATALOG: readonly CatalogItem[] = [
   PACK_15,
   ...TIP_ITEMS,
   ...MARKET_ITEMS,
+  EPISODE_FILM,
 ];
 
 /** What the Payment Links can sell: the packs, the small one first. Checkout accepts these and no other SKU. */

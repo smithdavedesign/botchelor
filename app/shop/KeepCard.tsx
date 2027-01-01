@@ -4,17 +4,19 @@ import type { T } from "@/lib/i18n/translate";
 /**
  * For a visitor who bought with no account (lib/guest-checkout.ts): what they bought lives on this browser's cookie,
  * and making an account here keeps it. Both ways make an account of this same visitor, so nothing has to move. Shown on
- * the shop once something is paid (and on the way back from Stripe, before the payment has landed), and on the plan's
- * page for a visitor with a plan. `back`: the page to come back to.
+ * the shop once something is paid (and on the way back from Stripe, before the payment has landed), on the plan's
+ * page for a visitor with a plan, and on /films for one with films. `back`: the page to come back to.
  */
-export default function KeepCard({ t, google, back, ...what }: { t: T; google: boolean; back: string } & ({ units: string } | { plan: true })) {
+export default function KeepCard({ t, google, back, ...what }: { t: T; google: boolean; back: string } & ({ units: string } | { plan: true } | { films: true })) {
   const next = encodeURIComponent(back);
 
   return (
     <section className="card keep-card" aria-labelledby="keep-what-you-bought">
       <h2 id="keep-what-you-bought">{t("Keep what you bought")}</h2>
       <p>
-        {"plan" in what
+        {"films" in what
+          ? t("Your films are in this browser only. Make an account here and they follow you to any device you sign in on.")
+          : "plan" in what
           ? t("Your plan is in this browser only. Make an account here and it follows you to any device you sign in on.")
           : t("Your {units} are in this browser only. Make an account here and they follow you to any device you sign in on.", { units: what.units })}
       </p>

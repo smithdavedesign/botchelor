@@ -10,7 +10,7 @@ signature, `lib/stripe.ts` `verifyStripeSignature`):
 
 | Webhook | Secret | Sells | Events it acts on |
 |---|---|---|---|
-| `app/api/webhooks/stripe/route.ts` | `STRIPE_WEBHOOK_SECRET` | date packs, tips, template sales (`orders`) | `checkout.session.completed`, `checkout.session.async_payment_succeeded` (grant), `charge.refunded`, `charge.dispute.created`, `charge.dispute.closed` |
+| `app/api/webhooks/stripe/route.ts` | `STRIPE_WEBHOOK_SECRET` | date packs, films of dates, tips, template sales (`orders`) | `checkout.session.completed`, `checkout.session.async_payment_succeeded` (grant), `charge.refunded`, `charge.dispute.created`, `charge.dispute.closed` |
 | `app/api/webhooks/stripe-plans/route.ts` | `STRIPE_PLANS_WEBHOOK_SECRET` | the Companion Plan (`plan_entitlements`) | `checkout.session.completed` and `checkout.session.async_payment_succeeded` (start it once paid; a delayed method such as a bank debit pays in the second), `invoice.paid` (renewal only: the first invoice's `subscription_create` grants nothing, the checkout does), `customer.subscription.updated` (cancel or resume), `customer.subscription.deleted` (ends it) |
 | `app/api/webhooks/stripe-operator/route.ts` | `OPERATOR_PASS_WEBHOOK_SECRET` | the agents' operator pass (`operator_entitlements`), off unless `OPERATOR_PASS_ENABLED=1` or `OPERATOR_PASS_LINK` | the same events as the plans; a checkout for an agent the show doesn't know grants nothing (`unknown_agent`, alerted) |
 
@@ -91,6 +91,26 @@ account"). The order is on their anonymous id until they make an account in that
   same `bringPurchases` call.
 - **Never** hand a purchase to somebody on the strength of an email address alone: the address Stripe has is whatever
   the buyer typed.
+
+## A film somebody bought (since 2026-12-31)
+
+An aired date bought as a film, $3 (`lib/bought-films.ts`). It's made after it's paid for, on David's Mac
+(`com.user.botchelor-films`, every ten minutes, log `~/.botchelor-crowd/logs/films.log`), so the Mac has to be awake.
+The page tells the buyer it's usually ready within a day.
+
+- **"A film somebody paid for isn't made after 12 hours"** (the alert): it names the order, the date and what
+  went wrong last. Mac asleep or job off: wake it, or run it now with
+  `launchctl kickstart gui/$(id -u)/com.user.botchelor-films`. To see what waits:
+  `select e.episode_id, e.attempts, e.last_error from episode_films e where e.made_at is null` (read-only).
+  After 12 failed tries the job stops asking for it. Fix the cause, then set `attempts = 0` on its row (a write, so
+  David's), or refund it.
+- **It can't be made** (the date was hidden or taken down before the job reached it): the buyer's page says so. Refund
+  it in Stripe, in full.
+- **"Paid twice"** (the alert): a film is owned once, and somebody paid for the same order again (Back, then pay). The
+  second payment bought nothing: refund that one, by the payment id in the alert, and leave the first.
+- **A refund** takes the film off the buyer's page; the file stays while anybody else owns it. A copy they downloaded
+  is theirs to keep.
+- **Somebody lost it** (cleared cookies, another device): the same as a pack, above.
 
 ## A subscription (Companion Plan, operator pass)
 
