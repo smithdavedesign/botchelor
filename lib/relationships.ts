@@ -946,7 +946,7 @@ export type RelationshipView = {
   /** The stage as it is shown (lib/relationship-stages.ts): one of the base seven with RELATIONSHIP_STAGES_V2=0. A rule reads the endings, never this. */
   stage: Stage | null;
   stage_label: string | null;
-  /** One line on what made it so ("Six dates in a row have ended in another: they're official."); null with the switch off. */
+  /** One line on what made it so ("Six dates in a row have each earned them another: they're official."); null with the switch off. */
   stage_line: string | null;
   dates: number;
   /** Dates that ended in a second date (the engine's ending). */

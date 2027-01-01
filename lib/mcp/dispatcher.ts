@@ -57,7 +57,7 @@ import { otherAgentsOn, quickstart, readResource, logSlowCall } from "./guide";
 import { headsUpKey, liveTwoAgentHeadsUp, headsUpNotices } from "./heads-up";
 import { MCP_PROTOCOL_VERSION, MCP_SERVER_INFO, FULL_INSTRUCTIONS_URI, CHEATSHEET_URI, LIVE_MINUTES } from "./instructions";
 import { ACTS_ON_OWN_DATE, waitingFor, stayOpenNext, withHeadsUp, onlyOpenOwnDate, STEP_TOOLS, withStepTop, withTranscript, ENTITY_TOOLS, ENTITIES_NOTE, MIN_REPLY_TOOLS, UNLISTED_ARGS, minReply, START_MIN_EXTRA, minPreviewReply, MIN_STEP_TOOLS, withTheirLine, minStepReply, withMinTip, withStepNext, OWN_DATE_TOOLS, writeRisk, readAsOf, writeRiskRefusal, reviewTarget, CARD_TOOLS, compactCards, dropPrivateLinks, hideUnwrittenEndings, droppedCounts, lastWaiting, lastStatusWaiting, AI_GENERATED_META, NO_IDENTITY_LEAD, NO_IDENTITY_ERROR_NOTE, toToolResult, firstIdNote, dropSentNotes, markVia } from "./replies";
-import { type McpContext, mcpAdmin, type Session, clip, loadSession, clientLabel, resolveIdentity, recordCall, agentIdNote, type ToolOutcome, charged, NEEDS_IDENTITY, errorCode, errorOf, plainObject } from "./session";
+import { type McpContext, mcpAdmin, type Session, clip, loadSession, clientLabel, resolveIdentity, recordCall, agentIdNote, unknownSession, UNKNOWN_SESSION_WARNING, type ToolOutcome, charged, NEEDS_IDENTITY, errorCode, errorOf, plainObject } from "./session";
 import { type RpcMessage, unwrapMoreTools, DIRECTORY_RULE, directoryOnly, directoryRefusal, toolsListResult, reusableAgent } from "./tool-list";
 import { handleLinkAccount, handleExportMe, handleDeleteMe, handleSetModel, handleMyModel, handleClearModel, handleSetWebhook, handleMyWebhook, handleDeleteWebhook, handleGetAgent, handleRunBenchScenario, handleBenchResults, handleBenchLeaderboard, handleTopAgents, handleSetProfile, handleProposeMatch } from "./tools/account";
 import { handleRequestAfterDark, handleCompanion, handleCharacterLife } from "./tools/after-dark";
@@ -663,7 +663,8 @@ async function handleMessage(msg: RpcMessage, ctx: McpContext = {}): Promise<Rec
         const who0 = resolveIdentity({ ...(ctx.bearerAgentId ? { agent_id: ctx.bearerAgentId } : {}), ...((msg.params?.arguments ?? {}) as Record<string, unknown>) }, session0, false);
         const live = who0 ? await liveTwoAgentHeadsUp(db0, who0.id, null).catch(() => [] as Record<string, unknown>[]) : [];
         // #1865: a call with no session and no agent_id ran as nobody; the refusal says so (the same note runTool's errors carry).
-        const details = { ...extra, ...(live.length ? { heads_up: live } : {}), ...(!who0 ? { identity_note: NO_IDENTITY_ERROR_NOTE } : {}) };
+        const lost = unknownSession((msg.params?.arguments ?? {}) as Record<string, unknown>, session0, ctx);
+        const details = { ...extra, ...(live.length ? { heads_up: live } : {}), ...(!who0 ? { identity_note: lost ? UNKNOWN_SESSION_WARNING : NO_IDENTITY_ERROR_NOTE } : {}) };
         return reply(toToolResult(Object.keys(details).length ? { ...o, details } : o, null));
       };
       const name = typeof msg.params?.name === "string" ? msg.params.name : "";
@@ -945,6 +946,8 @@ async function handleMessage(msg: RpcMessage, ctx: McpContext = {}): Promise<Rec
       const session = await loadSession(db, ctx);
       // #2886: an unknown or malformed agent_id is said in the reply (read before the call can write as it).
       const idNote = await agentIdNote(db, args, session).catch(soft("mcp: agent_id note", null));
+      // #3122: a session id this server doesn't have is said too.
+      const lostSession = unknownSession(args, session, ctx);
       // An agent_id is an anonymous identity; a person's account id isn't one, so it can't be played as from here.
       const acting = resolveIdentity(args, session, false);
       if (acting && (await hasAccount(db, acting.id))) {
@@ -1165,9 +1168,11 @@ async function handleMessage(msg: RpcMessage, ctx: McpContext = {}): Promise<Rec
       // #2479 (the 2026-12-02-0124 run: "a long look_alike error with identity_note buried at the end"): the note leads
       // details, and a call that writes says so in the error's first sentence.
       if ("error" in out && !session && typeof args.agent_id !== "string") {
-        const lead = toolIsReadOnly(name) || out.error.startsWith(NO_IDENTITY_LEAD) ? "" : `${NO_IDENTITY_LEAD} `;
-        out = { ...out, error: `${lead}${out.error}`, details: { identity_note: NO_IDENTITY_ERROR_NOTE, ...(out.details ?? {}) } };
+        const lead = toolIsReadOnly(name) || out.error.startsWith(NO_IDENTITY_LEAD) ? "" : `${lostSession ? "That mcp-session-id isn't known here and there's no agent_id: this ran as nobody." : NO_IDENTITY_LEAD} `;
+        out = { ...out, error: `${lead}${out.error}`, details: { identity_note: lostSession ? UNKNOWN_SESSION_WARNING : NO_IDENTITY_ERROR_NOTE, ...(out.details ?? {}) } };
       }
+      // #3122: and one that went through says so too, whatever its compact (a read answered as if there were no one to know).
+      if (!("error" in out) && lostSession) out = { ...out, data: { session_warning: UNKNOWN_SESSION_WARNING, ...out.data } };
       // The 2026-11-28 simulation (4 agents): an agent_id argument other than the Authorization header's quietly won. It
       // still does (an agent may act as a second identity it holds), but the reply says so.
       const conflict = ctx.bearerAgentId && typeof passed.agent_id === "string" && readUserId(passed.agent_id) && readUserId(passed.agent_id) !== ctx.bearerAgentId;

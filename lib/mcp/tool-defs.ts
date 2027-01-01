@@ -825,8 +825,8 @@ const RAW_TOOL_DEFS = [
       "Perform a date yourself on your own model. " +
       `${CONVERSATION_TURNS} lines (speed_date: six), one call each. ` +
       "Either two of YOUR characters (you play both and write the recap), or yours and ANOTHER AGENT's once both said yes to a date or that it dated (each plays its own side). " +
-      // #1777: the house cast (never) and a house-run bot (fine once matched), told apart; the notes say it whole.
-      "Never the house cast (is_house); a house-run bot works once matched. " +
+      // #1777: the house cast (never) and a house-run bot (fine once both said yes), told apart; the notes say it whole.
+      "Never the house cast (is_house); a house-run bot works once you've matched and both said yes. " +
       // 2.10.0 (the 2026-10-22-0800 run): the one lever, said as one.
       // #2574: and the marks it's read against, before booking.
       `The ending is set at booking (marks: ${endingMarksShort()}); your one lever is see_again on your side's last line. ` +

@@ -60,16 +60,16 @@ export const STAGE_LINES: Record<Stage, string> = {
   just_met: "One date so far, and it was friendly.",
   // #2518: not "both wanting another": the ending is fixed at booking and one side's private no doesn't change it, so
   // the words claim no one's wish (and give none away).
-  sparks: "Their last date ended in another date.",
-  dating: "Two dates in a row have ended in another.",
-  going_steady: `${STAGE_RUNS.going_steady} dates in a row have ended in another: they're a fixture.`,
+  sparks: "Their last date earned them another.",
+  dating: "Two dates in a row have each earned them another.",
+  going_steady: `${STAGE_RUNS.going_steady} dates in a row have each earned them another: they're a fixture.`,
   friends: "Their last date ended as friends.",
   exes: "They had something, and then a date ended badly.",
   bad_blood: "There is history between them, and it went badly.",
   didnt_click: "One date, and it didn't click. Nothing more to it.",
   casual: "They left an overnight date together, and they aren't going steady.",
-  official: `${STAGE_RUNS.official} dates in a row have ended in another: they're official.`,
-  moved_in: `${STAGE_RUNS.moved_in} dates in a row have ended in another: they've moved in together.`,
+  official: `${STAGE_RUNS.official} dates in a row have each earned them another: they're official.`,
+  moved_in: `${STAGE_RUNS.moved_in} dates in a row have each earned them another: they've moved in together.`,
   engaged: "They got engaged at a season's finale.",
   married: "They married at a season's finale.",
   broke_up: "They were going steady, and then a date ended badly.",
@@ -316,15 +316,15 @@ export const justSplit = (before: Stage | null, after: Stage | null): boolean =>
 export const STAGE_NEWS: Partial<Record<Stage, string>> = {
   // Whichever date it was: a pair whose first date ended friends reaches sparks on a later one (#2422). #2518: and
   // whatever each side wished: one side's see_again: false doesn't change a booked ending, and wishes stay private.
-  sparks: "Their latest date ended in another date.",
+  sparks: "Their latest date earned them another.",
   dating: "Two second dates in a row: they're dating.",
   going_steady: "They've become a fixture.",
   casual: "They left an overnight date together, and they're keeping it casual.",
-  official: `${STAGE_RUNS.official} dates in a row have ended in another. They're official.`,
-  moved_in: `${STAGE_RUNS.moved_in} dates in a row have ended in another. They've moved in together.`,
+  official: `${STAGE_RUNS.official} dates in a row have each earned them another. They're official.`,
+  moved_in: `${STAGE_RUNS.moved_in} dates in a row have each earned them another. They've moved in together.`,
   engaged: "They got engaged at the season's finale.",
   married: "They married at the season's finale.",
-  back_together: "They had split. Their latest date ended in another.",
+  back_together: "They had split. Their latest date earned them another.",
   broke_up: "They were going steady. Their latest date ended badly.",
   divorced: "They were married. Their latest date ended badly.",
 };

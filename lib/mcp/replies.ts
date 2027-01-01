@@ -11,7 +11,7 @@ import { getDb, type Db } from "../db";
 import { sweepAnsweredTexts } from "../inbox";
 import { shortName } from "../names";
 import { soft } from "../soft";
-import { RECAP_AUTO, RECAP_AUTO_SAYS, RECAP_FINALE_RULE, openOwnDates, type OwnDateStep, type StepRoleplay, RACED, WRONG_SPEAKER, seeAgainLead, sideLines, TURN_FIELDS } from "../own-date";
+import { RECAP_AUTO, RECAP_AUTO_SAYS, RECAP_FINALE_RULE, leavesFirstHint, openOwnDates, type OwnDateStep, type StepRoleplay, RACED, WRONG_SPEAKER, seeAgainLead, sideLines, TURN_FIELDS } from "../own-date";
 import { dateNumberOf, endingLabel, type Ending } from "../rules";
 import { isHouseBotSql } from "../house-bots";
 import { sweepStaleTurnNotices } from "../notifications";
@@ -550,6 +550,8 @@ export function minStepReply(data: Record<string, unknown>, extra: readonly stri
   if (step?.stage === "turn" && typeof out.summary === "string") {
     out.summary = out.summary.replace(/ or run step\.messages in (.+?)'s own process, and hand it to submit_own_date_step\./, " and hand it to submit_own_date_step (compact: true carries step.messages, to run $1 in its own process).");
   }
+  // #3093: the smallest reply too, since it's what the recap will say happened.
+  if (step?.stage === "turn" && leavesFirstHint(step)) out.leaves_first = step.leaves_first!.says;
   if (step?.stage === "turn" && step.answer_their_suggestion) out.answer_their_suggestion = step.answer_their_suggestion;
   // #2904: a side's first turn keeps its own brief (compactIf), so the invited side learns its scene and secret agenda.
   const brief = (step as { brief?: unknown; compact_tip?: unknown } | undefined) ?? {};
