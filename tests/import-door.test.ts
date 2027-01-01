@@ -31,7 +31,7 @@ import { CAI_TRADEMARK } from "@/lib/cai-guide";
 import { loadEngagement, resetBudgetsForTests } from "@/lib/engagement";
 import { CAI_SOURCE, IMPORT_CAI_PATH, IMPORT_PATH } from "@/lib/import-character";
 import { importDoor, importedEvent, importFailedEvent } from "@/lib/import-events";
-import { IMPORT_HANDOFF_KEY } from "@/lib/import-paths";
+import { IMPORT_HANDOFF_KEY, IMPORT_PASTE_ID } from "@/lib/import-paths";
 import { changedLandingUrls, LANDING_CHANGES, recentPublicUrls } from "@/lib/indexnow";
 import { staticSitemap } from "@/lib/seo";
 import { api, BASE_URL, newUserCookie, startTestDb, validCharacter } from "./helpers";
@@ -165,6 +165,15 @@ describe("the short form (lib/bring.ts), where somebody without an account can c
     expect(plain).not.toContain("import-cai-steps");
     expect(cai).toContain("import-cai-steps");
     for (const fold of [plain, cai]) expect(fold).not.toContain('id="import-text"');
+    // The short form stays first, and a line at its top says there is a paste box (2027-01-01): after the heading,
+    // before the first field, in the fold's own words, and the fold answers to the name it links to. Whoever came with
+    // a card or an export in hand was two screens from their way in.
+    const whole = await page();
+    const order = ['<h1 id="bring-title">', `<a href="#${IMPORT_PASTE_ID}" data-track="import-paste-top">Paste a card, a description or a whole chat instead</a>`, 'id="bring-name"', `<details id="${IMPORT_PASTE_ID}"`].map((mark) => whole.indexOf(mark));
+    expect(order[0]).toBeGreaterThan(-1);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    // Whoever came for the builder has the paste box as the page, with no fold to point at.
+    expect(await page({ from: "builder" })).not.toContain("import-paste-top");
   });
 
   it("gives their name and their age a row each where the text is twice its size, and not on the smallest phones", () => {

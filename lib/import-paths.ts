@@ -25,6 +25,12 @@ export const BUILDER_SOURCES: ReadonlySet<string | null> = new Set(["builder", "
 
 /** The doors that say how to copy one from Character.AI, or to open an export of theirs. */
 export const CAI_DOORS: ReadonlySet<string | null> = new Set([CAI_SOURCE, "cai-paste"]);
+
+/**
+ * The paste box folded under the short form (app/import/PasteInstead.tsx), by the name the line at the top of the page
+ * links to: /import#paste opens it.
+ */
+export const IMPORT_PASTE_ID = "paste";
 /** Where /import leaves the draft for /create?imported=1 (this browser only; read once, then removed). */
 export const IMPORT_STORAGE_KEY = "botchelor:import:v1";
 /** Where the export reader (/tools/character-ai-export) leaves a character for /import: this tab only, read once, then removed. */
