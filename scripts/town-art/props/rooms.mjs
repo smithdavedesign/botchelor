@@ -1,11 +1,12 @@
 /**
  * What stands inside the rooms you walk into (lib/town-rooms.ts): the arcade's cabinets, its prize counter and its
- * change machine; the diner's counter, stools, booths, jukebox and kitchen hatch; and the villa's breakfast bar, sofa,
- * low table, daybed, palms and the suitcase nobody has unpacked. Each is named "in.<thing>" and stands on the floor its
- * room's plan gives it. Made in the workshop at the top of old.mjs, and all this show's own.
+ * change machine; the diner's counter, stools, booths, jukebox and kitchen hatch; the jazz bar's bar, its stage and its
+ * candle-lit tables; and the villa's breakfast bar, sofa, low table, daybed, palms and the suitcase nobody has
+ * unpacked. Each is named "in.<thing>" and stands on the floor its room's plan gives it. Made in the workshop at the
+ * top of old.mjs, and all this show's own.
  */
 import { LIGHT, P } from "../palette.mjs";
-import { M, Thing, ball, pad, standing, tube } from "./old.mjs";
+import { M, Thing, ball, pad, standing, tube, within } from "./old.mjs";
 
 // =====================================================================================================================
 // The arcade
@@ -251,6 +252,157 @@ function hatch() {
 }
 
 // =====================================================================================================================
+// The jazz bar
+// =====================================================================================================================
+
+/**
+ * The bar, four tiles long and a tile out from the wall, so whoever keeps it stands behind it: dark panelled wood with
+ * a brass rail for feet, two pink drinks somebody has left, the beer pump, and a lamp with a green glass shade.
+ */
+function jazzBar() {
+  const t = new Thing(66, 30);
+  // the front: four panels of dark wood, and the rail
+  t.part((s) => {
+    s.rect(1, 10, 64, 17, P.s1).rect(1, 10, 1, 17, P.s2).rect(64, 10, 1, 17, P.s0);
+
+    for (let x = 3; x < 62; x += 16) s.rect(x, 13, 13, 10, P.s2).rect(x, 13, 13, 1, P.s3).rect(x + 1, 14, 11, 8, P.s1).rect(x, 22, 13, 1, P.s0);
+    s.rect(1, 26, 64, 2, P.s0);
+  }, { shadow: null });
+  t.rect(2, 24, 62, 1, P.honey);
+
+  for (let x = 5; x < 62; x += 9) t.set(x, 24, P.yellow);
+  t.rect(0, 7, 66, 3, P.s3).rect(0, 7, 66, 1, P.s5).rect(0, 10, 66, 1, P.s0);
+  // two drinks with a cherry in each, and the pump
+
+  for (const x of [5, 40]) {
+    t.part((s) => s.stamp(x, 2, ["gpppg", ".gpg.", "..g..", "..g..", ".ggg."], { g: P.sea4, p: P.pinkL }), { shadow: [1, 0], line: "soft" });
+    t.set(x + 2, 2, P.berry);
+  }
+
+  t.part((s) => s.rect(48, 3, 3, 4, P.honey).rect(48, 3, 1, 4, P.yellow).rect(47, 0, 5, 3, P.coal).rect(47, 0, 5, 1, P.slate2).rect(51, 4, 2, 1, P.honey), { shadow: [1, 0] });
+  // the lamp: a brass stem under green glass, on all night
+  t.part((s) => {
+    s.rect(58, 4, 2, 3, P.honey).rect(56, 6, 6, 1, P.s3);
+    s.rect(55, 0, 8, 3, P.leaf2).rect(56, 0, 6, 1, P.leaf3).rect(55, 3, 8, 1, P.sand3);
+  }, { shadow: [1, 0] });
+
+  for (let i = 0; i < 8; i++) t.lamp(55 + i, 3, i % 2 ? LIGHT.amber.core : LIGHT.amber.hot, "amber", 7);
+  t.outline();
+
+  return standing("in.jazzbar", t, 4, 1, { left: 1, spill: "#ffcf8a" });
+}
+
+/** Two quavers on one beam, in the pink of the note outside over the door. */
+const NOTES = [".pppppp", ".p....p", ".p....p", ".p....p", "pp...pp", "pp...pp"];
+
+/**
+ * The stage, six tiles by two, set and with nobody on it: the first set is at nine and the trumpet is late (lib/town-map.ts,
+ * Pilar). A violet curtain on the wall, a pink note in neon, one lamp pointed at a microphone, a piano with its bench
+ * pushed back, a double bass left standing and a saxophone on its stand, all on a red carpet a step up from the floor.
+ */
+function stage() {
+  const t = new Thing(98, 64);
+  // the curtain: folds of violet under a dark pelmet with a gold fringe
+  t.part((s) => {
+    s.rect(1, 5, 96, 27, P.violet);
+
+    for (let x = 3; x < 96; x += 6) s.rect(x, 9, 1, 23, P.plum1).rect(x + 1, 9, 1, 23, P.lilac);
+    s.rect(1, 5, 96, 4, P.plum1).rect(1, 5, 96, 1, P.plum2);
+
+    for (let x = 2; x < 96; x += 2) s.set(x, 9, P.honey);
+  }, { shadow: null });
+  // the step: red carpet, a brass edge, and its front
+  t.part((s) => {
+    s.rect(1, 31, 96, 27, P.berry).rect(1, 31, 96, 1, P.wine).rect(1, 31, 1, 27, P.wine).rect(96, 31, 1, 27, P.wine);
+    s.rect(1, 58, 96, 1, P.honey).rect(1, 59, 96, 3, P.wine).rect(1, 62, 96, 1, P.plum1);
+
+    for (let x = 6; x < 96; x += 11) s.set(x, 58, P.yellow);
+  }, { shadow: null });
+  // where the lamp lands: a warmer patch of carpet round the foot of the microphone
+
+  for (let y = 46; y <= 57; y++) for (let x = 36; x <= 64; x++) if (within(x, y, 50, 51.5, 13.5, 5.2)) t.set(x, y, P.terra2);
+
+  // by night the middle of it is carpet in lamplight, and lights what stands round it
+
+  for (let y = 49; y <= 53; y++) for (let x = 43; x <= 57; x++) if (within(x, y, 50, 51.5, 7, 2.4)) t.lamp(x, y, P.terra3, "window", (x + y) % 3 ? 0 : 10);
+  // the neon note over the piano
+  NOTES.forEach((row, j) => [...row].forEach((ch, i) => ch === "p" && t.set(9 + i, 7 + j, P.pinkL).lamp(9 + i, 7 + j, j === 0 ? LIGHT.pink.hot : LIGHT.pink.core, "pink", 4)));
+  // the lamp itself, hung from the pelmet
+  t.part((s) => s.rect(47, 6, 6, 5, P.coal).rect(47, 6, 6, 1, P.slate2).rect(48, 11, 4, 1, P.sand3), { shadow: [0, 1] });
+
+  for (let x = 48; x < 52; x++) t.lamp(x, 11, LIGHT.window.hot, "window", 4);
+  // the piano: an upright in dark wood, its music open, its keys, two brass pedals
+  t.part((s) => {
+    pad(s, 5, 15, 30, 31, M.timber, { r: 2, puff: 1 });
+    s.rect(4, 14, 32, 2, P.s3).rect(4, 14, 32, 1, P.s4);
+    s.rect(8, 19, 24, 8, P.s0).rect(15, 20, 10, 6, P.white).rect(20, 20, 1, 6, P.stone2);
+
+    for (const y of [22, 24]) s.rect(16, y, 3, 1, P.slate3).rect(22, y, 2, 1, P.slate3);
+    s.rect(5, 29, 30, 2, P.white).rect(5, 31, 30, 1, P.stone2).rect(5, 28, 30, 1, P.s0);
+
+    for (let x = 7; x < 34; x += 3) s.rect(x, 29, 1, 1, P.ink);
+    s.rect(8, 34, 24, 8, P.s0).rect(8, 34, 24, 1, P.s2);
+    s.rect(17, 44, 2, 2, P.honey).rect(21, 44, 2, 2, P.honey);
+  }, { shadow: [1, 1] });
+  t.part((s) => {
+    pad(s, 11, 48, 18, 6, M.pine, { r: 2, puff: 2 });
+    s.rect(12, 54, 2, 3, P.s1).rect(26, 54, 2, 3, P.s1);
+  }, { shadow: [1, 1] });
+  // the microphone on its stand
+  t.part((s) => {
+    ball(s, 50, 54, 4, 1.6, M.iron);
+    tube(s, [[50, 53], [50, 31]], 0.7, M.steel);
+    ball(s, 50, 28.5, 2, 2.6, M.iron);
+    s.rect(49, 30, 3, 1, P.slate4);
+  }, { shadow: [1, 1] });
+  // the double bass, left standing: its scroll, neck and pegs, the two bouts, the bridge, tailpiece and spike
+  t.part((s) => {
+    ball(s, 72, 34, 6, 5.5, M.pine);
+    ball(s, 72, 45, 8.5, 8, M.pine);
+    s.rect(68, 36, 9, 4, P.s3);
+    s.rect(71, 13, 3, 20, P.s0).rect(71, 13, 1, 20, P.s1);
+    ball(s, 72.5, 11, 2.6, 2.6, M.timber);
+    s.rect(69, 14, 2, 1, P.honey).rect(74, 14, 2, 1, P.honey).rect(69, 17, 2, 1, P.honey).rect(74, 17, 2, 1, P.honey);
+    s.rect(72, 14, 1, 33, P.cream);
+    s.rect(70, 43, 5, 1, P.s5).rect(71, 46, 3, 6, P.s0);
+    s.rect(67, 40, 1, 3, P.s0).rect(77, 40, 1, 3, P.s0);
+    s.rect(72, 53, 1, 3, P.slate3);
+  }, { shadow: [1, 1] });
+  // the saxophone on its stand: down from the crook, round the bow and up to the bell
+  t.part((s) => {
+    s.rect(84, 52, 1, 4, P.coal).rect(90, 52, 1, 4, P.coal).rect(84, 52, 7, 1, P.coal).rect(87, 44, 1, 8, P.coal);
+    tube(s, [[91, 35], [89, 37], [89, 48], [87, 51.5], [84, 50.5], [83.5, 46.5]], (k) => 0.9 + k * 1.5, M.gold);
+    ball(s, 83.5, 45.5, 2.8, 1.8, M.gold);
+    s.rect(82, 45, 3, 1, P.s1);
+    s.rect(91, 34, 2, 1, P.coal);
+  }, { shadow: [1, 1] });
+  t.outline();
+
+  return standing("in.stage", t, 6, 2, { left: 1, spill: "#f0b090" });
+}
+
+/** A round table for two: a white cloth, a candle in a red glass, and a drink nobody is watching. */
+function roundTable() {
+  const t = new Thing(16, 24);
+  t.part((s) => {
+    ball(s, 8, 21.5, 4, 1.6, M.iron);
+    s.rect(7, 15, 2, 6, P.s1).rect(7, 15, 1, 6, P.s2);
+  }, { shadow: null });
+  t.part((s) => {
+    ball(s, 8, 14, 7.4, 3.6, M.timber);
+    ball(s, 8, 12.8, 7.4, 3.6, M.cream);
+  }, { shadow: null });
+  t.part((s) => s.rect(7, 8, 3, 4, P.berry).rect(7, 8, 1, 4, P.pink), { shadow: [1, 0], line: "soft" });
+  t.set(8, 8, P.orange).set(8, 9, P.yellow);
+
+  for (const [x, y] of [[8, 8], [8, 9], [7, 10], [8, 10], [9, 10]]) t.lamp(x, y, y < 10 ? LIGHT.amber.hot : LIGHT.amber.core, "amber", 6);
+  t.part((s) => s.rect(3, 10, 2, 3, P.sea4).set(3, 11, P.pinkL).set(4, 11, P.pinkL), { shadow: [1, 0], line: "soft" });
+  t.outline();
+
+  return standing("in.round", t, 1, 1, { left: 0, spill: "#ffcf8a" });
+}
+
+// =====================================================================================================================
 // The villa
 // =====================================================================================================================
 
@@ -424,6 +576,9 @@ export function sprites() {
     booth(),
     jukebox(),
     hatch(),
+    jazzBar(),
+    stage(),
+    roundTable(),
     bar(),
     sofa(),
     lowTable(),

@@ -88,6 +88,25 @@ stand today and what's next is in [ROADMAP.md](ROADMAP.md). November is in
 
 ## Screenshots
 
+### The jazz bar under Old Town is a room you walk into (2027-01-01)
+
+- **[Old Town](https://botchelor.com/town/old-town)'s jazz bar has an inside**, the town's fourth room and the first
+  off Neon Mile: its sheet says Go in, and so does the action key on its doorstep. It was the busiest indoor place
+  with no room (four or five people in the evening and late).
+- **Pilar is behind her bar.** Whoever keeps a place now stands where they work and says the hello as you come in
+  ("First set's at nine. The trumpet's late."); the floor across the bar from her is kept free so you can talk to
+  her. Everybody else the hour puts there has a place of their own: in these pictures Marisol, who drinks alone, is
+  at the end of the bar.
+- **The room is its own:** a stage set for a band that isn't on yet (a piano, a microphone, a double bass, a
+  saxophone), gold records, a shelf of bottles, and four tables with a candle each. At night the candles, the bar's
+  lamp, a pink neon note and the stage's lamp light it.
+- **It no longer rains indoors.** Every room drew the street's rain, fog and lightning over its floor; now a room's
+  picture has no weather, and the sound keeps the rain outside the walls.
+- Checked in a real browser on a local build (the room's steps of `npm run e2e:town`; the weather step failed before
+  the fix with 142 drops drawn in the room). These pictures are the local build's.
+
+<img src="docs/screenshots/town-jazz-desktop.png" width="420" alt="Inside the jazz bar in the evening at 1280 wide: Pilar behind a dark wooden bar saying First set's at nine, the trumpet's late; Marisol at the end of the bar by two pink stools; a shelf of bottles and three gold records on a night-blue wall; a stage with a violet curtain, a piano, a microphone in a pool of light, a double bass and a saxophone; four round tables with candles; you on the mat by the door"> <img src="docs/screenshots/town-jazz-phone.png" width="180" alt="The same room on a 390-pixel phone: Pilar and her words at the top left, Marisol beside the bar, the piano and the microphone on the stage, the candle-lit tables, and a Leave button">
+
 ### Bot Island's villa is a room you walk into (2027-01-01)
 
 - **While the show runs (3 to 30 January), the villa on [the Front](https://botchelor.com/town/the-front) has an
@@ -113,11 +132,11 @@ stand today and what's next is in [ROADMAP.md](ROADMAP.md). November is in
   room's floor. In a room the street is outside the walls.
 - **No sound files.** All of it is made in the browser (filtered noise and a few short notes), so nothing is
   downloaded and it cost nothing.
-- Checked in a real browser on the local build (`node scripts/town-sound-check.mjs`): silent until pressed, each thing
-  heard where it should be, a foot a tile, nothing near full scale. The script measures loudness; whether it sounds
-  good takes ears.
+- Checked in a real browser on the live town (`BASE=https://botchelor.com node scripts/town-sound-check.mjs`, 61 checks
+  on 1 January; both pictures are the live town): silent until pressed, each thing heard where it should be, a foot a
+  tile, nothing near full scale. The script measures loudness; whether it sounds good takes ears.
 
-<img src="docs/screenshots/town-sound-desktop.png" width="420" alt="Old Town in the afternoon at 1280 wide: the bar across the top has Journal, Your figure, About, Sound and Full screen, with Sound lit because it is on"> <img src="docs/screenshots/town-sound-phone.png" width="180" alt="Your figure on a 360-pixel phone: under the looks, a Sound heading, a line that says it is made in your browser and remembered on this device, and a button that says Turn the sound off">
+<img src="docs/screenshots/town-sound-desktop.png" width="420" alt="Old Town in the afternoon at 1280 wide: the bar across the top has Today's story, Journal, Your figure, About, Sound and Full screen, with Sound lit because it is on"> <img src="docs/screenshots/town-sound-phone.png" width="180" alt="Your figure on a 360-pixel phone: under the looks, a Sound heading, a line that says it is made in your browser and remembered on this device, and a button that says Turn the sound off">
 
 ### Buy the episode: a date as a film to keep, $3 (2027-01-01)
 

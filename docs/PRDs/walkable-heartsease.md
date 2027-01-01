@@ -3,9 +3,9 @@
 **Status (checked against the code, 2027-01-01):** mostly shipped. The town is on (`TOWN`, on unless `0`): one map you
 walk around (#2967), the whole window (#2977), pixel art (#2988), strolling (#3024), show nights (#3028), rooms
 you walk into (two on Neon Mile with an arcade game, a short errand and a journal, #3043, #3045, #3046; Bot Island's
-villa while that show runs, 2027-01-01), and sound you turn on (2027-01-01). Not built: rooms behind the other doors, painted art, people who walk about, share pictures and a count
-of other visitors. `TOWN_HOME` and
-`TOWN_AFTER_HOURS` are off: neither is set in `.do/`.
+villa while that show runs and the jazz bar in Old Town, both 2027-01-01), and sound you turn on (2027-01-01). Not
+built: rooms behind the other doors, painted art, people who walk about, share pictures and a count of other visitors.
+`TOWN_HOME` and `TOWN_AFTER_HOURS` are off: neither is set in `.do/`.
 
 _2026-12-13. The full PRD and roadmap is the doc "Walkable Heartsease: PRD and roadmap"; this is the repo's summary of
 what was built from it and the rules it keeps._
@@ -99,6 +99,18 @@ follows best practices").** The first build was a street seen from the side that
   whom, and three lights at night (the bar's lamp, a candle on the low table, the bulbs over the daybed).
   `scripts/town-villa-check.mjs` walks it in a real browser, on a local build with a season it makes itself or on the
   live town while the show runs; `node scripts/town-art/rooms.mjs <folder> villa` draws any room without baking.
+- **The jazz bar is a room** (2027-01-01; `/town/old-town/in/jazz`), the first off Neon Mile and the busiest indoor
+  place that had none (four or five people in the evening and late). Go in from its sheet or with the action key on
+  its doorstep. Inside: a bar a tile out from the wall with its stools, a stage set for a band that isn't on yet (a
+  piano, a microphone, a double bass, a saxophone), gold records, and four tables with a candle each, which with the
+  bar's lamp, the neon note and the stage's lamp light it at night. **Whoever keeps a place stands where they work**
+  (`Room.staff`): Pilar, the local "behind the jazz bar" in the evening and late, stands behind her bar, says the
+  hello as you come down, and the floor across the bar from her is nobody's place, so you can talk to her from there.
+  Everybody else the hour puts there has one of nine places. The browser suite walks in and out of it (`npm run
+  e2e:town`).
+- **No weather indoors** (2027-01-01). A room's picture draws no rain, fog, leaves or lightning and takes a clear
+  day's light, whatever the street outside is doing; the sound still has the rain, past the walls. Before this every
+  room was rained in on a wet day (since #3043). The browser suite gives the jazz bar a storm and counts nothing falling.
 - **Keep the Light** (`lib/town-cabinet.ts`, `app/town/Cabinet.tsx`, #3045). The arcade's one lit cabinet is a game
   you can play: pure and seeded, with the best score kept on the device only (`bz_town_cabinet_best`).
 - **The Last Token and the Journal** (`lib/town-last-token.ts`, `lib/town-journal.ts`, `app/town/TownJournal.tsx`,
@@ -127,7 +139,7 @@ follows best practices").** The first build was a street seen from the side that
 | Who is where | `lib/town-now.ts` `townFacts` (reads) and `townNow` (pure) | One read, shared for a minute (`sharedTownFacts`). Rules below. |
 | The art | `scripts/town-art/`, `lib/town-art.json`, `public/town/art/`, `lib/town-things.ts`, `lib/town-light.ts` | [docs/town-art.md](../town-art.md): how a picture is drawn, named, placed and baked. Never edit a PNG by hand. |
 | How people look | `lib/town-sprite.ts`, `lib/town-cast-looks.ts`, `lib/town-looks.ts`, `lib/town-look-words.ts`, `lib/town-look-tongues.ts` | Only what anyone may see of a sheet is read; skin nobody has said is one middle tone, never dealt. |
-| The pages | `/town` (six neighbourhoods and who's out by the visitor's own clock: the page is sent all four times of day and `app/town/TownHour.tsx` shows theirs), `/town/<neighbourhood>` (the whole map, arriving there; `app/town/TownStreet.tsx`), `/town/neon-mile/in/<room>` and, while Bot Island runs, `/town/the-front/in/villa` (a room, since #3043), `GET /api/town/<neighbourhood>?phase=` (`townWorld`; with `?room=`, `townRoom`) | Open without the 18+ gate (PG words and pictures); talking asks for the 18+ answer, as the Companion does. |
+| The pages | `/town` (six neighbourhoods and who's out by the visitor's own clock: the page is sent all four times of day and `app/town/TownHour.tsx` shows theirs), `/town/<neighbourhood>` (the whole map, arriving there; `app/town/TownStreet.tsx`), `/town/neon-mile/in/<room>`, `/town/old-town/in/jazz` and, while Bot Island runs, `/town/the-front/in/villa` (a room, since #3043), `GET /api/town/<neighbourhood>?phase=` (`townWorld`; with `?room=`, `townRoom`) | Open without the 18+ gate (PG words and pictures); talking asks for the 18+ answer, as the Companion does. |
 | Sound | `lib/town-sound.ts` (what is heard, as numbers), `app/town/TownSound.ts` (makes it, Web Audio), the Sound button in `app/town/TownStreet.tsx`, `scripts/town-sound-check.mjs` | Off until pressed; made in the browser, no sound files. Rules below. |
 | Talking | `app/town/TownChat.tsx`, `POST /api/companion { character_id, met }`, `lib/town-meet.ts` | The same thread, limits, plan, AI notice and self-harm protocol. `met` is checked against where the character really is. The thread keeps `met_venue`, `met_phase`, `met_as`, `met_at`. The opener is written (`TOWN_OPENERS`), no model call. Crisis referrals from the panel count as `town_companion`. |
 | The newsstand, markers, today's story | `townNow`'s `paper`, `quest`, markers | Today's Pier Pressure headlines; a marker on tonight's date; one thread a day: the paper, then the person it's about, then one thing to do. |
@@ -179,7 +191,8 @@ follows best practices").** The first build was a street seen from the side that
   downloaded, and it cost nothing. The sound reads the loop and never writes to it, so the town walks the same with
   it on, off or broken (`tests/town-sound.test.ts`). `node scripts/town-sound-check.mjs` listens to it in a real
   browser, on the local build or the live town (`BASE=`): silent until pressed, each thing heard where it should be, a
-  foot a tile, nothing near full scale. It measures; it can't say whether the town sounds good, which takes ears.
+  foot a tile, nothing near full scale (61 checks passed on the live town on 2027-01-01). It measures; it can't say
+  whether the town sounds good, which takes ears.
 - **No coins, streaks, random rewards or pressure to stay.**
 - **Everything in 8 languages** except what the characters and locals say, which stays English like the rest of the show.
 - Events: `town_open` (with the time of day the visitor sees: their own clock's since 2027-01-01, the evening for nearly everybody before), `town_first_move`, `town_talk_open`, `town_first_reply`, `town_marker_open`, `town_plan_offer`,
@@ -192,10 +205,11 @@ follows best practices").** The first build was a street seen from the side that
 
 ## Not built
 
-- Rooms you walk around inside a building, except three: the arcade and the diner on Neon Mile were built on
-  2026-12-27 (`lib/town-rooms.ts` `ROOM_IDS`, #3043) and Bot Island's villa on 2027-01-01. Every other door opens the
-  place's panel (who's there, what happened, tonight's date). A room is a plan of letters, a look for its floor and
-  walls (`scripts/town-art/room.mjs`) and the pictures of what stands in it (`scripts/town-art/props/rooms.mjs`).
+- Rooms you walk around inside a building, except four: the arcade and the diner on Neon Mile were built on
+  2026-12-27 (`lib/town-rooms.ts` `ROOM_IDS`, #3043), Bot Island's villa and Old Town's jazz bar on 2027-01-01. Every
+  other door opens the place's panel (who's there, what happened, tonight's date). A room is a plan of letters, a
+  look for its floor and walls (`scripts/town-art/room.mjs`) and the pictures of what stands in it
+  (`scripts/town-art/props/rooms.mjs`).
 - Pictures painted by a model in the show's own look: the town is pixel art drawn by code
   ([docs/town-art.md](../town-art.md)). The approved $25 was for painted pictures, once the Mac that holds the picture
   key is on.

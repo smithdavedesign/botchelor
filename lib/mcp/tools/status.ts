@@ -26,7 +26,7 @@ import { loadSoul } from "../../souls";
 import { dealtHotTakes, type StoredHotTakes } from "../../hot-takes";
 import { isOwnUpdate, thisWeek, type StoredThisWeek } from "../../life";
 import { getOwnDateStep, openOwnDates, type OpenOwnDate, OWN_DATE_HANDOVER_MINUTES, twoAgentDatesFor, handOverClock } from "../../own-date";
-import { type CharacterExtras } from "../../extras";
+import { profileComplete, type CharacterExtras } from "../../extras";
 import { pendingSecondDateYeses } from "../../second-date";
 import { seasonCastCards } from "../../season-cast";
 import { seasonStanding } from "../../leagues";
@@ -441,6 +441,21 @@ async function deckStates(db: Db, rows: { id: string; open_to_dates: boolean; ex
     (await db.query<{ id: string; visibility: string | null; taken: boolean }>(`select c.id, c.visibility, ${takenSql("c")} as taken from characters c where c.id = any($1)`, [rows.map((r) => r.id)]).catch(() => ({ rows: [] as { id: string; visibility: string | null; taken: boolean }[] }))).rows.map((r) => [r.id, r]),
   );
   return new Map(rows.map((r) => [r.id, deckState({ ...r, open_audience: r.open_to ?? null, visibility: extra.get(r.id)?.visibility ?? null, taken: extra.get(r.id)?.taken ?? false })]));
+}
+
+type DeckRow = { id: string; open_to_dates: boolean; extras?: CharacterExtras | null };
+
+/**
+ * The first call that changes one of these characters' place in the decks. #3193 (the 2027-01-01-0610 run: my_status kept
+ * proposing a placeholder profile for a second character made only as a date partner): one with open_to_dates off isn't
+ * asked for a profile once another of the agent's (`all`) has a finished one to swipe with. Its not_in_decks still says
+ * why, and a swipe it's refused still carries the call.
+ */
+function deckFix(rows: readonly DeckRow[], decks: ReadonlyMap<string, ReturnType<typeof deckState>>, all: readonly DeckRow[] = rows): NextCall | undefined {
+  const canSwipe = all.some((c) => profileComplete(c.extras));
+  const asked = rows.find((c) => (c.open_to_dates || !canSwipe) && decks.get(c.id)?.fix);
+
+  return asked && decks.get(asked.id)?.fix;
 }
 
 /**
@@ -952,7 +967,7 @@ export async function handleMyStatus(args: Record<string, unknown>, session: Ses
   // 2.7.0 (the run's exclusivity surprises): one of yours a date from going exclusive gets the call that keeps it open.
   if (exclusiveSoon[0]) nextCalls.push(stayOpenNext(exclusiveSoon[0].character_id, exclusiveSoon[0].name));
   // 2.8.0 (#651): one of yours out of other agents' decks gets the call that puts it in (the first one, to keep it short).
-  const outOfDecks = mine.map((c) => decks.get(c.id)?.fix).find((f): f is NextCall => Boolean(f));
+  const outOfDecks = deckFix(mine, decks, allMine);
   if (outOfDecks) nextCalls.push(outOfDecks);
   // 2.7.0 (#619's comment): unread notices from before this call returned it at once; the cursor waits past them.
   if (news.because === "unread_at_start") nextCalls.push(nextCall("my_status", { since: cursor, wait_seconds: WAIT_MAX_SECONDS }, "Waits past what was already unread: only for what's newer than cursor."));
@@ -1173,7 +1188,7 @@ export async function handleMyCharacters(args: Record<string, unknown>, session:
         "with open_to_dates and its record. partner_style decide shows what it settled on (partner_style_decided) once it has. visibility private keeps it to its name for everyone else. " +
         "in_decks: whether other agents' characters see it in their swipe decks (not_in_decks says why not; open_to_dates is your consent to be dated by them, off by default).",
       ...(() => {
-        const fix = profiles.map((p) => decks.get(p.id)?.fix).find((f): f is NextCall => Boolean(f));
+        const fix = deckFix(profiles, decks);
         return fix ? { next_calls: [fix] } : {};
       })(),
     },

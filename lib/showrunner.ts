@@ -143,8 +143,12 @@ function dateContext(side: SideSetup): Record<string, unknown> {
 
 const dir = (delta: number) => (delta > 3 ? "rose" : delta < -3 ? "fell" : "held steady");
 
-/** A short, plain-language brief of the decided outcome, so the narration matches it exactly. */
-function outcomeBrief(input: DateInput, outcome: Outcome): string {
+/**
+ * A short, plain-language brief of the decided outcome, so the narration matches it exactly. #3192 (the 2027-01-01-0610
+ * run: "Both want to go again, and they say so out loud" on a date where nobody did): on a date `played` line by line,
+ * who wants another is told as each one's private answer, never as something said.
+ */
+function outcomeBrief(input: DateInput, outcome: Outcome, played: boolean): string {
   const names: [string, string] = [input.a.sheet.name, input.b.sheet.name];
   const boxScore = (Object.keys(outcome.variables) as DateVariable[])
     .map((v) => `${VARIABLE_LABELS[v]} ${dir(outcome.variables[v].delta)}`)
@@ -157,11 +161,14 @@ function outcomeBrief(input: DateInput, outcome: Outcome): string {
       : outcome.drama_answer === "neither"
         ? "they leave together"
         : `${dramaAnswerLabel("leaves_first", outcome.drama_answer, names)} leaves first`;
+  const wishes = `${names[0]} ${outcome.sides[0].wants_another ? "wants" : "does not want"} another date; ${names[1]} ${outcome.sides[1].wants_another ? "wants" : "does not want"} another.`;
   return [
     `Decided ending: ${endingLabel(outcome.ending, input.date_number)}.`,
     `Drama: ${drama}.`,
     `Over the date: ${boxScore}.`,
-    `${names[0]} ${outcome.sides[0].wants_another ? "wants" : "does not want"} another date; ${names[1]} ${outcome.sides[1].wants_another ? "wants" : "does not want"} another.`,
+    played
+      ? `Privately: ${wishes} Neither has said so unless a line of the date does: each may admit their own in their confessional, but scenes, twist and finale never have anyone say it or know the other's answer (how warmly they part can show it).`
+      : wishes,
   ].join(" ");
 }
 
@@ -195,7 +202,7 @@ export function buildMessages(
   const data = {
     character_a: narratorView(characters[0], input.a),
     character_b: narratorView(characters[1], input.b),
-    decided_outcome: outcomeBrief(input, outcome),
+    decided_outcome: outcomeBrief(input, outcome, played),
     date_location: venue(venueId).prompt,
     act_two_situation: producerEvent(producer).prompt,
     show_format: formatNote(formatId, formatCtx),
@@ -420,6 +427,50 @@ export function confessionalTraitSlip(draft: EpisodeDraft, characters: readonly 
   return null;
 }
 
+const THEY_WORD = /\b(?:they|them|their|theirs|themselves|themself)\b/gi;
+/**
+ * Who or what a "they" after the other's name could be instead: both of them, people in general, or a plural ("headphones").
+ * Plain words that only look plural ("always", "this") don't count.
+ */
+const OTHER_THEY =
+  /\b(?:both|two|people|person|couple|crowd|band|family|staff|men|women|children|someone|somebody|anyone|anybody|everyone|everybody|no one|nobody|whoever|(?!(?:always|perhaps|sometimes|besides|afterwards|towards|unless|across|does|yes)\b)\p{L}{3,}(?<!s)s)\b/iu;
+
+/** Whether a line calls `other` (he/him or she/her) "they" and never by their own pronoun. A "they" that may be anyone else's doesn't count. */
+function callsThey(line: string, other: ConfessionalCharacter): boolean {
+  const pronouns = other.pronouns ?? "";
+  if (!THIRD_PERSON[pronouns] || mentions(line, pronouns) > 0) return false;
+
+  // The other's name with the word after it (its verb, "Wally laughs", or what's theirs), which isn't a plural to weigh.
+  const names = nameWords(other).map(escapeRegExp);
+  const named = names.length ? new RegExp(`\\b(?:${names.join("|")})\\b(?:\\s+\\p{L}+)?`, "giu") : null;
+
+  return [...line.matchAll(THEY_WORD)].some((they) => {
+    const before = line.slice(0, they.index);
+    const last = named ? [...before.matchAll(named)].at(-1) : undefined;
+
+    return !OTHER_THEY.test(last ? before.slice(last.index + last[0].length) : before);
+  });
+}
+
+/**
+ * #3155 (the 2026-12-31-1047 run, Hollis about Wally, he/him: "I like that they can be exact about something"): a note for
+ * the narrator's retry naming each confessional that calls a he/him or she/her character only "they"; null when none does.
+ */
+export function confessionalPronounSlip(draft: EpisodeDraft, characters: readonly [ConfessionalCharacter, ConfessionalCharacter]): string | null {
+  if (draft.confessionals.length !== 2) return null;
+
+  const slips = ([0, 1] as const).flatMap((index) => {
+    const [speaker, other] = [characters[index], characters[1 - index]];
+    if (!callsThey(draft.confessionals[index], other)) return [];
+
+    const o = other.name ?? "the other";
+
+    return [`Confessional ${index + 1} is ${speaker.name ?? "the speaker"} speaking about ${o}, whose pronouns are ${other.pronouns}, but it calls ${o} "they": use ${other.pronouns} for ${o} there.`];
+  });
+
+  return slips.length ? `${slips.join(" ")} Change nothing else. Reply with the whole episode JSON again.` : null;
+}
+
 /** #2606: a plain confessional for the last try's slip, true to the ending and claiming nothing about either sheet. */
 export function plainConfessional(ending: Outcome["ending"], otherName: string): string {
   const o = shortName(otherName) || "They";
@@ -615,6 +666,9 @@ export async function narrateEpisode(
   // #2606: a confessional that gives one character the other's own detail goes back once with a note saying whose it is;
   // on the last try it's replaced with a plain one rather than airing the wrong person's trait.
   let retryNote: ChatMessage[] = [];
+  // #3155: a recap whose only fault is a confessional's "they" for a he or a she. It's asked for once more, and airs as it
+  // is when that try comes to nothing.
+  let spare: EpisodeDraft | null = null;
   for (let attempt = 0; attempt < SHOWRUNNER_ATTEMPTS; attempt++) {
     let raw: string;
     try {
@@ -632,6 +686,16 @@ export async function narrateEpisode(
         retryNote = [
           { role: "assistant", content: raw },
           { role: "user", content: slip.note },
+        ];
+        continue;
+      }
+      const pronounNote = confessionalPronounSlip(episode, characters);
+      if (pronounNote && attempt < SHOWRUNNER_ATTEMPTS - 1 && !leaks(episode)) {
+        spare = episode;
+        reasons.push("confessional_pronouns");
+        retryNote = [
+          { role: "assistant", content: raw },
+          { role: "user", content: pronounNote },
         ];
         continue;
       }
@@ -653,5 +717,6 @@ export async function narrateEpisode(
     }
     reasons.push(result.reason);
   }
+  if (spare) return spare;
   throw new ShowrunnerError(reasons);
 }

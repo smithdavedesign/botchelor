@@ -33,7 +33,7 @@ app icon, [brand.md](brand.md)). People are not in those files: the game draws e
    node scripts/town-art/map.mjs /tmp/town neon-mile                 # a whole neighbourhood, and the whole town
    node scripts/town-art/people.mjs /tmp/town                        # the cast, every hairstyle, a crowd
    node scripts/town-art/preview.mjs /tmp/town ui. fx.               # one picture on a checker, for marks and weather
-   node scripts/town-art/rooms.mjs /tmp/town villa                   # a room you walk into: its ground, its things, a crowd
+   node scripts/town-art/rooms.mjs /tmp/town villa jazz              # rooms you walk into: the ground, the things, a crowd
    ```
 
 4. Bake, and commit everything it wrote together with the code: `npm run town:art`.

@@ -247,6 +247,8 @@ export async function mountWorldScene(opts: { frame: HTMLElement; view: TownWorl
   frame.prepend(glass);
 
   let view = opts.view;
+  /** The sky the picture draws: in a room there is none, whatever it is doing outside (the sound keeps it, past the walls). */
+  const sky = () => (view.room ? "clear" : view.weather);
   let look = lookOf(opts.look);
   let dead = false;
 
@@ -599,7 +601,7 @@ export async function mountWorldScene(opts: { frame: HTMLElement; view: TownWorl
     waiting = [];
     closing = [];
     people = new Map();
-    const at = worldLight(view.phase, view.weather);
+    const at = worldLight(view.phase, sky());
     hour = { tint: rgbOf(hslHex(at.tint)), glow: at.glow };
     const night = hour.glow > 0;
 
@@ -691,7 +693,7 @@ export async function mountWorldScene(opts: { frame: HTMLElement; view: TownWorl
 
   /** The weather, across the screen. */
   function fall() {
-    const parts = sceneParticles(view.weather, calm);
+    const parts = sceneParticles(sky(), calm);
 
     const wash = (colour: number, alpha: number): Sprite => {
       const s = new Sprite(Texture.WHITE);
@@ -707,7 +709,7 @@ export async function mountWorldScene(opts: { frame: HTMLElement; view: TownWorl
     veil = parts.veil > 0 ? wash(0xdfe6ee, parts.veil) : null;
 
     if (veil) veil.tint = hexOf(tintAt(hour, [], 0, 0, 0.5).map((c, i) => Math.round((c * [223, 230, 238][i]) / 255)) as unknown as Rgb);
-    const rnd = seeded(`weather:${view.weather}`);
+    const rnd = seeded(`weather:${sky()}`);
     falls = parts.kind;
 
     for (let i = 0; i < parts.count; i++) {

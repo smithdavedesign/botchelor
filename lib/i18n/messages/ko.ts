@@ -7387,6 +7387,7 @@ const catalog: Catalog = {
     "💬 Nudge {characterName}": "💬 {characterName}에게 한마디",
     "No note": "메모 없음",
     "Inside jokes": "둘만의 농담",
+    "Inside the jazz bar · Heartsease-on-Sea": "재즈 바 안 · Heartsease-on-Sea",
     "Inside the villa · Heartsease-on-Sea": "빌라 안 · Heartsease-on-Sea",
     "What they've told each other": "서로에게 한 이야기",
     "Their plans": "두 사람의 계획",
