@@ -4479,12 +4479,6 @@ button.rating-chip:hover {
   display: inline-flex;
   line-height: 0;
 }
-.reunion-faces {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  flex: 0 0 auto;
-}
 .award .award-body {
   display: flex;
   align-items: center;
@@ -9265,21 +9259,6 @@ body:has(.ad-discreet) {
   display: block;
 }
 /* Nudge or Direct, beside the theater's steer (the page's form has the same choice). */
-.ad-steer-mode {
-  display: inline-flex;
-  gap: var(--space-3);
-  font-size: var(--text-sm);
-  color: var(--night-ink);
-}
-.ad-steer-mode label {
-  display: inline-flex;
-  gap: 0.3rem;
-  align-items: center;
-}
-.ad-steer-mode input {
-  flex: none;
-  accent-color: var(--night-control);
-}
 .ad-theater-note {
   flex-basis: 100%;
   margin: 0;
@@ -15275,9 +15254,6 @@ details > summary.small {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
   }
-}
-.dir-tags {
-  margin: 0;
 }
 .characters-results h2 {
   margin-bottom: var(--space-1);

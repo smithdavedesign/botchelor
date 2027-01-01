@@ -238,9 +238,6 @@ button.ad-capture-item:disabled {
 .ad-theater-options label {
   margin: 0;
 }
-.ad-theater-options .ad-steer-mode input {
-  margin: 0;
-}
 .ad-theater-options > .button-ghost {
   margin: 0 0 0 auto;
 }

@@ -97,14 +97,6 @@ export class ModelError extends Error {
 
 export const DEFAULT_LLM_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai";
 export const DEFAULT_LLM_MODEL = "gemini-3.5-flash-lite";
-/**
- * The recommended director model — the plan + recap, one or two calls a date versus the actor's ~12, where a
- * stronger model is a big lever for little quota. It is NOT a default: on the stock free Google key the flash
- * (non-lite) models answer 429 (docs/date-quality.md availability table), so forcing it would just fail and fall
- * back to the rules plan. Put this in `LLM_DIRECTOR_MODEL` once a PAID key is configured to actually turn the
- * director upgrade on (docs/history/upgrade-cost.md). The free default leaves the director on the actor's flash-lite.
- */
-export const DEFAULT_DIRECTOR_MODEL = "gemini-3.5-flash";
 export const MODEL_TIMEOUT_MS = 25_000;
 
 type UsageBody = {
@@ -494,7 +486,7 @@ export function getDirectorModel(
  * The model name the director should run on, or undefined to use whatever the actor uses. Only LLM_DIRECTOR_MODEL
  * sets it: on the stock free Google key the stronger Gemini models (`gemini-3.5-flash` and up) answer 429, so
  * defaulting to one would make every date fail that call and fall back to the rules plan for no gain (see the
- * free-tier availability table in docs/date-quality.md). DEFAULT_DIRECTOR_MODEL is the recommended value to put
+ * free-tier availability table in docs/date-quality.md). `gemini-3.5-flash` is the recommended value to put
  * in LLM_DIRECTOR_MODEL once a PAID key is configured — that's the real director upgrade (docs/history/upgrade-cost.md).
  */
 export function directorModelName(env: Record<string, string | undefined> = process.env): string | undefined {

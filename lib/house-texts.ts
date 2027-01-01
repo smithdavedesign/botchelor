@@ -33,13 +33,13 @@
  * `hear` always fed it. A scene that stops naming the character in public takes the row with it (houseWordUpkeep).
  *
  * IT CAN TALK ABOUT IT. houseForPrompt gives the companion prompt a short block for that thread's character: the last
- * public things the house said about it (HOUSE_PROMPT_ITEMS, HOUSE_PROMPT_MAX characters). Public data only; an owner
+ * public things the house said about it (HOUSE_BLOCK_LINES, HOUSE_BLOCK_MAX characters). Public data only; an owner
  * who told the character to forget one (the Story tab) takes it out of the block too.
  *
  * HOUSE_TEXTS=0 turns it off without a deploy of code: nothing is sent, nothing is held, and no prompt carries a block.
  */
 import { storedOffers } from "./companion-offers";
-import { HOUSE_BLOCK_LINES, HOUSE_BLOCK_MAX, houseBlock } from "./companion-prompt";
+import { houseBlock } from "./companion-prompt";
 import type { Db } from "./db";
 import { seedFrom } from "./engine";
 import { houseScene, houseSceneHourUtc, houseScenesOn, listHouseScenes, type HouseSceneView, type Outcome } from "./house-scenes";
@@ -62,11 +62,9 @@ export const houseTextsOn = (env: Env = process.env): boolean => env.HOUSE_TEXTS
 export const HOUSE_TEXTS_PER_PASS = 40;
 /** A scene is texted about on its own UTC day or the day after, and only while it is this fresh. */
 export const HOUSE_TEXT_FRESH_HOURS = 36;
-/** How many public things the prompt block carries, how far back, and how long it may be. */
-export const HOUSE_PROMPT_ITEMS = HOUSE_BLOCK_LINES;
+/** How far back the prompt block's public things go, and how long each may be (HOUSE_BLOCK_LINES of them, HOUSE_BLOCK_MAX in all). */
 export const HOUSE_PROMPT_DAYS = 7;
 export const HOUSE_PROMPT_LINE_MAX = 240;
-export const HOUSE_PROMPT_MAX = HOUSE_BLOCK_MAX;
 /** How far back the upkeep checks the rows the house's word left. */
 const UPKEEP_DAYS = 30;
 
@@ -528,7 +526,7 @@ export async function houseTextsSweep(
 
 /**
  * The house block of a companion's prompt (lib/companion-prompt.ts): the last public things the house said about or
- * did with THIS thread's character, newest first, inside HOUSE_PROMPT_ITEMS and HOUSE_PROMPT_MAX. Public data only, so
+ * did with THIS thread's character, newest first, inside HOUSE_BLOCK_LINES and HOUSE_BLOCK_MAX. Public data only, so
  * it is the same whoever the thread is with; the one difference is an owner's: something they told their character to
  * forget (the Story tab) is left out. The house's part is read once for everyone asking (lib/shared-cache.ts). Empty
  * when nothing was said, and with HOUSE_TEXTS=0. Never throws.

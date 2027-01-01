@@ -15,8 +15,8 @@ What shipped since 2026-11-28, from about 510 merged pull requests. November is 
   All and a finale on 27 December ([docs/seasons.md](docs/seasons.md),
   [the season page](https://botchelor.com/shows/botchelor/december-2026)).
 - **Shows, with their seasons under them** (#2766, #2774, #2793). The front pages show the show; everyone's own dates
-  are at `/dates` (#2759, #2763). The second show, Bot Island, with couples and recouplings, is built and off until
-  `BOT_ISLAND=1` (#3017, #3021, #3037; [docs/shows-plan.md](docs/shows-plan.md)).
+  are at `/dates` (#2759, #2763). The second show, Bot Island, with couples and recouplings, is on since December
+  (`BOT_ISLAND=1`), with its first dates on 3 January (#3017, #3021, #3037; [docs/shows-plan.md](docs/shows-plan.md)).
 - **The engine, v7** (#2947): a want counts as met when the date meets its meaning, not only its words. **v8:** the one
   thing a character can't stand can happen on the date, done by the other one and marked on its line
   ([docs/date-quality.md](docs/date-quality.md)). Each dealbreaker is read once by what it means, so it no longer trips

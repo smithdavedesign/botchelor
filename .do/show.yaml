@@ -112,9 +112,9 @@ services:
         scope: RUN_AND_BUILD_TIME
       # The full Content-Security-Policy (lib/security-headers.ts cspEnforced): Report-Only unless "1", which enforces it.
       # Set "1" once this app's run log has no [csp] lines worth keeping; unset it again if a page breaks.
-      # - key: CSP_ENFORCE
-      #   value: "1"
-      #   scope: RUN_AND_BUILD_TIME
+      - key: CSP_ENFORCE
+        value: "1"
+        scope: RUN_AND_BUILD_TIME
       # The Google Play app's signing certificate (docs/android.md, lib/store-app.ts assetLinks): its SHA-256 fingerprint from
       # Play Console's App integrity page, several with commas. Public, not a secret. Unset: /.well-known/assetlinks.json
       # answers 404 and Android shows the browser's bar over the app.
@@ -297,9 +297,9 @@ services:
       # The interruption (lib/date-interruption.ts; docs/date-quality.md "Round: the interruption"): off by default.
       # "1" has about every second classic date carry one thing the place does late on, told to both sides on two
       # lines. Not measured yet: turn it on only after the blind eval. Never changes an ending.
-      # - key: DATE_INTERRUPTIONS
-      #   value: "1"
-      #   scope: RUN_AND_BUILD_TIME
+      - key: DATE_INTERRUPTIONS
+        value: "1"
+        scope: RUN_AND_BUILD_TIME
       # The errand (lib/date-errand.ts; docs/date-quality.md "Round: the errand"): off by default. "1" deals each
       # side of a classic date one small thing to get from the other tonight, in its own prompt only. Not measured
       # yet: turn it on only after the blind eval. Lines only: the engine never sees it.
@@ -470,10 +470,10 @@ services:
       #   scope: RUN_AND_BUILD_TIME
       # "1" turns on Bot Island, the second show (lib/bot-island-config.ts; docs/shows-plan.md step 5): the next :20
       # pass opens its season and casts it once, for good. Nothing is dated or spent before its start (3 Jan 2027).
-      # Only David says when; set it in a merge window, never on a launch day.
-      # - key: BOT_ISLAND
-      #   value: "1"
-      #   scope: RUN_TIME
+      # On since David said go (2026-12-18). "0", or taking it out, stops it.
+      - key: BOT_ISLAND
+        value: "1"
+        scope: RUN_TIME
       # "1" publishes the API licence page (lib/api-licence.ts, /legal/api-licence): when a business needs a licence to
       # build on the agent tools, and how to ask. Off by default: the page answers 404 and nothing links to it. Its
       # words are a draft for David to approve, so only David turns it on.
@@ -773,9 +773,9 @@ services:
       #   scope: RUN_AND_BUILD_TIME
       # Pawchelor's link to alterpaw (lib/pawchelor.ts, docs/pawchelor.md): alterpaw's https address. Unset: results
       # show no poster offer. Set: each result links there with the pet's answers in the link.
-      # - key: ALTERPAW_URL
-      #   value: "CHANGE_ME"
-      #   scope: RUN_AND_BUILD_TIME
+      - key: ALTERPAW_URL
+        value: "CHANGE_ME"
+        scope: RUN_AND_BUILD_TIME
       # The house cam's address (lib/house-cam.ts, docs/house-cam.md): where the always-on stream can be watched, https.
       # Unset: no page mentions a stream. Set: the house page links it.
       # - key: HOUSE_CAM_URL
@@ -783,21 +783,21 @@ services:
       #   scope: RUN_AND_BUILD_TIME
       # Companions on Telegram (lib/telegram.ts, docs/telegram.md): the bot's token from BotFather. Unset: the feature is
       # off (no link button, the webhook answers 404). After setting it, run scripts/telegram/setup.mjs once on the Mac.
-      # - key: TELEGRAM_BOT_TOKEN
-      #   value: "CHANGE_ME"
-      #   scope: RUN_TIME
-      #   type: SECRET
+      - key: TELEGRAM_BOT_TOKEN
+        value: "CHANGE_ME"
+        scope: RUN_TIME
+        type: SECRET
       # Companions on Discord (lib/discord-app.ts, docs/discord-app.md): the app's bot token and its OAuth2 client secret.
       # Off until both are set (no link button, no connection). Not the show's own server's webhooks: those are below.
       # After setting them, run scripts/discord-app/setup.mjs once on the Mac.
-      # - key: DISCORD_APP_TOKEN
-      #   value: "CHANGE_ME"
-      #   scope: RUN_TIME
-      #   type: SECRET
-      # - key: DISCORD_APP_SECRET
-      #   value: "CHANGE_ME"
-      #   scope: RUN_TIME
-      #   type: SECRET
+      - key: DISCORD_APP_TOKEN
+        value: "CHANGE_ME"
+        scope: RUN_TIME
+        type: SECRET
+      - key: DISCORD_APP_SECRET
+        value: "CHANGE_ME"
+        scope: RUN_TIME
+        type: SECRET
       # Copied from the old Vercel project's values (not secret, but deployment-specific).
       - key: CONTACT_EMAIL
         value: "CHANGE_ME"
@@ -830,7 +830,7 @@ services:
         value: "CHANGE_ME"
         scope: RUN_AND_BUILD_TIME
       - key: ORIGINALITY_CONCEPT
-        value: "CHANGE_ME"
+        value: "1"
         scope: RUN_AND_BUILD_TIME
       # Secrets, from the keychain (vault/botchelor/<NAME>) or the old Vercel project.
       - key: DATABASE_URL
@@ -962,9 +962,10 @@ services:
         value: "https://discord.gg/dpqPgpmt9D"
         scope: RUN_TIME
       # Set on the live app after the move, by API (found missing here on 2026-11-10): fill the secrets in like the rest.
-      - key: COMPANION_LIVE
-        value: "admins"  # live calls (#1425): admins only until a Member-role Deepgram key
-        scope: RUN_TIME
+      # Live calls (#1425) are open to everyone, so this isn't set. "admins" keeps them to admins, "0" turns them off.
+      # - key: COMPANION_LIVE
+      #   value: "admins"
+      #   scope: RUN_TIME
       - key: DEEPGRAM_API_KEY
         type: SECRET
         value: "CHANGE_ME"
@@ -979,6 +980,10 @@ services:
         value: "musetalk:admins"
         scope: RUN_TIME
       - key: LIVE_FACE_ENDPOINT
+        value: "CHANGE_ME"
+        scope: RUN_TIME
+      # The Ditto worker's endpoint id (lib/live-face), for the renderer comparison on /admin/live-face.
+      - key: LIVE_FACE_DITTO_ENDPOINT
         value: "CHANGE_ME"
         scope: RUN_TIME
       - key: RUNPOD_API_KEY
@@ -1020,4 +1025,12 @@ services:
       # - key: NEWSLETTER_TOWN
       #   value: "1"
       #   scope: RUN_TIME
-      # Not set here: ADULT_MODE, AFTER_DARK_ONLY, GEO_HEADERS (only behind our own Cloudflare zone: lib/place.ts).
+      # Where a visitor is, from our Cloudflare zone's own headers (lib/place.ts, docs/hosting.md "Where a visitor is").
+      - key: GEO_HEADERS
+        value: cloudflare
+        scope: RUN_AND_BUILD_TIME
+      # The daily job deletes identities with no account, unused for 13 months (lib/retention.ts); unset, it only counts them.
+      - key: EXPIRE_INACTIVE
+        value: "1"
+        scope: RUN_TIME
+      # Not set here: ADULT_MODE, AFTER_DARK_ONLY.

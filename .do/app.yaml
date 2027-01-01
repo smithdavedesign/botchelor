@@ -102,6 +102,32 @@ services:
         type: SECRET
         value: CHANGE_ME
         scope: RUN_AND_BUILD_TIME
+      # Seals the provider keys saved in the database: the same value as the show's, or After Dark can't read them.
+      - key: KEY_ENCRYPTION_SECRET
+        type: SECRET
+        value: CHANGE_ME
+        scope: RUN_AND_BUILD_TIME
+      # The media backup's key, when it isn't on After Dark's settings page.
+      - key: REPLICATE_API_TOKEN
+        type: SECRET
+        value: CHANGE_ME
+        scope: RUN_AND_BUILD_TIME
+      # The age check's provider (Didit), as in .do/show.yaml.
+      - key: DIDIT_API_KEY
+        type: SECRET
+        value: CHANGE_ME
+        scope: RUN_TIME
+      - key: DIDIT_WEBHOOK_SECRET
+        type: SECRET
+        value: CHANGE_ME
+        scope: RUN_TIME
+      - key: DIDIT_WORKFLOW_ID
+        value: CHANGE_ME
+        scope: RUN_TIME
+      # Companions open to everyone, as in .do/show.yaml.
+      - key: COMPANION_OPEN
+        value: "1"
+        scope: RUN_AND_BUILD_TIME
       # The invite-only beta's request email is sent from this host (lib/adult/invites.ts): same as the show's.
       - key: CONTACT_EMAIL
         value: CHANGE_ME

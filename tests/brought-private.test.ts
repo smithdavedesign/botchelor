@@ -762,7 +762,9 @@ describe("a character that's off the show", () => {
   }, 60_000);
 
   it("is answered as any other id is, after as many queries, once an agent has passed it off as its own", async () => {
-    const never = randomUUID();
+    // Fixed, with no letters that spell a name: ids go in as names here too, and a random one with "ada" between digits
+    // (2ada9a03…, one in some 1,400) reads as Ada's first name, so check_originality looks her up (#3128, 2026-12-30).
+    const never = "7f1d2c3b-5e60-4a19-8b47-0c9d8e7f6a52";
     const session = { sessionId: `agent:${agentId}` };
 
     for (const id of [its, never]) await asks("tools/call", { name: "my_status", arguments: { agent_id: id } });
