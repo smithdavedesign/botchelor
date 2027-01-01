@@ -64,8 +64,10 @@ describe("the public cost ledger (lib/public-costs.ts)", () => {
 
 describe("/costs", () => {
   it("shows the ledger's costs, never its notes, labels or income, and is in the sitemap", async () => {
-    await addEntry(t.db, { kind: "cost", category: "api", provider: "Hive", label: "a private label", usd: 111, every: "once", starts_on: "2026-10-13", ends_on: null, note: "a private note" }, null);
-    await addEntry(t.db, { kind: "income", category: "other", provider: "Stripe", label: "sales", usd: 4321, every: "once", starts_on: "2026-10-20", ends_on: null, note: null }, null);
+    // The page reads the clock and shows the last six months: a fixed date here would fail from the seventh.
+    const thisMonth = `${new Date().toISOString().slice(0, 7)}-01`;
+    await addEntry(t.db, { kind: "cost", category: "api", provider: "Hive", label: "a private label", usd: 111, every: "once", starts_on: thisMonth, ends_on: null, note: "a private note" }, null);
+    await addEntry(t.db, { kind: "income", category: "other", provider: "Stripe", label: "sales", usd: 4321, every: "once", starts_on: thisMonth, ends_on: null, note: null }, null);
     const html = renderToStaticMarkup(await CostsPage());
     expect(html).toContain("What Botchelor costs");
     expect(html).toContain("Hive");
