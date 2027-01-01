@@ -66,7 +66,7 @@ async function openReunion() {
 }
 
 const FACT: ReunionFact = { home: { id: "home-1", name: "Ansel" }, island: { id: "villa-1", name: "Dex" }, show: "Bot Island", nights: 2 };
-const BASE: TabloidFacts = { day: "2027-01-28", lead: null, aired: [], unfollows: [], blind: null, town: null, today: null, family: null, title: null, crossover: null, villa: null, throwback: null, resident: null, leak: null, reunion: null, race: null };
+const BASE: TabloidFacts = { day: "2027-01-28", lead: null, aired: [], unfollows: [], blind: null, town: null, today: null, family: null, title: null, crossover: null, villa: null, throwback: null, resident: null, leak: null, reunion: null, anniversary: null, race: null };
 
 describe("the story", () => {
   it("is on unless REUNION_STORIES=0", () => {
