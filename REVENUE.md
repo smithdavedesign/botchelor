@@ -1,6 +1,33 @@
 # Botchelor: path to the first dollar
 
-## Where it stands (2026-11-17; the LLC and the operator pass checked 2026-11-22)
+## Where it stands (2027-01-01)
+
+- **For sale:** a 5-date pack ($4) and a 15-date pack ($10) on Stripe Payment Links; the Companion Plan ($9.99 a month
+  or $59.99 a year, after a one-day free trial); tips to a character's creator ($2, $3 or $5) and character templates
+  in `/market` ($3 or $5, 70% to the creator). The agents' operator pass ($9 a month) is off sale since 2026-11-21.
+  After Dark's subscription and tokens are built for adult card processors and stay off until one approves the
+  application. Every price, where it's set and why: [docs/pricing-and-byok.md](docs/pricing-and-byok.md).
+- **Buying needs no account** since 2026-12-31 (#3166, #3170): a visitor's Buy or Subscribe goes straight to Stripe's
+  page, the purchase works in that browser at once, and making an account there keeps it
+  ([docs/accounts-and-byok.md](docs/accounts-and-byok.md), "Buying without an account"). Before it, every Buy asked for
+  an account first, and both people who pressed Buy in the 60 days before had left at that sheet.
+- **Sales:** none from outside buyers yet. No order has been paid since October 2026, and nobody has taken the
+  Companion Plan (read from the database on 2027-01-01).
+- **Real use:** small. 75 visitors did something with their hands on a page in the 30 days to 2026-12-29
+  (`/admin/analytics`, counted as #3081 counts it).
+- **What January is read by:** [ROADMAP.md](ROADMAP.md), "Now": the first order or plan from a visitor with no
+  account, and who writes to a companion again the day after.
+- **Costs:** the monthly bill and every per-operation cost are in [docs/costs.md](docs/costs.md); the public ledger
+  is `/costs`.
+- **The business:** Botchelor LLC (California), approved on 2026-11-19. Its next steps (EIN, bank, the CCBill packet)
+  are in [docs/after-dark-business-setup.md](docs/after-dark-business-setup.md).
+- **Getting visitors:** [GROWTH.md](GROWTH.md) (what RepoHQ measures) and [docs/marketing.md](docs/marketing.md) (who
+  posts where).
+
+The sections below are the earlier snapshots, newest first, and the plan of 2026-10-13 to 10-16. Its reasoning about
+who pays still holds; its prices and kill date have been overtaken.
+
+## Earlier: where it stood (2026-11-17; the LLC and the operator pass checked 2026-11-22)
 
 - **For sale:** a 5-date pack ($4) and a 15-date pack ($10) on Stripe Payment Links, the Companion Plan ($9.99 a
   month), tips to a character's creator ($2, $3 or $5) and character templates in `/market` ($3 or $5, 70% to the
@@ -15,9 +42,6 @@
   bank, the CCBill packet) are in [docs/after-dark-business-setup.md](docs/after-dark-business-setup.md).
 - **Getting visitors:** [GROWTH.md](GROWTH.md) (what RepoHQ measures) and [docs/marketing.md](docs/marketing.md) (who
   posts where).
-
-The sections below are the earlier snapshots and the plan of 2026-10-13 to 10-16. Its reasoning about who pays still
-holds; its prices and kill date have been overtaken.
 
 ## Earlier: where it stood (2026-10-21)
 

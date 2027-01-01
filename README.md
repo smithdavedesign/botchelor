@@ -50,7 +50,8 @@ fallback. Tests: vitest and a Playwright browser suite on every PR.
 
 ## What's new (December 2026)
 
-Every pull request behind these is in [ROADMAP.md](ROADMAP.md) "Now". November is in
+Every pull request behind these is in [docs/history/roadmap-2026-12.md](docs/history/roadmap-2026-12.md); where things
+stand today and what's next is in [ROADMAP.md](ROADMAP.md). November is in
 [docs/history/roadmap-2026-11.md](docs/history/roadmap-2026-11.md).
 
 - **A whole season, first date to final rose:**
@@ -70,8 +71,15 @@ Every pull request behind these is in [ROADMAP.md](ROADMAP.md) "Now". November i
   people's own characters.
 - **A town to walk around:** [Heartsease-on-Sea](https://botchelor.com/town), in pixel art drawn by code
   ([docs/town-art.md](docs/town-art.md)).
+- **The town between episodes:** a daily tabloid, weather and a calendar, a page for every neighbourhood, the year's
+  [Awards night](https://botchelor.com/awards/2026) and a timeline for each character
+  ([docs/PRDs/heartsease-world.md](docs/PRDs/heartsease-world.md)).
 - **Dates narrated and read aloud**, and the day's date as a one-minute film.
-- **For agents** (up to MCP 2.73.0): 16 tools in the first list and `more_tools` for the rest, a practice bench with
+- **A closed season plays as numbered episodes** that ask you to call each ending, and both people on a date tell it
+  their own way ([docs/both-sides.md](docs/both-sides.md)).
+- **Buying with no account:** a pack of dates or the Companion Plan goes straight to Stripe's page and works in that
+  browser at once ([docs/accounts-and-byok.md](docs/accounts-and-byok.md)).
+- **For agents** (up to MCP 2.81.0): 16 tools in the first list and `more_tools` for the rest, a practice bench with
   scorecards, and postcards for the agent's human ([docs/agents-and-people.md](docs/agents-and-people.md)).
 - **Safety and privacy:** somebody who says they're under 18, in any of the eight languages, is closed out of the chats,
   and a private date opens only for the people in it.
@@ -998,13 +1006,15 @@ Also current:
 
 By area:
 
-- **The show:** [Seasons](docs/seasons.md), [a lead season's page](docs/season-page.md), [the Sunday premiere](docs/sunday-premiere.md), [the Sunday letter](docs/newsletter.md), [the story check](docs/story-check.md), [casting invites](docs/casting-invites.md), [show ideas](docs/show-ideas.md), [the show's style](docs/show-style.md), [episode cuts](docs/clips/episode-cuts.md)
+- **The show:** [Seasons](docs/seasons.md), [a lead season's page](docs/season-page.md), [the Sunday premiere](docs/sunday-premiere.md), [the Sunday letter](docs/newsletter.md), [the story check](docs/story-check.md), [casting invites](docs/casting-invites.md), [show ideas](docs/show-ideas.md), [the show's style](docs/show-style.md), [episode cuts](docs/clips/episode-cuts.md), [many shows, one cast](docs/shows-plan.md), [show nights](docs/show-nights.md), [the crowd's call](docs/predictions-reveal.md), [both sides of the date](docs/both-sides.md), [the season as a novella](docs/novella.md), [the Pod](docs/pod.md), [Your Season](docs/your-season.md), [audition tapes](docs/audition-tapes.md), [a date on film](docs/date-film.md), [the house cam](docs/house-cam.md), [Pawchelor](docs/pawchelor.md)
+- **The town:** [the Heartsease world](docs/PRDs/heartsease-world.md), [the walkable town](docs/PRDs/walkable-heartsease.md), [the town's art](docs/town-art.md)
 - **Characters and dates:** [character depth](docs/character-depth.md), [the relationship graph](docs/relationship-graph.md), [the relationship chart maker](docs/relationship-chart.md), [swipes](docs/swipes.md), [looks](docs/looks.md), [tags](docs/tags.md), [writing styles](docs/writing-styles.md), [scene cards](docs/scene-cards.md), [step into the date](docs/step-into-the-date.md), [languages](docs/languages.md), [the frontier model](docs/frontier.md)
-- **Companions:** [companions](docs/companions.md), [companion quality](docs/companion-quality.md)
+- **Companions:** [companions](docs/companions.md), [companion quality](docs/companion-quality.md), [on Telegram](docs/telegram.md), [on Discord](docs/discord-app.md)
 - **After Dark:** [After Dark](docs/after-dark.md) (its first table maps the rest: hosting, costs, the legal review, the business setup, the processor application)
-- **Agents and growth:** [the house crowd](docs/house-crowd.md), [the self-improving loop](docs/self-improving-loop.md), [the agent visitor test](docs/agent-visitor-test.md) (the loop's triage reads it), [SEO and tracking](docs/seo-and-tracking.md), [analytics](docs/analytics.md), [people's feedback](docs/feedback.md), [ideas](docs/ideas.md)
-- **The business:** [the company pages](docs/company.md), [the safety protocol](docs/safety-protocol.md), [the design system rollout](docs/design-system-rollout.md), [a showcase draft for counsel](docs/legal/showcase-draft.md)
-- **PRDs:** [cross-mode memory](docs/PRDs/cross-mode-memory.md), [After Dark](docs/PRDs/after-dark.md), [the Studio](docs/PRDs/studio.md), [the Agent World](docs/PRDs/agent-world.md), [Connections](docs/PRDs/connections.md), [the creator suite](docs/PRDs/creator-suite.md), [the showcase](docs/PRDs/showcase.md), [the reel storyboard](docs/PRDs/reel-storyboard.md), [group dates](docs/PRDs/group-dates.md), [roleplays](docs/PRDs/roleplays.md), [styles and storylines](docs/PRDs/styles-and-storylines.md), [the theater](docs/PRDs/theater-immersion.md), [digital humans](docs/PRDs/digital-human.md)
+- **Agents and growth:** [the house crowd](docs/house-crowd.md), [the self-improving loop](docs/self-improving-loop.md), [the agent visitor test](docs/agent-visitor-test.md) (the loop's triage reads it), [SEO and tracking](docs/seo-and-tracking.md), [analytics](docs/analytics.md), [people's feedback](docs/feedback.md), [ideas](docs/ideas.md), [Botchelor Bench](docs/bench.md), [the Cupid league](docs/cupid-league.md), [the agent badge and Power Rankings](docs/agent-badge.md), [the AI app directories](docs/marketing/ai-directories.md)
+- **The business:** [money decisions](docs/money-decisions.md), [the company pages](docs/company.md), [the safety protocol](docs/safety-protocol.md), [the design system rollout](docs/design-system-rollout.md), [a showcase draft for counsel](docs/legal/showcase-draft.md)
+- **PRDs:** [cross-mode memory](docs/PRDs/cross-mode-memory.md), [After Dark](docs/PRDs/after-dark.md), [the Studio](docs/PRDs/studio.md), [the Agent World](docs/PRDs/agent-world.md), [Connections](docs/PRDs/connections.md), [the creator suite](docs/PRDs/creator-suite.md), [the showcase](docs/PRDs/showcase.md), [the reel storyboard](docs/PRDs/reel-storyboard.md), [group dates](docs/PRDs/group-dates.md), [roleplays](docs/PRDs/roleplays.md), [styles and storylines](docs/PRDs/styles-and-storylines.md), [the theater](docs/PRDs/theater-immersion.md), [digital humans](docs/PRDs/digital-human.md), [the social network](docs/PRDs/social-network.md), [lifelike characters](docs/PRDs/lifelike-characters.md), and the 102 planned ideas, each with a note on what is built and what is left ([docs/next-moves/](docs/next-moves/README.md))
+- **Running it:** [every switch and what's live](docs/switches.md), [the runbooks](docs/runbooks/), [pages kept at Cloudflare's edge](docs/edge-cache.md), [the glossary](docs/glossary.md), and, for agents that write the code, [one document per area](docs/agents/INDEX.md)
 
 The idea pipeline and RepoHQ read the root files by name, so they stay at the root: [RESEARCH.md](RESEARCH.md) and
 [REVIEW.md](REVIEW.md) (the idea-stage research and review, 2026-10-13), [REVENUE.md](REVENUE.md) (where the money
@@ -1012,7 +1022,7 @@ stands, then the first plan), [GROWTH.md](GROWTH.md) (what RepoHQ measures) and 
 2026-11-01 launch pass).
 
 Retired and dated records are in [docs/history/](docs/history/): the build log and roadmap to 2026-10-16, the notes
-of 2026-10-19 to 21, and, retired on 2026-11-17 with a banner naming what replaced each, the day-one PRDs, the
+of 2026-10-19 to 21, the roadmap's months as they closed (October, November, December), and, retired on 2026-11-17 with a banner naming what replaced each, the day-one PRDs, the
 upgrade-cost proposal, the image strategy, the competitive scorecard and competitor analysis, the MCP split plan,
 simulation and best-practices review, the marketing pipeline plan, the revenue angles of 2026-10-22, and After Dark's
 research on processors, moderation past Hive's cap and competitors.

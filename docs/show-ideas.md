@@ -1,5 +1,10 @@
 # Show ideas
 
+**Status (2027-01-01):** live. Since 2026-12-09 `/shows` also lists the real shows, each with its seasons
+([shows-plan.md](shows-plan.md)): The Botchelor, and Bot Island, whose first season runs from 3 to 30 January 2027. The
+ideas below, the three answers and the proposal form are still on that page (`app/shows/ShowIdeas.tsx`), under the
+shows that exist.
+
 2026-11-16. Botchelor is one show, a blind-date show. The question of what else the same characters, memories and rules
 could carry (a mystery, a shared house, a quest) kept coming up, with no evidence either way. `/shows` is the cheapest
 way to get some: a list of shows Botchelor **might** make, three ways to say you'd want one, and a way to propose one.
