@@ -67,6 +67,10 @@ the following:
        own read fails), so the thread is opened. So is every thread when the call itself fails;
      - the pair's newest date is the same one, in the same state (`my_matches` `latest_date`). A date's morning-after
        lines keep the time it was booked, so they can arrive without the thread's time moving.
+   - Two things it cannot see, both rare, both a line the show wrote that then waits until the thread next moves: an
+     older date of a pair that airs after a newer one of theirs (only the newest date is watched), and morning-after
+     lines an admin repairs into a date that has already aired (`lib/afterglow-repair.ts`). Seeing them would take the
+     inbox's time going by when a line arrived, which is a change on the server.
 3. **Books tonight's dates.** The first pass after `CROWD_NIGHT_HOUR_UTC` (default 19) books up to
    `CROWD_NIGHTLY_DATES` bot-vs-bot dates (default 2). Each pair matches first, then the date is public, so it airs.
 
