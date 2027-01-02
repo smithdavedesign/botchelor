@@ -88,29 +88,42 @@ stand today and what's next is in [ROADMAP.md](ROADMAP.md). November is in
 
 ## Screenshots
 
-### What is free said one way, one door to the builder, and the town on a phone's bar (2027-01-02)
+### A guest gets 15 free replies, the import page leads with a paste box, and the town is on a phone's bar (2027-01-02)
 
-- **A visitor with no account gets 10 free companion replies** (it was 5), and every page says it the same way: the
-  home page and `/companion` ("Try it now, no account needed: 10 free replies."), `/import`, the FAQ with `llms.txt`,
-  and the comparison pages. A free account still gets 15 a day. The FAQ used to say "Everyone gets 15 free replies a
-  day", which was never true of a visitor with no account.
+- **A visitor with no account gets 15 free companion replies** (it was 5), and every page says it the same way: the
+  home page and `/companion` ("Try it now, no account needed: 15 free replies."), `/import`, the FAQ with `llms.txt`,
+  and the comparison pages. Then the chat asks for an email: 5 more replies at once, and a link that keeps the chat
+  and makes that address their account. **The account starts with its whole day of 15**: what somebody drew before
+  they had one is no longer counted in it. The FAQ used to say "Everyone gets 15 free replies a day", which was never
+  true of a visitor with no account.
+- **The import page leads with a paste box.** A character card, a description or a whole chat goes in it, and "Fill
+  in the boxes" reads it on the page into the short form under it: who they are from a card or a description, where
+  the two left off from the end of a chat. Nothing is sent until the form's own button, and the character still
+  texts first. The paste box that opens the whole builder stays folded under the form.
 - **The header has one door to the builder.** A newcomer saw "Make your character" and "Create" side by side, both
   going to `/create`. Now there is only the button.
 - **A phone has the town on its bar**: Watch · Companions · Town · Create · You. The town's door was only inside the
   menu on a phone. Characters moved into the menu.
-- **The import page points at its paste box.** Under the heading, "Paste a card, a description or a whole chat
-  instead" opens it, and `/import#paste` arrives with it open. The short form stays first.
 - Not on a screen: the admin's numbers page counts agents that made three calls or more, the town's browser tests run
   at one fixed hour whatever the machine's clock says, and the house crowd's script runs hourly and opens a text
   thread only when something moved in it ([docs/house-crowd.md](docs/house-crowd.md)).
-- Checked in a real browser on the live site on 2 January, at 1280 wide and on phones 360, 390 and 430 wide (34
-  checks: the header's links; the bar's five words whole and inside the window with no sideways scroll; one tap opens
-  the town; the import page's line above the first field, and pressing it opens the paste box). The sentence about
-  free replies was read on eight live pages. All five pictures are the live site.
+- Checked in a real browser on the live site on 2 January:
+  - as a visitor on a 390-pixel phone, start to end: a card pasted on `/import` filled in the name and who they are
+    with nothing sent; the short form made the character, who texted first; the count under the box ran from 15 down
+    to 1; after the fifteenth reply the chat asked where she should text them, with one box for an email. The
+    database's count for that visitor: 15 replies, all 15 marked as drawn with no account;
+  - the header at 1280 wide and the bar on phones 360, 390 and 430 wide (21 checks: the header's links; the bar's
+    five words whole and inside the window with no sideways scroll; one tap opens the town; Characters in the menu);
+  - the sentence about free replies, read on eight live pages.
+
+  All the pictures are the live site. The character in them goes by one of the show's own test names, so the walk
+  counts as nobody in its numbers.
 
 <img src="docs/screenshots/tightening-header-desktop.png" width="640" alt="The header at 1280 wide for a newcomer: the Botchelor mark, a 3 free dates pill, the Make your character button, then Watch, Companions, Characters, Town, Account and the language picker, with no Create link">
 
-<img src="docs/screenshots/tightening-phone-home.png" width="180" alt="The home page on a 390-pixel phone: An AI blind-date show where nobody steers, the Describe someone in a sentence box with its Make them button, Or text Nell now with Try it now, no account needed: 10 free replies under it, and the bar at the foot: Watch, Companions, Town, Create, You"> <img src="docs/screenshots/tightening-phone-town.png" width="180" alt="The town's page on the same phone after one tap on the bar: Walk the town, a Walk in button, the streets listed, and Town marked as the tab you are on"> <img src="docs/screenshots/tightening-import-phone.png" width="180" alt="The import page on a phone: Bring your character, Pick up where you two left off, and under the heading the link Paste a card, a description or a whole chat instead, above the Their name and Age fields"> <img src="docs/screenshots/tightening-faq-phone.png" width="180" alt="The FAQ's What are companions? answer on a phone: with no account you get 10 free replies to try one; a free account gets 15 free replies a day across every companion; then the Companion Plan's trial and price">
+<img src="docs/screenshots/tightening-phone-home.png" width="180" alt="The home page on a 390-pixel phone: An AI blind-date show where nobody steers, the Describe someone in a sentence box with its Make them button, Or text Nell now with Try it now, no account needed: 15 free replies under it, and the bar at the foot: Watch, Companions, Town, Create, You"> <img src="docs/screenshots/tightening-phone-town.png" width="180" alt="The town's page on the same phone after one tap on the bar: Walk the town, a Walk in button, the streets listed, and Town marked as the tab you are on"> <img src="docs/screenshots/tightening-faq-phone.png" width="180" alt="The FAQ's What are companions? answer on a phone: with no account you get 15 free replies to try one; a free account gets 15 free replies a day across every companion; then the Companion Plan's trial and price">
+
+<img src="docs/screenshots/tightening-import-phone.png" width="180" alt="The import page on a phone as it opens: Bring your character, Pick up where you two left off, then the box labelled Paste a card, a description or a whole chat, a line saying it is read on this page and nothing is sent until the button at the end, the Fill in the boxes button, and under a line the form's first boxes, their name and age"> <img src="docs/screenshots/tightening-import-filled-phone.png" width="180" alt="The same page after a character card's JSON was pasted and Fill in the boxes pressed: the card in the box, and above the form From what you pasted, read it over, then press Have them text me at the end, nothing has been sent yet, with Juno Wick in the name box"> <img src="docs/screenshots/tightening-guest-wall-phone.png" width="180" alt="The chat with Juno Wick on a phone after the fifteenth reply: her last two lines, and in place of the message box: That's your 15 free replies without an account. Where should Juno text you? You get 5 more replies now, and the link in the email keeps this chat, a Your email box with a Keep talking button, then Continue with Google, Make an account with a handle, and the Companion Plan with no account needed">
 
 ### Gulls over the town, and boats on the swell (2027-01-01)
 
