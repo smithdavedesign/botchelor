@@ -238,10 +238,11 @@ export async function loadBusiness(db: Db, day: string, ours: string[], env: Env
   const [y, m] = month.split("-").map(Number);
   const daysInMonth = new Date(Date.UTC(y, m, 0)).getUTCDate();
   const [limits, guests, offers, checkouts, started, cancels, bills, meters, signups, plans, agents] = await Promise.all([
-    // Accounts at the free daily cap that day, no plan running.
+    // Accounts at the free daily cap that day, no plan running. What they drew that day before they had an account
+    // isn't in the cap (companion_usage.as_guest).
     q<{ n: number }>(
       `select count(*)::int as n from companion_usage u join accounts a on a.user_id = u.user_id
-        where u.day = $1::date and u.replies >= $2 and not (u.user_id = any($3::text[]))
+        where u.day = $1::date and u.replies - u.as_guest >= $2 and not (u.user_id = any($3::text[]))
           and not exists (select 1 from plan_entitlements p where p.user_id = u.user_id and p.status in ('active', 'cancelled') and (p.period_end is null or p.period_end > $4))`,
       [day, companionFreePerDay(env), ours, start],
     ),

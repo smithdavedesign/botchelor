@@ -189,6 +189,42 @@ describe("a reply's ticket", () => {
     expect(await counted("*free*")).toBe(ending === "fair_use" ? 0 : taken);
   });
 
+  it("keeps what somebody drew as a guest out of the day of the account they then make", async () => {
+    const who = crypto.randomUUID();
+    const row = async (id = who) => (await t.db.query<{ replies: number; as_guest: number }>(`select replies, as_guest from companion_usage where user_id = $1 and day = $2`, [id, TODAY])).rows[0];
+
+    // A guest draws all three of theirs.
+    for (let i = 0; i < 3; i++) expect((await takeReply(t.db, who, NOW, ENV, { guest: true })).ok).toBe(true);
+
+    expect(await takeReply(t.db, who, NOW, ENV, { guest: true })).toMatchObject({ ok: false, error: "guest_used_up" });
+    expect(await row()).toEqual({ replies: 3, as_guest: 3 });
+    // The same person with an account now (it adopts the id): the day is theirs whole, and ends where an account's does.
+    expect(await companionAllowance(t.db, who, NOW, ENV)).toMatchObject({ per_day: 3, left: 3 });
+
+    for (const left of [2, 1, 0]) expect(await takeReply(t.db, who, NOW, ENV)).toMatchObject({ ok: true, allowance: { left } });
+
+    expect(await takeReply(t.db, who, NOW, ENV)).toMatchObject({ ok: false, error: "free_used_up", allowance: { left: 0 } });
+    expect(await row()).toEqual({ replies: 6, as_guest: 3 });
+    expect(await counted("*free*")).toBe(6);
+
+    // One of the account's given back leaves what the guest drew alone; a guest's own comes off both counts.
+    await t.db.query(`update companion_usage set replies = 5 where user_id = $1 and day = $2`, [who, TODAY]);
+    const again = await takeReply(t.db, who, NOW, ENV);
+
+    if (!again.ok) throw new Error(again.error);
+
+    await giveBackReply(t.db, who, again);
+    expect(await row()).toEqual({ replies: 5, as_guest: 3 });
+    const visitor = crypto.randomUUID();
+    const first = await takeReply(t.db, visitor, NOW, ENV, { guest: true });
+
+    if (!first.ok) throw new Error(first.error);
+
+    expect(await row(visitor)).toEqual({ replies: 1, as_guest: 1 });
+    await giveBackReply(t.db, visitor, first);
+    expect(await row(visitor)).toEqual({ replies: 0, as_guest: 0 });
+  });
+
   it("isn't counted for an admin, and one given back leaves everything as it was", async () => {
     const admin = (await person({ admin: true })).id;
     expect(await takeReply(t.db, admin, NOW, ENV)).toMatchObject({ ok: true, free: false, counted: false, allowance: { unlimited: true, left: null } });

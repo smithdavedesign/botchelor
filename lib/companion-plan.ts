@@ -66,8 +66,12 @@ export type CompanionAllowance = {
   way_back?: { open: boolean; more: number; sent_to: string | null };
 };
 
+/**
+ * An account's replies that day: the ones it drew as an account. What the same person drew that day before they had
+ * one (companion_usage.as_guest) isn't counted, so an account made where a guest's replies end has its whole day.
+ */
 async function used(db: Db, userId: string, day: string): Promise<number> {
-  return (await db.query<{ replies: number }>(`select replies from companion_usage where user_id = $1 and day = $2`, [userId, day])).rows[0]?.replies ?? 0;
+  return (await db.query<{ replies: number }>(`select replies - as_guest as replies from companion_usage where user_id = $1 and day = $2`, [userId, day])).rows[0]?.replies ?? 0;
 }
 
 /**
@@ -161,18 +165,21 @@ export type ReplyTicket =
 /**
  * Counts a free reply, theirs under `cap` (null: none) and then everybody's under `all`, in one round, since a reply
  * waits for it. What each stands at now, null for one that was full; everybody's is only counted when theirs was.
+ * `guest`: drawn with no account, so it's marked as such (as_guest) and an account's cap never counts it; `theirs` is
+ * then what an account has drawn as an account.
  */
-async function countFree(db: Db, userId: string, day: string, cap: number | null, all: number): Promise<{ theirs: number | null; everyones: number | null }> {
+async function countFree(db: Db, userId: string, day: string, cap: number | null, all: number, guest: boolean): Promise<{ theirs: number | null; everyones: number | null }> {
   const { rows } = await db.query<{ theirs: number | null; everyones: number | null }>(
     `with theirs as (
-       insert into companion_usage as u (user_id, day, replies) values ($1, $2, 1)
-       on conflict (user_id, day) do update set replies = u.replies + 1 where $3::int is null or u.replies < $3 returning replies
+       insert into companion_usage as u (user_id, day, replies, as_guest) values ($1, $2, 1, $6::int)
+       on conflict (user_id, day) do update set replies = u.replies + 1, as_guest = u.as_guest + $6::int
+        where $3::int is null or u.replies - u.as_guest < $3 returning replies - as_guest as mine
      ), everyones as (
        insert into companion_usage as u (user_id, day, replies) select $4::text, $2::date, 1 from theirs
        on conflict (user_id, day) do update set replies = u.replies + 1 where u.replies < $5 returning replies
      )
-     select (select replies from theirs) as theirs, (select replies from everyones) as everyones`,
-    [userId, day, cap, EVERYONE, all],
+     select (select mine from theirs) as theirs, (select replies from everyones) as everyones`,
+    [userId, day, cap, EVERYONE, all, guest ? 1 : 0],
   );
 
   return rows[0] ?? { theirs: null, everyones: null };
@@ -191,8 +198,9 @@ async function countOnPlan(db: Db, userId: string, day: string): Promise<boolean
   return rows.length > 0;
 }
 
-const uncount = (db: Db, userId: string, day: string) =>
-  db.query(`update companion_usage set replies = replies - 1 where user_id = $1 and day = $2 and replies > 0`, [userId, day]);
+/** Takes one reply back off the count; a guest's comes off what they drew as a guest too. */
+const uncount = (db: Db, userId: string, day: string, guest = false) =>
+  db.query(`update companion_usage set replies = replies - 1, as_guest = greatest(0, as_guest - $3::int) where user_id = $1 and day = $2 and replies > 0`, [userId, day, guest ? 1 : 0]);
 
 const ALL_USED_UP: Sentence = { of: msg("Free replies are used up across Botchelor for today. They come back at midnight UTC.") };
 
@@ -236,12 +244,12 @@ export async function takeReply(
       : { ok: false, status: 402, error: "free_used_up", allowance: { ...allowance, left: 0 }, ...told({ of: msg("That's today's {n} free replies. They come back at midnight UTC."), with: { n: perDay } }, ...offer) };
 
   if (opts.guest ? !allowance.left : perDay === 0) return usedUp();
-  const { theirs, everyones } = await countFree(db, userId, day, opts.guest ? null : perDay, companionFreeAllPerDay(env));
+  const { theirs, everyones } = await countFree(db, userId, day, opts.guest ? null : perDay, companionFreeAllPerDay(env), Boolean(opts.guest));
 
   if (theirs === null) return usedUp();
 
   if (everyones === null) {
-    await uncount(db, userId, day);
+    await uncount(db, userId, day, Boolean(opts.guest));
 
     return { ok: false, status: 429, error: "free_busy", allowance, ...told(ALL_USED_UP, ...offer) };
   }
@@ -259,6 +267,6 @@ export async function pruneCompanionUsage(db: Db, now: Date = new Date()): Promi
 /** Gives a reply back when none came. */
 export async function giveBackReply(db: Db, userId: string, ticket: Extract<ReplyTicket, { ok: true }>): Promise<void> {
   if (!ticket.counted) return;
-  await uncount(db, userId, ticket.day);
+  await uncount(db, userId, ticket.day, ticket.free && ticket.allowance.guest === true);
   if (ticket.free) await uncount(db, EVERYONE, ticket.day);
 }

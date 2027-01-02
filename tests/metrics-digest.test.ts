@@ -298,8 +298,10 @@ describe("sending", () => {
     await t.db.query(`delete from mcp_calls`);
     await t.db.query(`delete from spend_snapshots`);
     await t.db.query(`delete from money_entries`);
-    await t.db.query(`delete from accounts where user_id in ('acct-cap', 'acct-low')`);
-    await t.db.query(`insert into accounts (user_id, handle) values ('acct-cap', 'acct_cap'), ('acct-low', 'acct_low')`);
+    await t.db.query(`delete from accounts where user_id in ('acct-cap', 'acct-low', 'acct-new')`);
+    await t.db.query(`insert into accounts (user_id, handle) values ('acct-cap', 'acct_cap'), ('acct-low', 'acct_low'), ('acct-new', 'acct_new')`);
+    // An account made that day: 30 replies, 20 of them drawn as a guest before it. Its own 10 are under the day's cap.
+    await t.db.query(`insert into companion_usage (user_id, day, replies, as_guest) values ('acct-new', $1, 30, 20)`, [DAY]);
     // An account at the daily cap, one under it; a guest who used their last free reply that day, one who ran out earlier.
     await t.db.query(
       `insert into companion_usage (user_id, day, replies) values
