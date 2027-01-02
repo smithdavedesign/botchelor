@@ -161,20 +161,21 @@ describe("the short form (lib/bring.ts), where somebody without an account can c
 
   it("folds the paste box under it, with the steps for somebody from Character.AI, and draws it only when it's opened", async () => {
     const [plain, cai] = [await page(), await page({ from: CAI_SOURCE })].map((html) => html.slice(html.indexOf("<details"), html.indexOf("</details>")));
-    expect(plain).toContain("Paste a card, a description or a whole chat instead");
+    expect(plain).toContain("Or open them in the builder, for a date on the show");
     expect(plain).toMatch(/first_mes/);
     expect(plain).not.toContain("import-cai-steps");
     expect(cai).toContain("import-cai-steps");
     for (const fold of [plain, cai]) expect(fold).not.toContain('id="import-text"');
-    // The short form stays first, and a line at its top says there is a paste box (2027-01-01): after the heading,
-    // before the first field, in the fold's own words, and the fold answers to the name it links to. Whoever came with
-    // a card or an export in hand was two screens from their way in.
+    // The page leads with a paste box (David, 2027-01-02: "Lead with it"): after the heading and before the short
+    // form's first field, with its own button, and it fills that form (app/import/PasteFirst.tsx). The builder's
+    // paste box stays folded under the form, named for what it is, and still answers to #paste.
     const whole = await page();
-    const order = ['<h1 id="bring-title">', `<a href="#${IMPORT_PASTE_ID}" data-track="import-paste-top">Paste a card, a description or a whole chat instead</a>`, 'id="bring-name"', `<details id="${IMPORT_PASTE_ID}"`].map((mark) => whole.indexOf(mark));
+    const order = ['<h1 id="bring-title">', '<label for="paste-first">Paste a card, a description or a whole chat</label>', 'data-track="import-paste-fill"', 'id="bring-name"', `<details id="${IMPORT_PASTE_ID}"`].map((mark) => whole.indexOf(mark));
     expect(order[0]).toBeGreaterThan(-1);
     expect(order).toEqual([...order].sort((a, b) => a - b));
-    // Whoever came for the builder has the paste box as the page, with no fold to point at.
-    expect(await page({ from: "builder" })).not.toContain("import-paste-top");
+    expect(whole).toContain("Nothing is sent until you press the button at the end.");
+    // Whoever came for the builder has its paste box as the page: nothing to fill above it.
+    expect(await page({ from: "builder" })).not.toContain("paste-first");
   });
 
   it("gives their name and their age a row each where the text is twice its size, and not on the smallest phones", () => {
@@ -288,7 +289,7 @@ describe("the short form (lib/bring.ts), where somebody without an account can c
     expect(answers.join(" ")).not.toContain("second box");
 
     const guide = text(renderToStaticMarkup(createElement(CaiGuide, { history: true })));
-    expect(guide).toContain("open “Paste a card, a description or a whole chat instead” there");
+    expect(guide).toContain("open “Or open them in the builder, for a date on the show” there");
     expect(guide).not.toContain("second box");
   });
 });

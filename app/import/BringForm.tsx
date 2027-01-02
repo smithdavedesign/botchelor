@@ -15,7 +15,7 @@ import { LOCALE_HEADER } from "@/lib/i18n/paths";
 import { CAI_SOURCE, CALL_YOU_MAX, WHO_MAX, WHO_MIN } from "@/lib/import-paths";
 import { okJson } from "@/lib/ok-json";
 import { useHanded } from "./Handed";
-import { BLANK, filledOver, keep, kept, toSend, wordsIn, type Box, type Sent, type Words } from "./kept";
+import { BLANK, filledOver, keep, kept, pastedOver, toSend, wordsIn, type Box, type Sent, type Words } from "./kept";
 
 const BRING = "/api/characters/bring";
 
@@ -47,7 +47,10 @@ async function wordsFrom(handed: ImportHandoff): Promise<{ words: Words; isIts: 
 
   if (card?.ok === false && card.reason === "minor") return { young: read?.fields.name };
 
-  const draft = reader && read ? reader.mapSource(read.fields).draft : null;
+  // A description pasted with no labels (lib/import-paste.ts): the whole of it says who they are, and its first line
+  // is their name when it reads as one. No model reads it here: nothing leaves the page before the button.
+  const fields = read?.format === "free_text" ? reader?.freeTextFallback(read.freeText ?? "") : read?.fields;
+  const draft = reader && fields ? reader.mapSource(fields).draft : null;
   const name = draft?.sheet.name ?? "";
 
   return {
@@ -163,13 +166,17 @@ export default function BringForm({ from = null }: { from?: string | null }) {
     void wordsFrom(handed).then((read) => {
       if (gone) return;
 
-      if ("young" in read) return setNo({ error: "refused", reason: "minor", early: true, who: read.young });
+      // "From your export" is said of a name only when it came from one.
+      if ("young" in read) return setNo({ error: "refused", reason: "minor", early: true, who: handed.pasted ? undefined : read.young });
 
       const was = kept();
-      const words = was ? filledOver(was, read.words, read.isIts(was.words.name)) : read.words;
-      filled.current = read.words;
+      const same = Boolean(was && read.isIts(was.words.name));
+      // A paste adds to what is in the boxes (a chat after a card); an export's character takes them over.
+      const over = was && handed.pasted ? pastedOver(was, read.words, same) : { words: was ? filledOver(was, read.words, same) : read.words, filled: read.words };
+      const words = over.words;
+      filled.current = over.filled;
       // Before they've touched a box: the export reader's own copy went as it was read.
-      keep({ words, sent: sent.current, filled: read.words });
+      keep({ words, sent: sent.current, filled: over.filled });
       setStart(words);
       // Of the same character, some of it may have been: their own words, before they went to fetch the rest.
       setExported(sent.current && read.isIts(sent.current.words.name) ? "sent" : "unsent");
@@ -221,7 +228,8 @@ export default function BringForm({ from = null }: { from?: string | null }) {
 
     if (busy) return;
     const words = wordsIn(e.currentTarget);
-    const door = exported ? "file" : from === CAI_SOURCE ? "cai" : "other";
+    // "file" is an export's character. One pasted on this page came by the page's own door.
+    const door = exported && !handed?.pasted ? "file" : from === CAI_SOURCE ? "cai" : "other";
     sent.current = toSend(words, sent.current);
     keepWords(words);
     setExported(exported && "sent");
@@ -326,7 +334,9 @@ export default function BringForm({ from = null }: { from?: string | null }) {
       {no?.early && whyNot}
       {exported === "unsent" && (
         <p className="muted small" role="status">
-          {t("From your export. Read it over, then press “{button}” at the end. Nothing has been sent yet.", { button })}
+          {handed?.pasted
+            ? t("From what you pasted. Read it over, then press “{button}” at the end. Nothing has been sent yet.", { button })
+            : t("From your export. Read it over, then press “{button}” at the end. Nothing has been sent yet.", { button })}
         </p>
       )}
       <div className="bring-who">

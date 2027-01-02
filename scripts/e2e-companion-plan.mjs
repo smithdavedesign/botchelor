@@ -405,6 +405,62 @@ async function main() {
       }
     });
 
+    // The paste box /import leads with (app/import/PasteFirst.tsx, lib/import-paste.ts; 2027-01-02): read on the page,
+    // into the short form's boxes.
+    await step("somebody with a card in hand pastes it first and the boxes under it fill; a chat pasted after it says where they left off", async () => {
+      const ctx = watched(await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, userAgent: PHONE_AGENT }));
+
+      try {
+        const p = await ctx.newPage();
+        const asked = [];
+        p.on("request", (r) => r.method() !== "GET" && /\/api\/characters/.test(r.url()) && asked.push(r.url()));
+        await p.goto(`${base}/import`);
+        const paste = p.getByLabel("Paste a card, a description or a whole chat");
+        const fill = p.getByRole("button", { name: "Fill in the boxes" });
+        // It leads: above the form's first box, and whole on a phone's first screen with its button.
+        const [top, button, first] = [await paste.boundingBox(), await fill.boundingBox(), await p.getByLabel("Their name").boundingBox()];
+        assert(top && button && first && top.y < first.y && button.y < first.y && button.y + button.height <= 844, `the paste box isn't first on the first screen (box ${top?.y}, button ${button?.y}, name ${first?.y})`);
+        // Pressed with nothing in it, it asks for nothing and stays put.
+        await fill.click();
+        assert((await p.getByText("From what you pasted.").count()) === 0, "an empty paste filled the boxes");
+        await paste.fill(JSON.stringify({ spec: "chara_card_v2", data: { name: "Orsolya Quill", description: "Runs a night bakery. Pretends not to like anybody.", first_mes: "You're late." } }));
+        await fill.click();
+        await p.getByText("From what you pasted. Read it over, then press “Have them text me” at the end. Nothing has been sent yet.").waitFor({ timeout: 10_000 });
+        assert((await p.getByLabel("Their name").inputValue()) === "Orsolya Quill", `the card's name isn't in its box: ${await p.getByLabel("Their name").inputValue()}`);
+        assert((await p.getByLabel("Who are they?").inputValue()).includes("night bakery"), "the card's description isn't under Who are they?");
+        assert((await p.getByLabel("Where did you two leave off?").inputValue()) === "", "a card said where they left off");
+        // A chat after it: its end goes where they left off, and who they are stays.
+        await paste.fill(["Orsolya: You're late.", "You: The bus.", "Orsolya: The bus has a clock on it.", "You: You burned the last tray.", "Orsolya: The oven did that.", "You: You owe me a croissant."].join("\n"));
+        await fill.click();
+        await p.waitForFunction(() => document.querySelector("#bring-left_off")?.value.endsWith("You: You owe me a croissant."), null, { timeout: 10_000 });
+        assert((await p.getByLabel("Who are they?").inputValue()).includes("night bakery"), "a chat pasted after a card wiped who they are");
+        assert((await p.getByLabel("Their name").inputValue()) === "Orsolya Quill", `the chat's short name took the card's place: ${await p.getByLabel("Their name").inputValue()}`);
+        const wide = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+        assert(wide <= 1, `the page is pushed sideways by ${wide}px`);
+        // All of it on the page: nothing was sent.
+        assert(asked.length === 0, `pasting sent something: ${asked.join(", ")}`);
+        await shot(p, "import-paste-filled-phone");
+        // As it opens, on a phone and on a computer: the box first, its button, then the form.
+        await p.goto(`${base}/import`);
+        await p.getByRole("button", { name: "Fill in the boxes" }).waitFor();
+        await shot(p, "import-paste-first-phone");
+        const desk = watched(await browser.newContext({ viewport: { width: 1280, height: 900 }, userAgent: LAPTOP_AGENT }));
+
+        try {
+          const d = await desk.newPage();
+          await d.goto(`${base}/import?from=cai`);
+          await d.getByRole("button", { name: "Fill in the boxes" }).waitFor();
+          const [box, name] = [await d.getByLabel("Paste a card, a description or a whole chat").boundingBox(), await d.getByLabel("Their name").boundingBox()];
+          assert(box && name && box.y < name.y && name.y < 900, `on a computer the form's first box isn't on the first screen under the paste box (box ${box?.y}, name ${name?.y})`);
+          await shot(d, "import-paste-first-desktop");
+        } finally {
+          await desk.close();
+        }
+      } finally {
+        await ctx.close();
+      }
+    });
+
     // /import's short form (app/import/BringForm.tsx, lib/bring.ts): from a stranger's phone to the character's first text.
     await step("somebody from another app says where they left off, and the character texts them first, theirs alone", async () => {
       const ctx = watched(await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, userAgent: PHONE_AGENT }));
