@@ -38,7 +38,11 @@ export const SHOW_PAGES: readonly string[] = ["/house", "/reunion", "/shows", "/
  *
  * Town is a fifth door (2026-12-13, when the town became a full-screen game: docs/PRDs/walkable-heartsease.md), to /town
  * and current on every street under it. It is written into each list here, and navLinks takes it out while the town is
- * closed. The phone's tab bar has no room for a sixth tab (app/PhoneTabBar.tsx), so on a phone this door is in the menu.
+ * closed. The phone's tab bar has five tabs and no room for a sixth: since 2027-01-01 the town is one of them, in
+ * Characters' place (app/PhoneTabBar.tsx), and Characters is in the phone's menu.
+ *
+ * A newcomer has no Create door (2027-01-01): "Make your character" is their one way to the builder, in the bar and at
+ * the top of the menu, and a Create link beside it went to the same page.
  */
 const LINKS: readonly NavLink[] = [
   { href: "/watch", label: msg("Watch"), also: [...SHOW_PAGES, "/dates"] },
@@ -110,8 +114,9 @@ function navLinks(hasCharacter: boolean, adHost = false, chat = true, doors: AdD
   if (adHost) return adLinks(doors);
   // With the town closed (TOWN=0) its pages answer "not found", so the door to them isn't shown.
   const shown = (links: readonly NavLink[]): readonly NavLink[] => (town ? links : links.filter((l) => l.href !== "/town"));
-  // Create opens on what's theirs: an owner's own Studio, a newcomer's builder.
-  if (chat) return shown(hasCharacter ? LINKS.map((l) => (l.href === "/create" ? { ...l, href: "/studio", also: ["/create"] } : l)) : LINKS);
+
+  // Create opens on what's theirs, an owner's own Studio. A newcomer's is the "Make your character" button.
+  if (chat) return shown(hasCharacter ? LINKS.map((l) => (l.href === "/create" ? { ...l, href: "/studio", also: ["/create"] } : l)) : LINKS.filter((l) => l.href !== "/create"));
   return shown(hasCharacter ? OWNER_LINKS : NEWCOMER_LINKS);
 }
 
