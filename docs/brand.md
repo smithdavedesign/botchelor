@@ -268,11 +268,14 @@ call to action's place is a newcomer's; someone with a character has their chara
 - **One call to action** (`.nav-cta`), for a newcomer only: in words above 1180px, an icon-only plus from 900 to
   1180px, and in the menu under 900px. In the bar it's the outline button, never filled: a page's own next step is
   the one filled button on screen (2026-11-22 audit: home, /shop and /pricing each showed two).
-- **The links** are the header doors (`app/Nav.tsx`; `lib/nav-chat.ts`, on unless `NAV_CHAT=0`): Watch · Chat ·
-  Characters · Studio · Account. Studio, the fifth door since 2026-11-16, opens on an owner's own studio (`/studio`)
-  and on the Gallery (`/showcase`) for anyone without a character. Chat's count (`.nav-count`) is unread texts of both
-  kinds. A phone repeats them as the tab bar at the foot (`.tabbar`, `app/PhoneTabBar.tsx`: Watch · Chat · Characters
-  · Studio · You), with a dot on Chat instead of a number.
+- **The links** are the header doors (`app/Nav.tsx`; `lib/nav-chat.ts`, on unless `NAV_CHAT=0`): Watch · Companions ·
+  Characters · Create · Town · Account (the four doors since 2026-12-08; Town since 2026-12-13, while the town is on).
+  Create opens an owner's own Studio (`/studio`). A newcomer has no Create door: the call to action above is their way
+  to the builder, and a link beside it went to the same page (2027-01-01). Companions' count (`.nav-count`) is unread
+  texts of both kinds. A phone has five of them as the tab bar at the foot (`.tabbar`, `app/PhoneTabBar.tsx`): Watch ·
+  Companions · Town · Create · You while the town is on, with a dot on Companions instead of a number. Town has had
+  Characters' place there since 2027-01-01 (the town's door was only in the phone's menu, and the Characters tab wasn't
+  pressed once on a phone in 60 days); Characters is in the menu, and is the tab again with the town off.
 - **Your character** (`.char-picker`, `app/CharacterPicker.tsx`; David, 2026-11-18): for someone with a character,
   the face and short name of the one they're working with (`lib/current-character.ts`), last in the bar, with a dot
   when another of theirs has news. It opens a panel of every one of theirs (what's new on each, a taken one dimmed and

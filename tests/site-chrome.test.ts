@@ -202,6 +202,24 @@ describe("the phone's tab bar", () => {
     expect(labels(renderToStaticMarkup(createElement(PhoneTabBar, {})))).toEqual(["Watch", "Companions", "Characters", "Create", "You"]);
   });
 
+  it("with the town on, Town has Characters' place: five tabs still, and the town is one tap away on a phone", () => {
+    expect(tabBarTabs(true, true, true, true).map((t) => t.href)).toEqual(["/watch", "/companion", "/town", "/studio", "/account"]);
+    expect(tabBarTabs(true, true, false, true).map((t) => t.href)).toEqual(["/watch", "/companion", "/town", "/create", "/account"]);
+    expect(labels(renderToStaticMarkup(createElement(PhoneTabBar, { companions: true, town: true })))).toEqual(["Watch", "Companions", "Town", "Create", "You"]);
+    // The bar is on /town, the page of streets, and Town is the tab you're on; a street is the whole window and has no bar.
+    nav.path = "/town";
+    expect(current(renderToStaticMarkup(createElement(PhoneTabBar, { companions: true, town: true })))).toBe("Town");
+    nav.path = "/town/neon-mile";
+    expect(renderToStaticMarkup(createElement(PhoneTabBar, { companions: true, town: true }))).toBe("");
+    // Characters is nobody's tab then (it is in the menu), so on its pages none is marked.
+    nav.path = "/characters";
+    expect(current(renderToStaticMarkup(createElement(PhoneTabBar, { companions: true, town: true })))).toBeNull();
+    // The layout gives the bar the town's own switch, as it gives the header.
+    expect(source("app/layout.tsx")).toContain("hasCharacter={hasCharacter} town={townOn()} />");
+    // The header as it was before 2026-11-15 (NAV_CHAT=0) has no town tab: it never had one.
+    expect(tabBarTabs(true, false, true, true).map((t) => t.href)).toEqual(["/watch", "/characters", "/companion", "/account"]);
+  });
+
   it("marks the tab you're on by the header's rule: Companions on every list of threads", () => {
     const here = () => current(renderToStaticMarkup(createElement(PhoneTabBar, { companions: true })));
     nav.path = "/watch";
@@ -255,7 +273,7 @@ describe("the phone's tab bar", () => {
   it("is mounted once in the layout, never on After Dark's host", () => {
     const layout = source("app/layout.tsx");
     expect(layout.match(/<PhoneTabBar /g)).toHaveLength(1);
-    expect(layout).toContain("{!adHost && <PhoneTabBar companions={companionOpen()} chat={navChat} unread={texts} hasCharacter={hasCharacter} />}");
+    expect(layout).toContain("{!adHost && <PhoneTabBar companions={companionOpen()} chat={navChat} unread={texts} hasCharacter={hasCharacter} town={townOn()} />}");
   });
 
   it("is a phone's only (720px), hides with the full-screen views, and lifts what floats at the foot above it", () => {

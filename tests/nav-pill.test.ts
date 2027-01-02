@@ -74,7 +74,7 @@ describe("the header's date meter", () => {
 describe("the nav: Watch · Companions · Characters · Create · Town · Account", () => {
   const labels = (html: string) => [...(html.match(/<div id="nav-menu"[\s\S]*$/)?.[0] ?? "").matchAll(/<a[^>]*href="(\/[a-z]*)"[^>]*>([A-Z][a-z]+)/g)].map((m) => `${m[2]} ${m[1]}`);
 
-  it("shows the same doors to someone with a character and to a newcomer, who also gets the create button", () => {
+  it("shows the same doors to someone with a character and to a newcomer, whose way to the builder is the create button and no door beside it", () => {
     const owner = renderToStaticMarkup(createElement(Nav, { tokens: 3, hasCharacter: true }));
     expect(labels(owner).slice(0, 6)).toEqual(["Watch /watch", "Companions /companion", "Characters /characters", "Create /studio", "Town /town", "Account /account"]);
     for (const gone of ["/graph", "/showcase", "/swipe", "/chat", "/matches"]) expect(owner).not.toContain(`href="${gone}"`);
@@ -82,6 +82,14 @@ describe("the nav: Watch · Companions · Characters · Create · Town · Accoun
     const newcomer = renderToStaticMarkup(createElement(Nav, { tokens: 3, hasCharacter: false }));
     expect(newcomer).toMatch(/<a[^>]*href="\/companion"[^>]*>Companions/);
     expect(newcomer).toContain('href="/create"');
+    // A "Create" door beside "Make your character" went to the same page (2027-01-01): a newcomer has the button, in the
+    // bar and at the top of the menu, and every link to the builder says so.
+    expect(labels(newcomer)).toEqual(["Make /create", "Watch /watch", "Companions /companion", "Characters /characters", "Town /town", "Account /account"]);
+    const toBuilder = [...newcomer.matchAll(/<a[^>]*href="\/create"[^>]*>/g)].map((m) => m[0]);
+    // In words, as an icon between 900 and 1180px, and at the top of the menu: each is the button, none a plain door.
+    expect(toBuilder).toHaveLength(3);
+    expect(toBuilder.every((a) => /class="button (nav-cta|nav-create)/.test(a))).toBe(true);
+    expect(newcomer).not.toMatch(/>Create</);
     // Companions is no sub-link any more, open or not.
     expect(renderToStaticMarkup(createElement(Nav, { tokens: 3, hasCharacter: true, companions: true }))).not.toContain("nav-sub");
   });

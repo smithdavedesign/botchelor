@@ -7,7 +7,7 @@ import type { T } from "@/lib/i18n/translate";
 import { pageMetadata } from "@/lib/seo";
 import { importDoor } from "@/lib/import-events";
 import { HISTORY_ITEMS_MAX, importMemoriesOn } from "@/lib/import-history";
-import { BUILDER_SOURCES, CAI_DOORS, CAI_EXPORT_TOOL_PATH, CHARACTER_AI_ALTERNATIVE_PATH, IMPORT_PATH } from "@/lib/import-paths";
+import { BUILDER_SOURCES, CAI_DOORS, CAI_EXPORT_TOOL_PATH, CHARACTER_AI_ALTERNATIVE_PATH, IMPORT_PASTE_ID, IMPORT_PATH } from "@/lib/import-paths";
 import { WRITE_TIME_SPEED } from "@/lib/rules";
 import FaceRibbon from "@/app/FaceRibbon";
 import { fillNodes } from "@/app/fillNodes";
@@ -170,6 +170,14 @@ export default async function ImportPage({ searchParams }: { searchParams: Searc
         <section className="card import-tool">
           <p className="kicker">{cai ? t("Leaving Character.AI?") : t("Bring your character")}</p>
           <h1 id="bring-title">{t("Pick up where you two left off")}</h1>
+          {/* Somebody who came with a card, a description or an export in hand sees their way in without scrolling
+              (2027-01-01): the paste box is folded under this form, two screens down. The short form stays first: it
+              was built on 2026-12-28 because the paste-first page got one of seventeen visitors through. */}
+          <p className="muted small import-paste-first">
+            <a href={`#${IMPORT_PASTE_ID}`} data-track="import-paste-top">
+              {t("Paste a card, a description or a whole chat instead")}
+            </a>
+          </p>
           <BringForm from={from} />
           <p className="muted small">{t("An AI plays them, in a chat that opens right here. No phone number, and no account for your first {n} replies.", { n: companionGuestReplies() })}</p>
         </section>
