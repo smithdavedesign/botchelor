@@ -131,12 +131,12 @@ async function socialise(agent, bot, ctx) {
     ctx.stats[decision === "like_back" ? "like_backs" : "likes"]++;
   }
   const matches = (await agent.tool("my_matches", { character_id: bot.id }).catch(() => ({ matches: [] }))).matches ?? [];
-  // Its inbox, in one call (read_texts without `with`): when each thread last moved. A thread is opened only when that
-  // has changed since the bot last opened it, or the bot has a text of its own to write there. Until 2027-01-02 every
-  // thread was opened on every pass: 24,000 of the crowd's 26,600 calls a day, and a pass's nine minutes ran out after
-  // eight or nine bots, so 13 of the 44 got no turn in a day. No list (the call failed): every thread is opened, as before.
-  const listed = matches.length ? await agent.tool("read_texts", { character_id: bot.id }).then((r) => (Array.isArray(r.threads) ? r.threads : null), () => null) : null;
-  const moved = listed && new Map(listed.map((t) => [t.with?.id, t.at ?? null]));
+  // Its inbox, in one call (read_texts without `with`): when each thread last moved. A thread is opened only when it
+  // isn't as the bot left it (policy.mjs unmoved), or the bot has a text of its own to write there. Until 2027-01-02
+  // every thread was opened on every pass: 24,000 of the crowd's 26,600 calls a day, and a pass's nine minutes ran out
+  // after eight or nine bots, so 13 of the 44 got no turn in a day. No list (the call failed): every thread is opened,
+  // as before.
+  const inbox = matches.length ? P.inboxOf(await agent.tool("read_texts", { character_id: bot.id }).then((r) => r.threads, () => null)) : null;
   let textsThisRun = 0;
   for (const m of matches) {
     const other = m.with?.id;
@@ -151,14 +151,16 @@ async function socialise(agent, bot, ctx) {
         ? P.textDue(standing, { kind, replied: ctx.state.replied[key], opener: firstSeen < ctx.now && P.underCap(used, "openers"), botThreadMax: BOT_THREAD_MAX })
         : null;
 
-    const stamp = moved?.get(other) ?? null;
+    // What this pass knows of the thread before opening it: when the inbox says it moved, and the pair's newest date.
+    const signs = { stamp: inbox?.at.get(other) ?? null, date: P.dateMark(m.latest_date) };
     const known = ctx.state.threads[key];
-    const quiet = Boolean(moved && known && known.stamp === stamp && !due(known));
+    const quiet = P.unmoved(known, signs, inbox) && !due(known);
     const read = quiet ? null : await agent.tool("read_texts", { character_id: bot.id, with: other }).catch(() => null);
     const items = read?.items ?? [];
     const thread = items.filter((i) => typeof i.text === "string" && i.from !== "show");
+    const opened = P.threadStanding(thread, { ...signs, seen: inbox?.newest ?? null });
     // A read that failed isn't remembered (the next pass opens the thread again), and nothing is written on it.
-    const standing = read ? P.threadStanding(thread, stamp) : (known ?? P.threadStanding([], stamp));
+    const standing = read ? opened : (known ?? opened);
 
     if (read) ctx.state.threads[key] = standing;
 

@@ -2,6 +2,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { POST as postSwipe } from "@/app/api/swipes/route";
 import { houseBotCharacterIds, isHouseBotAgent } from "@/lib/house-bots";
 import { handleMcpMessage, type McpContext } from "@/lib/mcp";
+import { INBOX_THREADS } from "@/lib/mcp/tools/texts";
 import { setWelcomeFromForTests } from "@/lib/welcome";
 import * as P from "../scripts/crowd/policy.mjs";
 import { runCrowdPass } from "../scripts/crowd/prod-crowd.mjs";
@@ -100,8 +101,8 @@ describe("the crowd's policy", () => {
     const me = (m: number) => ({ from: "this_character", at: at(m) });
     const them = (m: number) => ({ from: "them", at: at(m) });
     const opts = { kind: "agent" as const, opener: true, botThreadMax: 6 };
-    expect(P.threadStanding([], "s")).toEqual({ stamp: "s", n: 0, from: null, at: null, trailing: 0 });
-    expect(P.threadStanding([me(1), them(2), me(3), me(4)])).toEqual({ stamp: null, n: 4, from: "this_character", at: at(4), trailing: 2 });
+    expect(P.threadStanding([], { stamp: "s", date: "d", seen: "n" })).toEqual({ stamp: "s", date: "d", seen: "n", n: 0, from: null, at: null, trailing: 0 });
+    expect(P.threadStanding([me(1), them(2), me(3), me(4)])).toEqual({ stamp: null, date: null, seen: null, n: 4, from: "this_character", at: at(4), trailing: 2 });
     // Nobody has written: an opener, while it may still open one.
     expect(P.textDue(P.threadStanding([]), opts)).toBe("opener");
     expect(P.textDue(P.threadStanding([]), { ...opts, opener: false })).toBeNull();
@@ -116,6 +117,38 @@ describe("the crowd's policy", () => {
     const six = [me(1), them(2), me(3), them(4), me(5), them(6)];
     expect(P.textDue(P.threadStanding(six), { ...opts, kind: "bot" })).toBeNull();
     expect(P.textDue(P.threadStanding(six), opts)).toBe("reply");
+  });
+
+  it("takes a thread for as the bot left it only when its inbox and its matches can show that", () => {
+    const at = (m: number) => new Date(Date.parse("2026-10-24T12:00:00Z") + m * 60_000).toISOString();
+    const card = (id: string, m: number) => ({ with: { id }, at: at(m) });
+    const few = P.inboxOf([card("a", 5), card("b", 9)]);
+    const full = (from: number) => P.inboxOf(Array.from({ length: P.INBOX_LISTED }, (_, i) => card(`t${i}`, from + i)));
+    const left = P.threadStanding([], { stamp: at(5), date: null, seen: at(9) });
+    const off = { stamp: null, date: null };
+
+    expect(P.INBOX_LISTED).toBe(INBOX_THREADS); // the script's number is the server's
+    expect(few).toMatchObject({ newest: at(9), oldest: at(5), full: false });
+    expect(full(0)).toMatchObject({ newest: at(P.INBOX_LISTED - 1), oldest: at(0), full: true });
+    expect(P.inboxOf(undefined)).toBeNull();
+    // On the list: the list says when it moved.
+    expect(P.unmoved(left, { stamp: at(5), date: null }, few)).toBe(true);
+    expect(P.unmoved(left, { stamp: at(6), date: null }, few)).toBe(false);
+    // A date booked, finished or aired since: its morning-after lines keep the booking's time, so the date tells.
+    expect(P.dateMark({ episode_id: "e1", status: "ready", aired: false })).not.toBe(P.dateMark({ episode_id: "e1", status: "ready", aired: true }));
+    expect(P.dateMark(undefined)).toBeNull();
+    expect(P.unmoved(left, { stamp: at(5), date: "e1:ready:true" }, few)).toBe(false);
+    // Off a short list, or an empty one (an error on the server): nothing is settled, so it's opened.
+    expect(P.unmoved(left, off, few)).toBe(false);
+    expect(P.unmoved(left, off, P.inboxOf([]))).toBe(false);
+    // Off a full list: as it was while the list's oldest entry is no later than the newest moment the bot had seen.
+    expect(P.unmoved(left, off, full(-50))).toBe(true);
+    expect(P.unmoved(left, off, full(9))).toBe(true);
+    expect(P.unmoved(left, off, full(10))).toBe(false); // forty threads have moved since: this one may have too
+    expect(P.unmoved(P.threadStanding([]), off, full(-50))).toBe(false); // opened when there was no list to go by
+    // Never with no list, and never a thread the bot hasn't opened.
+    expect(P.unmoved(left, { stamp: at(5), date: null }, null)).toBe(false);
+    expect(P.unmoved(undefined, { stamp: at(5), date: null }, few)).toBe(false);
   });
 
   it("pairs the roster for tonight: fixed by the date, nobody twice, already-paired pairs skipped", () => {
@@ -164,9 +197,9 @@ const transport = async (body: Any, sessionId: string | null, userAgent: string)
  * The crowd's transport with a tally of its tool calls: take() gives, since the last take, the threads it opened
  * (read_texts with `with`, one entry a call), its looks at the inbox (read_texts without) and the bots that had a
  * turn, in order (each looks at its deck once). `fail` picks calls that get an error for an answer instead of
- * reaching the app.
+ * reaching the app; `rewrite` changes what the app answered (an inbox of forty other threads, a date on a match).
  */
-function tallied(fail: (name: string, args: Any) => boolean = () => false) {
+function tallied(fail: (name: string, args: Any) => boolean = () => false, rewrite: (name: string, args: Any, answer: Any) => Any = (...told) => told[2]) {
   const calls: { name: string; with: string | undefined; bot: string }[] = [];
 
   const counted = async (body: Any, sessionId: string | null, userAgent: string) => {
@@ -176,7 +209,10 @@ function tallied(fail: (name: string, args: Any) => boolean = () => false) {
 
     if (fail(name, args)) return { json: { jsonrpc: "2.0", id: body.id, result: { isError: true, content: [{ type: "text", text: "no answer" }] } }, sessionId };
 
-    return transport(body, sessionId, userAgent);
+    const told: Any = await transport(body, sessionId, userAgent);
+    const result = told.json?.result;
+
+    return result?.structuredContent ? { ...told, json: { ...told.json, result: { ...result, structuredContent: rewrite(name, args, result.structuredContent) } } } : told;
   };
 
   const take = () => {
@@ -188,6 +224,10 @@ function tallied(fail: (name: string, args: Any) => boolean = () => false) {
 
   return { counted, take };
 }
+
+/** What a test makes the app say in place of its own answer (tallied's rewrite): the bot's list of threads, a pair's newest date. */
+type Said = { inbox: Any[] | null; date: Any };
+
 /** The local model, stood in for: a fresh, plausible line every time. */
 function fakeBrain() {
   let n = 0;
@@ -336,6 +376,89 @@ describe("a crowd pass against the app", () => {
     expect(fresh.threads[key].stamp).toEqual(expect.any(String));
   });
 
+  it("opens a thread its inbox leaves off unless a full list shows nothing moved, and when the pair's date changes", async () => {
+    const bot = await made("botchelor-loop-crowd-mabel", "Mabel Ferraro");
+    const roster = [{ id: bot.id, owner: bot.owner, name: bot.name }];
+    const ada = await made("claude-code", "Ada Lumen");
+    await call("swipe", { character_id: ada.id, target_id: bot.id, like: true }, ada.ctx);
+    const state: Any = {};
+    const brain = fakeBrain();
+    // What the app is made to say, set before a pass: `inbox` in place of the bot's list of threads, and `date` on
+    // every match as the pair's newest date.
+    const say: Said = { inbox: null, date: null };
+
+    const { counted } = tallied(
+      () => false,
+      (name, args, answer) => {
+        if (name === "read_texts" && !args?.with && say.inbox) return { ...answer, threads: say.inbox, count: say.inbox.length };
+
+        return name === "my_matches" && say.date ? { ...answer, matches: answer.matches.map((m: Any) => ({ ...m, latest_date: say.date })) } : answer;
+      },
+    );
+
+    const opened = async (hours: number) => (await runCrowdPass({ transport: counted, roster, state, ledger: [], brain, now: T0 + hours * 3600_000, awake, nightHourUtc: 25 })).threads_opened;
+    // Forty other threads, the oldest of them at `from`: a busy bot's inbox, with Ada's thread left off it.
+    const forty = (from: number) => Array.from({ length: P.INBOX_LISTED }, (_, i) => ({ with: { id: `other-${i}` }, at: new Date(from + i * 1000).toISOString() }));
+
+    expect(await opened(0)).toBe(1); // new to it
+    expect(await opened(1)).toBe(1); // an opener to write
+    expect(await opened(2)).toBe(1); // its opener moved the thread
+    expect(await opened(3)).toBe(0);
+
+    // Off a full list whose every entry is older than the last thing the bot saw: nothing can have moved. It stays shut.
+    say.inbox = forty(Date.parse("2020-01-01T00:00:00Z"));
+    expect(await opened(4)).toBe(0);
+
+    // Ada writes, and forty other threads have moved since the bot last looked: hers is off the list, and still opened.
+    await call("send_text", { character_id: ada.id, to: bot.id, text: "A squeaky gate! Did it put up a fight?" }, ada.ctx);
+    say.inbox = forty(Date.now() + 60_000);
+    expect(await opened(5)).toBe(1);
+    expect((await t.db.query(`select 1 from couple_texts where $1 in (character_lo, character_hi)`, [bot.id])).rows).toHaveLength(3); // its opener, her text, its answer
+
+    // An empty list (an error on the server, swallowed there) settles nothing, pass after pass.
+    say.inbox = [];
+    expect(await opened(6)).toBe(1);
+    expect(await opened(7)).toBe(1);
+
+    // The real list again: opened once more (it was last opened with no list to go by), then left alone.
+    say.inbox = null;
+    expect(await opened(8)).toBe(1);
+    expect(await opened(9)).toBe(0);
+
+    // A date is booked, then airs: its morning-after lines keep the booking's time, so the thread doesn't move, and
+    // the date on the match is what opens it.
+    say.date = { episode_id: "ep-1", status: "ready", aired: false };
+    expect(await opened(10)).toBe(1);
+    expect(await opened(11)).toBe(0);
+    say.date = { ...say.date, aired: true };
+    expect(await opened(12)).toBe(1);
+    expect(await opened(13)).toBe(0);
+  });
+
+  it("comes back to a text it owes once its day's texts are no longer spent", async () => {
+    const bot = await made("botchelor-loop-crowd-mabel", "Mabel Ferraro");
+    const roster = [{ id: bot.id, owner: bot.owner, name: bot.name }];
+    const ada = await made("claude-code", "Ada Lumen");
+    await call("swipe", { character_id: ada.id, target_id: bot.id, like: true }, ada.ctx);
+    const state: Any = {};
+    const brain = fakeBrain();
+    const pass = (hours: number) => runCrowdPass({ transport, roster, state, ledger: [], brain, now: T0 + hours * 3600_000, awake, nightHourUtc: 25 });
+
+    await pass(0);
+    expect((await pass(1)).openers).toBe(1);
+    await pass(2);
+    // Its texts for the day are spent when Ada answers: the thread is opened, because it moved, and nothing is sent.
+    state.counts[bot.id].texts = P.DAILY.texts;
+    await call("send_text", { character_id: ada.id, to: bot.id, text: "A squeaky gate! Did it put up a fight?" }, ada.ctx);
+    const spent = await pass(3);
+    expect([spent.threads_opened, spent.texts]).toEqual([1, 0]);
+    // Later that day nothing has moved and it still may not write: the thread stays shut.
+    expect((await pass(4)).threads_opened).toBe(0);
+    // The next day it may: the thread is opened for the text it owes, and the answer goes.
+    const next = await pass(24);
+    expect([next.threads_opened, next.texts]).toEqual([1, 1]);
+  });
+
   it("starts the next pass with the bot the last one ran out of time at", async () => {
     const bots = [await made("botchelor-loop-crowd-mabel", "Mabel Ferraro"), await made("botchelor-loop-crowd-pippa", "Pippa Quarrie"), await made("botchelor-loop-crowd-soren", "Soren Valdis")];
     const roster = bots.map(({ id, owner, name }) => ({ id, owner, name }));
@@ -359,6 +482,15 @@ describe("a crowd pass against the app", () => {
     expect(whole.awake).toBe(3);
     expect(take().turns).toEqual(["pippa", "soren", "mabel"]);
     expect(state.resume).toBeNull();
+    // A bot that has left the roster doesn't hold the start, and one asleep when its turn comes is passed over.
+    const later = (hours: number, up: (id: string) => boolean) => runCrowdPass({ transport: counted, roster, state, ledger: [], brain: fakeBrain(), now: T0 + hours * 3600_000, awake: up, nightHourUtc: 25 });
+
+    state.resume = "gone";
+    await later(2, awake);
+    expect(take().turns).toEqual(["mabel", "pippa", "soren"]);
+    state.resume = bots[1].id;
+    await later(3, (id) => id !== bots[1].id);
+    expect(take().turns).toEqual(["soren", "mabel"]);
   });
 
   it("refused a session, the bots play on by agent id, the pass says so, and they stay house-run bots (#2381)", async () => {

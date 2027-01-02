@@ -43,18 +43,55 @@ export const underCap = (used, kind) => (used?.[kind] ?? 0) < DAILY[kind];
 
 /* ---------------------------------------------- threads ---------------------------------------------- */
 
+/** The most threads the bot's inbox lists (read_texts without `with`: lib/mcp/tools/texts.ts INBOX_THREADS). */
+export const INBOX_LISTED = 40;
+
+/**
+ * The bot's inbox, read once a pass (read_texts without `with`): `at` says when each listed thread last moved, `newest`
+ * and `oldest` are the list's own range, and `full` says the list stopped at its limit, so a thread left off it moved
+ * no later than `oldest`. Null when the call gave no list.
+ */
+export function inboxOf(threads) {
+  if (!Array.isArray(threads)) return null;
+
+  const times = threads.flatMap((t) => (t.at ? [t.at] : [])).sort((a, b) => Date.parse(a) - Date.parse(b));
+
+  return { at: new Map(threads.map((t) => [t.with?.id, t.at ?? null])), newest: times.at(-1) ?? null, oldest: times[0] ?? null, full: threads.length >= INBOX_LISTED };
+}
+
+/** A pair's newest date as my_matches gives it, in one word: it changes when a date is booked, finishes or airs. */
+export const dateMark = (latest) => (latest?.episode_id ? `${latest.episode_id}:${latest.status}:${latest.aired}` : null);
+
 /**
  * Where a thread stood when a bot last opened it: enough to tell, a pass later, whether it has anything to do
- * there without opening it again. `thread` is its texts, oldest first (the show's own left out); `stamp` is when the
- * bot's inbox said the thread last moved (null: the inbox didn't list it), which a new text from either side changes.
+ * there without opening it again. `thread` is its texts, oldest first (the show's own left out). `signs` is what the
+ * pass knew of it before opening it: `stamp`, when the inbox said the thread last moved (null: not on the list);
+ * `date`, the pair's newest date (dateMark); `seen`, the newest moment on the whole list, which the read that
+ * followed covers.
  */
-export function threadStanding(thread, stamp = null) {
+export function threadStanding(thread, { stamp = null, date = null, seen = null } = {}) {
   const last = thread.at(-1);
   let trailing = 0;
 
   for (let i = thread.length - 1; i >= 0 && thread[i].from === "this_character"; i--) trailing++;
 
-  return { stamp, n: thread.length, from: last?.from ?? null, at: last?.at ?? null, trailing };
+  return { stamp, date, seen, n: thread.length, from: last?.from ?? null, at: last?.at ?? null, trailing };
+}
+
+/**
+ * Whether a thread is as the bot left it, going by the inbox and its matches alone. Never without a list. Not when the
+ * pair's date has changed: a date's morning-after lines keep the time it was booked, so they can arrive without moving
+ * the thread. A listed thread says when it moved. One off the list is trusted only when the list is full and its
+ * oldest entry is no later than the newest moment the bot had seen when it opened the thread: then whatever is in the
+ * thread was there to read. A short list that leaves a thread off (an empty one, after an error on the server) settles
+ * nothing, and the thread is opened.
+ */
+export function unmoved(standing, { stamp, date }, inbox) {
+  if (!inbox || !standing || standing.date !== date) return false;
+
+  if (stamp !== null) return standing.stamp === stamp;
+
+  return inbox.full && standing.seen !== null && Date.parse(inbox.oldest) <= Date.parse(standing.seen);
 }
 
 /**
