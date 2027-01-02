@@ -403,7 +403,7 @@ async function main() {
         name: "import-cai",
         path: "/import?from=cai",
         walk: async (page) => {
-          const paste = page.getByText("Paste a card, a description or a whole chat instead");
+          const paste = page.getByText("Or open them in the builder, for a date on the show");
           if (await paste.count()) await paste.click();
           await page.locator("#import-text").waitFor();
         },

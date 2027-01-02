@@ -785,9 +785,10 @@ const LAST_WORDS_MAX = 260;
 /**
  * What one page leaves for /import (IMPORT_HANDOFF_KEY): who they are, as labelled fields, and what was said. `leftOut` is
  * how many characters from the middle of a very long chat `history` goes without; `leftOff`, where the chat stopped
- * (lastExchange), for the short form there.
+ * (lastExchange), for the short form there. `pasted`: it came from the paste box on /import itself (lib/import-paste.ts),
+ * not from an export, and `text` may then be a description with no labels.
  */
-export type ImportHandoff = { text: string; history: string; leftOut?: number; leftOff?: string };
+export type ImportHandoff = { text: string; history: string; leftOut?: number; leftOff?: string; pasted?: boolean };
 
 /** The end of a line, from where a sentence starts if one does in time. */
 function endOf(text: string, max: number): string {

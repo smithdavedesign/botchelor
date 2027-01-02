@@ -447,7 +447,8 @@ whole builder and a date. `/import` now opens on five short boxes and a tick, an
 
 ```mermaid
 flowchart TD
-    form["/import: their name, age, who they are,<br/>where you two left off, what they call you"] -- "Have them text me" --> route{"POST /api/characters/bring<br/>(lib/bring-check.ts, no model writes anything)"}
+    paste["/import leads with a box: paste a card,<br/>a description or a whole chat"] -- "Fill in the boxes<br/>(read on the page, nothing sent)" --> form
+    form["their name, age, who they are,<br/>where you two left off, what they call you"] -- "Have them text me" --> route{"POST /api/characters/bring<br/>(lib/bring-check.ts, no model writes anything)"}
     route -- "their words don't fit: which box, why" --> form
     route -- "out of free replies or characters" --> account["Make a free account:<br/>the words wait in the tab"] --> form
     route -- "they say they're under 18" --> closed["Everything for adults closes"]
@@ -461,6 +462,19 @@ flowchart TD
   they make an account. When they say they're under 18, the form goes and keeps none of it. The same words make one
   character however often they're sent: the form's own id is part of the character's, and is kept with the words it went
   with.
+- **A paste box leads the page** (`app/import/PasteFirst.tsx`, `lib/import-paste.ts`; 2027-01-02, David: "Lead with
+  it"). Whatever somebody has in hand goes in it, and "Fill in the boxes" reads it on the page into the form under it:
+  - a character card's JSON, or fields with their labels: their name, age, pronouns and who they are, as the export
+    reader's handoff fills them;
+  - a description with no labels: all of it under "Who are they?", and its first line as their name when it reads as
+    one. No model reads it, so nothing leaves the page;
+  - a whole chat (four turns or more, the same few people speaking): its last whole lines, as many as the box holds,
+    under "Where did you two leave off?", and the one they were talking to as the name.
+
+  A second paste adds to the first: a chat after a card leaves who they are, and the fuller of two names for the same
+  character stays. What the person wrote in a box themselves is never replaced. For another character the boxes start
+  over (`app/import/kept.ts` `pastedOver`). Until this, the page's only paste box was folded under the form, two
+  screens down on a phone, and led to the whole builder.
 - **From the export reader** (`/tools/character-ai-export`), the boxes come filled in: who they are from the character's
   own record, and the last thing each of them said (`lastExchange`). They're kept in the tab at once, as if typed. For a
   character the person had begun on the form (the same name, or none yet), a box they filled in themselves keeps their
@@ -489,8 +503,9 @@ flowchart TD
   the paste box as before: `/create` (`/import?from=builder`), a casting invite (`?from=casting`) and wherever
   `/alternatives` says to paste them (`?from=switching`; from Character.AI's page `?from=cai-paste`, with how to copy one
   from there or open an export).
-- **The paste box** is folded under the form and drawn when it's opened. Its script (the reader and the show's word
-  lists, most of what's the page's own) loads with the page all the same, since the page can also be just the box.
+- **The builder's paste box** ("Or open them in the builder, for a date on the show") is folded under the form and
+  drawn when it's opened; `/import#paste` opens it. Its script (the reader and the show's word lists, most of what's
+  the page's own) loads with the page all the same, since the page can also be just the box.
 - **Limits** (`lib/bring.ts`): 6 an hour and 15 a day per person, 120 an hour and 600 a day across everyone (while that's
   used up, a press counts for none of the person's own). Without an account it also needs a free reply and a free chat
   left. A press of the button is counted before any model reads what's in the boxes: 30 an hour and 100 a day per person.

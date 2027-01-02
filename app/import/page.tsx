@@ -7,7 +7,7 @@ import type { T } from "@/lib/i18n/translate";
 import { pageMetadata } from "@/lib/seo";
 import { importDoor } from "@/lib/import-events";
 import { HISTORY_ITEMS_MAX, importMemoriesOn } from "@/lib/import-history";
-import { BUILDER_SOURCES, CAI_DOORS, CAI_EXPORT_TOOL_PATH, CHARACTER_AI_ALTERNATIVE_PATH, IMPORT_PASTE_ID, IMPORT_PATH } from "@/lib/import-paths";
+import { BUILDER_SOURCES, CAI_DOORS, CAI_EXPORT_TOOL_PATH, CHARACTER_AI_ALTERNATIVE_PATH, IMPORT_PATH } from "@/lib/import-paths";
 import { WRITE_TIME_SPEED } from "@/lib/rules";
 import FaceRibbon from "@/app/FaceRibbon";
 import { fillNodes } from "@/app/fillNodes";
@@ -16,6 +16,7 @@ import BringForm from "./BringForm";
 import CaiGuideLine from "./CaiGuideLine";
 import HandedOver from "./Handed";
 import ImportForm from "./ImportForm";
+import PasteFirst from "./PasteFirst";
 import PasteInstead from "./PasteInstead";
 import { getMetaT, urlMetaT } from "@/lib/i18n/server";
 
@@ -144,10 +145,14 @@ function Rules({ t, cai }: { t: T; cai: boolean }) {
  * the character texts first, in a chat that opens at once. For somebody who misses a character, which is who comes here:
  * until it was built the only way on was the whole builder, and two of thirty-nine visitors in a month got to its end.
  *
- * The paste box (app/import/ImportForm.tsx, lib/import-character.ts): a paste or a character card in, the /create builder
- * out, filled in, and a date with the cast. Read in the browser; only unlabelled free text goes to the show's free model.
- * With a second, optional box for "their history" (lib/import-history.ts, IMPORT_MEMORIES; 2026-11-15). It's folded
- * under the short form, or the whole page for somebody who came for the builder, or where the short form is off.
+ * A paste box leads it (app/import/PasteFirst.tsx, lib/import-paste.ts; 2027-01-02): a card, a description or a whole
+ * chat fills the short form's boxes, read on the page.
+ *
+ * The builder's paste box (app/import/ImportForm.tsx, lib/import-character.ts): a paste or a character card in, the
+ * /create builder out, filled in, and a date with the cast. Read in the browser; only unlabelled free text goes to the
+ * show's free model. With a second, optional box for "their history" (lib/import-history.ts, IMPORT_MEMORIES;
+ * 2026-11-15). It's folded under the short form, or the whole page for somebody who came for the builder, or where the
+ * short form is off.
  *
  * ?from=cai (the home hero, the Character.AI landing, the posts in docs/launch-kit.md): the same page, with the three
  * steps to copy a Character.AI character above the paste box.
@@ -170,14 +175,11 @@ export default async function ImportPage({ searchParams }: { searchParams: Searc
         <section className="card import-tool">
           <p className="kicker">{cai ? t("Leaving Character.AI?") : t("Bring your character")}</p>
           <h1 id="bring-title">{t("Pick up where you two left off")}</h1>
-          {/* Somebody who came with a card, a description or an export in hand sees their way in without scrolling
-              (2027-01-01): the paste box is folded under this form, two screens down. The short form stays first: it
-              was built on 2026-12-28 because the paste-first page got one of seventeen visitors through. */}
-          <p className="muted small import-paste-first">
-            <a href={`#${IMPORT_PASTE_ID}`} data-track="import-paste-top">
-              {t("Paste a card, a description or a whole chat instead")}
-            </a>
-          </p>
+          {/* The page leads with a paste box (David, 2027-01-02: "Lead with it"): whatever somebody has in hand fills
+              the boxes of the short form under it, read on the page. The outcome is the short form's: they text first.
+              The paste box that opens the whole builder stays folded further down; when it was this page's only way
+              in, one of seventeen visitors got through it. */}
+          <PasteFirst />
           <BringForm from={from} />
           <p className="muted small">{t("An AI plays them, in a chat that opens right here. No phone number, and no account for your first {n} replies.", { n: companionGuestReplies() })}</p>
         </section>
@@ -199,7 +201,7 @@ export default async function ImportPage({ searchParams }: { searchParams: Searc
         </section>
 
         <PasteInstead
-          title={t("Paste a card, a description or a whole chat instead")}
+          title={t("Or open them in the builder, for a date on the show")}
           from={from}
           history={history}
           above={

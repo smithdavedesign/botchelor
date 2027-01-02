@@ -638,6 +638,22 @@
 .bring-form button[type="submit"] {
   margin: 0;
 }
+/* The paste box the page leads with (app/import/PasteFirst.tsx): as wide as the form it fills, its box three lines
+   tall and growing with a paste up to a third of a phone, and a line between it and the boxes it fills. */
+.paste-first {
+  grid-template-columns: minmax(0, 1fr);
+  padding-bottom: var(--space-4);
+  margin-bottom: var(--space-3);
+  border-bottom: 1px solid var(--line);
+}
+.paste-first textarea {
+  min-height: 5.5rem;
+  max-height: 14rem;
+  field-sizing: content;
+}
+.paste-first p {
+  margin: 0;
+}
 /* Clear of the bar at the top when the focus brings one into view. */
 :is(.bring-help, .bring-form, .bring-closed) {
   scroll-margin-top: 7rem;
