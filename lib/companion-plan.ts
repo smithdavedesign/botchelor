@@ -71,7 +71,7 @@ export type CompanionAllowance = {
  * one (companion_usage.as_guest) isn't counted, so an account made where a guest's replies end has its whole day.
  */
 async function used(db: Db, userId: string, day: string): Promise<number> {
-  return (await db.query<{ replies: number }>(`select replies - as_guest as replies from companion_usage where user_id = $1 and day = $2`, [userId, day])).rows[0]?.replies ?? 0;
+  return (await db.query<{ replies: number }>(`select greatest(0, replies - as_guest) as replies from companion_usage where user_id = $1 and day = $2`, [userId, day])).rows[0]?.replies ?? 0;
 }
 
 /**
@@ -157,9 +157,12 @@ export async function companionAllowance(
  */
 export const guestLeft = (a: CompanionAllowance): number | null => (a.unlimited ? null : (a.left ?? 0));
 
-/** `allowance`: where they stand now that it's counted, or as they stood when it was refused. */
+/**
+ * `allowance`: where they stand now that it's counted, or as they stood when it was refused. `guest`: it was counted as
+ * a guest's (as_guest too), which is what giving it back undoes.
+ */
 export type ReplyTicket =
-  | { ok: true; free: boolean; day: string; counted: boolean; allowance: CompanionAllowance }
+  | { ok: true; free: boolean; day: string; counted: boolean; guest?: boolean; allowance: CompanionAllowance }
   | ({ ok: false; status: number; error: "free_used_up" | "free_busy" | "fair_use" | "guest_used_up"; allowance: CompanionAllowance } & Told);
 
 /**
@@ -173,7 +176,7 @@ async function countFree(db: Db, userId: string, day: string, cap: number | null
     `with theirs as (
        insert into companion_usage as u (user_id, day, replies, as_guest) values ($1, $2, 1, $6::int)
        on conflict (user_id, day) do update set replies = u.replies + 1, as_guest = u.as_guest + $6::int
-        where $3::int is null or u.replies - u.as_guest < $3 returning replies - as_guest as mine
+        where $3::int is null or greatest(0, u.replies - u.as_guest) < $3 returning greatest(0, replies - as_guest) as mine
      ), everyones as (
        insert into companion_usage as u (user_id, day, replies) select $4::text, $2::date, 1 from theirs
        on conflict (user_id, day) do update set replies = u.replies + 1 where u.replies < $5 returning replies
@@ -244,19 +247,20 @@ export async function takeReply(
       : { ok: false, status: 402, error: "free_used_up", allowance: { ...allowance, left: 0 }, ...told({ of: msg("That's today's {n} free replies. They come back at midnight UTC."), with: { n: perDay } }, ...offer) };
 
   if (opts.guest ? !allowance.left : perDay === 0) return usedUp();
-  const { theirs, everyones } = await countFree(db, userId, day, opts.guest ? null : perDay, companionFreeAllPerDay(env), Boolean(opts.guest));
+  const guest = Boolean(opts.guest);
+  const { theirs, everyones } = await countFree(db, userId, day, guest ? null : perDay, companionFreeAllPerDay(env), guest);
 
   if (theirs === null) return usedUp();
 
   if (everyones === null) {
-    await uncount(db, userId, day, Boolean(opts.guest));
+    await uncount(db, userId, day, guest);
 
     return { ok: false, status: 429, error: "free_busy", allowance, ...told(ALL_USED_UP, ...offer) };
   }
 
   const left = opts.guest ? (allowance.left ?? 0) - 1 : perDay - theirs;
 
-  return { ok: true, free: true, day, counted: true, allowance: { ...allowance, left: Math.max(0, left) } };
+  return { ok: true, free: true, day, counted: true, guest, allowance: { ...allowance, left: Math.max(0, left) } };
 }
 
 /** Reply counts matter for today and this month's fair use: kept through last month, then they go (the daily job). */
@@ -267,6 +271,6 @@ export async function pruneCompanionUsage(db: Db, now: Date = new Date()): Promi
 /** Gives a reply back when none came. */
 export async function giveBackReply(db: Db, userId: string, ticket: Extract<ReplyTicket, { ok: true }>): Promise<void> {
   if (!ticket.counted) return;
-  await uncount(db, userId, ticket.day, ticket.free && ticket.allowance.guest === true);
+  await uncount(db, userId, ticket.day, ticket.guest === true);
   if (ticket.free) await uncount(db, EVERYONE, ticket.day);
 }

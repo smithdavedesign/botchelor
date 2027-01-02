@@ -300,7 +300,8 @@ describe("sending", () => {
     await t.db.query(`delete from money_entries`);
     await t.db.query(`delete from accounts where user_id in ('acct-cap', 'acct-low', 'acct-new')`);
     await t.db.query(`insert into accounts (user_id, handle) values ('acct-cap', 'acct_cap'), ('acct-low', 'acct_low'), ('acct-new', 'acct_new')`);
-    // An account made that day: 30 replies, 20 of them drawn as a guest before it. Its own 10 are under the day's cap.
+    // An account made that day: 30 replies, 20 of them drawn as a guest before it. Its own 10 are under the day's cap,
+    // and the 20 are a guest's who met the wall that day: counted with the guests, though they have an account now.
     await t.db.query(`insert into companion_usage (user_id, day, replies, as_guest) values ('acct-new', $1, 30, 20)`, [DAY]);
     // An account at the daily cap, one under it; a guest who used their last free reply that day, one who ran out earlier.
     await t.db.query(
@@ -353,7 +354,7 @@ describe("sending", () => {
     );
     // The rows above are laid out for a guest's allowance of five, whatever the show gives now.
     const b = await loadBusiness(t.db, DAY, ["ag-ours"], { COMPANION_GUEST_REPLIES: "5" });
-    expect(b.paywall).toEqual({ limit_hit: 2, guests: 1, offer_seen: 1, checkouts: 0, started: 0 });
+    expect(b.paywall).toEqual({ limit_hit: 3, guests: 2, offer_seen: 1, checkouts: 0, started: 0 });
     expect(b.cancels).toEqual({ trial: 1, paid: 1, ended: 1 });
     expect(b.cost.fixed_usd).toBeCloseTo(1.1, 2);
     expect(b.cost.metered_usd).toBeCloseTo(2.25, 2);

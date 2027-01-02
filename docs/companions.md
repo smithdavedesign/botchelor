@@ -634,14 +634,15 @@ David, 2026-11-04: "open it up to the public and add the paywall with stripe".
   had an account is kept apart (`companion_usage.as_guest`) and an account's daily allowance doesn't count it: until
   2027-01-02 it did, so a guest's allowance had to stay under an account's day or the new account would have had none
   left. Where a visitor reads it: the home page and `/companion` ("Try it now, no
-  account needed: 10 free replies."), `/import`, the FAQ's companions answer (`lib/faq.ts`, which `llms.txt` repeats)
+  account needed: 15 free replies."), `/import`, the FAQ's companions answer (`lib/faq.ts`, which `llms.txt` repeats)
   and the comparison pages' cost answer (`lib/alternatives.ts`). Until 2027-01-02 the FAQ said "Everyone gets 15 free
   replies a day" and the comparison pages "Companions have 15 free replies a day": an account's number, not a
   guest's. Only on a signed session (`bz_sess`, or a new one the
   first Talk signs), never a bare `bz_uid` that anyone could type in to read someone else's thread
   (`app/api/companion/access.ts`, `lib/companion-access.ts`). One address (an HMAC of the IP) holds back a script that
-  throws cookies away: 25 replies an hour and 60 a day, 8 new conversations an hour and 20 a day. Guest replies count
-  in the free tier's daily ceiling, so the most it can cost stays the same.
+  throws cookies away: 100 replies an hour and 240 a day, 32 new conversations an hour and 80 a day
+  (`COMPANION_GUEST_IP_LIMITS`, four times one person's size since 2026-11-28, because an office or a campus shares an
+  address). Guest replies count in the free tier's daily ceiling, so the most it can cost stays the same.
 - **The Companion Plan, $9.99 a month** (`lib/paid-plans.ts`, `lib/companion-plan.ts`): no daily limit, fair use 3,000
   messages a month. Sold on a Stripe Payment Link (`COMPANION_PLAN_LINK`, label `COMPANION_PLAN_PRICE`) with no Stripe
   API key in the app: `/companion/plan` → `POST /api/plans/checkout` (an account, the 18+ gate and both boxes: 18+ and
@@ -1539,7 +1540,7 @@ nothing new; live calls (P6, below) are the always-listening version.
     (`lib/companion-call-voice.ts`) voices the stored, checked reply (re-checked, *actions* off, at most 600
     characters) as a WAV: only the character's messages marked `on_call` in the caller's own thread, each at most
     twice; 60 an hour and 200 a day per person, a guest's address held to `COMPANION_GUEST_IP_LIMITS`, and 1,000 a
-    day across everyone (about $6 of Aura at the most; a guest's 10 replies are about 6¢). Off, down, busy or blocked
+    day across everyone (about $6 of Aura at the most; a guest's 15 replies are about 9¢). Off, down, busy or blocked
     by the phone, the device's voice says it. Counted as `companion_call` stage `voice` with `aura_chars`; no audio
     is kept or logged.
   - **The device's voice**, when it's the device's, is the most natural one there (names with Natural, Neural,

@@ -246,12 +246,17 @@ export async function loadBusiness(db: Db, day: string, ours: string[], env: Env
           and not exists (select 1 from plan_entitlements p where p.user_id = u.user_id and p.status in ('active', 'cancelled') and (p.period_end is null or p.period_end > $4))`,
       [day, companionFreePerDay(env), ours, start],
     ),
-    // Guests whose replies in all reached their allowance on that day.
+    // Guests whose replies in all reached their allowance on that day: what each drew with no account. For somebody
+    // who has none, that is every reply; for somebody who made one since, the replies marked as a guest's (as_guest,
+    // since 2027-01-02), so a guest who met the wall and made the account the same day is still counted here. Their
+    // account's own day starts at nothing, so the query above doesn't count them.
     q<{ n: number }>(
       `select count(*)::int as n from (
-         select u.user_id, sum(u.replies) filter (where u.day <= $1::date) as upto, sum(u.replies) filter (where u.day < $1::date) as before
-           from companion_usage u
-          where not exists (select 1 from accounts a where a.user_id = u.user_id) and not (u.user_id = any($3::text[]))
+         select u.user_id,
+                sum(case when a.user_id is null then u.replies else u.as_guest end) filter (where u.day <= $1::date) as upto,
+                sum(case when a.user_id is null then u.replies else u.as_guest end) filter (where u.day < $1::date) as before
+           from companion_usage u left join accounts a on a.user_id = u.user_id
+          where not (u.user_id = any($3::text[]))
           group by u.user_id
        ) g where g.upto >= $2 and coalesce(g.before, 0) < $2`,
       [day, companionGuestReplies(env), ours],

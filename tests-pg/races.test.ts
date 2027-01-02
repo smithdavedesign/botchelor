@@ -278,6 +278,19 @@ describe.skipIf(!URL)("races on a real Postgres", () => {
       expect(took.filter((t) => t.ok).length).toBe(3);
       expect(await n(`select replies as n from companion_usage where user_id = $1 and day = $2`, [who, day])).toBe(3);
     }
+
+    // Somebody who drew five as a guest that day and has an account now: the account's three are on top of those,
+    // and no more, however many arrive at once (companion_usage.as_guest).
+    for (let r = 0; r < ROUNDS; r++) {
+      const who = fresh("joined");
+      const env = { COMPANION_FREE_PER_DAY: "3", COMPANION_FREE_ALL_PER_DAY: "100000000" };
+      await db.query(`insert into companion_usage (user_id, day, replies, as_guest) values ($1, $2, 5, 5)`, [who, day]);
+      const took = await together(PARALLEL, () => takeReply(db, who, new Date(), env));
+
+      expect(took.filter((t) => t.ok).length).toBe(3);
+      expect(await n(`select replies as n from companion_usage where user_id = $1 and day = $2`, [who, day])).toBe(8);
+      expect(await n(`select as_guest as n from companion_usage where user_id = $1 and day = $2`, [who, day])).toBe(5);
+    }
     // The site-wide count: many people at once, each well under their own, with four left for everyone.
     for (let r = 0; r < ROUNDS; r++) {
       const before = await n(`select replies as n from companion_usage where user_id = '*free*' and day = $1`, [day]);

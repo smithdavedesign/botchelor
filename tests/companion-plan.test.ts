@@ -253,6 +253,43 @@ describe("a reply's ticket", () => {
     expect(await counted("*free*")).toBe(4);
   });
 
+  it("takes a guest's back off both counts when everybody's have run out, and never marks a visitor's plan replies as a guest's", async () => {
+    const row = async (id: string) => (await t.db.query<{ replies: number; as_guest: number }>(`select replies, as_guest from companion_usage where user_id = $1 and day = $2`, [id, TODAY])).rows[0];
+    const [first, crowded, member] = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()];
+    const env = { ...ENV, COMPANION_FREE_ALL_PER_DAY: "2" };
+
+    // Two guests' replies are everybody's two for the day. The third is refused, and nothing of it stays counted.
+    for (let i = 0; i < 2; i++) expect((await takeReply(t.db, first, NOW, env, { guest: true })).ok).toBe(true);
+
+    expect(await takeReply(t.db, crowded, NOW, env, { guest: true })).toMatchObject({ ok: false, status: 429, error: "free_busy" });
+    expect(await row(crowded)).toEqual({ replies: 0, as_guest: 0 });
+    expect(await row(first)).toEqual({ replies: 2, as_guest: 2 });
+    expect(await counted("*free*")).toBe(2);
+
+    // A visitor who took the plan with no account: counted for the plan's fair use, never as a guest's, and given back as such.
+    await grantPlan(t.db, member, "companion", "initial", { subscriptionId: "sub_visitor" });
+    const paid = await takeReply(t.db, member, NOW, env, { guest: true });
+
+    if (!paid.ok) throw new Error(paid.error);
+
+    expect(paid).toMatchObject({ free: false, counted: true, allowance: { unlimited: true } });
+    expect(paid.guest).toBeUndefined();
+    expect(await row(member)).toEqual({ replies: 1, as_guest: 0 });
+    await giveBackReply(t.db, member, paid);
+    expect(await row(member)).toEqual({ replies: 0, as_guest: 0 });
+    expect(await counted("*free*")).toBe(2);
+  });
+
+  it("never lets a count that went wrong give an account less than nothing used", async () => {
+    // More marked as a guest's than counted at all can't come from the code; if a row ever says so, the account's day
+    // reads as unused, not as a negative number that would hand out more than a day.
+    const who = crypto.randomUUID();
+    await t.db.query(`insert into companion_usage (user_id, day, replies, as_guest) values ($1, $2, 1, 4)`, [who, TODAY]);
+
+    expect(await companionAllowance(t.db, who, NOW, ENV)).toMatchObject({ per_day: 3, left: 3 });
+    expect(await takeReply(t.db, who, NOW, ENV)).toMatchObject({ ok: true, allowance: { left: 3 } });
+  });
+
   it("is none at all where no reply is free", async () => {
     const who = crypto.randomUUID();
     expect(await takeReply(t.db, who, NOW, { ...ENV, COMPANION_FREE_PER_DAY: "0" })).toMatchObject({ ok: false, error: "free_used_up" });
