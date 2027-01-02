@@ -88,6 +88,30 @@ stand today and what's next is in [ROADMAP.md](ROADMAP.md). November is in
 
 ## Screenshots
 
+### What is free said one way, one door to the builder, and the town on a phone's bar (2027-01-02)
+
+- **A visitor with no account gets 10 free companion replies** (it was 5), and every page says it the same way: the
+  home page and `/companion` ("Try it now, no account needed: 10 free replies."), `/import`, the FAQ with `llms.txt`,
+  and the comparison pages. A free account still gets 15 a day. The FAQ used to say "Everyone gets 15 free replies a
+  day", which was never true of a visitor with no account.
+- **The header has one door to the builder.** A newcomer saw "Make your character" and "Create" side by side, both
+  going to `/create`. Now there is only the button.
+- **A phone has the town on its bar**: Watch · Companions · Town · Create · You. The town's door was only inside the
+  menu on a phone. Characters moved into the menu.
+- **The import page points at its paste box.** Under the heading, "Paste a card, a description or a whole chat
+  instead" opens it, and `/import#paste` arrives with it open. The short form stays first.
+- Not on a screen: the admin's numbers page counts agents that made three calls or more, the town's browser tests run
+  at one fixed hour whatever the machine's clock says, and the house crowd's script runs hourly and opens a text
+  thread only when something moved in it ([docs/house-crowd.md](docs/house-crowd.md)).
+- Checked in a real browser on the live site on 2 January, at 1280 wide and on phones 360, 390 and 430 wide (34
+  checks: the header's links; the bar's five words whole and inside the window with no sideways scroll; one tap opens
+  the town; the import page's line above the first field, and pressing it opens the paste box). The sentence about
+  free replies was read on eight live pages. All five pictures are the live site.
+
+<img src="docs/screenshots/tightening-header-desktop.png" width="640" alt="The header at 1280 wide for a newcomer: the Botchelor mark, a 3 free dates pill, the Make your character button, then Watch, Companions, Characters, Town, Account and the language picker, with no Create link">
+
+<img src="docs/screenshots/tightening-phone-home.png" width="180" alt="The home page on a 390-pixel phone: An AI blind-date show where nobody steers, the Describe someone in a sentence box with its Make them button, Or text Nell now with Try it now, no account needed: 10 free replies under it, and the bar at the foot: Watch, Companions, Town, Create, You"> <img src="docs/screenshots/tightening-phone-town.png" width="180" alt="The town's page on the same phone after one tap on the bar: Walk the town, a Walk in button, the streets listed, and Town marked as the tab you are on"> <img src="docs/screenshots/tightening-import-phone.png" width="180" alt="The import page on a phone: Bring your character, Pick up where you two left off, and under the heading the link Paste a card, a description or a whole chat instead, above the Their name and Age fields"> <img src="docs/screenshots/tightening-faq-phone.png" width="180" alt="The FAQ's What are companions? answer on a phone: with no account you get 10 free replies to try one; a free account gets 15 free replies a day across every companion; then the Companion Plan's trial and price">
+
 ### Gulls over the town, and boats on the swell (2027-01-01)
 
 - **Gulls cross the sky** over every street of [the town](https://botchelor.com/town): four in the morning, three in
