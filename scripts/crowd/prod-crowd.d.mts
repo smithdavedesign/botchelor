@@ -18,6 +18,8 @@ export type CrowdStats = {
   errors: number;
   /** Bots refused a session this pass (initialize answered with none): they played on by agent_id (#2381). */
   no_session: number;
+  /** Threads opened this pass (read_texts with `with`): the ones that had moved, or where a bot had a text to write. */
+  threads_opened: number;
 };
 export function runCrowdPass(opts: {
   transport: Transport;
@@ -35,4 +37,6 @@ export function runCrowdPass(opts: {
   nightlyDates?: number;
   rng?: () => number;
   awake?: (botId: string, now: number) => boolean;
+  /** The clock a pass's time budget is measured on (tests make it run out where they want). */
+  clock?: () => number;
 }): Promise<CrowdStats>;

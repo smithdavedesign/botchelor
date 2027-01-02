@@ -131,37 +131,59 @@ async function socialise(agent, bot, ctx) {
     ctx.stats[decision === "like_back" ? "like_backs" : "likes"]++;
   }
   const matches = (await agent.tool("my_matches", { character_id: bot.id }).catch(() => ({ matches: [] }))).matches ?? [];
+  // Its inbox, in one call (read_texts without `with`): when each thread last moved. A thread is opened only when that
+  // has changed since the bot last opened it, or the bot has a text of its own to write there. Until 2027-01-02 every
+  // thread was opened on every pass: 24,000 of the crowd's 26,600 calls a day, and a pass's nine minutes ran out after
+  // eight or nine bots, so 13 of the 44 got no turn in a day. No list (the call failed): every thread is opened, as before.
+  const listed = matches.length ? await agent.tool("read_texts", { character_id: bot.id }).then((r) => (Array.isArray(r.threads) ? r.threads : null), () => null) : null;
+  const moved = listed && new Map(listed.map((t) => [t.with?.id, t.at ?? null]));
   let textsThisRun = 0;
   for (const m of matches) {
     const other = m.with?.id;
     if (!other || m.with?.house || ctx.outOfTime()) continue;
     const key = `${bot.id}:${other}`;
     const firstSeen = (ctx.state.seen[key] ??= ctx.now);
-    const items = (await agent.tool("read_texts", { character_id: bot.id, with: other }).catch(() => ({ items: [] }))).items ?? [];
+    const kind = m.with?.run_by === "house_bot" || ctx.crowd.has(other) ? "bot" : m.with?.run_by === "agent" ? "agent" : "person";
+
+    // The text the bot has to write in a thread that stands like this, if it may still write one this pass.
+    const due = (standing) =>
+      ctx.brain.enabled && textsThisRun < P.PER_RUN.texts && P.underCap(used, "texts")
+        ? P.textDue(standing, { kind, replied: ctx.state.replied[key], opener: firstSeen < ctx.now && P.underCap(used, "openers"), botThreadMax: BOT_THREAD_MAX })
+        : null;
+
+    const stamp = moved?.get(other) ?? null;
+    const known = ctx.state.threads[key];
+    const quiet = Boolean(moved && known && known.stamp === stamp && !due(known));
+    const read = quiet ? null : await agent.tool("read_texts", { character_id: bot.id, with: other }).catch(() => null);
+    const items = read?.items ?? [];
     const thread = items.filter((i) => typeof i.text === "string" && i.from !== "show");
+    // A read that failed isn't remembered (the next pass opens the thread again), and nothing is written on it.
+    const standing = read ? P.threadStanding(thread, stamp) : (known ?? P.threadStanding([], stamp));
+
+    if (read) ctx.state.threads[key] = standing;
+
+    if (!quiet) ctx.stats.threads_opened++;
+
     // Talk, then decide (David, 2026-11-02: "there aren't any texts exchanged before they make the decision"): it answers
     // on a pass after the texts have started, like someone who checks their phone now and then. With no model to text on,
     // or after the app's own wait (DECIDE_AFTER_TEXTS_MS), it answers anyway so a match never stalls.
-    const talked = thread.length > 0 || !ctx.brain.enabled || ctx.now - firstSeen >= DECIDE_WAIT_MS;
+    const talked = standing.n > 0 || !ctx.brain.enabled || ctx.now - firstSeen >= DECIDE_WAIT_MS;
     if (m.you == null && firstSeen < ctx.now && talked && P.underCap(used, "answers")) {
       await agent.tool("answer_match", { character_id: bot.id, with: other, yes: true });
       used.answers = (used.answers ?? 0) + 1;
       ctx.stats.answers++;
     }
-    const kind = m.with?.run_by === "house_bot" || ctx.crowd.has(other) ? "bot" : m.with?.run_by === "agent" ? "agent" : "person";
-    // Prompt tests: what came back since the bot's last texts here.
+    // Prompt tests: what came back since the bot's last texts here. A quiet thread has nothing new in it (the bot's own
+    // text moves it, so the pass after a text always opens it), and only the clock can settle an entry there: two days
+    // with no answer.
     for (const e of ctx.ledger) if (e.character_id === bot.id && e.partner_id === other) e.outcome = P.settle(e, thread, ctx.now);
-    if (!ctx.brain.enabled || textsThisRun >= P.PER_RUN.texts || !P.underCap(used, "texts")) continue;
+
+    if (!read) continue;
+    const write = due(standing);
+
+    if (!write) continue;
     const last = thread.at(-1);
-    const trailing = (() => {
-      let k = 0;
-      for (let i = thread.length - 1; i >= 0 && thread[i].from === "this_character"; i--) k++;
-      return k;
-    })();
-    if (trailing >= P.MAX_UNANSWERED || (kind === "bot" && thread.length >= BOT_THREAD_MAX)) continue;
-    const owes = last && last.from === "them" && (ctx.state.replied[key] ?? "") < last.at;
-    const opening = !thread.length && firstSeen < ctx.now && P.underCap(used, "openers");
-    if (!owes && !opening) continue;
+    const opening = write === "opener";
     const dimension = opening ? "opener" : "length";
     const variant = kind === "bot" ? null : P.chooseVariant(ctx.ledger, dimension, ctx.rng);
     let sentAt = null;
@@ -230,10 +252,11 @@ async function bookTonight(agents, ctx) {
  * the awake ones socialise, then books tonight's dates if it's time. Mutates `state` and `ledger` (the caller saves
  * them). Returns the pass's stats. Throws Paused when the server's switch is on.
  */
-export async function runCrowdPass({ transport, roster, state, ledger, brain, now = Date.now(), log = () => {}, budgetMs = 9 * 60_000, nightHourUtc = 19, nightlyDates = P.NIGHTLY_DATES, rng = Math.random, awake = P.isAwake }) {
-  const started = Date.now();
-  const stats = { bots: roster.length, awake: 0, turns: 0, like_backs: 0, likes: 0, answers: 0, openers: 0, texts: 0, dates_started: 0, errors: 0, no_session: 0 };
-  for (const k of ["sessions", "counts", "seen", "replied", "said", "sheets"]) state[k] ??= {};
+export async function runCrowdPass({ transport, roster, state, ledger, brain, now = Date.now(), log = () => {}, budgetMs = 9 * 60_000, nightHourUtc = 19, nightlyDates = P.NIGHTLY_DATES, rng = Math.random, awake = P.isAwake, clock = Date.now }) {
+  const started = clock();
+  const stats = { bots: roster.length, awake: 0, turns: 0, like_backs: 0, likes: 0, answers: 0, openers: 0, texts: 0, dates_started: 0, errors: 0, no_session: 0, threads_opened: 0 };
+
+  for (const k of ["sessions", "counts", "seen", "replied", "said", "sheets", "threads"]) state[k] ??= {};
   const day = P.dayKey(now);
   if (state.day !== day) {
     state.day = day;
@@ -252,7 +275,7 @@ export async function runCrowdPass({ transport, roster, state, ledger, brain, no
     memory: new Map(),
     // Every bot's sheet as it's read (connectBot): what a reply to one of the crowd mustn't quote back.
     crowd: new Map(roster.map((b) => [b.id, { name: b.name, entry: { sheet: state.sheets[b.id]?.sheet ?? { name: b.name } } }])),
-    outOfTime: () => Date.now() - started > budgetMs,
+    outOfTime: () => clock() - started > budgetMs,
   };
   const agents = new Map();
   for (const bot of roster) {
@@ -282,9 +305,20 @@ export async function runCrowdPass({ transport, roster, state, ledger, brain, no
     }
   };
   await datesRound();
-  for (const bot of roster) {
+  // The turns start with the bot the last pass ran out of time at (state.resume): when a pass can't reach everyone,
+  // it isn't the same bots at the end of the roster who go without, pass after pass.
+  const from = Math.max(0, roster.findIndex((b) => b.id === state.resume));
+  state.resume = null;
+
+  for (const bot of [...roster.slice(from), ...roster.slice(0, from)]) {
     const agent = agents.get(bot.id);
-    if (!agent || ctx.outOfTime() || !awake(bot.id, now)) continue;
+
+    if (!agent || !awake(bot.id, now)) continue;
+
+    if (ctx.outOfTime()) {
+      state.resume = bot.id;
+      break;
+    }
     stats.awake++;
     try {
       await socialise(agent, bot, ctx);

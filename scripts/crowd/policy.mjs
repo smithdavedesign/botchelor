@@ -41,6 +41,36 @@ export const isAwake = (botId, now) => {
 /** Whether `used` (a bot's counts today) leaves room for one more `kind`. */
 export const underCap = (used, kind) => (used?.[kind] ?? 0) < DAILY[kind];
 
+/* ---------------------------------------------- threads ---------------------------------------------- */
+
+/**
+ * Where a thread stood when a bot last opened it: enough to tell, a pass later, whether it has anything to do
+ * there without opening it again. `thread` is its texts, oldest first (the show's own left out); `stamp` is when the
+ * bot's inbox said the thread last moved (null: the inbox didn't list it), which a new text from either side changes.
+ */
+export function threadStanding(thread, stamp = null) {
+  const last = thread.at(-1);
+  let trailing = 0;
+
+  for (let i = thread.length - 1; i >= 0 && thread[i].from === "this_character"; i--) trailing++;
+
+  return { stamp, n: thread.length, from: last?.from ?? null, at: last?.at ?? null, trailing };
+}
+
+/**
+ * The text a bot has to write in a thread that stands like this: "reply" when the other side wrote last and it hasn't answered
+ * that text (`replied`: the time of the newest text it has answered), "opener" in a thread nobody has written in
+ * (`opener`: it may still open one), else null. Never into a thread it has already written MAX_UNANSWERED texts to
+ * with no answer, and two of the crowd's own bots let a thread rest at `botThreadMax` texts.
+ */
+export function textDue(standing, { kind, replied, opener, botThreadMax }) {
+  if (standing.trailing >= MAX_UNANSWERED || (kind === "bot" && standing.n >= botThreadMax)) return null;
+
+  if (standing.from === "them" && (replied ?? "") < standing.at) return "reply";
+
+  return !standing.n && opener ? "opener" : null;
+}
+
 /* ---------------------------------------------- swiping ---------------------------------------------- */
 
 /**

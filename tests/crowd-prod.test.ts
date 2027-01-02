@@ -95,6 +95,29 @@ describe("the crowd's policy", () => {
     expect(P.settle({ ...e, outcome: 1 }, [], Date.parse(at(99)))).toBe(1);
   });
 
+  it("knows from where a thread stands whether a bot has a text to write there, without opening it again", () => {
+    const at = (m: number) => new Date(Date.parse("2026-10-24T12:00:00Z") + m * 60_000).toISOString();
+    const me = (m: number) => ({ from: "this_character", at: at(m) });
+    const them = (m: number) => ({ from: "them", at: at(m) });
+    const opts = { kind: "agent" as const, opener: true, botThreadMax: 6 };
+    expect(P.threadStanding([], "s")).toEqual({ stamp: "s", n: 0, from: null, at: null, trailing: 0 });
+    expect(P.threadStanding([me(1), them(2), me(3), me(4)])).toEqual({ stamp: null, n: 4, from: "this_character", at: at(4), trailing: 2 });
+    // Nobody has written: an opener, while it may still open one.
+    expect(P.textDue(P.threadStanding([]), opts)).toBe("opener");
+    expect(P.textDue(P.threadStanding([]), { ...opts, opener: false })).toBeNull();
+    // They wrote last: a reply, until that text is the one it answered.
+    expect(P.textDue(P.threadStanding([me(1), them(2)]), opts)).toBe("reply");
+    expect(P.textDue(P.threadStanding([me(1), them(2)]), { ...opts, replied: at(2) })).toBeNull();
+    expect(P.textDue(P.threadStanding([me(1), them(2)]), { ...opts, replied: at(1) })).toBe("reply");
+    // It wrote last: nothing, and never a third text into a thread nobody answers.
+    expect(P.textDue(P.threadStanding([me(1)]), opts)).toBeNull();
+    expect(P.textDue(P.threadStanding([them(1), me(2), me(3)]), opts)).toBeNull();
+    // Two of the crowd's own let a thread rest at six texts, even with one owed.
+    const six = [me(1), them(2), me(3), them(4), me(5), them(6)];
+    expect(P.textDue(P.threadStanding(six), { ...opts, kind: "bot" })).toBeNull();
+    expect(P.textDue(P.threadStanding(six), opts)).toBe("reply");
+  });
+
   it("pairs the roster for tonight: fixed by the date, nobody twice, already-paired pairs skipped", () => {
     const roster = Array.from({ length: 8 }, (_, i) => ({ id: `b${i}`, name: `Bot ${i}` }));
     const a = P.nightPairs(roster, "2026-10-24", 3);
@@ -136,6 +159,35 @@ const transport = async (body: Any, sessionId: string | null, userAgent: string)
   const json = await handleMcpMessage(body, ctx);
   return { json, sessionId: ctx.issuedSessionId ?? sessionId };
 };
+
+/**
+ * The crowd's transport with a tally of its tool calls: take() gives, since the last take, the threads it opened
+ * (read_texts with `with`, one entry a call), its looks at the inbox (read_texts without) and the bots that had a
+ * turn, in order (each looks at its deck once). `fail` picks calls that get an error for an answer instead of
+ * reaching the app.
+ */
+function tallied(fail: (name: string, args: Any) => boolean = () => false) {
+  const calls: { name: string; with: string | undefined; bot: string }[] = [];
+
+  const counted = async (body: Any, sessionId: string | null, userAgent: string) => {
+    if (body.method !== "tools/call") return transport(body, sessionId, userAgent);
+    const { name, arguments: args } = body.params;
+    calls.push({ name, with: args?.with, bot: /crowd-([a-z]+)/.exec(userAgent)?.[1] ?? "" });
+
+    if (fail(name, args)) return { json: { jsonrpc: "2.0", id: body.id, result: { isError: true, content: [{ type: "text", text: "no answer" }] } }, sessionId };
+
+    return transport(body, sessionId, userAgent);
+  };
+
+  const take = () => {
+    const seen = calls.splice(0);
+    const texts = seen.filter((c) => c.name === "read_texts");
+
+    return { opened: texts.flatMap((c) => (c.with ? [c.with] : [])), inbox: texts.filter((c) => !c.with).length, turns: seen.filter((c) => c.name === "swipe_deck").map((c) => c.bot) };
+  };
+
+  return { counted, take };
+}
 /** The local model, stood in for: a fresh, plausible line every time. */
 function fakeBrain() {
   let n = 0;
@@ -197,6 +249,116 @@ describe("a crowd pass against the app", () => {
     expect(botLikes.every((l) => l.target === fan || l.target === visitor.id)).toBe(true);
     expect(state.sessions[bots[0].owner].sid).toBeTruthy();
     expect(state.sheets[bots[0].id].sheet.bio).toMatch(/cartographer/);
+  });
+
+  it("looks at its inbox once a pass and opens only the threads that moved or want a text from it", async () => {
+    const bot = await made("botchelor-loop-crowd-mabel", "Mabel Ferraro");
+    const roster = [{ id: bot.id, owner: bot.owner, name: bot.name }];
+    const ada = await made("claude-code", "Ada Lumen");
+    const bo = await made("cursor", "Bo Farrow");
+
+    for (const a of [ada, bo]) await call("swipe", { character_id: a.id, target_id: bot.id, like: true }, a.ctx);
+    const state: Any = {};
+    const ledger: Any[] = [];
+    const brain = fakeBrain();
+    const { counted, take } = tallied();
+    const pass = (hours: number, now = T0 + hours * 3600_000) => runCrowdPass({ transport: counted, roster, state, ledger, brain, now, awake, nightHourUtc: 25 });
+    const opener = (partner: string) => ledger.find((e) => e.partner_id === partner && e.dimension === "opener");
+
+    // The first pass likes both back and opens each new thread once, to know it.
+    const s1 = await pass(0);
+    expect([s1.like_backs, s1.threads_opened]).toEqual([2, 2]);
+    expect(take().inbox).toBe(1);
+    // The second has an opener to write in each, so it opens both.
+    const s2 = await pass(1);
+    expect([s2.openers, s2.threads_opened]).toEqual([2, 2]);
+    // Its own openers moved both threads: the third opens them, says yes to both, and has nothing more to write.
+    const s3 = await pass(2);
+    expect([s3.answers, s3.openers + s3.texts, s3.threads_opened]).toEqual([2, 0, 2]);
+    take();
+    // Nothing has moved since: one look at the inbox, and no thread opened.
+    const s4 = await pass(3);
+    expect([s4.threads_opened, s4.answers, s4.openers + s4.texts]).toEqual([0, 0, 0]);
+    expect(take()).toMatchObject({ opened: [], inbox: 1 });
+
+    // Ada writes back: hers is the only thread opened (and looked at once more before the answer goes), and she gets it.
+    await call("send_text", { character_id: ada.id, to: bot.id, text: "A squeaky gate! Did it put up a fight?" }, ada.ctx);
+    const s5 = await pass(4);
+    expect([s5.texts, s5.threads_opened]).toEqual([1, 1]);
+    expect([...new Set(take().opened)]).toEqual([ada.id]);
+    expect(opener(ada.id).outcome).toBe(1);
+    // Its answer moved her thread, so the next pass opens it once more and has nothing to add; then it's quiet again.
+    const s6 = await pass(5);
+    expect([s6.threads_opened, s6.texts]).toEqual([1, 0]);
+    expect((await pass(6)).threads_opened).toBe(0);
+    take();
+
+    // Two days on, Bo still hasn't answered: his opener goes down as unanswered by the clock, with his thread left shut.
+    expect(opener(bo.id).outcome).toBeNull();
+    const late = await pass(0, Date.now() + 49 * 3600_000);
+    expect(late.threads_opened).toBe(0);
+    expect(take().opened).toEqual([]);
+    expect(opener(bo.id).outcome).toBe(0);
+    expect(Object.keys(state.threads).sort()).toEqual([`${bot.id}:${ada.id}`, `${bot.id}:${bo.id}`].sort());
+  });
+
+  it("says yes after the wait with the thread left shut, and opens every thread when the inbox gives no list", async () => {
+    const bot = await made("botchelor-loop-crowd-mabel", "Mabel Ferraro");
+    const roster = [{ id: bot.id, owner: bot.owner, name: bot.name }];
+    const ada = await made("claude-code", "Ada Lumen");
+    const key = `${bot.id}:${ada.id}`;
+    await call("swipe", { character_id: ada.id, target_id: bot.id, like: true }, ada.ctx);
+    // Its openers are spent for the day, so it has nothing to write in the new thread.
+    const state: Any = { day: P.dayKey(T0), counts: { [bot.id]: { openers: P.DAILY.openers } } };
+    const brain = fakeBrain();
+    const run = (over: Any, onto: Any, hours: number) => runCrowdPass({ transport: over, roster, state: onto, ledger: [], brain, now: T0 + hours * 3600_000, awake, nightHourUtc: 25 });
+    const ok = tallied();
+    expect((await run(ok.counted, state, 0)).threads_opened).toBe(1); // new to it: opened once
+    const early = await run(ok.counted, state, 1);
+    expect([early.answers, early.threads_opened]).toEqual([0, 0]); // nobody has texted and the wait isn't over
+    ok.take();
+    const waited = await run(ok.counted, state, 2);
+    expect([waited.answers, waited.openers, waited.threads_opened]).toEqual([1, 0, 0]);
+    expect(ok.take()).toMatchObject({ opened: [], inbox: 1 });
+
+    // The inbox has no answer: the thread is opened, as every thread was before.
+    const noInbox = tallied((name, args) => name === "read_texts" && !args?.with);
+    expect((await run(noInbox.counted, state, 3)).threads_opened).toBe(1);
+    expect(noInbox.take()).toMatchObject({ opened: [ada.id], inbox: 1 });
+
+    // A thread that couldn't be read isn't remembered as an empty one: the next pass opens it again, and knows it then.
+    const fresh: Any = {};
+    const noThread = tallied((name, args) => name === "read_texts" && Boolean(args?.with));
+    await run(noThread.counted, fresh, 0);
+    expect(fresh.threads).toEqual({});
+    expect((await run(ok.counted, fresh, 0)).threads_opened).toBe(1);
+    expect(fresh.threads[key]).toMatchObject({ n: 0, from: null, trailing: 0 });
+    expect(fresh.threads[key].stamp).toEqual(expect.any(String));
+  });
+
+  it("starts the next pass with the bot the last one ran out of time at", async () => {
+    const bots = [await made("botchelor-loop-crowd-mabel", "Mabel Ferraro"), await made("botchelor-loop-crowd-pippa", "Pippa Quarrie"), await made("botchelor-loop-crowd-soren", "Soren Valdis")];
+    const roster = bots.map(({ id, owner, name }) => ({ id, owner, name }));
+    const state: Any = {};
+    const { counted, take } = tallied();
+    // The pass's time runs out as the first bot looks at its deck: it finishes its turn and nobody after it has one.
+    let spent = 0;
+
+    const slow = async (body: Any, sessionId: string | null, userAgent: string) => {
+      if (body.method === "tools/call" && body.params.name === "swipe_deck") spent = 10;
+
+      return counted(body, sessionId, userAgent);
+    };
+
+    const short = await runCrowdPass({ transport: slow, roster, state, ledger: [], brain: fakeBrain(), now: T0, awake, nightHourUtc: 25, clock: () => spent, budgetMs: 5 });
+    expect(short.awake).toBe(1);
+    expect(take().turns).toEqual(["mabel"]);
+    expect(state.resume).toBe(bots[1].id);
+    // The next pass has time for everyone: it starts with the second bot, and the first goes last.
+    const whole = await runCrowdPass({ transport: counted, roster, state, ledger: [], brain: fakeBrain(), now: T0 + 3600_000, awake, nightHourUtc: 25 });
+    expect(whole.awake).toBe(3);
+    expect(take().turns).toEqual(["pippa", "soren", "mabel"]);
+    expect(state.resume).toBeNull();
   });
 
   it("refused a session, the bots play on by agent id, the pass says so, and they stay house-run bots (#2381)", async () => {

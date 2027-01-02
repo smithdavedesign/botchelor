@@ -12,6 +12,10 @@ export function localHour(botId: string, now: number | Date): number;
 export function isAwake(botId: string, now: number | Date): boolean;
 export function underCap(used: Record<string, number> | undefined, kind: keyof typeof DAILY): boolean;
 
+export type ThreadStanding = { stamp: string | null; n: number; from: string | null; at: string | null; trailing: number };
+export function threadStanding(thread: { from: string; at: string }[], stamp?: string | null): ThreadStanding;
+export function textDue(standing: ThreadStanding, opts: { kind: "bot" | "agent" | "person"; replied?: string; opener: boolean; botThreadMax: number }): "reply" | "opener" | null;
+
 export type DeckCardLike = { id: string; run_by?: string; house_bot?: boolean; house?: boolean; liked_you?: boolean };
 export function swipeDecision(card: DeckCardLike, botCharacterId: string): "like_back" | "like" | "skip";
 
