@@ -630,7 +630,11 @@ David, 2026-11-04: "open it up to the public and add the paywall with stripe".
   10, so an account made at the wall still has replies left that day) in up to 3
   conversations (`COMPANION_GUEST_THREADS`), then a free account keeps going: registering adopts the visitor's id, so
   the conversation and what the character remembers carry over. An address for the character to text them at brings 5
-  more, one time ("The way back", below). Only on a signed session (`bz_sess`, or a new one the
+  more, one time ("The way back", below). Where a visitor reads it: the home page and `/companion` ("Try it now, no
+  account needed: 10 free replies."), `/import`, the FAQ's companions answer (`lib/faq.ts`, which `llms.txt` repeats)
+  and the comparison pages' cost answer (`lib/alternatives.ts`). Until 2027-01-02 the FAQ said "Everyone gets 15 free
+  replies a day" and the comparison pages "Companions have 15 free replies a day": an account's number, not a
+  guest's. Only on a signed session (`bz_sess`, or a new one the
   first Talk signs), never a bare `bz_uid` that anyone could type in to read someone else's thread
   (`app/api/companion/access.ts`, `lib/companion-access.ts`). One address (an HMAC of the IP) holds back a script that
   throws cookies away: 25 replies an hour and 60 a day, 8 new conversations an hour and 20 a day. Guest replies count

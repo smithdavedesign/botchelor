@@ -9,7 +9,7 @@
  */
 import { alternativesFresh, checkedMonth, listedApps, type AlternativeApp } from "./alternative-apps";
 import { bringOn } from "./bring";
-import { COMPANION_FREE_PER_DAY } from "./companion-shared";
+import { COMPANION_FREE_PER_DAY, COMPANION_GUEST_REPLIES } from "./companion-shared";
 import { IMPORT_CAI_PATH } from "./import-character";
 import { HISTORY_ITEMS_MAX, importMemoriesOn } from "./import-history";
 import { FREE_EPISODES_PER_SEASON } from "./rules";
@@ -31,7 +31,7 @@ export type Alternative = {
   bring: { q: string; a: string };
 };
 
-const cost = `Building characters is free. Each person gets ${FREE_EPISODES_PER_SEASON} free dates a week, and Companions have ${COMPANION_FREE_PER_DAY} free replies a day; paid extras are optional and priced before you buy.`;
+const cost = `Building characters is free. Each person gets ${FREE_EPISODES_PER_SEASON} free dates a week, and a Companion gives ${COMPANION_GUEST_REPLIES} free replies with no account and ${COMPANION_FREE_PER_DAY} a day with a free one; paid extras are optional and priced before you buy.`;
 
 /** The questions every page answers after its own first one, in its FAQPage data and on the page: the same words. */
 export const SHARED_FAQ: readonly { q: string; a: string }[] = [
