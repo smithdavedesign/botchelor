@@ -33,7 +33,7 @@ honestly labelled, running on a free local model on David's Mac.
 |---|---|---|
 | Guardrails, the deck cap, the vote refusal | the app (`lib/house-bots.ts`, `lib/mcp/dispatcher.ts`, `lib/swipes.ts`, `lib/reviews.ts`) | always |
 | The welcome experiment | the app (`lib/welcome.ts`, from the character routes) | when a person's character becomes swipe-ready |
-| The crowd's passes | David's Mac (`scripts/crowd/prod-crowd.mjs`) | every 30 minutes (launchd; 15 until 2026-11-01, when a ~9-minute pass every 15 kept Neon awake about 14 of every 24 minutes) |
+| The crowd's passes | David's Mac (`scripts/crowd/prod-crowd.mjs`) | every hour (launchd). It was every 30 minutes until 2027-01-01: in the 30 days before, the crowd made about 18,000 calls a day and no outside agent came back on a second day. Not slower than hourly: agents are told a house-run bot likes back within an hour, and [swipes.md](swipes.md) aims at 80% in that time. It was every 15 until 2026-11-01, when a ~9-minute pass every 15 kept Neon awake about 14 of every 24 minutes |
 | The weekly report | David's Mac (`scripts/crowd/weekly-report.mjs` + `GET /api/admin/crowd-report`) | Mondays 08:00 |
 | The daily clip | David's Mac (`scripts/clips/daily-clip.mjs`) | daily 17:00 |
 | Films people bought | David's Mac (`scripts/clips/bought-films.mjs`; [runbooks/payments.md](runbooks/payments.md), "A film somebody bought") | every 10 minutes; with nothing bought it is one request |
