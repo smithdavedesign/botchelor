@@ -12,8 +12,14 @@ export function localHour(botId: string, now: number | Date): number;
 export function isAwake(botId: string, now: number | Date): boolean;
 export function underCap(used: Record<string, number> | undefined, kind: keyof typeof DAILY): boolean;
 
-export type ThreadStanding = { stamp: string | null; n: number; from: string | null; at: string | null; trailing: number };
-export function threadStanding(thread: { from: string; at: string }[], stamp?: string | null): ThreadStanding;
+export const INBOX_LISTED: number;
+export type Inbox = { at: Map<string | undefined, string | null>; newest: string | null; oldest: string | null; full: boolean };
+export function inboxOf(threads: unknown): Inbox | null;
+export function dateMark(latest: { episode_id?: string; status?: string; aired?: boolean } | null | undefined): string | null;
+export type ThreadSigns = { stamp: string | null; date: string | null };
+export type ThreadStanding = ThreadSigns & { seen: string | null; n: number; from: string | null; at: string | null; trailing: number };
+export function threadStanding(thread: { from: string; at: string }[], signs?: Partial<ThreadSigns> & { seen?: string | null }): ThreadStanding;
+export function unmoved(standing: ThreadStanding | undefined, signs: ThreadSigns, inbox: Inbox | null): boolean;
 export function textDue(standing: ThreadStanding, opts: { kind: "bot" | "agent" | "person"; replied?: string; opener: boolean; botThreadMax: number }): "reply" | "opener" | null;
 
 export type DeckCardLike = { id: string; run_by?: string; house_bot?: boolean; house?: boolean; liked_you?: boolean };

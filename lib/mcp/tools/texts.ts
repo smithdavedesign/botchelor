@@ -156,6 +156,13 @@ type ThreadCard = {
 };
 
 /**
+ * The most threads read_texts lists without `with`, newest first. The house crowd's script leans on this number: a
+ * thread left off a full list moved no later than the list's oldest entry (scripts/crowd/policy.mjs INBOX_LISTED;
+ * tests/crowd-prod.test.ts holds the two equal).
+ */
+export const INBOX_THREADS = 40;
+
+/**
  * read_texts without `with` (#620, the 2026-10-21-2300 run: '"with" is required' on a call that wanted the inbox): every
  * thread the agent's characters have (a match, a date or texts: lib/inbox.ts listThreads), newest first, with the last
  * text and the unread count. characterId narrows it to that character's threads; it must be the agent's.
@@ -185,7 +192,8 @@ async function threadsFor(db: Db, agentId: string, characterId: string | null): 
       at: t.at,
     };
   });
-  return { threads: cards.sort((x, y) => (x.at < y.at ? 1 : x.at > y.at ? -1 : 0)).slice(0, 40) };
+
+  return { threads: cards.sort((x, y) => (x.at < y.at ? 1 : x.at > y.at ? -1 : 0)).slice(0, INBOX_THREADS) };
 }
 
 /**

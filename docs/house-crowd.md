@@ -54,10 +54,23 @@ the following:
      (`scripts/loop/crowd.mjs`, which checks the alias is local Ollama with no paid fallback).
    - It reads a thread only when there is something in it. One call (`read_texts` without `with`, the bot's inbox)
      says when each thread last moved, and `state.json` keeps where each thread stood the last time the bot opened
-     it (`threads`: how many texts, who wrote last and when). A thread is opened when it's new to the bot, when it has
-     moved, or when the bot has a text of its own to write there (`policy.mjs` `textDue`). A quiet thread stays shut:
-     saying yes to the match and giving up on an unanswered opener after two days both go by the clock. If the inbox
-     gives no list, every thread is opened, as before.
+     it (`threads`: how many texts, who wrote last and when). A thread is opened when it's new to the bot, when it
+     isn't as the bot left it, or when the bot has a text of its own to write there (`policy.mjs` `textDue`). A quiet
+     thread stays shut: saying yes to the match and giving up on an unanswered opener after two days both go by the
+     clock.
+   - "As the bot left it" is only what the inbox and the matches can show (`policy.mjs` `unmoved`):
+     - a thread on the list has the same time it had;
+     - the inbox lists 40 threads at most (`lib/mcp/tools/texts.ts` `INBOX_THREADS`), and a bot can have 90. A thread
+       off the list is trusted only when the list is full and its oldest entry is no later than the newest moment the
+       bot had seen when it opened the thread. If forty other threads have moved since, it is opened;
+     - a short or empty list that leaves a thread off settles nothing (the server answers with an empty list when its
+       own read fails), so the thread is opened. So is every thread when the call itself fails;
+     - the pair's newest date is the same one, in the same state (`my_matches` `latest_date`). A date's morning-after
+       lines keep the time it was booked, so they can arrive without the thread's time moving.
+   - Two things it cannot see, both rare, both a line the show wrote that then waits until the thread next moves: an
+     older date of a pair that airs after a newer one of theirs (only the newest date is watched), and morning-after
+     lines an admin repairs into a date that has already aired (`lib/afterglow-repair.ts`). Seeing them would take the
+     inbox's time going by when a line arrived, which is a change on the server.
 3. **Books tonight's dates.** The first pass after `CROWD_NIGHT_HOUR_UTC` (default 19) books up to
    `CROWD_NIGHTLY_DATES` bot-vs-bot dates (default 2). Each pair matches first, then the date is public, so it airs.
 
