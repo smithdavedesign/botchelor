@@ -535,9 +535,10 @@ async function main() {
         await d.getByText("It rained the whole way home").waitFor({ timeout: 10_000 });
         const me = await (await laptop.request.get(`${base}/api/me`)).json();
         assert(me.authenticated === true && me.account?.name === MASKED && me.account.has_password === false, `the account the link made: ${JSON.stringify(me.account)}`);
-        // An account's free replies now (the two they had as a guest today are counted in its ${FREE}), and the line says
-        // the text is coming and where it reaches them.
-        await d.getByText(FREE - GUEST_FREE === 1 ? "1 free reply left today" : `${FREE - GUEST_FREE} free replies left today`).waitFor({ timeout: 10_000 });
+        // An account's free replies now: its whole day. The two they drew as a guest today aren't counted in its ${FREE}
+        // (companion_usage.as_guest), or an account made at the end of a guest's replies would start with none. The
+        // line also says the text is coming and where it reaches them.
+        await d.getByText(`${FREE} free replies left today`).waitFor({ timeout: 10_000 });
         await d.locator(".text-me").getByText(/^\S+ will text you tomorrow evening\. You'll get it in this chat and your email\.$/).waitFor({ timeout: 10_000 });
         await shot(d, "way-back-chat-desktop");
         // The link worked once.

@@ -1265,6 +1265,9 @@ create table if not exists companion_usage (
   replies integer not null default 0,
   primary key (user_id, day)
 );
+-- Of that day's replies, the ones drawn while the person had no account (lib/companion-plan.ts). An account's daily
+-- allowance doesn't count them, so an account made where a guest's replies end starts with its whole day (2027-01-02).
+alter table companion_usage add column if not exists as_guest integer not null default 0;
 -- Companions' extras (lib/companion-extras.ts, P3): voice notes, and later selfies. What the Companion Plan includes is
 -- counted a calendar month per person and kind; past it (or without the plan), a bought token buys a bundle, kept as
 -- credits until used.

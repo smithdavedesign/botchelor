@@ -26,17 +26,6 @@ export const companionEligibleSql = (c: string, user: string, deleted: string): 
   `(${c}.owner_id is distinct from ${deleted}
     and ((${c}.is_house and ${c}.premium_sku is null and ${c}.visibility <> 'private') or (${c}.companion_open and ${c}.visibility <> 'private') or ${c}.owner_id = ${user}))`;
 
-/**
- * Someone without an account can try a companion first (2026-11-07 audit, item 6: "Sign in to talk" came before a single
- * line): this many replies in all, then a free account keeps the conversation going, memory and all (an account adopts
- * the visitor's id, lib/auth.ts). COMPANION_GUEST_REPLIES overrides it; 0 turns guests off.
- *
- * 10 since 2027-01-01. It was 5: in the 60 days to 2026-12-29 nobody without an account sent a sixth message, and the
- * three who used all five left at the wall. Five replies is two minutes; the first conversation has to be long enough
- * to want a second. Not more than 10: with the 5 an address brings (COMPANION_WAY_BACK_REPLIES) it is an account's
- * whole day (COMPANION_FREE_PER_DAY), and a guest who makes an account at the wall has to have replies left that day,
- * or "a free account keeps this conversation going" would be untrue when it is said (tests/companion.test.ts).
- */
 /** A companion thread's page. Built here so route files never spell the path (the MCP core-name scanner, tests/mcp-hints.test.ts, reads their string literals). */
 export function companionThreadHref(threadId: string): string {
   return `/companion/${threadId}`;
@@ -45,7 +34,22 @@ export function companionThreadHref(threadId: string): string {
 /** The thread a path of ours opens (companionThreadHref), or null: its page, whatever comes after the id. */
 export const companionThreadIn = (path: string | null | undefined): string | null => /^\/companion\/([0-9a-f-]{36})(?:[/?#]|$)/.exec(path ?? "")?.[1] ?? null;
 
-export const COMPANION_GUEST_REPLIES = 10;
+/**
+ * Someone without an account can try a companion first (2026-11-07 audit, item 6: "Sign in to talk" came before a single
+ * line): this many replies in all. Then the chat asks where the character should text them, which brings a few more at
+ * once (COMPANION_WAY_BACK_REPLIES) and a link that keeps the chat, and a free account keeps the conversation going,
+ * memory and all (an account adopts the visitor's id, lib/auth.ts). COMPANION_GUEST_REPLIES overrides it; 0 turns
+ * guests off.
+ *
+ * 15 since 2027-01-02 (David: "I'd give a guest 15, then ask for an email to keep the chat"). It was 5 until
+ * 2027-01-01: in the 60 days to 2026-12-29 nobody without an account sent a sixth message, and the three who used all
+ * five left at the wall. Five replies is two minutes; the first conversation has to be long enough to want a second.
+ * For one day it was 10, held there because a guest's replies counted in the day of the account they then made, and
+ * 15 would have left a new account with none. They no longer count there (companion_usage.as_guest,
+ * lib/companion-plan.ts): an account made where a guest's replies end starts with its whole day, so "a free account
+ * keeps this conversation going" is true when it is said (tests/companion.test.ts).
+ */
+export const COMPANION_GUEST_REPLIES = 15;
 /** The conversations a guest may open (each starts with a free opener from the character). */
 export const COMPANION_GUEST_THREADS = 3;
 

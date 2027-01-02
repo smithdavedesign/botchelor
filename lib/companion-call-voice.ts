@@ -7,7 +7,7 @@
  *    marked as said on the call (on_call), already checked when it was drawn (and checked again here).
  *  - Bounded: each reply is voiced at most twice (a replay), each person only so much, a guest's address as much as
  *    its replies (COMPANION_GUEST_IP_LIMITS), and everyone together CALL_VOICE_ALL a day. A guest's replies are few in
- *    all (takeReply), so their voice is too: 5 replies of about 200 characters is about 3¢ of Aura.
+ *    all (takeReply), so their voice is too: 15 replies of about 200 characters is about 9¢ of Aura.
  *  - On with the Deepgram key, unless COMPANION_LIVE is 0 or off. Off, down or over a limit: the device's voice.
  *  - Nothing is kept and no audio is logged; the characters voiced are counted (companion_call, stage "voice").
  */
