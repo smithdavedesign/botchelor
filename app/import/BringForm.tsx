@@ -137,8 +137,9 @@ export default function BringForm({ from = null }: { from?: string | null }) {
   const helpBox = useRef<HTMLDivElement>(null);
   const closed = useRef<HTMLParagraphElement>(null);
   const sent = useRef<Sent | null>(null);
-  /** What an export put in the boxes. */
+  /** What an export or a paste put in the boxes, and whether it was a paste on this page (which says so in its own words). */
   const filled = useRef<Words | null>(null);
+  const [pasted, setPasted] = useState(false);
   const looked = useRef<"no" | "asked" | "answered">("no");
   const button = t("Have them text me");
 
@@ -148,6 +149,7 @@ export default function BringForm({ from = null }: { from?: string | null }) {
     if (was) {
       sent.current = was.sent;
       filled.current = was.filled;
+      setPasted(was.pasted === true);
       setStart(was.words);
 
       if (was.filled) setExported(was.sent ? "sent" : "unsent");
@@ -175,8 +177,9 @@ export default function BringForm({ from = null }: { from?: string | null }) {
       const over = was && handed.pasted ? pastedOver(was, read.words, same) : { words: was ? filledOver(was, read.words, same) : read.words, filled: read.words };
       const words = over.words;
       filled.current = over.filled;
+      setPasted(handed.pasted === true);
       // Before they've touched a box: the export reader's own copy went as it was read.
-      keep({ words, sent: sent.current, filled: over.filled });
+      keep({ words, sent: sent.current, filled: over.filled, pasted: handed.pasted === true });
       setStart(words);
       // Of the same character, some of it may have been: their own words, before they went to fetch the rest.
       setExported(sent.current && read.isIts(sent.current.words.name) ? "sent" : "unsent");
@@ -202,7 +205,7 @@ export default function BringForm({ from = null }: { from?: string | null }) {
     (form.current ?? closed.current)?.focus();
   }
 
-  const keepWords = (words: Words) => keep({ words, sent: sent.current, filled: filled.current });
+  const keepWords = (words: Words) => keep({ words, sent: sent.current, filled: filled.current, pasted });
 
   function refuse(why: No) {
     // Closed for somebody under 18, nothing they wrote stays here either.
@@ -229,7 +232,7 @@ export default function BringForm({ from = null }: { from?: string | null }) {
     if (busy) return;
     const words = wordsIn(e.currentTarget);
     // "file" is an export's character. One pasted on this page came by the page's own door.
-    const door = exported && !handed?.pasted ? "file" : from === CAI_SOURCE ? "cai" : "other";
+    const door = exported && !pasted ? "file" : from === CAI_SOURCE ? "cai" : "other";
     sent.current = toSend(words, sent.current);
     keepWords(words);
     setExported(exported && "sent");
@@ -334,7 +337,7 @@ export default function BringForm({ from = null }: { from?: string | null }) {
       {no?.early && whyNot}
       {exported === "unsent" && (
         <p className="muted small" role="status">
-          {handed?.pasted
+          {pasted
             ? t("From what you pasted. Read it over, then press “{button}” at the end. Nothing has been sent yet.", { button })
             : t("From your export. Read it over, then press “{button}” at the end. Nothing has been sent yet.", { button })}
         </p>

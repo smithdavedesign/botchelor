@@ -15,8 +15,11 @@ export type Box = Exclude<keyof Words, "pronouns">;
 /** Words as they were sent, and the id they went with. */
 export type Sent = { id: string; words: Words };
 
-/** `filled`: what an export put in the boxes, when one did. Anything else in them the person wrote. */
-type Kept = { words: Words; sent: Sent | null; filled: Words | null };
+/**
+ * `filled`: what an export or a paste put in the boxes, when one did. Anything else in them the person wrote. `pasted`:
+ * it was a paste on the page itself (lib/import-paste.ts), not an export's character.
+ */
+type Kept = { words: Words; sent: Sent | null; filled: Words | null; pasted?: boolean };
 
 export const BLANK: Words = { name: "", age: "", pronouns: "", who: "", left_off: "", call_you: "" };
 
@@ -32,7 +35,7 @@ export function kept(): Kept | null {
     const raw = sessionStorage.getItem(KEPT_KEY);
     const was: Partial<Kept> | null = raw ? JSON.parse(raw) : null;
 
-    return was && { words: { ...BLANK, ...was.words }, sent: was.sent ?? null, filled: was.filled ? { ...BLANK, ...was.filled } : null };
+    return was && { words: { ...BLANK, ...was.words }, sent: was.sent ?? null, filled: was.filled ? { ...BLANK, ...was.filled } : null, pasted: was.pasted === true };
   } catch {
     return null;
   }
