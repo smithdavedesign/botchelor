@@ -97,11 +97,12 @@ stand today and what's next is in [ROADMAP.md](ROADMAP.md). November is in
   own time.
 - Nothing you can bump into, no request and no model. None of it in a room, and none for a visitor who asked for
   less motion. This is what was built for "people who walk about": things that move where nobody walks.
-- Checked in a real browser on a local build (the gulls' step of `npm run e2e:town`: three on a clear afternoon and
-  they move, none late, in a room or with less motion; a swan measured a pixel up and back down between pictures).
-  These pictures are the local build's; a still shows a gull, not its flying.
+- Checked in a real browser on the live town on 2 January: four gulls over the Front on a clear morning, the first
+  one moving, and five boats and swans riding the swell. Before that on a local build (the gulls' step of `npm run
+  e2e:town`: three on a clear afternoon and they move, none late, in a room or with less motion; a swan measured a
+  pixel up and back down between pictures). Both pictures are the live town; a still shows a gull, not its flying.
 
-<img src="docs/screenshots/town-gulls-desktop.png" width="420" alt="The Front on a clear morning at 1280 wide: the Rooftop bar and the Surf school, Kit saying First lesson's free, nobody has ever come back for a second, and two small white gulls with dark wingtips over the surf school's door and the palms"> <img src="docs/screenshots/town-gulls-phone.png" width="180" alt="The same street on a 390-pixel phone: a gull over the Rooftop bar's sign and another by the lamp post">
+<img src="docs/screenshots/town-gulls-desktop.png" width="420" alt="The live Front on a clear morning at 1280 wide: the Rooftop bar under a Tonight's date tag and the Surf school, Sigrid and Kaelum out, Kit saying First lesson's free, nobody has ever come back for a second, and small white gulls with dark wingtips over the surf school's door, by the lamp beside it and over the bar's sign"> <img src="docs/screenshots/town-gulls-phone.png" width="180" alt="The same street, live, on a 390-pixel phone: a gull over the Rooftop bar's sign, with Sigrid, Kit and Kaelum out">
 
 ### The dive bar on Neon Mile is a room you walk into (2027-01-01)
 
