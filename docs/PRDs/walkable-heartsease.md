@@ -74,7 +74,8 @@ follows best practices").** The first build was a street seen from the side that
   beats a second (standing still, the flock costs the picture at most four more draws a second, which
   `tests/town-scene.test.ts` holds), and is left behind as you walk, like the weather. The boats at their moorings and the swans on the lake rise
   and fall a pixel on the swell, each in its own time. None of it in a room, and none with less motion asked for. No
-  request, no model, and nothing you can bump into. This is what was built for "people who walk about": David left
+  request, no model, and nothing you can bump into. Seen on the live town on 2027-01-02: four gulls on a clear
+  morning over the Front, the first one moving, five boats and swans riding. This is what was built for "people who walk about": David left
   the choice to me on 2027-01-01, and townspeople walking between places stays unbuilt (below).
 - **Strolling** (`lib/town-stroll.ts`, roadmap step 4). From your first step, people more than six tiles away now and
   then step a tile from where they stand, look at a shop window or a stall (after dark, a lamp) and step back, each at
