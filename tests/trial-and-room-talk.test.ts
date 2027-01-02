@@ -6,6 +6,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { SHARED_FAQ } from "@/lib/alternatives";
+import { COMPANION_FREE_PER_DAY, COMPANION_GUEST_REPLIES } from "@/lib/companion-shared";
 import { answerText, faqs } from "@/lib/faq";
 
 const src = (f: string) => readFileSync(join(__dirname, "..", f), "utf8");
@@ -43,5 +45,29 @@ describe("a finished live room offers to text the cast", () => {
   });
   it("the episode page offers the plan to signed-out viewers too", () => {
     expect(src("app/episodes/[id]/page.tsx")).toMatch(/: planLink\("companion"\) !== null;/);
+  });
+});
+
+// 2027-01-02, the tightening list's "one sentence for what is free": the home page says a guest gets
+// COMPANION_GUEST_REPLIES, and the FAQ (which llms.txt repeats) said "Everyone gets 15 free replies a day", an account's.
+describe("what a companion gives for free is said the same way in the FAQ and on the comparison pages", () => {
+  const companions = (env: Record<string, string>) => answerText(faqs({ COMPANION_OPEN: "1", ...env }).find((f) => f.id === "companions")?.a ?? []);
+
+  it("the FAQ says a guest's replies first, then an account's", () => {
+    expect(companions({})).toContain(`With no account you get ${COMPANION_GUEST_REPLIES} free replies to try one; a free account gets ${COMPANION_FREE_PER_DAY} free replies a day across every companion.`);
+    expect(companions({})).not.toContain("Everyone gets");
+  });
+
+  it("and says only an account's when guests are turned off", () => {
+    const off = companions({ COMPANION_GUEST_REPLIES: "0" });
+
+    expect(off).toContain(`A free account gets ${COMPANION_FREE_PER_DAY} free replies a day across every companion.`);
+    expect(off).not.toContain("no account");
+  });
+
+  it("the comparison pages' cost answer says both", () => {
+    const cost = SHARED_FAQ.find((f) => f.q === "What does it cost?")?.a ?? "";
+
+    expect(cost).toContain(`a Companion gives ${COMPANION_GUEST_REPLIES} free replies with no account and ${COMPANION_FREE_PER_DAY} a day with a free one`);
   });
 });

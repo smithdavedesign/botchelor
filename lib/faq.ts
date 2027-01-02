@@ -6,7 +6,7 @@
  * Everything here is the PG show; nothing about After Dark.
  */
 import { formatPrice, PACK_15, PACK_5 } from "./catalog";
-import { COMPANION_FAIR_USE_PER_MONTH, companionMessageDelete, companionOpen, extraTerms } from "./companion-shared";
+import { COMPANION_FAIR_USE_PER_MONTH, companionGuestReplies, companionMessageDelete, companionOpen, extraTerms } from "./companion-shared";
 import { companionFreePerDay } from "./companion-plan";
 import { contactEmail, REPORT_RESPONSE } from "./legal-entity";
 import { planLink, planPrice, PLANS } from "./paid-plans";
@@ -28,6 +28,7 @@ export function faqs(env: Env = process.env): Faq[] {
   const packs = [PACK_5, PACK_15].filter((p) => paymentLinkFromEnv(env, p.sku) !== null);
   const packOnSale = packs.length > 0;
   const companions = companionOpen(env);
+  const guestReplies = companionGuestReplies(env);
   // One message of a conversation can be deleted on its own (lib/companion-message-delete.ts) unless it's switched off.
   const oneMessage = companionMessageDelete(env);
   const plan = companions && planLink("companion", env) !== null;
@@ -132,7 +133,9 @@ export function faqs(env: Env = process.env): Faq[] {
           id: "companions",
           q: "What are companions?",
           a: [
-            `One-on-one conversations with characters from the show. Everyone gets ${companionFreePerDay(env)} free replies a day across every companion.`,
+            // What a guest gets first, then an account's: the home page's own sentence ("no account needed: N free replies")
+            // and this one used to disagree ("Everyone gets 15 a day" is an account's, not a guest's).
+            `One-on-one conversations with characters from the show. ${guestReplies > 0 ? `With no account you get ${guestReplies} free replies to try one; a free account gets` : "A free account gets"} ${companionFreePerDay(env)} free replies a day across every companion.`,
             plan
               ? ` The ${PLANS.companion.name} (${PLANS.companion.trialDays > 0 ? `a ${PLANS.companion.trialDays}-day free trial, then ` : ""}${planPrice("companion", env)}) takes the daily limit away (fair use: ${COMPANION_FAIR_USE_PER_MONTH.toLocaleString("en-US")} a month) and includes ${extraTerms("minute", env).included} minutes of live voice calls a month. You can cancel any time. `
               : " ",
